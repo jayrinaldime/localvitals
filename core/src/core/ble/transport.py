@@ -20,6 +20,7 @@ from core.ble.framer import (
 )
 from core.config import (
     DEFAULT_BIGDATA_TIMEOUT,
+    DEFAULT_BLE_ADAPTER,
     DEFAULT_DEVICE_MAC,
     DEFAULT_DEVICE_NAME,
     DEFAULT_MAX_RETRIES,
@@ -81,7 +82,7 @@ class WatchBLEClient:
         device_mac: str = DEFAULT_DEVICE_MAC,
         os_address: str | None = None,
         cached_address: str | None = None,
-        adapter: str | None = None,
+        adapter: str | None = DEFAULT_BLE_ADAPTER,
         scan_timeout: float = DEFAULT_SCAN_TIMEOUT,
         direct_connect_timeout: float = 10.0,
         max_retries: int = DEFAULT_MAX_RETRIES,

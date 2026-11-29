@@ -36,6 +36,7 @@ load_dotenv()
 
 DEFAULT_DEVICE_NAME = os.environ.get("WATCH_NAME", "HK13_XXXX")
 DEFAULT_DEVICE_MAC = os.environ.get("WATCH_MAC", "AA:BB:CC:DD:EE:FF")
+DEFAULT_BLE_ADAPTER: str | None = os.environ.get("BLE_ADAPTER") or None
 DEFAULT_DB_PATH = Path("data/watch_health.db")
 DEFAULT_SCAN_TIMEOUT = 60.0
 DEFAULT_RESPONSE_TIMEOUT = 10.0

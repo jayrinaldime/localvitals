@@ -28,6 +28,11 @@ services:
       dockerfile: web_dashboard/Dockerfile
     container_name: watch-web-dashboard
     restart: unless-stopped
+    # Required on Ubuntu/AppArmor hosts to allow BlueZ D-Bus calls from manual dashboard sync
+    security_opt:
+      - apparmor:unconfined
+    env_file:
+      - .env
     ports:
       - "${WATCH_VIZ_PORT:-8765}:8765"
     environment:
@@ -36,6 +41,8 @@ services:
       WATCH_VIZ_HOST: 0.0.0.0
       WATCH_VIZ_PORT: 8765
     volumes:
+      # Host BlueZ D-Bus socket so the dashboard Sync button can talk to BlueZ
+      - /var/run/dbus:/var/run/dbus:ro
       # Shared SQLite WAL database (read-only telemetry + daily_notes writes)
       - ./data:/app/data
     depends_on:

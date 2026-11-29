@@ -1,0 +1,28 @@
+name: Deploy to Self-Hosted Server
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-self-hosted
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, linux, x64]
+    steps:
+      - name: Pull latest main and rebuild Docker Compose stack
+        env:
+          REPO_DIR: /path/to/deploy-dir
+        run: |
+          export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin:$PATH"
+          cd "$REPO_DIR"
+          git fetch origin main
+          git checkout -q main
+          git reset --hard origin/main
+          docker compose up -d --build
+          docker image prune -f || true
+          docker compose ps

@@ -71,6 +71,7 @@ class WatchSyncDaemon:
 
         self._ble_lock = asyncio.Lock()
         self._stop_event = asyncio.Event()
+        self._first_presence_done = asyncio.Event()
         self._last_presence: PresenceResult | None = None
 
     @property
@@ -107,6 +108,7 @@ class WatchSyncDaemon:
             )
             presence = await self._ble.scan_presence()
         self._last_presence = presence
+        self._first_presence_done.set()
         self._mqtt.publish_presence(presence)
         self.touch_heartbeat()
         LOGGER.info(
@@ -135,7 +137,9 @@ class WatchSyncDaemon:
                     result.errors,
                 )
             except Exception as exc:
-                LOGGER.warning("Scheduled sync failed: %s", exc)
+                LOGGER.warning(
+                    "Scheduled sync failed (%s): %s", type(exc).__name__, exc or repr(exc)
+                )
                 self.evaluate_and_publish_snapshot()
                 self.touch_heartbeat()
                 return False
@@ -209,8 +213,9 @@ class WatchSyncDaemon:
                 break
 
     async def _sync_loop(self) -> None:
-        # Brief initial delay so the first presence scan finishes first
-        if await self._sleep_or_stop(min(self._settings.scan_timeout_sec + 2.0, 25.0)):
+        # Wait for the initial presence scan to complete before attempting the first sync
+        await self._first_presence_done.wait()
+        if self._stop_event.is_set():
             return
         while not self._stop_event.is_set():
             try:
@@ -233,6 +238,7 @@ class WatchSyncDaemon:
 
     def request_stop(self) -> None:
         self._stop_event.set()
+        self._first_presence_done.set()
 
     async def run(self) -> None:
         """Start MQTT bridge and run scheduler loops until stopped."""

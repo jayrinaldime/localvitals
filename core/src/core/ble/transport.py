@@ -162,9 +162,13 @@ class WatchBLEClient:
             {"adapter": resolved_adapter} if resolved_adapter is not None else {}
         )
 
+        gatt_connect_timeout = max(self._direct_connect_timeout, 20.0)
+
         if self._os_address:
             self._target = self._os_address
-            self._client = BleakClient(self._target, **adapter_kwargs)
+            self._client = BleakClient(
+                self._target, timeout=gatt_connect_timeout, **adapter_kwargs
+            )
             await self._client.__aenter__()
         else:
             connected = False
@@ -172,7 +176,7 @@ class WatchBLEClient:
                 try:
                     candidate = BleakClient(
                         self._cached_address,
-                        timeout=self._direct_connect_timeout,
+                        timeout=gatt_connect_timeout,
                         **adapter_kwargs,
                     )
                     await candidate.__aenter__()
@@ -180,25 +184,40 @@ class WatchBLEClient:
                     self._client = candidate
                     connected = True
                 except Exception:
-                    # Cached UUID not reachable; fall back to full BLE scan
+                    # Cached address not reachable; fall back to full BLE scan
                     self._client = None
 
             if not connected:
-                dev = await discover_watch(
-                    self._device_name,
-                    self._device_mac,
-                    self._scan_timeout,
-                    adapter=resolved_adapter,
-                )
-                if dev is None:
-                    raise RuntimeError(
-                        f"Watch '{self._device_name}' ({self._device_mac}) not found within "
-                        f"{self._scan_timeout:.0f}s. Ensure the watch is disconnected from your phone "
-                        f"so it resumes BLE advertising."
+                last_exc: Exception | None = None
+                for attempt in range(2):
+                    dev = await discover_watch(
+                        self._device_name,
+                        self._device_mac,
+                        self._scan_timeout,
+                        adapter=resolved_adapter,
                     )
-                self._target = dev
-                self._client = BleakClient(self._target, **adapter_kwargs)
-                await self._client.__aenter__()
+                    if dev is None:
+                        raise RuntimeError(
+                            f"Watch '{self._device_name}' ({self._device_mac}) not found within "
+                            f"{self._scan_timeout:.0f}s. Ensure the watch is disconnected from your phone "
+                            f"so it resumes BLE advertising."
+                        )
+                    self._target = dev
+                    candidate = BleakClient(
+                        self._target, timeout=gatt_connect_timeout, **adapter_kwargs
+                    )
+                    try:
+                        await candidate.__aenter__()
+                        self._client = candidate
+                        connected = True
+                        break
+                    except Exception as exc:
+                        last_exc = exc
+                        self._client = None
+                        if attempt == 0:
+                            await asyncio.sleep(1.0)
+                if not connected and last_exc is not None:
+                    raise last_exc
 
         await asyncio.sleep(0.5)
         await self._client.start_notify(UART_NOTIFY_UUID, self._handle_uart_notify)

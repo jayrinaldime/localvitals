@@ -15,11 +15,9 @@ jobs:
     runs-on: [self-hosted, linux, x64]
     steps:
       - name: Pull latest main and rebuild Docker Compose stack
-        env:
-          REPO_DIR: /path/to/deploy-dir
         run: |
           export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin:$PATH"
-          cd "$REPO_DIR"
+          cd "${DEPLOY_DIR:?DEPLOY_DIR must be set in runner .env}"
           git fetch origin main
           git checkout -q main
           git reset --hard origin/main

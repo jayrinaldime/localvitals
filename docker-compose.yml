@@ -7,6 +7,9 @@ services:
     restart: unless-stopped
     # Required on Linux so bleak can talk to host BlueZ over D-Bus and reach local MQTT
     network_mode: host
+    # Required on Ubuntu/AppArmor hosts (especially snap Docker) to allow BlueZ D-Bus calls
+    security_opt:
+      - apparmor:unconfined
     env_file:
       - .env
     environment:

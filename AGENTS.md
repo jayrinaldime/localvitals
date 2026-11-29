@@ -25,3 +25,12 @@ Always follow these rules in this repository:
 
 6. **Communication Style:**
    - Keep replies concise. When asking the user multiple review/design questions, ask **1 by 1**.
+
+7. **Public Repository — Never Store Private Data:**
+   - This is a **public Git repository**. Never commit or write real personal/environment details into tracked files (code, tests, docs, `notes.md`, `decisions.md`, workflows, or `.env.template`), including:
+     - Bluetooth **MAC addresses** (watch or host BLE adapters) — use dummy placeholders like `AA:BB:CC:DD:EE:FF` or `11:22:33:44:55:66`.
+     - Real **device/watch names** — use placeholders like `HK13_XXXX`.
+     - **UUIDs / UDIDs** (e.g., macOS CoreBluetooth peripheral UUIDs) — use `00000000-0000-0000-0000-000000000000`.
+     - **Server hostnames/names**, **server IP addresses** (LAN or VPN/Tailscale), and **server filesystem paths** — use generic terms (e.g., `Linux host`, `self-hosted server`, `<deploy-dir>`).
+     - Credentials, tokens, or personal health databases.
+   - Keep all real device/server values strictly in gitignored `.env` files or GitHub Secrets.

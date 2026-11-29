@@ -84,7 +84,7 @@ def test_find_adapter_in_bluez_objects() -> None:
     }
     assert _find_adapter_in_bluez_objects(objects, "11:22:33:44:55:66") == "hci0"
     assert _find_adapter_in_bluez_objects(objects, "22:33:44:55:66:77") == "hci1"
-    assert _find_adapter_in_bluez_objects(objects, "11:22:33:44:55:66") is None
+    assert _find_adapter_in_bluez_objects(objects, "99:88:77:66:55:44") is None
 
 
 def test_resolve_ble_adapter_linux_mac_and_hci(monkeypatch: pytest.MonkeyPatch) -> None:

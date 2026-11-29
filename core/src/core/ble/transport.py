@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Callable, Protocol
+from typing import Any, Callable, Protocol
 
 from bleak import BleakClient
 from bleak.backends.device import BLEDevice
 
-from core.ble.discovery import discover_watch
+from core.ble.discovery import discover_watch, resolve_ble_adapter
 from core.ble.framer import (
     BigDataFrame,
     BigDataReassembler,
@@ -81,6 +81,7 @@ class WatchBLEClient:
         device_mac: str = DEFAULT_DEVICE_MAC,
         os_address: str | None = None,
         cached_address: str | None = None,
+        adapter: str | None = None,
         scan_timeout: float = DEFAULT_SCAN_TIMEOUT,
         direct_connect_timeout: float = 10.0,
         max_retries: int = DEFAULT_MAX_RETRIES,
@@ -91,6 +92,7 @@ class WatchBLEClient:
         self._device_mac = device_mac
         self._os_address = os_address
         self._cached_address = cached_address
+        self._adapter = adapter
         self._scan_timeout = scan_timeout
         self._direct_connect_timeout = direct_connect_timeout
         self._max_retries = max_retries
@@ -154,16 +156,23 @@ class WatchBLEClient:
             self._bd_future.set_result(frame)
 
     async def __aenter__(self) -> "WatchBLEClient":
+        resolved_adapter = await resolve_ble_adapter(self._adapter)
+        adapter_kwargs: dict[str, Any] = (
+            {"adapter": resolved_adapter} if resolved_adapter is not None else {}
+        )
+
         if self._os_address:
             self._target = self._os_address
-            self._client = BleakClient(self._target)
+            self._client = BleakClient(self._target, **adapter_kwargs)
             await self._client.__aenter__()
         else:
             connected = False
             if self._cached_address:
                 try:
                     candidate = BleakClient(
-                        self._cached_address, timeout=self._direct_connect_timeout
+                        self._cached_address,
+                        timeout=self._direct_connect_timeout,
+                        **adapter_kwargs,
                     )
                     await candidate.__aenter__()
                     self._target = self._cached_address
@@ -174,7 +183,12 @@ class WatchBLEClient:
                     self._client = None
 
             if not connected:
-                dev = await discover_watch(self._device_name, self._device_mac, self._scan_timeout)
+                dev = await discover_watch(
+                    self._device_name,
+                    self._device_mac,
+                    self._scan_timeout,
+                    adapter=resolved_adapter,
+                )
                 if dev is None:
                     raise RuntimeError(
                         f"Watch '{self._device_name}' ({self._device_mac}) not found within "
@@ -182,7 +196,7 @@ class WatchBLEClient:
                         f"so it resumes BLE advertising."
                     )
                 self._target = dev
-                self._client = BleakClient(self._target)
+                self._client = BleakClient(self._target, **adapter_kwargs)
                 await self._client.__aenter__()
 
         await asyncio.sleep(0.5)

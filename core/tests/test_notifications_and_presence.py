@@ -2,9 +2,20 @@
 
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
 
-from core.ble.discovery import PresenceResult, matches_watch
+import pytest
+
+from core.ble import discovery as discovery_mod
+from core.ble.discovery import (
+    PresenceResult,
+    _find_adapter_in_bluez_objects,
+    is_mac_address,
+    matches_watch,
+    normalize_mac,
+    resolve_ble_adapter,
+)
 from core.protocol.notifications import (
     CMD_NOTIFICATION_PUSH,
     DEFAULT_NOTIFY_TYPE,
@@ -51,3 +62,47 @@ def test_matches_watch_by_name_address_and_mfg_mac() -> None:
     res = PresenceResult(detected=True, rssi=-62, address="AA:BB:CC:DD:EE:FF", checked_at_utc=100)
     assert res.detected is True
     assert res.rssi == -62
+
+
+def test_find_adapter_in_bluez_objects() -> None:
+    assert is_mac_address("11:22:33:44:55:66") is True
+    assert is_mac_address("11-22-33-44-55-66") is True
+    assert is_mac_address("hci0") is False
+    assert normalize_mac("11-22-33-44-55-66") == "11:22:33:44:55:66"
+
+    objects = {
+        "/org/bluez/hci1": {
+            "org.bluez.Adapter1": {
+                "Address": SimpleNamespace(value="22:33:44:55:66:77"),
+            }
+        },
+        "/org/bluez/hci0": {
+            "org.bluez.Adapter1": {
+                "Address": SimpleNamespace(value="11:22:33:44:55:66"),
+            }
+        },
+    }
+    assert _find_adapter_in_bluez_objects(objects, "11:22:33:44:55:66") == "hci0"
+    assert _find_adapter_in_bluez_objects(objects, "22:33:44:55:66:77") == "hci1"
+    assert _find_adapter_in_bluez_objects(objects, "11:22:33:44:55:66") is None
+
+
+def test_resolve_ble_adapter_linux_mac_and_hci(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(discovery_mod.sys, "platform", "linux")
+
+    async def fake_dbus(mac: str) -> str | None:
+        return "hci0" if mac == "11:22:33:44:55:66" else None
+
+    monkeypatch.setattr(discovery_mod, "_resolve_adapter_via_bluez_dbus", fake_dbus)
+    monkeypatch.setattr(discovery_mod, "_resolve_adapter_via_sysfs", lambda _mac: None)
+
+    assert asyncio.run(resolve_ble_adapter(None)) is None
+    assert asyncio.run(resolve_ble_adapter("   ")) is None
+    assert asyncio.run(resolve_ble_adapter("hci1")) == "hci1"
+    assert asyncio.run(resolve_ble_adapter("11:22:33:44:55:66")) == "hci0"
+
+    with pytest.raises(RuntimeError, match="not found in BlueZ"):
+        asyncio.run(resolve_ble_adapter("AA:BB:CC:DD:EE:FF"))
+
+    monkeypatch.setattr(discovery_mod.sys, "platform", "darwin")
+    assert asyncio.run(resolve_ble_adapter("11:22:33:44:55:66")) is None

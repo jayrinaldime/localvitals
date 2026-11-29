@@ -18,6 +18,7 @@ A chronological record of all project decisions and **why** we made each choice.
 | D-008 | 2026-11-29 | Add `daily_notes` table and isolated notes write engine in `watch-viz` for daily context journaling and structured ground-truth sleep labels (bedtime, wake time, quality, naps, tags) | Accepted |
 | D-009 | 2026-11-29 | Create Dockerized home sync server (`sync-server/`) using `paho-mqtt==2.1.0` for 10-min passive BLE presence scans, 30-min `SyncEngine` syncs, Home Assistant MQTT auto-discovery, and HA-triggered watch vibration (`0x72`/`0x50`) | Accepted |
 | D-010 | 2026-11-29 | Refactor repository into a root-level `uv` workspace monorepo with shared `core/` library (`core`) consumed by `cli/`, `scripts/`, `web_dashboard/`, `sync_server/`, and `watch-health` skill | Accepted |
+| D-011 | 2026-11-29 | Pin Linux BLE adapter dynamically by MAC address (`BLE_ADAPTER`) via BlueZ D-Bus ObjectManager, dedicating UGREEN BT 6.0 (`11:22:33:44:55:66`) on Linux Host to `watch-sync-server` and automating `main` deployments via cron + `docker compose up -d --build` | Accepted |
 
 ---
 
@@ -72,3 +73,8 @@ A chronological record of all project decisions and **why** we made each choice.
 - **Date:** 2026-11-29
 - **Decision:** Refactor the codebase into a root-level `uv` workspace with four installable packages without redundant `watch_` prefixes: `core/` (`core` shared library: `protocol`, `ble`, `db`, `sync`, `queries`, `analytics`), `cli/` (`cli`, entry point `watchctl`), `web_dashboard/` (`web_dashboard`, renamed from `visualization/`, entry points `web-dashboard` / `watch-viz`), and `sync_server/` (`sync_server`, renamed from `sync-server/`, entry point `sync-server`). Refactor `scripts/_ble_common.py` and the global `watch-health` skill to import directly from `core`, update all Dockerfiles to install only per-app dependencies via `uv sync --frozen --no-dev --package <pkg>`, and unify system documentation in root `architectural_design.md`.
 - **Rationale:** Eliminates duplicated BLE/protocol framing in `scripts/`, duplicated SQLite engine factories, generic `app` package naming, and all `sys.path`/`PYTHONPATH` hacks, while shrinking Docker images by isolating FastAPI/Uvicorn (`web_dashboard`) from `paho-mqtt` (`sync_server`).
+
+### D-011: Dedicated Linux BLE Adapter Resolution by MAC & Automated self-hosted server Deploys
+- **Date:** 2026-11-29
+- **Decision:** Add optional `BLE_ADAPTER` setting (accepting a Linux `hciX` name or adapter MAC address) resolved dynamically via BlueZ D-Bus `org.freedesktop.DBus.ObjectManager.GetManagedObjects` in `core.ble.discovery.resolve_ble_adapter`. On the Linux host, disable the external UGREEN BT 6.0 adapter (`11:22:33:44:55:66`) in Home Assistant so HA uses only the internal Realtek adapter (`22:33:44:55:66:77`), dedicate `11:22:33:44:55:66` to `watch-sync-server`, and run a periodic `flock`-guarded deploy script via cron that fetches `origin/main` and runs `docker compose up -d --build` whenever `main` advances.
+- **Rationale:** Linux `hci0`/`hci1` indices can swap across reboots based on USB enumeration order; resolving by adapter MAC over the mounted `/var/run/dbus` socket avoids hardcoded indices and prevents BLE scan/connection contention with Home Assistant. Automated pull-and-rebuild keeps self-hosted server in sync with `main` without manual SSH deploys.

@@ -68,6 +68,7 @@ class LiveBLEOperations:
             target_name=self._settings.watch_name,
             target_mac=self._settings.watch_mac,
             scan_timeout=self._settings.scan_timeout_sec,
+            adapter=self._settings.ble_adapter,
         )
         if result.address:
             self._last_seen_address = result.address
@@ -79,6 +80,7 @@ class LiveBLEOperations:
             device_mac=self._settings.watch_mac,
             os_address=self._settings.watch_os_address,
             cached_address=self._last_seen_address,
+            adapter=self._settings.ble_adapter,
             scan_timeout=self._settings.sync_connect_timeout_sec,
         )
 

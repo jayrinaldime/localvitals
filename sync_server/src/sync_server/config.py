@@ -47,6 +47,7 @@ class SyncServerSettings(BaseModel):
     watch_name: str = Field(default=DEFAULT_DEVICE_NAME)
     watch_mac: str = Field(default=DEFAULT_DEVICE_MAC)
     watch_os_address: str | None = Field(default=None)
+    ble_adapter: str | None = Field(default=None)
     scan_interval_sec: int = Field(default=600, ge=30)
     scan_timeout_sec: float = Field(default=18.0, ge=3.0, le=120.0)
     sync_interval_sec: int = Field(default=1800, ge=60)
@@ -100,6 +101,7 @@ class SyncServerSettings(BaseModel):
             watch_name=_env_str("WATCH_NAME", DEFAULT_DEVICE_NAME) or DEFAULT_DEVICE_NAME,
             watch_mac=_env_str("WATCH_MAC", DEFAULT_DEVICE_MAC) or DEFAULT_DEVICE_MAC,
             watch_os_address=_env_str("WATCH_OS_ADDRESS"),
+            ble_adapter=_env_str("BLE_ADAPTER"),
             scan_interval_sec=_env_int("SCAN_INTERVAL_SEC", 600),
             scan_timeout_sec=_env_float("SCAN_TIMEOUT_SEC", 18.0),
             sync_interval_sec=_env_int("SYNC_INTERVAL_SEC", 1800),

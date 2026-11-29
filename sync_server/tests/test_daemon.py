@@ -148,3 +148,41 @@ def test_backup_sqlite_db_creates_and_prunes(tmp_path: Path) -> None:
     assert created.exists()
     remaining = sorted(backup_dir.glob("watch_health_*.db"))
     assert len(remaining) == 2
+
+
+def test_missed_sync_triggers_immediate_retry_on_presence(tmp_path: Path) -> None:
+    """When a sync is skipped or fails, the next detected=True presence wakes _sync_loop."""
+    settings = SyncServerSettings(
+        watch_mac=MAC,
+        db_url="sqlite:///:memory:",
+        heartbeat_path=tmp_path / "hb",
+        sync_interval_sec=1800,
+    )
+    repo = WatchRepository(build_engine(db_url="sqlite:///:memory:"))
+    ble = FakeBLEOps(detected=False)
+    mqtt = FakeMQTTBridge()
+    daemon = WatchSyncDaemon(settings=settings, repo=repo, ble_ops=ble, mqtt_bridge=mqtt)
+
+    async def _scenario() -> None:
+        sync_task = asyncio.create_task(daemon._sync_loop())
+        try:
+            # 1. First presence check is away -> initial sync cycle skips and marks missed
+            await daemon.run_presence_check()
+            await asyncio.sleep(0.05)
+            assert ble.sync_calls == 0
+
+            # 2. Watch returns -> presence check wakes _sync_loop immediately (not 1800s!)
+            ble.detected = True
+            await daemon.run_presence_check()
+            await asyncio.sleep(0.05)
+            assert ble.sync_calls == 1
+
+            # 3. Another presence check while NOT missed does NOT trigger an extra sync
+            await daemon.run_presence_check()
+            await asyncio.sleep(0.05)
+            assert ble.sync_calls == 1
+        finally:
+            daemon.request_stop()
+            await sync_task
+
+    asyncio.run(_scenario())

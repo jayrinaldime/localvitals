@@ -72,6 +72,8 @@ class WatchSyncDaemon:
         self._ble_lock = asyncio.Lock()
         self._stop_event = asyncio.Event()
         self._first_presence_done = asyncio.Event()
+        self._sync_wakeup = asyncio.Event()
+        self._sync_missed = False
         self._last_presence: PresenceResult | None = None
 
     @property
@@ -109,6 +111,9 @@ class WatchSyncDaemon:
             presence = await self._ble.scan_presence()
         self._last_presence = presence
         self._first_presence_done.set()
+        if presence.detected and self._sync_missed:
+            LOGGER.info("Watch detected after missed sync; triggering immediate sync retry.")
+            self._sync_wakeup.set()
         self._mqtt.publish_presence(presence)
         self.touch_heartbeat()
         LOGGER.info(
@@ -122,11 +127,20 @@ class WatchSyncDaemon:
         """Sync health data if the watch is detected (or force=True), then publish snapshot."""
         if not force and self._last_presence is not None and not self._last_presence.detected:
             LOGGER.info("Skipping sync cycle: watch currently undetected (away)")
+            self._sync_missed = True
             self.evaluate_and_publish_snapshot()
             self.touch_heartbeat()
             return False
 
         async with self._ble_lock:
+            # Re-check presence inside the lock in case a presence scan just finished with False
+            if not force and self._last_presence is not None and not self._last_presence.detected:
+                LOGGER.info("Skipping sync cycle: watch undetected after latest presence scan")
+                self._sync_missed = True
+                self.evaluate_and_publish_snapshot()
+                self.touch_heartbeat()
+                return False
+
             LOGGER.info("Starting scheduled watch sync...")
             try:
                 result = await self._ble.sync_watch(self._repo)
@@ -140,10 +154,12 @@ class WatchSyncDaemon:
                 LOGGER.warning(
                     "Scheduled sync failed (%s): %s", type(exc).__name__, exc or repr(exc)
                 )
+                self._sync_missed = True
                 self.evaluate_and_publish_snapshot()
                 self.touch_heartbeat()
                 return False
 
+        self._sync_missed = False
         self.evaluate_and_publish_snapshot()
         self.touch_heartbeat()
         return True
@@ -212,17 +228,39 @@ class WatchSyncDaemon:
             if await self._sleep_or_stop(self._settings.scan_interval_sec):
                 break
 
+    async def _wait_for_next_sync(self, seconds: float) -> bool:
+        """Wait up to `seconds`, waking early on `_stop_event` or `_sync_wakeup`.
+
+        Returns True if the daemon should stop, False to run the next sync cycle.
+        """
+        stop_task = asyncio.create_task(self._stop_event.wait())
+        wake_task = asyncio.create_task(self._sync_wakeup.wait())
+        try:
+            done, pending = await asyncio.wait(
+                {stop_task, wake_task},
+                timeout=seconds,
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+            for task in pending:
+                task.cancel()
+            if pending:
+                await asyncio.gather(*pending, return_exceptions=True)
+            return self._stop_event.is_set()
+        finally:
+            self._sync_wakeup.clear()
+
     async def _sync_loop(self) -> None:
         # Wait for the initial presence scan to complete before attempting the first sync
         await self._first_presence_done.wait()
         if self._stop_event.is_set():
             return
         while not self._stop_event.is_set():
+            self._sync_wakeup.clear()
             try:
                 await self.run_sync_cycle(force=False)
             except Exception:
                 LOGGER.exception("Unhandled error in sync loop")
-            if await self._sleep_or_stop(self._settings.sync_interval_sec):
+            if await self._wait_for_next_sync(self._settings.sync_interval_sec):
                 break
 
     async def _maintenance_loop(self) -> None:
@@ -239,6 +277,7 @@ class WatchSyncDaemon:
     def request_stop(self) -> None:
         self._stop_event.set()
         self._first_presence_done.set()
+        self._sync_wakeup.set()
 
     async def run(self) -> None:
         """Start MQTT bridge and run scheduler loops until stopped."""

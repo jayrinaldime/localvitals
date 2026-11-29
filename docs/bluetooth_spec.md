@@ -117,7 +117,8 @@ Complete response factory mapping is in [`Bf/l.java`](../src_apk/decompiled/sour
 | --- | --- | --- | --- | --- |
 | `0x01` (1) | **Set Time & Language** | `[BCD(YY), BCD(MM), BCD(DD), BCD(hh), BCD(mm), BCD(ss), langId, tzByte]`<br>`YY = year % 2000`; `langId`: `0=zh_CN, 1=en, 12=ja, 13=ko`; `tzByte = int(((tzHours + 24) % 24) * 2 + 1)` | Ack (`X6/M.java`) | [`V6/p.java`](../src_apk/decompiled/sources/V6/p.java#L19-L83) |
 | `0x02` (2) | **Remote Camera Control** | `[action]` (`4` = enter camera, `6` = exit camera) | Ack (`X6/C0392i.java`) | [`V6/d.java`](../src_apk/decompiled/sources/V6/d.java), [`CameraActivity.java`](../src_apk/decompiled/sources/com/qcwireless/qcwatch/ui/device/camera/CameraActivity.java#L86-L156) |
-| `0x50` (80) | **Find Device (Vibrate Watch)** | `[0x55, 0xAA]` (`85, -86`) — fire-and-forget; watch vibrates then auto-stops | None required | [`x8/m.java`](../src_apk/decompiled/sources/x8/m.java#L37-L39), [`V6/g.java`](../src_apk/decompiled/sources/V6/g.java#L22-L23) |
+| `0x50` (80) | **Find Device (Long Vibrate)** | `[0x55, 0xAA]` (`85, -86`) — fire-and-forget; **long continuous vibration** then auto-stops (verified live on `HK13_XXXX`) | None required | [`x8/m.java`](../src_apk/decompiled/sources/x8/m.java#L37-L39), [`V6/g.java`](../src_apk/decompiled/sources/V6/g.java#L22-L23) |
+| `0x51` (81) | **Social "Poke" / Ring Notify** | `[0x01]` — sent on social poke (`通知戒指`); untested on `HK13_XXXX` | None / optional | [`MainActivity.java`](../src_apk/decompiled/sources/com/qcwireless/qcwatch/ui/activity/MainActivity.java#L455-L458), [`V6/g.java`](../src_apk/decompiled/sources/V6/g.java#L24-L25) |
 | `0x03` (3) | **Read Battery** | Empty | `b[0]`: battery % (`0–100`)<br>`b[1]`: charging (`1` = charging, `0` = not) | [`X6/C0387d.java`](../src_apk/decompiled/sources/X6/C0387d.java#L16-L34) |
 | `0x05` (5) | **Wrist-Raise Wake** | `[1]` read / `[2, enable, ...]` write | `b[1] == 1` enabled | [`X6/A.java`](../src_apk/decompiled/sources/X6/A.java#L10-L14) |
 | `0x06` (6) | **Do Not Disturb (DND)** | `[1]` read / `[2, enable, startH, startM, endH, endM, ...]` | `b[1]` enabled, `b[2..5]` start/end HH:MM, `b[6]` flag | [`X6/C0400q.java`](../src_apk/decompiled/sources/X6/C0400q.java#L20-L29) |
@@ -128,7 +129,7 @@ Complete response factory mapping is in [`Bf/l.java`](../src_apk/decompiled/sour
 | `0x23` (35) | **Set Alarm** | `[index(0-4), enable(0-2), BCD(hh), BCD(mm), d0..d6]` | Ack | [`V6/n.java`](../src_apk/decompiled/sources/V6/n.java#L89-L102) |
 | `0x24` / `0x28` (36 / 40) | **Read Alarm** | Alarm index | `b[0]` index, `b[1]` enable, `BCD(b[2]):BCD(b[3])`, `b[4..10]` weekday flags | [`X6/E.java`](../src_apk/decompiled/sources/X6/E.java#L11-L18) |
 | `0x3C` (60) | **Query Supported Functions** | Empty | **Capability bitmask** (see Section 5) | [`X6/C0396m.java`](../src_apk/decompiled/sources/X6/C0396m.java#L131-L207) |
-| `0x72` (114) | **Notification Push (App Msg)** | Multi-packet UTF-8 notification text | Ack | [`X6/N.java`](../src_apk/decompiled/sources/X6/N.java) |
+| `0x72` (114) | **Notification Push (Brief Vibrate / App Msg)** | `[msg_type, total_pkts, seq_1based, utf8[:11]]` (`msg_type=0x05` generic app, `seq` is 1-indexed `1..total_pkts`) — **single brief/minor vibration** (verified live on `HK13_XXXX`) | Ack (`72 00 ... 72`) | [`V6/n.java`](../src_apk/decompiled/sources/V6/n.java#L108-L117), [`i9/AbstractC1190d.java`](../src_apk/decompiled/sources/i9/AbstractC1190d.java#L155-L185), [`X6/N.java`](../src_apk/decompiled/sources/X6/N.java) |
 | `0x73` (115) / `0x78` (120) | **Device Push Events** | *(Unsolicited from watch)* | `b[0]` event subtype (e.g. `12` = battery/charging update, live sensor pushes, watch-side actions) | [`J6/j.java`](../src_apk/decompiled/sources/J6/j.java#L541-L575), [`X6/C0395l.java`](../src_apk/decompiled/sources/X6/C0395l.java) |
 | `0xFF` (-1) | **Factory Reset** | Empty *(destructive — wipes watch!)* | — | [`O6/a.java`](../src_apk/decompiled/sources/O6/a.java#L240-L258) |
 
@@ -217,7 +218,8 @@ All 16-byte examples below are written to `6e400002-b5a3-f393-e0a9-e50e24dcca9e`
 | Action | Exact 16-Byte Hex Packet |
 | --- | --- |
 | **Read Battery (`0x03`)** | `03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03` |
-| **Find Device / Vibrate Watch (`0x50`)** | `50 55 AA 00 00 00 00 00 00 00 00 00 00 00 00 4F` |
+| **Find Device / Long Continuous Vibrate (`0x50`)** | `50 55 AA 00 00 00 00 00 00 00 00 00 00 00 00 4F` |
+| **Notification Push / Brief Single Vibrate (`0x72`, `"Test"`)** | `72 05 01 01 54 65 73 74 00 00 00 00 00 00 00 19` |
 | **Query Watch Capabilities (`0x3C`)** | `3C 00 00 00 00 00 00 00 00 00 00 00 00 00 00 3C` |
 | **Read Today's Total Steps (`0x48`)** | `48 00 00 00 00 00 00 00 00 00 00 00 00 00 00 48` |
 | **Read Today's 15-min Step Details (`0x43`)** | `43 00 0F 00 5F 01 00 00 00 00 00 00 00 00 00 B2` |

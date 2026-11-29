@@ -100,3 +100,9 @@ Payload `b[0..13]` = `00 40 00 20 00 00 00 00 00 00 00 00 00 00`:
 2. **Workout Detection (`0x3B` & `0x77`):**
    - **Automatic Workout Recognition (`0x3B [1, 3]`):** Explicitly **unsupported** on `HK13_1.00.10_260902` (`state = 0`, `start_min = 0`, `stop_min = 0`). QWatch Pro hides the Workout Recognition UI whenever `state` is not `1` or `2` ([`V8/C.java`](../src_apk/decompiled/sources/V8/C.java#L272-L273)).
    - **How workouts are tracked:** The band does not auto-detect workouts or recognize specific exercises. Workouts must be manually started in the QWatch Pro app (cmd `0x77` + `sportType`), which records duration, HR, steps, and phone GPS (for outdoor modes) and saves them to `sport_plus_detail`. Outside of manual workouts, the band only logs background 15-minute step/calorie/distance buckets (`0x43`) and scheduled biometric readings.
+
+3. **Haptics / Vibration Modes (Live-Verified on `HK13_XXXX`):**
+   - **No raw motor control:** The BLE protocol does not expose custom vibration duration, intensity, or waveform parameters.
+   - **Find Device (`0x50 [0x55, 0xAA]`):** Triggers a **long continuous vibration** that auto-stops.
+   - **Notification Push (`0x72 [0x05, 0x01, 0x01, ...]`):** Supported (`0x3C` `supportNotification = true`), replies with clean ACK `72 00 ... 72`, and triggers a **single brief/minor vibration** — ideal for gentle alerts/reminders from the host.
+   - **On-device timed reminders (`0x23` alarms, `0x26` sedentary/drink):** Unsupported on `HK13_XXXX` (`supportAlarm = false`, `supportLongSit = false`, `supportDrink = false`); timed reminders must be scheduled host-side and delivered via `0x72`.

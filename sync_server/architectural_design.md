@@ -53,8 +53,8 @@ sync_server/
 
 ### 3.1 Single-Flight BLE Arbitration (`daemon.py`)
 Linux BlueZ adapters behave best when scanning and GATT connections are serialized. `WatchSyncDaemon` owns a single `asyncio.Lock` (`_ble_lock`) acquired by:
-1. **Presence Scan Loop (every `10m`):** Passive `BleakScanner` for `18s` (matching MAC `AA:BB:CC:DD:EE:FF` or manufacturer data `0x1234:fee7aabbccddeeff`). Never opens a GATT connection.
-2. **Sync Loop (every `30m`):** Runs only if the watch is currently detected (`home`) or on startup (configurable). Opens `WatchBLEClient`, executes `SyncEngine.sync()`, recomputes Energy Score, closes GATT cleanly, then evaluates DB state and publishes all MQTT sensors.
+1. **Presence Scan Loop (every `10m`):** Passive `BleakScanner` for `SCAN_TIMEOUT_SEC` (default `18s`, configurable up to `120s`, exiting immediately upon detection; matching MAC `AA:BB:CC:DD:EE:FF`, name, or manufacturer data `0x1234:fee7aabbccddeeff`). Never opens a GATT connection. Sets `_first_presence_done` after the initial scan and triggers `_sync_wakeup` whenever `detected=True` while `_sync_missed` is set.
+2. **Sync Loop (every `30m`, with immediate missed-sync catch-up):** Waits for `_first_presence_done` on startup, then runs every `SYNC_INTERVAL_SEC` (default `30m`). Re-checks `_last_presence` inside `_ble_lock` so a sync never runs right after an away presence scan. Opens `WatchBLEClient` (`20s` GATT connect timeout + 1 retry), executes `SyncEngine.sync()`, recomputes Energy Score, closes GATT cleanly, then evaluates DB state and publishes all MQTT sensors. If a sync is skipped (away) or fails, `_sync_missed` is set so the next `detected=True` presence scan wakes `_sync_loop` immediately.
 3. **On-Demand MQTT Commands (`find_device`, `vibrate`):** Queued behind `_ble_lock` so a Home Assistant button press never collides with an active scan or sync. Immediately publishes a JSON ack to `<base_topic>/event/command_ack` so Home Assistant can trigger delayed TTS.
 
 ### 3.2 Pure Offline State Evaluation (`state_evaluator.py`)

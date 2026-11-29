@@ -33,6 +33,7 @@ The official QWatch Pro Android app only runs full health syncs in the foregroun
   - **Battery % & charging state** (`0x03`) + low-battery evaluation
   - **Health history:** 5-min Heart Rate (`0x15`), 15-min Activity & Daily Totals (`0x43`/`0x48`), Sleep/Naps (`0x27`/`0x3E`), Hourly/Manual SpO2 (`0x2A`/`0x49`), 30-min Stress (`0x37`), 30-min HRV (`0x39`)
   - **Energy Score (`BodyBattery`)** recomputation
+- **Immediate catch-up retry after missed/failed syncs:** If a scheduled sync is skipped (watch away) or fails, the daemon marks the sync as missed and immediately wakes the sync loop as soon as a subsequent presence check detects the watch (`detected=True`), rather than waiting another full 30-minute interval.
 - **No separate wear-detection or charging-state BLE jobs:**
   - **Charging state** is read automatically on every 30-minute sync (`0x03` → `battery_readings`).
   - **Wear state** is derived offline from synced `heart_rate_5m` (combined with `charging == 0`), eliminating live PPG (`0x69`) battery drain.

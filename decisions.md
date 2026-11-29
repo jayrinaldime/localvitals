@@ -1,0 +1,74 @@
+# Decisions Log (`decisions.md`)
+
+A chronological record of all project decisions and **why** we made each choice. Append new entries whenever a scope, design, or technical choice is made.
+
+---
+
+## Summary Table
+
+| ID | Date | Decision | Status |
+| --- | --- | --- | --- |
+| D-001 | 2026-11-28 | Store decompiled QWatch Pro APK source under `src_apk/decompiled/` and document full BLE protocol in `docs/bluetooth_spec.md` | Accepted |
+| D-002 | 2026-11-28 | Organize project files into `docs/`, `scripts/`, and `data/` while keeping `AGENTS.md`, `notes.md`, `decisions.md`, and Python project config at the repo root | Accepted |
+| D-003 | 2026-11-28 | Recreate QWatch Pro functionality locally as an offline Python CLI/package (`watch-ble-tools`) with SQLite persistence and schema-enforced deduplication, omitting cloud telemetry and fabricated metrics | Accepted |
+| D-004 | 2026-11-29 | Standardize Python stack on pinned SQLAlchemy 2.x ORM (DB-portable table classes), Pydantic v2 (struct validation), Pandas (analytics/exports), pytest, and Black formatting | Accepted |
+| D-005 | 2026-11-29 | Create `visualization/` subproject (`watch-viz`) using read-only FastAPI (reusing `watch_companion.db.models`) + React/Vite/TypeScript/ECharts SPA for local-first relative-time and trend visualization | Accepted |
+| D-006 | 2026-11-29 | Standardize `visualization/` code quality toolchain on Biome (TS/TSX/JSON/CSS) + `html-validate` (HTML) + `tsc --noEmit` (frontend) and Ruff + Black + Mypy + Pytest (backend) | Accepted |
+| D-007 | 2026-11-29 | Install global Antigravity skill `watch-health` at `~/.gemini/config/skills/watch-health/` for health insights/advice and BLE watch control, reusing `watch-viz` read-only analytics and `watchctl` CLI | Accepted |
+| D-008 | 2026-11-29 | Add `daily_notes` table and isolated notes write engine in `watch-viz` for daily context journaling and structured ground-truth sleep labels (bedtime, wake time, quality, naps, tags) | Accepted |
+| D-009 | 2026-11-29 | Create Dockerized home sync server (`sync-server/`) using `paho-mqtt==2.1.0` for 10-min passive BLE presence scans, 30-min `SyncEngine` syncs, Home Assistant MQTT auto-discovery, and HA-triggered watch vibration (`0x72`/`0x50`) | Accepted |
+| D-010 | 2026-11-29 | Refactor repository into a root-level `uv` workspace monorepo with shared `core/` library (`core`) consumed by `cli/`, `scripts/`, `web_dashboard/`, `sync_server/`, and `watch-health` skill | Accepted |
+
+---
+
+### D-001: Decompiled APK Location & BLE Protocol Specification
+- **Date:** 2026-11-28
+- **Decision:** Place the `jadx`-decompiled source of `QWatch+Pro_1.0.3.61_APKPure.apk` in `src_apk/decompiled/` and maintain the watch BLE protocol specification in `docs/bluetooth_spec.md` with direct relative links to the decompiled Java classes.
+- **Rationale:** Keeps all protocol findings verifiable against the exact decompiled implementation while using portable `jadx` in scratch without installing host packages.
+
+### D-002: Project Directory Organization
+- **Date:** 2026-11-28
+- **Decision:** Group analysis and specification Markdown documents under `docs/`, BLE Python utilities under `scripts/`, and raw capture CSV logs under `data/`, while preserving `AGENTS.md`, `notes.md`, `decisions.md`, `pyproject.toml`, `uv.lock`, `.venv/`, and `src_apk/` at the repository root.
+- **Rationale:** Keeps the project root clean and easy to navigate while preserving standard workspace context files and Python `uv` tooling at root.
+
+### D-003: Local-First Python Companion & SQLite Deduplication Architecture
+- **Date:** 2026-11-28
+- **Decision:** Replace the official QWatch Pro app with an offline, zero-telemetry Python package/CLI (`src/watch_companion/`, CLI `watchctl`) backed by a local SQLite database (`data/watch_health.db`), documented in `prd.md` and `architectural_design.md`. Scope is limited to real, hardware-verified `HK13_XXXX` capabilities (HR, Sleep/Naps, 15-min Activity & Daily Totals, Hourly/Manual SpO2, 30-min Stress, 30-min HRV, Battery, Sensor Configs, Live `0x69`/`0x6A` measurements, Find Device `0x50`, and host-computed Energy Score).
+- **Rationale:** Eliminates Baidu LBS tracking, 6-hour QCWireless telemetry, 420 decoy Activities, and fabricated One-Key Measurement metrics (`docs/security_analysis.md`). Enforcing natural composite keys (`(device_mac, local_date, slot_index)` for bucketed series; `(device_mac, is_nap, start_ts_utc)` + segment hash for sleep; `(device_mac, metric_type, measured_ts_utc, source)` for point readings) plus per-domain atomic transactions and `sync_runs` audit logging guarantees that all watch data is durably stored with zero duplicates across overlapping syncs.
+
+### D-004: Pinned Python Stack (SQLAlchemy 2.x, Pydantic v2, Pandas, Black)
+- **Date:** 2026-11-29
+- **Decision:** Use **SQLAlchemy 2.x** (`sqlalchemy==2.1.9`) with declarative ORM classes for every database table (defaulting to SQLite `sqlite:///data/watch_health.db`, switchable via `--db-url` to PostgreSQL/MySQL later), **Pydantic v2** (`pydantic==2.14.4`) for strict validation of all parsed BLE structs/configs/DTOs, **Pandas** (`pandas==3.1.1`) for Energy Score / Body Battery calculations, summaries, and CSV/JSON exports, and **Black** (`black==26.10.1`) + **pytest** (`pytest==9.2.0`) for formatting and verification. Pin all exact versions in `pyproject.toml`.
+- **Rationale:** Decouples database persistence from raw SQLite SQL so migrating to another RDBMS later requires only changing the connection URL, catches malformed watch payloads at the boundary via Pydantic, and keeps code quality and reproducibility high.
+
+### D-005: Local-First Health Visualization Subproject (`visualization/`)
+- **Date:** 2026-11-29
+- **Decision:** Add a dedicated `visualization/` subproject (`watch-viz`, documented in `visualization/prd.md` and `visualization/architectural_design.md`) built with a **read-only FastAPI** backend (reusing `watch_companion.db.models` over SQLite WAL with `PRAGMA query_only = ON` and sync-aware caching) and a **React + Vite + TypeScript + Tailwind CSS + Apache ECharts (Canvas) + TanStack Query** frontend served locally on `127.0.0.1:8765`.
+- **Rationale:** Keeps the visualization app 100% offline with zero schema duplication and zero write contention with `watchctl sync`. Server-side adaptive rollups (5m/15m/30m for `1D`, daily for `7D`/`30D`, weekly/monthly for `1Y`), Canvas charting, and client prefetching guarantee snappy (`< 50 ms` API, `0 ms` cached switches) performance while powering transparent statistical trend analysis (period deltas, 30-day baselines, Z-score anomalies, weekday/weekend splits, and cross-metric correlations). Uses already-installed host runtimes (`uv`, `node`/`bun`) with zero host package installs.
+
+### D-006: Linting, Formatting & Typechecking Toolchain for `visualization/`
+- **Date:** 2026-11-29
+- **Decision:** Documented in `visualization/technology_stack.md`: enforce automated linting, formatting, and static typechecking across every language in `visualization/`:
+  - **Frontend (TypeScript, TSX, CSS, HTML):** **Biome** (`@biomejs/biome`) for unified TS/TSX/JSON/CSS linting & formatting, **`html-validate`** for HTML5 & accessibility linting, **`tsc --noEmit`** (strict mode) for typechecking, and **Vitest** for unit tests.
+  - **Backend (Python):** **Ruff** (linting, import sorting, FastAPI/bugbear/security rules), **Black** (`line-length = 100`, consistent with `D-004`), **Mypy** (strict static typing), and **Pytest** (`+ httpx`).
+- **Rationale:** Biome + Ruff give millisecond feedback with minimal config overlap (avoiding ESLint + Prettier + Stylelint bloat), `html-validate` covers HTML semantics/a11y and guards against accidental external CDN tags, and Black + Mypy keep backend code consistent with the parent `watch_companion` package.
+
+### D-007: Global `watch-health` Antigravity Skill
+- **Date:** 2026-11-29
+- **Decision:** Create a global Antigravity skill at `~/.gemini/config/skills/watch-health/` (`SKILL.md`, `scripts/health_report.py`, `references/watch_reference.md`) that pulls read-only health snapshots & multi-day trends directly from `data/watch_health.db` (reusing `visualization/backend/app` analytics), delivers grounded wellness insights/advice, and invokes `watchctl` CLI commands for BLE device control (Find Device, sync, battery, worn check, live measurements, sensor config, time sync, and `watch-viz` launch).
+- **Rationale:** Placing the skill in `~/.gemini/config/skills/` makes it available from any Antigravity workspace or conversation. Reusing `visualization/backend/app` queries and `watchctl` guarantees zero duplicated SQL/math, read-only WAL safety, and strict adherence to verified `HK13_XXXX` hardware capabilities.
+
+### D-008: Daily Notes & Sleep Ground-Truth Storage in `watch-viz`
+- **Date:** 2026-11-29
+- **Decision:** Add a `daily_notes` ORM table (`DailyNote` in `src/watch_companion/db/models.py`, also registered in `EXPORTABLE_TABLES`) storing per-day `actual_sleep_start`, `actual_sleep_end`, `actual_sleep_quality` (1–5), `nap_windows_json`, `tags_json`, and free-form `notes`. Expose `GET/PUT/DELETE /api/v1/notes` via a dedicated SQLite WAL write engine (`build_notes_write_engine`) while keeping all watch telemetry/analytics endpoints strictly on the `PRAGMA query_only = ON` read-only engine from `D-005`.
+- **Rationale:** Enables the user to annotate daily activities and clarify actual sleep/wake windows right alongside intraday HR, SpO2, HRV, and Stress charts, creating structured ground-truth labels in the same SQLite database for future multi-sensor (HR + SpO2) sleep inference without risking accidental writes to synced watch telemetry.
+
+### D-009: Dockerized Home Sync Server & Home Assistant MQTT Bridge (`sync-server/`)
+- **Date:** 2026-11-29
+- **Decision:** Add `sync-server/` (`watch_sync_server`, pinned `paho-mqtt==2.1.0`, `Dockerfile` + `docker-compose.yml` using host BlueZ D-Bus) to run on the user's Linux home server. It performs 10-minute passive BLE presence scans (zero GATT connections), 30-minute incremental `SyncEngine` syncs when home, offline state evaluation from the shared SQLAlchemy DB (wear derived from `heart_rate_5m` + `charging == 0`, low-battery `<= 10%`, full-charge `100%`, latest HR/Stress/SpO2, Sleep/Activity detection), Home Assistant MQTT Discovery, and bidirectional MQTT commands (`find_device` `0x50` and `vibrate` `0x72`/`0x50` with ack events for follow-up HA TTS). Watch sensor config editing (`0x16`/`0x2C`/`0x36`/`0x38`) is deferred to `watch-viz` (`visualization/todo.md`).
+- **Rationale:** Replaces the official QWatch Pro background service with zero cloud telemetry, avoids extra watch battery drain from separate PPG wear probes or persistent GATT connections, and integrates natively with the user's existing Home Assistant + MQTT home server.
+
+### D-010: Root-Level `uv` Workspace Monorepo & Shared `core` Python Library
+- **Date:** 2026-11-29
+- **Decision:** Refactor the codebase into a root-level `uv` workspace with four installable packages without redundant `watch_` prefixes: `core/` (`core` shared library: `protocol`, `ble`, `db`, `sync`, `queries`, `analytics`), `cli/` (`cli`, entry point `watchctl`), `web_dashboard/` (`web_dashboard`, renamed from `visualization/`, entry points `web-dashboard` / `watch-viz`), and `sync_server/` (`sync_server`, renamed from `sync-server/`, entry point `sync-server`). Refactor `scripts/_ble_common.py` and the global `watch-health` skill to import directly from `core`, update all Dockerfiles to install only per-app dependencies via `uv sync --frozen --no-dev --package <pkg>`, and unify system documentation in root `architectural_design.md`.
+- **Rationale:** Eliminates duplicated BLE/protocol framing in `scripts/`, duplicated SQLite engine factories, generic `app` package naming, and all `sys.path`/`PYTHONPATH` hacks, while shrinking Docker images by isolating FastAPI/Uvicorn (`web_dashboard`) from `paho-mqtt` (`sync_server`).

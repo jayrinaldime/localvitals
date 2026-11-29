@@ -1,0 +1,39 @@
+services:
+  sync-server:
+    build:
+      context: .
+      dockerfile: sync_server/Dockerfile
+    container_name: watch-sync-server
+    restart: unless-stopped
+    # Required on Linux so bleak can talk to host BlueZ over D-Bus and reach local MQTT
+    network_mode: host
+    env_file:
+      - .env
+    environment:
+      TZ: ${TZ:-Asia/Tokyo}
+      WATCH_DB_PATH: /app/data/watch_health.db
+      WATCH_BACKUP_DIR: /app/data/backups
+    volumes:
+      # Host BlueZ D-Bus socket for BLE scanning & GATT connections
+      - /var/run/dbus:/var/run/dbus:ro
+      # Persistent watch SQLite database & daily backups (shared with web-dashboard)
+      - ./data:/app/data
+
+  web-dashboard:
+    build:
+      context: .
+      dockerfile: web_dashboard/Dockerfile
+    container_name: watch-web-dashboard
+    restart: unless-stopped
+    ports:
+      - "${WATCH_VIZ_PORT:-8765}:8765"
+    environment:
+      TZ: ${TZ:-Asia/Tokyo}
+      WATCH_DB_URL: ${WATCH_DB_URL:-sqlite:////app/data/watch_health.db}
+      WATCH_VIZ_HOST: 0.0.0.0
+      WATCH_VIZ_PORT: 8765
+    volumes:
+      # Shared SQLite WAL database (read-only telemetry + daily_notes writes)
+      - ./data:/app/data
+    depends_on:
+      - sync-server

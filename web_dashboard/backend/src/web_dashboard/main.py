@@ -1,0 +1,115 @@
+"""FastAPI application factory, offline CSP middleware, and static SPA hosting."""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from core.db.connection import (
+    build_notes_write_engine,
+    build_readonly_engine,
+    build_readonly_session_factory,
+    build_write_session_factory,
+)
+from web_dashboard.cache import SyncAwareCache
+from web_dashboard.config import VizSettings
+from web_dashboard.routers import dashboard, device, meta, notes, sync, trends
+from web_dashboard.sync_runner import SyncJobManager
+
+
+def create_app(
+    settings: VizSettings | None = None,
+    *,
+    db_path: Path | str | None = None,
+    ensure_schema: bool = False,
+) -> FastAPI:
+    cfg = settings or VizSettings.from_env()
+    engine = build_readonly_engine(
+        db_path=db_path,
+        db_url=cfg.db_url,
+        ensure_schema=ensure_schema,
+    )
+    session_factory = build_readonly_session_factory(engine)
+    write_engine = build_notes_write_engine(db_path=db_path, db_url=cfg.db_url)
+    write_session_factory = build_write_session_factory(write_engine)
+    cache = SyncAwareCache(max_entries=cfg.cache_max_entries)
+
+    app = FastAPI(
+        title="Watch Health Visualization API",
+        version="1.0.0",
+        docs_url="/api/docs",
+        openapi_url="/api/openapi.json",
+    )
+    app.state.settings = cfg
+    app.state.engine = engine
+    app.state.session_factory = session_factory
+    app.state.write_engine = write_engine
+    app.state.write_session_factory = write_session_factory
+    app.state.cache = cache
+    app.state.sync_manager = SyncJobManager(db_url=cfg.db_url)
+
+    # Allow local Vite dev server during development only
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[
+            "http://127.0.0.1:5173",
+            "http://localhost:5173",
+            f"http://127.0.0.1:{cfg.port}",
+            f"http://localhost:{cfg.port}",
+        ],
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
+        allow_headers=["*"],
+    )
+
+    @app.middleware("http")
+    async def add_offline_csp(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        response = await call_next(request)
+        if not request.url.path.startswith("/api/docs"):
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; "
+                "script-src 'self'; "
+                "style-src 'self' 'unsafe-inline'; "
+                "img-src 'self' data:; "
+                "font-src 'self' data:; "
+                "connect-src 'self';"
+            )
+        return response
+
+    app.include_router(meta.router)
+    app.include_router(dashboard.router)
+    app.include_router(trends.router)
+    app.include_router(device.router)
+    app.include_router(sync.router)
+    app.include_router(notes.router)
+
+    dist_dir = cfg.frontend_dist
+    assets_dir = dist_dir / "assets"
+    index_file = dist_dir / "index.html"
+
+    if assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+
+    if index_file.is_file():
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        def serve_spa(full_path: str) -> FileResponse:
+            if full_path.startswith("api/"):
+                raise HTTPException(status_code=404, detail="API endpoint not found")
+            candidate = (dist_dir / full_path).resolve()
+            if (
+                full_path
+                and candidate.is_file()
+                and str(candidate).startswith(str(dist_dir.resolve()))
+            ):
+                return FileResponse(candidate)
+            return FileResponse(index_file)
+
+    return app

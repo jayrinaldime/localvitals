@@ -1,0 +1,443 @@
+"""Pydantic v2 API response contracts for watch-viz."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator
+
+Polarity = Literal["positive", "negative", "neutral"]
+TrendDirection = Literal["improving", "stable", "declining", "insufficient_data"]
+RangePreset = Literal["7d", "30d", "1y"]
+TrendRangePreset = Literal["7d", "30d", "90d", "1y"]
+
+
+class DeviceSummary(BaseModel):
+    device_mac: str
+    name: str | None = None
+    firmware_rev: str | None = None
+    hardware_rev: str | None = None
+    last_seen_utc: int | None = None
+
+
+class BatterySnapshot(BaseModel):
+    level_pct: int
+    is_charging: bool
+    recorded_ts_utc: int
+    source: str
+
+
+class MetaResponse(BaseModel):
+    device: DeviceSummary | None = None
+    earliest_date: str | None = None
+    latest_date: str | None = None
+    total_days: int = 0
+    complete_days: int = 0
+    sync_version: str
+    last_sync_utc: int | None = None
+    last_sync_status: str | None = None
+    latest_battery: BatterySnapshot | None = None
+
+
+class BaselineBand(BaseModel):
+    mean: float
+    std: float
+    low: float
+    high: float
+    sample_days: int
+
+
+class KpiDelta(BaseModel):
+    delta_abs: float | None = None
+    delta_pct: float | None = None
+    polarity: Polarity = "neutral"
+    label: str = ""
+
+
+class KpiCardData(BaseModel):
+    key: str
+    title: str
+    value: float | None = None
+    formatted_value: str
+    unit: str = ""
+    subtitle: str = ""
+    delta: KpiDelta | None = None
+    status_badge: str | None = None
+    sparkline: list[float | None] = []
+
+
+class HrPoint(BaseModel):
+    slot_index: int
+    time_label: str
+    ts_utc: int
+    bpm: int
+
+
+class EnergyPoint(BaseModel):
+    slot_index: int
+    time_label: str
+    score: int
+    delta: float
+    driver: str
+
+
+class ActivityPoint(BaseModel):
+    slot_index: int
+    time_label: str
+    ts_utc: int
+    steps: int
+    calories: int
+    distance_m: int
+
+
+class StressPoint(BaseModel):
+    slot_index: int
+    time_label: str
+    ts_utc: int
+    stress_value: int
+    zone: str
+
+
+class HrvPoint(BaseModel):
+    slot_index: int
+    time_label: str
+    ts_utc: int
+    hrv_ms: int
+
+
+class SpO2Point(BaseModel):
+    hour_index: int
+    time_label: str
+    ts_utc: int
+    min_spo2: int
+    max_spo2: int
+
+
+class SleepSegmentData(BaseModel):
+    seq_index: int
+    stage: str
+    start_ts_utc: int
+    duration_min: int
+
+
+class SleepSessionData(BaseModel):
+    session_id: int
+    local_date: str
+    is_nap: bool
+    start_ts_utc: int
+    end_ts_utc: int
+    tz_offset_min: int
+    total_min: int
+    deep_min: int
+    light_min: int
+    rem_min: int
+    awake_min: int
+    efficiency_pct: float | None = None
+    segments: list[SleepSegmentData] = []
+
+
+class PointMeasurementData(BaseModel):
+    metric_type: str
+    measured_ts_utc: int
+    tz_offset_min: int
+    value: float
+    source: str
+
+
+class AlertData(BaseModel):
+    alert_type: str
+    triggered_ts_utc: int
+    value: float | None = None
+    message: str
+
+
+class HrZoneBreakdown(BaseModel):
+    rest_pct: float = 0.0
+    light_pct: float = 0.0
+    moderate_pct: float = 0.0
+    vigorous_pct: float = 0.0
+    peak_pct: float = 0.0
+
+
+class StressZoneBreakdown(BaseModel):
+    relaxed_pct: float = 0.0
+    normal_pct: float = 0.0
+    medium_pct: float = 0.0
+    high_pct: float = 0.0
+
+
+class TodayDashboardResponse(BaseModel):
+    date: str
+    device_mac: str | None = None
+    wear_coverage_pct: float
+    hr_slots_count: int
+    expected_hr_slots: int
+    is_complete: bool
+    resting_hr_bpm: float | None = None
+    overnight_hrv_ms: float | None = None
+    kpis: list[KpiCardData]
+    heart_rate: list[HrPoint]
+    energy: list[EnergyPoint]
+    activity: list[ActivityPoint]
+    stress: list[StressPoint]
+    hrv: list[HrvPoint]
+    spo2: list[SpO2Point]
+    sleep_sessions: list[SleepSessionData]
+    point_measurements: list[PointMeasurementData]
+    alerts: list[AlertData]
+    hr_zones: HrZoneBreakdown
+    stress_zones: StressZoneBreakdown
+
+
+class DailyMetricRow(BaseModel):
+    date: str
+    wear_coverage_pct: float
+    is_complete: bool
+    steps: int | None = None
+    running_steps: int | None = None
+    calories: int | None = None
+    distance_m: int | None = None
+    active_seconds: int | None = None
+    hr_min: int | None = None
+    hr_avg: float | None = None
+    hr_max: int | None = None
+    resting_hr: float | None = None
+    hrv_avg: float | None = None
+    overnight_hrv: float | None = None
+    stress_avg: float | None = None
+    stress_relaxed_pct: float = 0.0
+    stress_normal_pct: float = 0.0
+    stress_medium_pct: float = 0.0
+    stress_high_pct: float = 0.0
+    spo2_min: int | None = None
+    spo2_max: int | None = None
+    sleep_total_min: int | None = None
+    sleep_deep_min: int | None = None
+    sleep_light_min: int | None = None
+    sleep_rem_min: int | None = None
+    sleep_awake_min: int | None = None
+    sleep_efficiency_pct: float | None = None
+    bedtime_hour: float | None = None
+    waketime_hour: float | None = None
+    energy_peak: int | None = None
+    energy_min: int | None = None
+    energy_end: int | None = None
+
+
+class PeriodRollupRow(BaseModel):
+    period_key: str
+    label: str
+    start_date: str
+    end_date: str
+    wear_days: int
+    steps_avg: float | None = None
+    steps_min: int | None = None
+    steps_max: int | None = None
+    sleep_avg_min: float | None = None
+    resting_hr_avg: float | None = None
+    resting_hr_min: float | None = None
+    resting_hr_max: float | None = None
+    overnight_hrv_avg: float | None = None
+    overnight_hrv_min: float | None = None
+    overnight_hrv_max: float | None = None
+    stress_avg: float | None = None
+    spo2_min: int | None = None
+    energy_peak_avg: float | None = None
+
+
+class TimeOfDayCell(BaseModel):
+    weekday: int  # 0=Mon .. 6=Sun
+    hour: int  # 0..23
+    stress_avg: float | None = None
+    hr_avg: float | None = None
+    steps_avg: float | None = None
+
+
+class RangeDashboardResponse(BaseModel):
+    range: RangePreset
+    anchor_date: str
+    start_date: str
+    end_date: str
+    include_incomplete: bool
+    complete_days: int
+    total_days_with_data: int
+    kpis: list[KpiCardData]
+    daily: list[DailyMetricRow]
+    sma7: dict[str, list[float | None]]
+    baselines: dict[str, BaselineBand | None]
+    weekly_rollups: list[PeriodRollupRow] = []
+    monthly_rollups: list[PeriodRollupRow] = []
+    time_of_day_heatmap: list[TimeOfDayCell] = []
+
+
+class TrendScorecardItem(BaseModel):
+    metric: str
+    title: str
+    unit: str
+    current_avg: float | None = None
+    previous_avg: float | None = None
+    delta_abs: float | None = None
+    delta_pct: float | None = None
+    polarity: Polarity = "neutral"
+    direction: TrendDirection = "insufficient_data"
+    slope_per_week: float | None = None
+    sample_days: int = 0
+
+
+class AnomalyItem(BaseModel):
+    date: str
+    category: str
+    severity: Literal["info", "warning", "high"]
+    title: str
+    detail: str
+    z_score: float | None = None
+
+
+class WeekdayWeekendRow(BaseModel):
+    metric: str
+    label: str
+    unit: str
+    weekday_avg: float | None = None
+    weekend_avg: float | None = None
+    delta_abs: float | None = None
+    weekday_days: int = 0
+    weekend_days: int = 0
+
+
+class TrendsResponse(BaseModel):
+    range: TrendRangePreset
+    anchor_date: str
+    start_date: str
+    end_date: str
+    include_incomplete: bool
+    complete_days: int
+    scorecards: list[TrendScorecardItem]
+    anomalies: list[AnomalyItem]
+    weekday_vs_weekend: list[WeekdayWeekendRow]
+
+
+class CorrelationPoint(BaseModel):
+    date: str
+    x: float
+    y: float
+
+
+class CorrelationResponse(BaseModel):
+    range: Literal["30d", "90d", "1y"]
+    x_metric: str
+    y_metric: str
+    lag: int
+    sample_size: int
+    pearson_r: float | None = None
+    spearman_rho: float | None = None
+    strength: str
+    slope: float | None = None
+    intercept: float | None = None
+    points: list[CorrelationPoint]
+
+
+class DeviceConfigItem(BaseModel):
+    config_key: str
+    config_json: str
+    updated_utc: int
+
+
+class SyncDomainLogItem(BaseModel):
+    domain: str
+    fetched_raw: int
+    valid_records: int
+    skipped_invalid: int
+    inserted: int
+    updated: int
+    unchanged: int
+    status: str
+    error_message: str | None = None
+
+
+class SyncRunItem(BaseModel):
+    run_id: int
+    started_utc: int
+    finished_utc: int | None = None
+    status: str
+    lookback_days: int
+    error_message: str | None = None
+    domains: list[SyncDomainLogItem] = []
+
+
+class DeviceStatusResponse(BaseModel):
+    device: DeviceSummary | None = None
+    configs: list[DeviceConfigItem] = []
+    battery_history: list[BatterySnapshot] = []
+    sync_runs: list[SyncRunItem] = []
+    alerts: list[AlertData] = []
+
+
+class SyncTriggerRequest(BaseModel):
+    days: int | None = None
+
+
+class SyncJobStatus(BaseModel):
+    job_id: int = 0
+    state: Literal["idle", "running", "succeeded", "failed"] = "idle"
+    already_running: bool = False
+    started_utc: int | None = None
+    finished_utc: int | None = None
+    exit_code: int | None = None
+    output_lines: list[str] = []
+    error: str | None = None
+
+
+class NapWindow(BaseModel):
+    start: str = Field(pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+    end: str = Field(pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+    note: str | None = Field(default=None, max_length=200)
+
+
+class DailyNoteUpsertRequest(BaseModel):
+    actual_sleep_start: str | None = Field(default=None, pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+    actual_sleep_end: str | None = Field(default=None, pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+    actual_sleep_quality: int | None = Field(default=None, ge=1, le=5)
+    nap_windows: list[NapWindow] = Field(default_factory=list, max_length=8)
+    tags: list[str] = Field(default_factory=list, max_length=20)
+    notes: str = Field(default="", max_length=10000)
+
+    @field_validator("actual_sleep_start", "actual_sleep_end", mode="before")
+    @classmethod
+    def _empty_time_to_none(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator("notes", mode="before")
+    @classmethod
+    def _none_notes_to_empty(cls, value: object) -> object:
+        if value is None:
+            return ""
+        return value
+
+
+class DailyNoteResponse(BaseModel):
+    local_date: str
+    exists: bool = False
+    actual_sleep_start: str | None = None
+    actual_sleep_end: str | None = None
+    actual_sleep_duration_min: int | None = None
+    actual_sleep_quality: int | None = None
+    nap_windows: list[NapWindow] = []
+    tags: list[str] = []
+    notes: str = ""
+    watch_sleep_total_min: int | None = None
+    watch_sleep_start: str | None = None
+    watch_sleep_end: str | None = None
+    created_utc: int | None = None
+    updated_utc: int | None = None
+
+
+class DailyNoteListResponse(BaseModel):
+    items: list[DailyNoteResponse]
+    total: int
+
+
+class DailyNoteDeleteResponse(BaseModel):
+    local_date: str
+    deleted: bool

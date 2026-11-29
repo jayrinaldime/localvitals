@@ -1,0 +1,27 @@
+[project]
+name = "web-dashboard"
+version = "0.1.0"
+description = "Local-first FastAPI + React/Vite/ECharts health visualization dashboard"
+requires-python = ">=3.11"
+dependencies = [
+    "cli",
+    "core",
+    "fastapi==0.165.0",
+    "uvicorn==0.55.0",
+]
+
+[project.scripts]
+web-dashboard = "web_dashboard.entry:main"
+watch-viz = "web_dashboard.entry:main"
+
+[build-system]
+requires = ["uv_build>=0.6.0,<0.10.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "web_dashboard"
+module-root = "backend/src"
+
+[tool.uv.sources]
+core = { workspace = true }
+cli = { workspace = true }

@@ -1,0 +1,482 @@
+"""High-resolution 1D intraday queries for Today view."""
+
+from __future__ import annotations
+
+import datetime as dt
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from core.analytics.metrics import (
+    compute_expected_hr_slots,
+    compute_hr_zones,
+    compute_overnight_hrv,
+    compute_resting_hr,
+    compute_sleep_efficiency,
+    compute_stress_zones,
+    compute_wear_coverage,
+    format_duration_min,
+    slot_to_hhmm,
+    stress_zone_for_value,
+)
+from core.analytics.trends import compute_baseline, compute_polarity
+from core.queries.device import get_primary_device
+from core.queries.rollups import query_daily_rollups
+from core.queries.schemas import (
+    ActivityPoint,
+    AlertData,
+    EnergyPoint,
+    HrPoint,
+    HrvPoint,
+    KpiCardData,
+    KpiDelta,
+    PointMeasurementData,
+    SleepSegmentData,
+    SleepSessionData,
+    SpO2Point,
+    StressPoint,
+    TodayDashboardResponse,
+)
+from core.db.models import (
+    Activity15m,
+    DailyActivitySummary,
+    DeviceAlert,
+    EnergyScore5m,
+    HeartRate5m,
+    HRV30m,
+    PointMeasurement,
+    SleepSession,
+    SpO2Hourly,
+    Stress30m,
+)
+
+
+def query_today_dashboard(
+    session: Session,
+    target_date: str,
+    step_goal: int = 8000,
+    max_hr: int = 190,
+) -> TodayDashboardResponse:
+    device = get_primary_device(session)
+    expected_slots = compute_expected_hr_slots(target_date)
+    if device is None:
+        return TodayDashboardResponse(
+            date=target_date,
+            wear_coverage_pct=0.0,
+            hr_slots_count=0,
+            expected_hr_slots=expected_slots,
+            is_complete=False,
+            kpis=[],
+            heart_rate=[],
+            energy=[],
+            activity=[],
+            stress=[],
+            hrv=[],
+            spo2=[],
+            sleep_sessions=[],
+            point_measurements=[],
+            alerts=[],
+            hr_zones=compute_hr_zones([]),
+            stress_zones=compute_stress_zones([]),
+        )
+
+    mac = device.device_mac
+
+    hr_rows = (
+        session.execute(
+            select(HeartRate5m)
+            .where(HeartRate5m.device_mac == mac, HeartRate5m.local_date == target_date)
+            .order_by(HeartRate5m.slot_index)
+        )
+        .scalars()
+        .all()
+    )
+
+    energy_rows = (
+        session.execute(
+            select(EnergyScore5m)
+            .where(EnergyScore5m.device_mac == mac, EnergyScore5m.local_date == target_date)
+            .order_by(EnergyScore5m.slot_index)
+        )
+        .scalars()
+        .all()
+    )
+
+    # For today, hide stale future energy buckets past current local time (or latest HR)
+    if target_date == dt.date.today().isoformat() and energy_rows:
+        last_hr_slot = hr_rows[-1].slot_index if hr_rows else -1
+        max_energy_slot = max(expected_slots - 1, last_hr_slot)
+        energy_rows = [e for e in energy_rows if e.slot_index <= max_energy_slot]
+
+    act_rows = (
+        session.execute(
+            select(Activity15m)
+            .where(Activity15m.device_mac == mac, Activity15m.local_date == target_date)
+            .order_by(Activity15m.slot_index)
+        )
+        .scalars()
+        .all()
+    )
+
+    daily_sum = session.execute(
+        select(DailyActivitySummary).where(
+            DailyActivitySummary.device_mac == mac,
+            DailyActivitySummary.local_date == target_date,
+        )
+    ).scalar_one_or_none()
+
+    stress_rows = (
+        session.execute(
+            select(Stress30m)
+            .where(Stress30m.device_mac == mac, Stress30m.local_date == target_date)
+            .order_by(Stress30m.slot_index)
+        )
+        .scalars()
+        .all()
+    )
+
+    hrv_rows = (
+        session.execute(
+            select(HRV30m)
+            .where(HRV30m.device_mac == mac, HRV30m.local_date == target_date)
+            .order_by(HRV30m.slot_index)
+        )
+        .scalars()
+        .all()
+    )
+
+    spo2_rows = (
+        session.execute(
+            select(SpO2Hourly)
+            .where(SpO2Hourly.device_mac == mac, SpO2Hourly.local_date == target_date)
+            .order_by(SpO2Hourly.hour_index)
+        )
+        .scalars()
+        .all()
+    )
+
+    sleep_rows = (
+        session.execute(
+            select(SleepSession)
+            .options(selectinload(SleepSession.segments))
+            .where(SleepSession.device_mac == mac, SleepSession.local_date == target_date)
+            .order_by(SleepSession.is_nap, SleepSession.start_ts_utc)
+        )
+        .scalars()
+        .all()
+    )
+
+    # Point measurements & alerts within target_date (+/- 14h UTC window, then exact local_date)
+    day_dt = dt.date.fromisoformat(target_date)
+    utc_lo = (
+        int(dt.datetime(day_dt.year, day_dt.month, day_dt.day, tzinfo=dt.UTC).timestamp()) - 50400
+    )
+    utc_hi = utc_lo + 86400 + 100800
+
+    point_rows = (
+        session.execute(
+            select(PointMeasurement)
+            .where(
+                PointMeasurement.device_mac == mac,
+                PointMeasurement.measured_ts_utc >= utc_lo,
+                PointMeasurement.measured_ts_utc <= utc_hi,
+            )
+            .order_by(PointMeasurement.measured_ts_utc)
+        )
+        .scalars()
+        .all()
+    )
+    filtered_points = [
+        p
+        for p in point_rows
+        if dt.datetime.fromtimestamp(p.measured_ts_utc + p.tz_offset_min * 60, tz=dt.UTC).strftime(
+            "%Y-%m-%d"
+        )
+        == target_date
+    ]
+
+    alert_rows = (
+        session.execute(
+            select(DeviceAlert)
+            .where(
+                DeviceAlert.device_mac == mac,
+                DeviceAlert.triggered_ts_utc >= utc_lo,
+                DeviceAlert.triggered_ts_utc <= utc_hi,
+            )
+            .order_by(DeviceAlert.triggered_ts_utc)
+        )
+        .scalars()
+        .all()
+    )
+
+    main_sleep = next((s for s in sleep_rows if s.is_nap == 0), None)
+    sleep_window = (main_sleep.start_ts_utc, main_sleep.end_ts_utc) if main_sleep else None
+
+    rhr = compute_resting_hr([(r.bucket_ts_utc, r.bpm) for r in hr_rows], sleep_window)
+    overnight_hrv = compute_overnight_hrv(
+        [(r.slot_index, r.bucket_ts_utc, r.hrv_ms) for r in hrv_rows], sleep_window
+    )
+    if overnight_hrv is None and hrv_rows:
+        overnight_hrv = round(sum(r.hrv_ms for r in hrv_rows) / len(hrv_rows), 1)
+
+    coverage = compute_wear_coverage(len(hr_rows), expected_slots)
+    hr_zones = compute_hr_zones([r.bpm for r in hr_rows], max_hr=max_hr)
+    stress_zones = compute_stress_zones([r.stress_value for r in stress_rows])
+
+    # Trailing 30-day baseline context for Today's KPI delta badges
+    base_start = (day_dt - dt.timedelta(days=30)).isoformat()
+    base_end = (day_dt - dt.timedelta(days=1)).isoformat()
+    hist_rows = query_daily_rollups(session, mac, base_start, base_end)
+    complete_hist = [r for r in hist_rows if r.is_complete]
+    rhr_base = compute_baseline([r.resting_hr for r in complete_hist])
+    hrv_base = compute_baseline([r.overnight_hrv for r in complete_hist])
+
+    # Build 6 KPI cards matching design.md
+    energy_now = energy_rows[-1].score if energy_rows else None
+    energy_peak = max((e.score for e in energy_rows), default=None)
+    energy_min = min((e.score for e in energy_rows), default=None)
+    energy_spark: list[float | None] = (
+        [float(e.score) for e in energy_rows[::12]] if energy_rows else []
+    )
+
+    steps_total = sum(a.steps for a in act_rows)
+    if daily_sum and daily_sum.total_steps > steps_total:
+        steps_total = daily_sum.total_steps
+    steps_pct = round(100.0 * steps_total / step_goal, 0) if step_goal > 0 else 0.0
+
+    sleep_total_min = main_sleep.total_min if main_sleep else None
+    sleep_eff = (
+        compute_sleep_efficiency(main_sleep.total_min, main_sleep.awake_min) if main_sleep else None
+    )
+
+    avg_stress = (
+        round(sum(s.stress_value for s in stress_rows) / len(stress_rows), 1)
+        if stress_rows
+        else None
+    )
+    min_spo2 = min((s.min_spo2 for s in spo2_rows), default=None)
+
+    rhr_delta: KpiDelta | None = None
+    if rhr is not None and rhr_base is not None:
+        diff = round(rhr - rhr_base.mean, 1)
+        rhr_delta = KpiDelta(
+            delta_abs=diff,
+            delta_pct=round(100.0 * diff / rhr_base.mean, 1) if rhr_base.mean else None,
+            polarity=compute_polarity("resting_hr", diff),
+            label="vs 30D",
+        )
+
+    hrv_delta: KpiDelta | None = None
+    hrv_badge: str | None = None
+    if overnight_hrv is not None and hrv_base is not None:
+        diff = round(overnight_hrv - hrv_base.mean, 1)
+        hrv_delta = KpiDelta(
+            delta_abs=diff,
+            delta_pct=round(100.0 * diff / hrv_base.mean, 1) if hrv_base.mean else None,
+            polarity=compute_polarity("overnight_hrv", diff),
+            label="vs 30D",
+        )
+        if overnight_hrv >= hrv_base.high:
+            hrv_badge = "Optimal"
+        elif overnight_hrv <= hrv_base.low:
+            hrv_badge = "Strained"
+        else:
+            hrv_badge = "Normal"
+
+    kpis = [
+        KpiCardData(
+            key="energy",
+            title="Energy",
+            value=float(energy_now) if energy_now is not None else None,
+            formatted_value=f"{energy_now}" if energy_now is not None else "—",
+            unit="/ 100",
+            subtitle=(
+                f"Peak {energy_peak} · Low {energy_min}"
+                if energy_peak is not None and energy_min is not None
+                else "No energy score yet"
+            ),
+            sparkline=energy_spark,
+        ),
+        KpiCardData(
+            key="sleep",
+            title="Sleep",
+            value=float(sleep_total_min) if sleep_total_min is not None else None,
+            formatted_value=format_duration_min(sleep_total_min),
+            unit="",
+            subtitle=(
+                f"{sleep_eff:.0f}% efficiency" if sleep_eff is not None else "No sleep recorded"
+            ),
+        ),
+        KpiCardData(
+            key="steps",
+            title="Steps",
+            value=float(steps_total),
+            formatted_value=f"{steps_total:,}",
+            unit="",
+            subtitle=f"{steps_pct:.0f}% of {step_goal:,} goal",
+            sparkline=[float(a.steps) for a in act_rows[-16:]],
+        ),
+        KpiCardData(
+            key="resting_hr",
+            title="Resting HR",
+            value=rhr,
+            formatted_value=f"{rhr:.0f}" if rhr is not None else "—",
+            unit="bpm",
+            subtitle=(
+                f"Range {min(r.bpm for r in hr_rows)}–{max(r.bpm for r in hr_rows)} bpm"
+                if hr_rows
+                else "No HR samples"
+            ),
+            delta=rhr_delta,
+            sparkline=(
+                [float(r.bpm) for r in hr_rows[:: max(1, len(hr_rows) // 20)]] if hr_rows else []
+            ),
+        ),
+        KpiCardData(
+            key="overnight_hrv",
+            title="Overnight HRV",
+            value=overnight_hrv,
+            formatted_value=f"{overnight_hrv:.0f}" if overnight_hrv is not None else "—",
+            unit="ms",
+            subtitle=(
+                f"30D base {hrv_base.mean:.0f} ms"
+                if hrv_base is not None
+                else f"{len(hrv_rows)} readings today"
+            ),
+            delta=hrv_delta,
+            status_badge=hrv_badge,
+            sparkline=[float(r.hrv_ms) for r in hrv_rows],
+        ),
+        KpiCardData(
+            key="stress_spo2",
+            title="Stress & SpO2",
+            value=avg_stress,
+            formatted_value=(f"{avg_stress:.0f}" if avg_stress is not None else "—"),
+            unit=(f"· {min_spo2}% min" if min_spo2 is not None else "pts"),
+            subtitle=(
+                f"{stress_zone_for_value(int(round(avg_stress))).title()} stress"
+                if avg_stress is not None
+                else "No stress data"
+            ),
+            status_badge=("SpO2 Dip" if min_spo2 is not None and min_spo2 < 95 else None),
+            sparkline=[float(s.stress_value) for s in stress_rows],
+        ),
+    ]
+
+    return TodayDashboardResponse(
+        date=target_date,
+        device_mac=mac,
+        wear_coverage_pct=coverage,
+        hr_slots_count=len(hr_rows),
+        expected_hr_slots=expected_slots,
+        is_complete=coverage >= 50.0,
+        resting_hr_bpm=rhr,
+        overnight_hrv_ms=overnight_hrv,
+        kpis=kpis,
+        heart_rate=[
+            HrPoint(
+                slot_index=r.slot_index,
+                time_label=slot_to_hhmm(r.slot_index, 5),
+                ts_utc=r.bucket_ts_utc,
+                bpm=r.bpm,
+            )
+            for r in hr_rows
+        ],
+        energy=[
+            EnergyPoint(
+                slot_index=e.slot_index,
+                time_label=slot_to_hhmm(e.slot_index, 5),
+                score=e.score,
+                delta=e.delta,
+                driver=e.driver,
+            )
+            for e in energy_rows
+        ],
+        activity=[
+            ActivityPoint(
+                slot_index=a.slot_index,
+                time_label=slot_to_hhmm(a.slot_index, 15),
+                ts_utc=a.bucket_ts_utc,
+                steps=a.steps,
+                calories=a.calories,
+                distance_m=a.distance_m,
+            )
+            for a in act_rows
+        ],
+        stress=[
+            StressPoint(
+                slot_index=s.slot_index,
+                time_label=slot_to_hhmm(s.slot_index, 30),
+                ts_utc=s.bucket_ts_utc,
+                stress_value=s.stress_value,
+                zone=stress_zone_for_value(s.stress_value),
+            )
+            for s in stress_rows
+        ],
+        hrv=[
+            HrvPoint(
+                slot_index=h.slot_index,
+                time_label=slot_to_hhmm(h.slot_index, 30),
+                ts_utc=h.bucket_ts_utc,
+                hrv_ms=h.hrv_ms,
+            )
+            for h in hrv_rows
+        ],
+        spo2=[
+            SpO2Point(
+                hour_index=o.hour_index,
+                time_label=f"{o.hour_index:02d}:00",
+                ts_utc=o.bucket_ts_utc,
+                min_spo2=o.min_spo2,
+                max_spo2=o.max_spo2,
+            )
+            for o in spo2_rows
+        ],
+        sleep_sessions=[
+            SleepSessionData(
+                session_id=s.session_id,
+                local_date=s.local_date,
+                is_nap=bool(s.is_nap),
+                start_ts_utc=s.start_ts_utc,
+                end_ts_utc=s.end_ts_utc,
+                tz_offset_min=s.tz_offset_min,
+                total_min=s.total_min,
+                deep_min=s.deep_min,
+                light_min=s.light_min,
+                rem_min=s.rem_min,
+                awake_min=s.awake_min,
+                efficiency_pct=compute_sleep_efficiency(s.total_min, s.awake_min),
+                segments=[
+                    SleepSegmentData(
+                        seq_index=seg.seq_index,
+                        stage=seg.stage,
+                        start_ts_utc=seg.start_ts_utc,
+                        duration_min=seg.duration_min,
+                    )
+                    for seg in s.segments
+                ],
+            )
+            for s in sleep_rows
+        ],
+        point_measurements=[
+            PointMeasurementData(
+                metric_type=p.metric_type,
+                measured_ts_utc=p.measured_ts_utc,
+                tz_offset_min=p.tz_offset_min,
+                value=p.value,
+                source=p.source,
+            )
+            for p in filtered_points
+        ],
+        alerts=[
+            AlertData(
+                alert_type=a.alert_type,
+                triggered_ts_utc=a.triggered_ts_utc,
+                value=a.value,
+                message=a.message,
+            )
+            for a in alert_rows
+        ],
+        hr_zones=hr_zones,
+        stress_zones=stress_zones,
+    )

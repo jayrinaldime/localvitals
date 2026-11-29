@@ -1,0 +1,149 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #090c12;
+  --bg-surface: #111622;
+  --bg-elevated: #182032;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-focus: rgba(56, 189, 248, 0.45);
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+
+  --metric-energy: #38bdf8;
+  --metric-hr: #fb7185;
+  --metric-hrv: #34d399;
+  --metric-steps: #fbbf24;
+  --metric-spo2: #818cf8;
+  --metric-spo2-dip: #f43f5e;
+  --sleep-deep: #3b82f6;
+  --sleep-rem: #a855f7;
+  --sleep-light: #60a5fa;
+  --sleep-awake: #f97316;
+  --sleep-nap: #2dd4bf;
+  --stress-relaxed: #2dd4bf;
+  --stress-normal: #60a5fa;
+  --stress-medium: #fbbf24;
+  --stress-high: #f43f5e;
+}
+
+html.light {
+  --bg-canvas: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f1f5f9;
+  --border-subtle: rgba(15, 23, 42, 0.1);
+  --border-focus: rgba(2, 132, 199, 0.45);
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  color-scheme: light;
+}
+
+html.light .viz-card {
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+/* High-contrast light mode semantic overrides for dark-first utility classes */
+html.light .text-slate-100,
+html.light .text-slate-200 {
+  color: #0f172a;
+}
+
+html.light .text-slate-300 {
+  color: #1e293b;
+}
+
+html.light .text-slate-400 {
+  color: #475569;
+}
+
+html.light .text-slate-500 {
+  color: #64748b;
+}
+
+html.light .hover\:text-slate-100:hover,
+html.light .hover\:text-slate-200:hover {
+  color: #0f172a;
+}
+
+html.light .text-sky-300,
+html.light .text-sky-400 {
+  color: #0284c7;
+}
+
+html.light .text-emerald-300,
+html.light .text-emerald-400 {
+  color: #059669;
+}
+
+html.light .text-rose-200,
+html.light .text-rose-300,
+html.light .text-rose-400 {
+  color: #e11d48;
+}
+
+html.light .text-amber-200,
+html.light .text-amber-300,
+html.light .text-amber-400 {
+  color: #b45309;
+}
+
+html.light .text-blue-300,
+html.light .text-blue-400 {
+  color: #2563eb;
+}
+
+html.light .text-indigo-400 {
+  color: #4f46e5;
+}
+
+html.light .text-teal-300 {
+  color: #0f766e;
+}
+
+html.light .border-white\/5,
+html.light .border-white\/10 {
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+html.light .divide-white\/5 > :not(:last-child) {
+  border-color: rgba(15, 23, 42, 0.08);
+}
+
+html.light .bg-white\/5,
+html.light .bg-white\/\[0\.02\],
+html.light .bg-white\/\[0\.04\] {
+  background-color: rgba(15, 23, 42, 0.05);
+}
+
+html.light .hover\:bg-white\/5:hover,
+html.light .hover\:bg-white\/\[0\.02\]:hover {
+  background-color: rgba(15, 23, 42, 0.06);
+}
+
+html.light .bg-black\/40 {
+  background-color: #f1f5f9;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.viz-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+}
+
+.viz-pill {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}

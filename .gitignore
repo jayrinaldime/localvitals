@@ -1,0 +1,34 @@
+# Proprietary APK & decompiled source (never commit)
+src_apk/
+
+# Personal health SQLite database, WAL files, backups & raw BLE captures
+data/watch_health.db
+data/watch_health.db-shm
+data/watch_health.db-wal
+data/backups/
+data/adv_log_*.csv
+
+# Secrets, local environment & personal host inventory
+.env
+sync_server/.env
+docs/remote_server_ble_setup.md
+
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+
+# Frontend (Node / Bun / Vite)
+web_dashboard/frontend/node_modules/
+web_dashboard/frontend/dist/
+
+# OS & editor junk
+.DS_Store
+*.swp
+*.swo

@@ -1,0 +1,22 @@
+[project]
+name = "cli"
+version = "0.1.0"
+description = "Offline CLI (`watchctl`) for syncing, querying, and controlling the HK13 / QWatch Pro smartwatch"
+requires-python = ">=3.11"
+dependencies = [
+    "core",
+]
+
+[project.scripts]
+watchctl = "cli.main:main"
+
+[build-system]
+requires = ["uv_build>=0.6.0,<0.10.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "cli"
+module-root = "src"
+
+[tool.uv.sources]
+core = { workspace = true }

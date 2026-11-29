@@ -1,0 +1,418 @@
+export type Polarity = "positive" | "negative" | "neutral";
+export type TrendDirection = "improving" | "stable" | "declining" | "insufficient_data";
+export type TimeframePreset = "1d" | "7d" | "30d" | "1y";
+export type RangePreset = "7d" | "30d" | "1y";
+export type TrendRangePreset = "7d" | "30d" | "90d" | "1y";
+
+export interface DeviceSummary {
+  device_mac: string;
+  name: string | null;
+  firmware_rev: string | null;
+  hardware_rev: string | null;
+  last_seen_utc: number | null;
+}
+
+export interface BatterySnapshot {
+  level_pct: number;
+  is_charging: boolean;
+  recorded_ts_utc: number;
+  source: string;
+}
+
+export interface MetaResponse {
+  device: DeviceSummary | null;
+  earliest_date: string | null;
+  latest_date: string | null;
+  total_days: number;
+  complete_days: number;
+  sync_version: string;
+  last_sync_utc: number | null;
+  last_sync_status: string | null;
+  latest_battery: BatterySnapshot | null;
+}
+
+export interface BaselineBand {
+  mean: number;
+  std: number;
+  low: number;
+  high: number;
+  sample_days: number;
+}
+
+export interface KpiDelta {
+  delta_abs: number | null;
+  delta_pct: number | null;
+  polarity: Polarity;
+  label: string;
+}
+
+export interface KpiCardData {
+  key: string;
+  title: string;
+  value: number | null;
+  formatted_value: string;
+  unit: string;
+  subtitle: string;
+  delta: KpiDelta | null;
+  status_badge: string | null;
+  sparkline: Array<number | null>;
+}
+
+export interface HrPoint {
+  slot_index: number;
+  time_label: string;
+  ts_utc: number;
+  bpm: number;
+}
+
+export interface EnergyPoint {
+  slot_index: number;
+  time_label: string;
+  score: number;
+  delta: number;
+  driver: string;
+}
+
+export interface ActivityPoint {
+  slot_index: number;
+  time_label: string;
+  ts_utc: number;
+  steps: number;
+  calories: number;
+  distance_m: number;
+}
+
+export interface StressPoint {
+  slot_index: number;
+  time_label: string;
+  ts_utc: number;
+  stress_value: number;
+  zone: string;
+}
+
+export interface HrvPoint {
+  slot_index: number;
+  time_label: string;
+  ts_utc: number;
+  hrv_ms: number;
+}
+
+export interface SpO2Point {
+  hour_index: number;
+  time_label: string;
+  ts_utc: number;
+  min_spo2: number;
+  max_spo2: number;
+}
+
+export interface SleepSegmentData {
+  seq_index: number;
+  stage: string;
+  start_ts_utc: number;
+  duration_min: number;
+}
+
+export interface SleepSessionData {
+  session_id: number;
+  local_date: string;
+  is_nap: boolean;
+  start_ts_utc: number;
+  end_ts_utc: number;
+  tz_offset_min: number;
+  total_min: number;
+  deep_min: number;
+  light_min: number;
+  rem_min: number;
+  awake_min: number;
+  efficiency_pct: number | null;
+  segments: SleepSegmentData[];
+}
+
+export interface PointMeasurementData {
+  metric_type: string;
+  measured_ts_utc: number;
+  tz_offset_min: number;
+  value: number;
+  source: string;
+}
+
+export interface AlertData {
+  alert_type: string;
+  triggered_ts_utc: number;
+  value: number | null;
+  message: string;
+}
+
+export interface HrZoneBreakdown {
+  rest_pct: number;
+  light_pct: number;
+  moderate_pct: number;
+  vigorous_pct: number;
+  peak_pct: number;
+}
+
+export interface StressZoneBreakdown {
+  relaxed_pct: number;
+  normal_pct: number;
+  medium_pct: number;
+  high_pct: number;
+}
+
+export interface TodayDashboardResponse {
+  date: string;
+  device_mac: string | null;
+  wear_coverage_pct: number;
+  hr_slots_count: number;
+  expected_hr_slots: number;
+  is_complete: boolean;
+  resting_hr_bpm: number | null;
+  overnight_hrv_ms: number | null;
+  kpis: KpiCardData[];
+  heart_rate: HrPoint[];
+  energy: EnergyPoint[];
+  activity: ActivityPoint[];
+  stress: StressPoint[];
+  hrv: HrvPoint[];
+  spo2: SpO2Point[];
+  sleep_sessions: SleepSessionData[];
+  point_measurements: PointMeasurementData[];
+  alerts: AlertData[];
+  hr_zones: HrZoneBreakdown;
+  stress_zones: StressZoneBreakdown;
+}
+
+export interface DailyMetricRow {
+  date: string;
+  wear_coverage_pct: number;
+  is_complete: boolean;
+  steps: number | null;
+  running_steps: number | null;
+  calories: number | null;
+  distance_m: number | null;
+  active_seconds: number | null;
+  hr_min: number | null;
+  hr_avg: number | null;
+  hr_max: number | null;
+  resting_hr: number | null;
+  hrv_avg: number | null;
+  overnight_hrv: number | null;
+  stress_avg: number | null;
+  stress_relaxed_pct: number;
+  stress_normal_pct: number;
+  stress_medium_pct: number;
+  stress_high_pct: number;
+  spo2_min: number | null;
+  spo2_max: number | null;
+  sleep_total_min: number | null;
+  sleep_deep_min: number | null;
+  sleep_light_min: number | null;
+  sleep_rem_min: number | null;
+  sleep_awake_min: number | null;
+  sleep_efficiency_pct: number | null;
+  bedtime_hour: number | null;
+  waketime_hour: number | null;
+  energy_peak: number | null;
+  energy_min: number | null;
+  energy_end: number | null;
+}
+
+export interface PeriodRollupRow {
+  period_key: string;
+  label: string;
+  start_date: string;
+  end_date: string;
+  wear_days: number;
+  steps_avg: number | null;
+  steps_min: number | null;
+  steps_max: number | null;
+  sleep_avg_min: number | null;
+  resting_hr_avg: number | null;
+  resting_hr_min: number | null;
+  resting_hr_max: number | null;
+  overnight_hrv_avg: number | null;
+  overnight_hrv_min: number | null;
+  overnight_hrv_max: number | null;
+  stress_avg: number | null;
+  spo2_min: number | null;
+  energy_peak_avg: number | null;
+}
+
+export interface TimeOfDayCell {
+  weekday: number;
+  hour: number;
+  stress_avg: number | null;
+  hr_avg: number | null;
+  steps_avg: number | null;
+}
+
+export interface RangeDashboardResponse {
+  range: RangePreset;
+  anchor_date: string;
+  start_date: string;
+  end_date: string;
+  include_incomplete: boolean;
+  complete_days: number;
+  total_days_with_data: number;
+  kpis: KpiCardData[];
+  daily: DailyMetricRow[];
+  sma7: Record<string, Array<number | null>>;
+  baselines: Record<string, BaselineBand | null>;
+  weekly_rollups: PeriodRollupRow[];
+  monthly_rollups: PeriodRollupRow[];
+  time_of_day_heatmap: TimeOfDayCell[];
+}
+
+export interface TrendScorecardItem {
+  metric: string;
+  title: string;
+  unit: string;
+  current_avg: number | null;
+  previous_avg: number | null;
+  delta_abs: number | null;
+  delta_pct: number | null;
+  polarity: Polarity;
+  direction: TrendDirection;
+  slope_per_week: number | null;
+  sample_days: number;
+}
+
+export interface AnomalyItem {
+  date: string;
+  category: string;
+  severity: "info" | "warning" | "high";
+  title: string;
+  detail: string;
+  z_score: number | null;
+}
+
+export interface WeekdayWeekendRow {
+  metric: string;
+  label: string;
+  unit: string;
+  weekday_avg: number | null;
+  weekend_avg: number | null;
+  delta_abs: number | null;
+  weekday_days: number;
+  weekend_days: number;
+}
+
+export interface TrendsResponse {
+  range: TrendRangePreset;
+  anchor_date: string;
+  start_date: string;
+  end_date: string;
+  include_incomplete: boolean;
+  complete_days: number;
+  scorecards: TrendScorecardItem[];
+  anomalies: AnomalyItem[];
+  weekday_vs_weekend: WeekdayWeekendRow[];
+}
+
+export interface CorrelationPoint {
+  date: string;
+  x: number;
+  y: number;
+}
+
+export interface CorrelationResponse {
+  range: "30d" | "90d" | "1y";
+  x_metric: string;
+  y_metric: string;
+  lag: number;
+  sample_size: number;
+  pearson_r: number | null;
+  spearman_rho: number | null;
+  strength: string;
+  slope: number | null;
+  intercept: number | null;
+  points: CorrelationPoint[];
+}
+
+export interface DeviceConfigItem {
+  config_key: string;
+  config_json: string;
+  updated_utc: number;
+}
+
+export interface SyncDomainLogItem {
+  domain: string;
+  fetched_raw: number;
+  valid_records: number;
+  skipped_invalid: number;
+  inserted: number;
+  updated: number;
+  unchanged: number;
+  status: string;
+  error_message: string | null;
+}
+
+export interface SyncRunItem {
+  run_id: number;
+  started_utc: number;
+  finished_utc: number | null;
+  status: string;
+  lookback_days: number;
+  error_message: string | null;
+  domains: SyncDomainLogItem[];
+}
+
+export interface DeviceStatusResponse {
+  device: DeviceSummary | null;
+  configs: DeviceConfigItem[];
+  battery_history: BatterySnapshot[];
+  sync_runs: SyncRunItem[];
+  alerts: AlertData[];
+}
+
+export interface SyncJobStatus {
+  job_id: number;
+  state: "idle" | "running" | "succeeded" | "failed";
+  already_running: boolean;
+  started_utc: number | null;
+  finished_utc: number | null;
+  exit_code: number | null;
+  output_lines: string[];
+  error: string | null;
+}
+
+export interface NapWindow {
+  start: string;
+  end: string;
+  note?: string | null;
+}
+
+export interface DailyNoteUpsertRequest {
+  actual_sleep_start: string | null;
+  actual_sleep_end: string | null;
+  actual_sleep_quality: number | null;
+  nap_windows: NapWindow[];
+  tags: string[];
+  notes: string;
+}
+
+export interface DailyNoteResponse {
+  local_date: string;
+  exists: boolean;
+  actual_sleep_start: string | null;
+  actual_sleep_end: string | null;
+  actual_sleep_duration_min: number | null;
+  actual_sleep_quality: number | null;
+  nap_windows: NapWindow[];
+  tags: string[];
+  notes: string;
+  watch_sleep_total_min: number | null;
+  watch_sleep_start: string | null;
+  watch_sleep_end: string | null;
+  created_utc: number | null;
+  updated_utc: number | null;
+}
+
+export interface DailyNoteListResponse {
+  items: DailyNoteResponse[];
+  total: number;
+}
+
+export interface DailyNoteDeleteResponse {
+  local_date: string;
+  deleted: boolean;
+}

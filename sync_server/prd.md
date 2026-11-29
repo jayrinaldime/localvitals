@@ -37,7 +37,7 @@ The official QWatch Pro Android app only runs full health syncs in the foregroun
   - **Charging state** is read automatically on every 30-minute sync (`0x03` → `battery_readings`).
   - **Wear state** is derived offline from synced `heart_rate_5m` (combined with `charging == 0`), eliminating live PPG (`0x69`) battery drain.
 - **Watch Config Reconciliation (Future handoff with `watch-viz`):**
-  - Watch sensor settings (`0x16` HR, `0x2C` SpO2, `0x36` Stress, `0x38` HRV) are managed in the `watch-viz` UI ([`web_dashboard/todo.md`](../web_dashboard/todo.md)). When pending config changes exist in the shared DB, `sync-server` pushes them to the watch on the next sync connection.
+  - Watch sensor settings (`0x16` HR, `0x2C` SpO2, `0x36` Stress, `0x38` HRV) are managed in the `watch-viz` UI ([`roadmap/web_dashboard_watch_config.md`](../roadmap/web_dashboard_watch_config.md)). When pending config changes exist in the shared DB, `sync-server` pushes them to the watch on the next sync connection.
 
 ### 2.3 MQTT & Home Assistant Notifications / Sensors
 - Connect to the existing **MQTT broker** on the home server (configured via env vars: host, port, username/password, base topic, TLS option).

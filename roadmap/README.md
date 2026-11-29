@@ -1,0 +1,39 @@
+# Project Roadmap & Future Scope
+
+This directory tracks planned features and future scope for the **VWAR Air Ultra Smart Band (`HK13_XXXX`) Local-First Companion Platform**. Each planned feature lives in its own Markdown file so it can be refined independently before turning into a full subproject PRD/implementation.
+
+---
+
+## Long-Term Vision: Unified Personal Health Hub
+
+The goal of this project is to serve as **one single, local-first personal health platform** where **all** health tracking data lives under your own control—with zero cloud lock-in and zero third-party telemetry:
+- **Wearable Biometrics:** Continuous HR, Sleep/Naps, Steps/Activity, SpO2, Stress, HRV, and Energy Score from `HK13_XXXX` (synced seamlessly at home via `sync_server` and on the go via `android_app`).
+- **Fitness & Strength Training:** Live-HR workouts, per-machine sets/reps/weights, personal records, and structured/AI-assisted workout plans.
+- **Clinical, Nutrition & Body Metrics:** Weight, body measurements, real external blood pressure readings, finger-prick & CGM blood glucose, daily calorie/diet tracking, and daily context/sleep notes (`daily_notes`)—extensible to additional personal health domains over time (e.g., medications/supplements or lab results).
+- **Unified Access & Automation:** One shared SQLAlchemy database (`core/`) powering `web_dashboard`, `android_app`, Home Assistant automations, and AI health insights (`watch-health` skill).
+
+---
+
+## Current State (Implemented)
+
+Today, the platform runs as a local-first Python & Web monorepo:
+- **Shared Core (`core/`):** Verified BLE GATT protocol codecs, SQLAlchemy 2.x ORM with schema-enforced deduplication, `SyncEngine`, and Energy Score / trend analytics.
+- **Home Sync Server (`sync_server/`):** Always-on Python Docker daemon on a self-hosted Linux server performing passive BLE presence scans, automatic incremental syncs, and Home Assistant MQTT integration.
+- **Web Dashboard (`web_dashboard/`):** FastAPI + React/ECharts SPA visualizing the data collected by `sync_server`, plus daily journaling (`daily_notes`).
+- **CLI (`cli/`):** `watchctl` for manual BLE sync, live measurements, sensor config, and offline queries.
+
+---
+
+## Planned Features
+
+| Feature | Status | Summary | Spec |
+| --- | --- | --- | --- |
+| **Android Mobile Companion App** | Planned | Away-from-home BLE sync, watch control, mobile health viewing, and home Wi-Fi detection for automatic BLE pause & server sync handoff | [`android_mobile_app.md`](./android_mobile_app.md) |
+| **Web Dashboard: Watch Config Settings UI** | Planned | View/edit desired watch sensor settings (`0x16`/`0x2C`/`0x36`/`0x38`) in `web_dashboard` with `sync_server` desired-vs-actual DB handoff | [`web_dashboard_watch_config.md`](./web_dashboard_watch_config.md) |
+| **Remote API Support for `watch-health` Skill** | Planned | Query health data and trigger actions via the backend HTTP API instead of direct DB access, keeping the skill DB-agnostic and remote-capable | [`watch_health_skill_remote_api.md`](./watch_health_skill_remote_api.md) |
+| **Deeper Home Assistant Integration** | Exploratory | Expand MQTT entities (Energy Score, HRV, anomalies), HA→watch commands (`sync_now`, live measurements, haptic patterns), automation blueprints, and room-level BLE presence | [`home_assistant_integration.md`](./home_assistant_integration.md) |
+| **Gym & Workout Tracking + AI Planning** | Planned | Mobile live HR workouts, per-machine sets/reps/weight & PR tracking, web dashboard sync & plan builder, and AI/skill-generated workout plans | [`gym_workout_tracking.md`](./gym_workout_tracking.md) |
+| **Body Measurements, Weight & Blood Pressure** | Planned | Track weight, body measurements, and real external blood pressure readings across mobile, web dashboard, shared DB, and `watch-health` skill | [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md) |
+| **Blood Glucose (Finger-Prick & CGM)** | Planned | Log pin-prick BGM readings and ingest Continuous Glucose Monitor (CGM) streams with TIR analytics and 24h timeline correlation | [`blood_glucose_and_cgm.md`](./blood_glucose_and_cgm.md) |
+| **Diet & Calorie Counting Tracking** | Planned | Log daily meals, calories, and macros to visualize diet trends, calorie balance, and post-meal glucose/fitness correlations | [`diet_and_calorie_tracking.md`](./diet_and_calorie_tracking.md) |
+| **Recurring Measurement Reminders** | Planned | Configurable daily/weekly/custom reminders for blood pressure, weight, body measurements, glucose, and notes with completion awareness | [`measurement_reminders.md`](./measurement_reminders.md) |

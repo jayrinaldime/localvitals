@@ -15,9 +15,12 @@ jobs:
     runs-on: [self-hosted, linux, x64]
     steps:
       - name: Pull latest main and rebuild Docker Compose stack
+        env:
+          SECRET_DEPLOY_DIR: ${{ secrets.DEPLOY_DIR }}
         run: |
           export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin:$PATH"
-          cd "${DEPLOY_DIR:?DEPLOY_DIR must be set in runner .env}"
+          TARGET_DIR="${SECRET_DEPLOY_DIR:-${DEPLOY_DIR:-}}"
+          cd "${TARGET_DIR:?DEPLOY_DIR must be set in GitHub Secrets or runner .env}"
           git fetch origin main
           git checkout -q main
           git reset --hard origin/main

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import datetime
 import hashlib
+import json
+import logging
 import time
 from dataclasses import dataclass, field
 
@@ -25,17 +27,36 @@ from core.protocol.constants import (
     BD_SLEEP,
     CMD_BATTERY,
     CMD_CAPS_EXT,
+    CMD_HR_CONFIG,
     CMD_HR_HISTORY,
+    CMD_HRV_CONFIG,
+    CMD_HRV_HISTORY,
     CMD_SET_TIME,
+    CMD_SPO2_CONFIG,
     CMD_STEP_DETAILS,
+    CMD_STRESS_CONFIG,
     CMD_STRESS_HISTORY,
     CMD_TODAY_TOTALS,
-    CMD_HRV_HISTORY,
 )
 from core.protocol.heart_rate import (
     HeartRate5mCollector,
     build_hr_history_payload,
     parse_manual_hr_payload,
+)
+from core.protocol.settings import (
+    CONFIG_KEY_HR,
+    CONFIG_KEY_HRV,
+    CONFIG_KEY_SPO2,
+    CONFIG_KEY_STRESS,
+    build_hr_config_write,
+    build_hrv_config_write,
+    build_spo2_config_write,
+    build_stress_config_write,
+    parse_hr_config,
+    parse_hrv_config,
+    parse_spo2_config,
+    parse_stress_config,
+    sensor_configs_match,
 )
 from core.protocol.sleep import parse_sleep_bigdata
 from core.protocol.spo2 import parse_hourly_spo2, parse_manual_spo2
@@ -51,14 +72,18 @@ from core.schemas import (
     DeviceAlertDTO,
     DeviceInfoDTO,
     HeartRate5mDTO,
+    HRConfigDTO,
     HRV30mDTO,
     Stress30mDTO,
     WriteStats,
 )
 from core.sync.timestamps import current_local_context, date_for_day_offset
 
+LOGGER = logging.getLogger(__name__)
+
 ALL_SYNC_DOMAINS = (
     "battery",
+    "configs",
     "daily_summary",
     "activity_15m",
     "hr_5m",
@@ -156,6 +181,9 @@ class SyncEngine:
                     stats_list, alerts = await self._sync_battery(transport, run_id, save_raw)
                     result.domain_stats.extend(stats_list)
                     result.alerts.extend(alerts)
+                elif domain == "configs":
+                    stats = await self._sync_configs(transport, run_id, save_raw)
+                    result.domain_stats.append(stats)
                 elif domain == "daily_summary":
                     stats = await self._sync_daily_summary(transport, run_id, anchor_date, save_raw)
                     result.domain_stats.append(stats)
@@ -250,6 +278,153 @@ class SyncEngine:
             self.repo.upsert_alert(low_alert)
             alerts.append(low_alert)
         return [stats], alerts
+
+    async def _sync_configs(
+        self,
+        transport: WatchTransportProtocol,
+        run_id: int,
+        save_raw: bool,
+    ) -> WriteStats:
+        """Read watch sensor configs, reconcile desired settings, and repair drift."""
+        raw_chunks: list[bytes] = []
+        existing_actual = self.repo.get_device_configs(self.device_mac)
+        desired_map = self.repo.get_desired_device_configs(self.device_mac)
+
+        inserted = 0
+        updated = 0
+        unchanged = 0
+        now_utc = int(time.time())
+
+        # 1. Read current actual configs from watch
+        resp_hr = await transport.send_16b_single(CMD_HR_CONFIG, bytes([1]))
+        resp_spo2 = await transport.send_16b_single(CMD_SPO2_CONFIG, bytes([1]))
+        resp_stress = await transport.send_16b_single(CMD_STRESS_CONFIG, bytes([1]))
+        resp_hrv = await transport.send_16b_single(CMD_HRV_CONFIG, bytes([1]))
+        raw_chunks.extend([resp_hr, resp_spo2, resp_stress, resp_hrv])
+
+        hr_actual = parse_hr_config(resp_hr[1:15])
+        spo2_actual = parse_spo2_config(resp_spo2[1:15])
+        stress_actual = parse_stress_config(resp_stress[1:15])
+        hrv_actual = parse_hrv_config(resp_hrv[1:15])
+
+        actual_entries: list[tuple[str, dict[str, object], str]] = [
+            (CONFIG_KEY_HR, hr_actual.model_dump(), hr_actual.raw_hex),
+            (CONFIG_KEY_SPO2, spo2_actual.model_dump(), spo2_actual.raw_hex),
+            (CONFIG_KEY_STRESS, stress_actual.model_dump(), stress_actual.raw_hex),
+            (CONFIG_KEY_HRV, hrv_actual.model_dump(), hrv_actual.raw_hex),
+        ]
+
+        # 2. Reconcile each sensor config against desired_device_configs
+        final_entries: list[tuple[str, dict[str, object], str]] = []
+        for key, actual_dict, raw_hex in actual_entries:
+            desired_row = desired_map.get(key)
+            was_pushed = False
+            if desired_row is not None:
+                try:
+                    desired_dict = json.loads(desired_row.config_json)
+                except json.JSONDecodeError:
+                    desired_dict = None
+
+                if isinstance(desired_dict, dict) and not sensor_configs_match(
+                    key, desired_dict, actual_dict
+                ):
+                    LOGGER.info(
+                        "Reconciling watch sensor config '%s' (desired != actual); pushing via BLE",
+                        key,
+                    )
+                    if key == CONFIG_KEY_HR:
+                        new_hr = HRConfigDTO(
+                            enabled=bool(desired_dict.get("enabled", hr_actual.enabled)),
+                            interval_min=int(
+                                desired_dict.get("interval_min", hr_actual.interval_min)
+                            ),
+                            min_supported_interval=hr_actual.min_supported_interval,
+                            low_hr_threshold=int(
+                                desired_dict.get("low_hr_threshold", hr_actual.low_hr_threshold)
+                            ),
+                            high_hr_threshold=int(
+                                desired_dict.get("high_hr_threshold", hr_actual.high_hr_threshold)
+                            ),
+                            warning_switch=int(
+                                desired_dict.get("warning_switch", hr_actual.warning_switch)
+                            ),
+                        )
+                        await transport.send_16b_single(
+                            CMD_HR_CONFIG, build_hr_config_write(new_hr)
+                        )
+                        re_resp = await transport.send_16b_single(CMD_HR_CONFIG, bytes([1]))
+                        raw_chunks.append(re_resp)
+                        re_parsed = parse_hr_config(re_resp[1:15])
+                        actual_dict, raw_hex = re_parsed.model_dump(), re_parsed.raw_hex
+                    elif key == CONFIG_KEY_SPO2:
+                        await transport.send_16b_single(
+                            CMD_SPO2_CONFIG,
+                            build_spo2_config_write(bool(desired_dict.get("enabled"))),
+                        )
+                        re_resp = await transport.send_16b_single(CMD_SPO2_CONFIG, bytes([1]))
+                        raw_chunks.append(re_resp)
+                        re_spo2 = parse_spo2_config(re_resp[1:15])
+                        actual_dict, raw_hex = re_spo2.model_dump(), re_spo2.raw_hex
+                    elif key == CONFIG_KEY_STRESS:
+                        await transport.send_16b_single(
+                            CMD_STRESS_CONFIG,
+                            build_stress_config_write(bool(desired_dict.get("enabled"))),
+                        )
+                        re_resp = await transport.send_16b_single(CMD_STRESS_CONFIG, bytes([1]))
+                        raw_chunks.append(re_resp)
+                        re_stress = parse_stress_config(re_resp[1:15])
+                        actual_dict, raw_hex = re_stress.model_dump(), re_stress.raw_hex
+                    elif key == CONFIG_KEY_HRV:
+                        await transport.send_16b_single(
+                            CMD_HRV_CONFIG,
+                            build_hrv_config_write(bool(desired_dict.get("enabled"))),
+                        )
+                        re_resp = await transport.send_16b_single(CMD_HRV_CONFIG, bytes([1]))
+                        raw_chunks.append(re_resp)
+                        re_hrv = parse_hrv_config(re_resp[1:15])
+                        actual_dict, raw_hex = re_hrv.model_dump(), re_hrv.raw_hex
+                    was_pushed = True
+
+                if isinstance(desired_dict, dict) and sensor_configs_match(
+                    key, desired_dict, actual_dict
+                ):
+                    self.repo.mark_desired_config_applied(self.device_mac, key, applied_utc=now_utc)
+
+            prev = existing_actual.get(key)
+            new_json = json.dumps(actual_dict, sort_keys=True)
+            self.repo.upsert_device_config(
+                self.device_mac, key, actual_dict, raw_hex, now_utc=now_utc
+            )
+            if prev is None:
+                inserted += 1
+            elif was_pushed or prev.config_json != new_json:
+                updated += 1
+            else:
+                unchanged += 1
+            final_entries.append((key, actual_dict, raw_hex))
+
+        sha = self._hash_bytes(raw_chunks)
+        if save_raw and raw_chunks:
+            self.repo.save_raw_payload(
+                run_id,
+                "configs",
+                "0x16,0x2C,0x36,0x38",
+                b"".join(raw_chunks).hex(),
+                sha,
+            )
+
+        stats = WriteStats(
+            domain="configs",
+            fetched_raw=len(final_entries),
+            valid_records=len(final_entries),
+            skipped_invalid=0,
+            inserted=inserted,
+            updated=updated,
+            unchanged=unchanged,
+            payload_sha256=sha,
+        )
+        self.repo.record_domain_log(run_id, stats)
+        return stats
 
     async def _sync_daily_summary(
         self,

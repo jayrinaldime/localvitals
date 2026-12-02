@@ -3,6 +3,7 @@ import { Battery, Cpu, RefreshCw, Terminal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useDeviceStatus, useSyncStatus, useTriggerSync } from "../api/client";
 import { EChartBox } from "../components/charts/EChartBox";
+import { WatchConfigCard } from "../components/device/WatchConfigCard";
 import { formatRelativeTime } from "../utils/format";
 
 export function DevicePage() {
@@ -108,7 +109,7 @@ export function DevicePage() {
         <div className="viz-card p-5 space-y-3">
           <div className="flex items-center gap-2">
             <Cpu className="w-4 h-4 text-sky-400" />
-            <h2 className="text-sm font-semibold">Watch Identity &amp; Sensor Configs</h2>
+            <h2 className="text-sm font-semibold">Watch Identity</h2>
           </div>
 
           {data?.device ? (
@@ -133,23 +134,6 @@ export function DevicePage() {
           ) : (
             <p className="text-xs text-slate-400">No watch registered yet. Run watchctl sync.</p>
           )}
-
-          {data && data.configs.length > 0 && (
-            <div className="pt-2 space-y-1.5">
-              <div className="text-xs font-semibold text-slate-400">Active Sensor Intervals</div>
-              {data.configs.map((c) => (
-                <div
-                  key={c.config_key}
-                  className="flex items-center justify-between text-xs viz-pill rounded-lg px-3 py-2"
-                >
-                  <span className="font-mono text-slate-300">{c.config_key}</span>
-                  <span className="font-mono text-slate-400 truncate max-w-[60%]">
-                    {c.config_json}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
 
         <div className="viz-card p-5">
@@ -164,6 +148,9 @@ export function DevicePage() {
           )}
         </div>
       </div>
+
+      {/* Watch Sensor Settings (Desired vs Actual DB Handoff) */}
+      <WatchConfigCard />
 
       {/* Sync Runs Audit Log */}
       <div className="viz-card p-5 overflow-x-auto">

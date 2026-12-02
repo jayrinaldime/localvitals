@@ -1,8 +1,8 @@
 # Feature: Web Dashboard Watch Configuration Settings UI (`web_dashboard/`)
 
-> **Status:** Planned  
+> **Status:** Implemented (`D-013`)  
 > **Target Component:** `web_dashboard/` + `sync_server/` (shared DB handoff via `core/`)  
-> **Related Decisions:** [`decisions.md`](../decisions.md) (`D-008`, `D-009`)
+> **Related Decisions:** [`decisions.md`](../decisions.md) (`D-008`, `D-009`, `D-013`)
 
 ---
 

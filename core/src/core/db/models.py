@@ -46,6 +46,20 @@ class DeviceConfig(Base):
     updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
+class DesiredDeviceConfig(Base):
+    """User-desired watch sensor configs reconciled by SyncEngine on each BLE sync."""
+
+    __tablename__ = "desired_device_configs"
+
+    device_mac: Mapped[str] = mapped_column(
+        String(32), ForeignKey("devices.device_mac", ondelete="CASCADE"), primary_key=True
+    )
+    config_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    config_json: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    applied_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
 class SyncRun(Base):
     __tablename__ = "sync_runs"
     __table_args__ = (
@@ -367,6 +381,7 @@ class DailyNote(Base):
 EXPORTABLE_TABLES: dict[str, type[Base]] = {
     "devices": Device,
     "device_configs": DeviceConfig,
+    "desired_device_configs": DesiredDeviceConfig,
     "sync_runs": SyncRun,
     "sync_domain_logs": SyncDomainLog,
     "heart_rate_5m": HeartRate5m,

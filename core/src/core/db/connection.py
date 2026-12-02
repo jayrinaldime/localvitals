@@ -12,7 +12,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 from core.config import DEFAULT_DB_PATH
-from core.db.models import Base, DailyNote
+from core.db.models import Base, DailyNote, DesiredDeviceConfig
 
 
 def resolve_db_url(db_path: Path | str | None = None, db_url: str | None = None) -> str:
@@ -125,10 +125,13 @@ def build_notes_write_engine(
             cursor.execute("PRAGMA foreign_keys = ON;")
             cursor.close()
 
-    # Ensure daily_notes table exists even on pre-existing databases
+    # Ensure user-managed tables exist even on pre-existing databases
     Base.metadata.create_all(
         bind=engine,
-        tables=[Base.metadata.tables[DailyNote.__tablename__]],
+        tables=[
+            Base.metadata.tables[DailyNote.__tablename__],
+            Base.metadata.tables[DesiredDeviceConfig.__tablename__],
+        ],
         checkfirst=True,
     )
     return engine

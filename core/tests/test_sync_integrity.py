@@ -20,10 +20,14 @@ from core.protocol.constants import (
     BD_SLEEP,
     CMD_BATTERY,
     CMD_CAPS_EXT,
+    CMD_HR_CONFIG,
     CMD_HR_HISTORY,
+    CMD_HRV_CONFIG,
     CMD_HRV_HISTORY,
     CMD_SET_TIME,
+    CMD_SPO2_CONFIG,
     CMD_STEP_DETAILS,
+    CMD_STRESS_CONFIG,
     CMD_STRESS_HISTORY,
     CMD_TODAY_TOTALS,
 )
@@ -65,6 +69,14 @@ class MockWatchTransport:
             return build_16b_cmd(
                 CMD_BATTERY, bytes([8, 0])
             )  # 8% not charging -> triggers low battery alert
+        if cmd_id == CMD_HR_CONFIG:
+            return build_16b_cmd(CMD_HR_CONFIG, bytes([0x01, 0x01, 5, 5, 0, 0, 2]))
+        if cmd_id == CMD_SPO2_CONFIG:
+            return build_16b_cmd(CMD_SPO2_CONFIG, bytes([0x01, 0x01]))
+        if cmd_id == CMD_STRESS_CONFIG:
+            return build_16b_cmd(CMD_STRESS_CONFIG, bytes([0x01, 0x01]))
+        if cmd_id == CMD_HRV_CONFIG:
+            return build_16b_cmd(CMD_HRV_CONFIG, bytes([0x01, 0x01, 0x00, 30]))
         if cmd_id == CMD_TODAY_TOTALS:
             p = (
                 (2500).to_bytes(3, "big")

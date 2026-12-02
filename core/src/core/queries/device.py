@@ -3,26 +3,42 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
+from typing import Any, Literal
 
 from sqlalchemy import desc, func, select, text
 from sqlalchemy.orm import Session, selectinload
 
-from core.queries.schemas import (
-    AlertData,
-    BatterySnapshot,
-    DeviceConfigItem,
-    DeviceStatusResponse,
-    DeviceSummary,
-    MetaResponse,
-    SyncDomainLogItem,
-    SyncRunItem,
-)
 from core.db.models import (
     BatteryReading,
+    DesiredDeviceConfig,
     Device,
     DeviceAlert,
     DeviceConfig,
     SyncRun,
+)
+from core.protocol.settings import (
+    CONFIG_KEY_HR,
+    CONFIG_KEY_HRV,
+    CONFIG_KEY_SPO2,
+    CONFIG_KEY_STRESS,
+    sensor_configs_match,
+)
+from core.queries.schemas import (
+    AlertData,
+    BatterySnapshot,
+    ConfigSyncState,
+    DeviceConfigItem,
+    DeviceStatusResponse,
+    DeviceSummary,
+    HRConfigEntry,
+    HRConfigValues,
+    MetaResponse,
+    SimpleSensorConfigEntry,
+    SimpleSensorConfigValues,
+    SyncDomainLogItem,
+    SyncRunItem,
+    WatchConfigResponse,
 )
 
 
@@ -223,4 +239,155 @@ def query_device_status(session: Session, days: int = 30) -> DeviceStatusRespons
             )
             for a in alerts
         ],
+    )
+
+
+def _parse_config_dict(raw_json: str | None) -> dict[str, Any] | None:
+    if not raw_json:
+        return None
+    try:
+        loaded = json.loads(raw_json)
+        return loaded if isinstance(loaded, dict) else None
+    except json.JSONDecodeError:
+        return None
+
+
+def _compute_config_status(
+    config_key: str,
+    desired_dict: dict[str, Any] | None,
+    actual_dict: dict[str, Any] | None,
+    desired_updated_utc: int | None,
+    applied_utc: int | None,
+) -> ConfigSyncState:
+    if desired_dict is None:
+        return "unconfigured"
+    if actual_dict is None:
+        return "pending"
+    if sensor_configs_match(config_key, desired_dict, actual_dict):
+        return "synced"
+    if (
+        applied_utc is not None
+        and desired_updated_utc is not None
+        and applied_utc >= desired_updated_utc
+    ):
+        return "drift"
+    return "pending"
+
+
+def _parse_hr_values(raw: dict[str, Any] | None) -> HRConfigValues | None:
+    if raw is None:
+        return None
+    interval = int(raw.get("interval_min", 10))
+    if interval not in (5, 10, 15, 20, 30, 60):
+        interval = 10
+    return HRConfigValues(
+        enabled=bool(raw.get("enabled", False)),
+        interval_min=interval,  # type: ignore[arg-type]
+        low_hr_threshold=int(raw.get("low_hr_threshold", 0)),
+        high_hr_threshold=int(raw.get("high_hr_threshold", 0)),
+        warning_switch=int(raw.get("warning_switch", 0)),
+    )
+
+
+def _parse_simple_values(raw: dict[str, Any] | None) -> SimpleSensorConfigValues | None:
+    if raw is None:
+        return None
+    raw_interval = raw.get("interval_min")
+    return SimpleSensorConfigValues(
+        enabled=bool(raw.get("enabled", False)),
+        interval_min=int(raw_interval) if isinstance(raw_interval, int) else None,
+    )
+
+
+def query_watch_config(session: Session) -> WatchConfigResponse:
+    """Return desired vs. actual sensor configs and sync status for the primary watch."""
+    device = get_primary_device(session)
+    if device is None:
+        return WatchConfigResponse()
+
+    mac = device.device_mac
+    actual_rows = {
+        r.config_key: r
+        for r in session.execute(
+            select(DeviceConfig).where(DeviceConfig.device_mac == mac)
+        ).scalars()
+    }
+    desired_rows = {
+        r.config_key: r
+        for r in session.execute(
+            select(DesiredDeviceConfig).where(DesiredDeviceConfig.device_mac == mac)
+        ).scalars()
+    }
+
+    # HR (0x16)
+    hr_act_row = actual_rows.get(CONFIG_KEY_HR)
+    hr_des_row = desired_rows.get(CONFIG_KEY_HR)
+    hr_act_dict = _parse_config_dict(hr_act_row.config_json if hr_act_row else None)
+    hr_des_dict = _parse_config_dict(hr_des_row.config_json if hr_des_row else None)
+    hr_entry = HRConfigEntry(
+        config_key="hr_continuous",
+        status=_compute_config_status(
+            CONFIG_KEY_HR,
+            hr_des_dict,
+            hr_act_dict,
+            hr_des_row.updated_utc if hr_des_row else None,
+            hr_des_row.applied_utc if hr_des_row else None,
+        ),
+        desired=_parse_hr_values(hr_des_dict),
+        actual=_parse_hr_values(hr_act_dict),
+        desired_updated_utc=hr_des_row.updated_utc if hr_des_row else None,
+        actual_updated_utc=hr_act_row.updated_utc if hr_act_row else None,
+        applied_utc=hr_des_row.applied_utc if hr_des_row else None,
+    )
+
+    def _build_simple(
+        key: Literal["spo2_timed", "stress_continuous", "hrv_continuous"],
+    ) -> SimpleSensorConfigEntry:
+        act_row = actual_rows.get(key)
+        des_row = desired_rows.get(key)
+        act_dict = _parse_config_dict(act_row.config_json if act_row else None)
+        des_dict = _parse_config_dict(des_row.config_json if des_row else None)
+        return SimpleSensorConfigEntry(
+            config_key=key,
+            status=_compute_config_status(
+                key,
+                des_dict,
+                act_dict,
+                des_row.updated_utc if des_row else None,
+                des_row.applied_utc if des_row else None,
+            ),
+            desired=_parse_simple_values(des_dict),
+            actual=_parse_simple_values(act_dict),
+            desired_updated_utc=des_row.updated_utc if des_row else None,
+            actual_updated_utc=act_row.updated_utc if act_row else None,
+            applied_utc=des_row.applied_utc if des_row else None,
+        )
+
+    spo2_entry = _build_simple(CONFIG_KEY_SPO2)  # type: ignore[arg-type]
+    stress_entry = _build_simple(CONFIG_KEY_STRESS)  # type: ignore[arg-type]
+    hrv_entry = _build_simple(CONFIG_KEY_HRV)  # type: ignore[arg-type]
+
+    statuses = [hr_entry.status, spo2_entry.status, stress_entry.status, hrv_entry.status]
+    pending_count = sum(1 for s in statuses if s == "pending")
+    drift_count = sum(1 for s in statuses if s == "drift")
+
+    if drift_count > 0:
+        overall: ConfigSyncState = "drift"
+    elif pending_count > 0:
+        overall = "pending"
+    elif any(s == "synced" for s in statuses):
+        overall = "synced"
+    else:
+        overall = "unconfigured"
+
+    return WatchConfigResponse(
+        device_mac=mac,
+        device_name=device.name,
+        overall_status=overall,
+        pending_count=pending_count,
+        drift_count=drift_count,
+        hr_continuous=hr_entry,
+        spo2_timed=spo2_entry,
+        stress_continuous=stress_entry,
+        hrv_continuous=hrv_entry,
     )

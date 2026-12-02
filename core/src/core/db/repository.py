@@ -18,6 +18,7 @@ from core.db.models import (
     Activity15m,
     BatteryReading,
     DailyActivitySummary,
+    DesiredDeviceConfig,
     Device,
     DeviceAlert,
     DeviceConfig,
@@ -167,6 +168,65 @@ class WatchRepository:
                     row.config_json = payload_json
                     row.raw_hex = raw_hex
                     row.updated_utc = ts
+
+    def get_device_configs(self, device_mac: str) -> dict[str, DeviceConfig]:
+        with self.session() as sess:
+            rows = (
+                sess.execute(select(DeviceConfig).where(DeviceConfig.device_mac == device_mac))
+                .scalars()
+                .all()
+            )
+            return {r.config_key: r for r in rows}
+
+    def get_desired_device_configs(self, device_mac: str) -> dict[str, DesiredDeviceConfig]:
+        with self.session() as sess:
+            rows = (
+                sess.execute(
+                    select(DesiredDeviceConfig).where(DesiredDeviceConfig.device_mac == device_mac)
+                )
+                .scalars()
+                .all()
+            )
+            return {r.config_key: r for r in rows}
+
+    def upsert_desired_device_config(
+        self,
+        device_mac: str,
+        config_key: str,
+        config_dict: dict[str, object],
+        now_utc: int | None = None,
+    ) -> DesiredDeviceConfig:
+        ts = now_utc if now_utc is not None else int(time.time())
+        payload_json = json.dumps(config_dict, sort_keys=True)
+        with self.session() as sess:
+            with sess.begin():
+                row = sess.get(DesiredDeviceConfig, (device_mac, config_key))
+                if row is None:
+                    row = DesiredDeviceConfig(
+                        device_mac=device_mac,
+                        config_key=config_key,
+                        config_json=payload_json,
+                        updated_utc=ts,
+                        applied_utc=None,
+                    )
+                    sess.add(row)
+                else:
+                    row.config_json = payload_json
+                    row.updated_utc = ts
+                return row
+
+    def mark_desired_config_applied(
+        self,
+        device_mac: str,
+        config_key: str,
+        applied_utc: int | None = None,
+    ) -> None:
+        ts = applied_utc if applied_utc is not None else int(time.time())
+        with self.session() as sess:
+            with sess.begin():
+                row = sess.get(DesiredDeviceConfig, (device_mac, config_key))
+                if row is not None:
+                    row.applied_utc = ts
 
     # ------------------------------------------------------------------
     # Sync Audit Runs & Raw Payloads

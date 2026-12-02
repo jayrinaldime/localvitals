@@ -2,9 +2,52 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from core.schemas import HRConfigDTO, SimpleSensorConfigDTO
 
 VALID_HR_INTERVALS = (5, 10, 15, 20, 30, 60)
+
+CONFIG_KEY_HR = "hr_continuous"
+CONFIG_KEY_SPO2 = "spo2_timed"
+CONFIG_KEY_STRESS = "stress_continuous"
+CONFIG_KEY_HRV = "hrv_continuous"
+
+ALL_SENSOR_CONFIG_KEYS = (
+    CONFIG_KEY_HR,
+    CONFIG_KEY_SPO2,
+    CONFIG_KEY_STRESS,
+    CONFIG_KEY_HRV,
+)
+
+
+def hr_configs_match(desired: dict[str, Any], actual: dict[str, Any]) -> bool:
+    """Compare writable fields of desired vs actual 0x16 HR config."""
+    desired_warn = int(desired.get("warning_switch", 0)) == 1
+    actual_warn = int(actual.get("warning_switch", 0)) == 1
+    return (
+        bool(desired.get("enabled")) == bool(actual.get("enabled"))
+        and int(desired.get("interval_min", 10)) == int(actual.get("interval_min", 10))
+        and int(desired.get("low_hr_threshold", 0)) == int(actual.get("low_hr_threshold", 0))
+        and int(desired.get("high_hr_threshold", 0)) == int(actual.get("high_hr_threshold", 0))
+        and desired_warn == actual_warn
+    )
+
+
+def simple_configs_match(desired: dict[str, Any], actual: dict[str, Any]) -> bool:
+    """Compare writable fields of desired vs actual simple ON/OFF sensor config."""
+    return bool(desired.get("enabled")) == bool(actual.get("enabled"))
+
+
+def sensor_configs_match(
+    config_key: str,
+    desired: dict[str, Any],
+    actual: dict[str, Any],
+) -> bool:
+    """Return True if the watch's actual sensor config matches the desired config."""
+    if config_key == CONFIG_KEY_HR:
+        return hr_configs_match(desired, actual)
+    return simple_configs_match(desired, actual)
 
 
 def parse_hr_config(payload_14b: bytes) -> HRConfigDTO:

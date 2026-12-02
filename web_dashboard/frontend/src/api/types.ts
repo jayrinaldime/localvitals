@@ -416,3 +416,64 @@ export interface DailyNoteDeleteResponse {
   local_date: string;
   deleted: boolean;
 }
+
+export type ConfigSyncState = "synced" | "pending" | "drift" | "unconfigured";
+
+export type HrIntervalOption = 5 | 10 | 15 | 20 | 30 | 60;
+
+export interface HRConfigValues {
+  enabled: boolean;
+  interval_min: HrIntervalOption;
+  low_hr_threshold: number;
+  high_hr_threshold: number;
+  warning_switch: number;
+}
+
+export interface SimpleSensorConfigValues {
+  enabled: boolean;
+  interval_min?: number | null;
+}
+
+export interface HRConfigEntry {
+  config_key: "hr_continuous";
+  status: ConfigSyncState;
+  desired: HRConfigValues | null;
+  actual: HRConfigValues | null;
+  desired_updated_utc: number | null;
+  actual_updated_utc: number | null;
+  applied_utc: number | null;
+}
+
+export interface SimpleSensorConfigEntry {
+  config_key: "spo2_timed" | "stress_continuous" | "hrv_continuous";
+  status: ConfigSyncState;
+  desired: SimpleSensorConfigValues | null;
+  actual: SimpleSensorConfigValues | null;
+  desired_updated_utc: number | null;
+  actual_updated_utc: number | null;
+  applied_utc: number | null;
+}
+
+export interface WatchConfigUpdateRequest {
+  hr_continuous?: HRConfigValues;
+  spo2_timed?: SimpleSensorConfigValues;
+  stress_continuous?: SimpleSensorConfigValues;
+  hrv_continuous?: SimpleSensorConfigValues;
+}
+
+export interface WatchConfigResponse {
+  device_mac: string | null;
+  device_name: string | null;
+  overall_status: ConfigSyncState;
+  pending_count: number;
+  drift_count: number;
+  hr_continuous: HRConfigEntry;
+  spo2_timed: SimpleSensorConfigEntry;
+  stress_continuous: SimpleSensorConfigEntry;
+  hrv_continuous: SimpleSensorConfigEntry;
+}
+
+export interface WatchConfigDeleteResponse {
+  device_mac: string | null;
+  cleared_count: number;
+}

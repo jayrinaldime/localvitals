@@ -14,6 +14,9 @@ import type {
   TodayDashboardResponse,
   TrendRangePreset,
   TrendsResponse,
+  WatchConfigDeleteResponse,
+  WatchConfigResponse,
+  WatchConfigUpdateRequest,
 } from "./types";
 
 async function fetchJson<T>(url: string): Promise<T> {
@@ -149,6 +152,51 @@ export function useDeviceStatus(days = 30) {
   });
 }
 
+export function useWatchConfig() {
+  return useQuery({
+    queryKey: ["watch-config"],
+    queryFn: () => fetchJson<WatchConfigResponse>("/api/v1/device/config"),
+    staleTime: 15_000,
+  });
+}
+
+export function useUpdateWatchConfig() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: WatchConfigUpdateRequest) => {
+      const res = await fetch("/api/v1/device/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        throw new Error(`Failed to save watch config (${res.status}): ${await res.text()}`);
+      }
+      return (await res.json()) as WatchConfigResponse;
+    },
+    onSuccess: (saved) => {
+      qc.setQueryData(["watch-config"], saved);
+      void qc.invalidateQueries({ queryKey: ["device-status"] });
+    },
+  });
+}
+
+export function useClearWatchConfig() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/v1/device/config", { method: "DELETE" });
+      if (!res.ok) {
+        throw new Error(`Failed to clear watch config (${res.status}): ${await res.text()}`);
+      }
+      return (await res.json()) as WatchConfigDeleteResponse;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["watch-config"] });
+    },
+  });
+}
+
 export function useSyncStatus() {
   const qc = useQueryClient();
   const prevStateRef = useRef<string>("idle");
@@ -170,6 +218,7 @@ export function useSyncStatus() {
       void qc.invalidateQueries({ queryKey: ["trends"] });
       void qc.invalidateQueries({ queryKey: ["correlations"] });
       void qc.invalidateQueries({ queryKey: ["device-status"] });
+      void qc.invalidateQueries({ queryKey: ["watch-config"] });
     }
     if (curr) prevStateRef.current = curr;
   }, [qc, query.data?.state]);

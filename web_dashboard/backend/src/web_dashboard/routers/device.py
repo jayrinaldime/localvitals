@@ -1,14 +1,29 @@
-"""GET /api/v1/device/status endpoint."""
+"""GET /api/v1/device/status and GET/PUT/DELETE /api/v1/device/config endpoints."""
 
 from __future__ import annotations
 
+import json
+import time
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request
+from sqlalchemy import delete
 
 from core.db.connection import get_sync_version_token
-from core.queries.device import query_device_status
-from core.queries.schemas import DeviceStatusResponse
+from core.db.models import DesiredDeviceConfig
+from core.protocol.settings import (
+    CONFIG_KEY_HR,
+    CONFIG_KEY_HRV,
+    CONFIG_KEY_SPO2,
+    CONFIG_KEY_STRESS,
+)
+from core.queries.device import get_primary_device, query_device_status, query_watch_config
+from core.queries.schemas import (
+    DeviceStatusResponse,
+    WatchConfigDeleteResponse,
+    WatchConfigResponse,
+    WatchConfigUpdateRequest,
+)
 from web_dashboard.cache import SyncAwareCache
 
 router = APIRouter(prefix="/api/v1/device", tags=["device"])
@@ -28,3 +43,77 @@ def get_device_status(
             f"device_status:{days}",
             lambda: query_device_status(session, days=days),
         )
+
+
+@router.get("/config", response_model=WatchConfigResponse)
+def get_watch_config(request: Request) -> WatchConfigResponse:
+    """Return desired vs. actual watch sensor settings and sync status."""
+    session_factory = request.app.state.session_factory
+    with session_factory() as session:
+        return query_watch_config(session)
+
+
+@router.put("/config", response_model=WatchConfigResponse)
+def update_watch_config(
+    request: Request,
+    body: WatchConfigUpdateRequest,
+) -> WatchConfigResponse:
+    """Save desired watch sensor settings into the shared DB for sync_server reconciliation."""
+    write_factory = request.app.state.write_session_factory
+    now_utc = int(time.time())
+
+    with write_factory() as session:
+        device = get_primary_device(session)
+        if device is None:
+            raise HTTPException(
+                status_code=404,
+                detail="No watch registered in database yet. Run a sync first.",
+            )
+
+        mac = device.device_mac
+        updates: list[tuple[str, dict[str, object]]] = []
+        if body.hr_continuous is not None:
+            updates.append((CONFIG_KEY_HR, body.hr_continuous.model_dump()))
+        if body.spo2_timed is not None:
+            updates.append((CONFIG_KEY_SPO2, {"enabled": body.spo2_timed.enabled}))
+        if body.stress_continuous is not None:
+            updates.append((CONFIG_KEY_STRESS, {"enabled": body.stress_continuous.enabled}))
+        if body.hrv_continuous is not None:
+            updates.append((CONFIG_KEY_HRV, {"enabled": body.hrv_continuous.enabled}))
+
+        for config_key, payload_dict in updates:
+            payload_json = json.dumps(payload_dict, sort_keys=True)
+            existing = session.get(DesiredDeviceConfig, (mac, config_key))
+            if existing is None:
+                session.add(
+                    DesiredDeviceConfig(
+                        device_mac=mac,
+                        config_key=config_key,
+                        config_json=payload_json,
+                        updated_utc=now_utc,
+                        applied_utc=None,
+                    )
+                )
+            else:
+                existing.config_json = payload_json
+                existing.updated_utc = now_utc
+
+        session.commit()
+        return query_watch_config(session)
+
+
+@router.delete("/config", response_model=WatchConfigDeleteResponse)
+def clear_desired_watch_config(request: Request) -> WatchConfigDeleteResponse:
+    """Clear all desired watch sensor settings so sync_server stops enforcing overrides."""
+    write_factory = request.app.state.write_session_factory
+    with write_factory() as session:
+        device = get_primary_device(session)
+        if device is None:
+            return WatchConfigDeleteResponse(device_mac=None, cleared_count=0)
+
+        mac = device.device_mac
+        res = session.execute(
+            delete(DesiredDeviceConfig).where(DesiredDeviceConfig.device_mac == mac)
+        )
+        session.commit()
+        return WatchConfigDeleteResponse(device_mac=mac, cleared_count=int(res.rowcount or 0))

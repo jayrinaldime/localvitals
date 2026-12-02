@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 Polarity = Literal["positive", "negative", "neutral"]
 TrendDirection = Literal["improving", "stable", "declining", "insufficient_data"]
 RangePreset = Literal["7d", "30d", "1y"]
 TrendRangePreset = Literal["7d", "30d", "90d", "1y"]
+ConfigSyncState = Literal["synced", "pending", "drift", "unconfigured"]
 
 
 class DeviceSummary(BaseModel):
@@ -441,3 +442,76 @@ class DailyNoteListResponse(BaseModel):
 class DailyNoteDeleteResponse(BaseModel):
     local_date: str
     deleted: bool
+
+
+class HRConfigValues(BaseModel):
+    enabled: bool
+    interval_min: Literal[5, 10, 15, 20, 30, 60] = 10
+    low_hr_threshold: int = Field(default=0, ge=0, le=220)
+    high_hr_threshold: int = Field(default=0, ge=0, le=240)
+    warning_switch: int = Field(default=0, ge=0, le=2)
+
+    @model_validator(mode="after")
+    def _validate_thresholds(self) -> HRConfigValues:
+        if (
+            self.low_hr_threshold > 0
+            and self.high_hr_threshold > 0
+            and self.low_hr_threshold >= self.high_hr_threshold
+        ):
+            raise ValueError("low_hr_threshold must be less than high_hr_threshold")
+        return self
+
+
+class SimpleSensorConfigValues(BaseModel):
+    enabled: bool
+    interval_min: int | None = Field(default=None, ge=1, le=120)
+
+
+class HRConfigEntry(BaseModel):
+    config_key: Literal["hr_continuous"] = "hr_continuous"
+    status: ConfigSyncState = "unconfigured"
+    desired: HRConfigValues | None = None
+    actual: HRConfigValues | None = None
+    desired_updated_utc: int | None = None
+    actual_updated_utc: int | None = None
+    applied_utc: int | None = None
+
+
+class SimpleSensorConfigEntry(BaseModel):
+    config_key: Literal["spo2_timed", "stress_continuous", "hrv_continuous"]
+    status: ConfigSyncState = "unconfigured"
+    desired: SimpleSensorConfigValues | None = None
+    actual: SimpleSensorConfigValues | None = None
+    desired_updated_utc: int | None = None
+    actual_updated_utc: int | None = None
+    applied_utc: int | None = None
+
+
+class WatchConfigUpdateRequest(BaseModel):
+    hr_continuous: HRConfigValues | None = None
+    spo2_timed: SimpleSensorConfigValues | None = None
+    stress_continuous: SimpleSensorConfigValues | None = None
+    hrv_continuous: SimpleSensorConfigValues | None = None
+
+
+class WatchConfigResponse(BaseModel):
+    device_mac: str | None = None
+    device_name: str | None = None
+    overall_status: ConfigSyncState = "unconfigured"
+    pending_count: int = 0
+    drift_count: int = 0
+    hr_continuous: HRConfigEntry = Field(default_factory=HRConfigEntry)
+    spo2_timed: SimpleSensorConfigEntry = Field(
+        default_factory=lambda: SimpleSensorConfigEntry(config_key="spo2_timed")
+    )
+    stress_continuous: SimpleSensorConfigEntry = Field(
+        default_factory=lambda: SimpleSensorConfigEntry(config_key="stress_continuous")
+    )
+    hrv_continuous: SimpleSensorConfigEntry = Field(
+        default_factory=lambda: SimpleSensorConfigEntry(config_key="hrv_continuous")
+    )
+
+
+class WatchConfigDeleteResponse(BaseModel):
+    device_mac: str | None = None
+    cleared_count: int = 0

@@ -34,10 +34,12 @@ Today, the platform runs as a local-first Python & Web monorepo:
 | **Deeper Home Assistant Integration** | Exploratory | Expand MQTT entities (Energy Score, HRV, anomalies), HA→watch commands (`sync_now`, live measurements, haptic patterns), automation blueprints, and room-level BLE presence | [`home_assistant_integration.md`](./home_assistant_integration.md) |
 | **Gym & Workout Tracking + AI Planning** | Planned | Mobile live HR workouts, per-machine sets/reps/weight & PR tracking, web dashboard sync & plan builder, and AI/skill-generated workout plans | [`gym_workout_tracking.md`](./gym_workout_tracking.md) |
 | **Body Measurements, Weight & Blood Pressure** | Planned | Track weight, body measurements, and real external blood pressure readings across mobile, web dashboard, shared DB, and `watch-health` skill | [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md) |
+| **3D Interactive Body Measurement Visualization** | Planned | Metrically accurate 3D human body figure in `web_dashboard` with realistic anatomical growth, poses/motion, before/after comparison, and local progress photo uploads | [`body_measurement_3d_visualization.md`](./body_measurement_3d_visualization.md) |
 | **Blood Glucose (Finger-Prick & CGM)** | Planned | Log pin-prick BGM readings and ingest Continuous Glucose Monitor (CGM) streams with TIR analytics and 24h timeline correlation | [`blood_glucose_and_cgm.md`](./blood_glucose_and_cgm.md) |
 | **Diet & Calorie Counting Tracking** | Planned | Log daily meals, calories, and macros to visualize diet trends, calorie balance, and post-meal glucose/fitness correlations | [`diet_and_calorie_tracking.md`](./diet_and_calorie_tracking.md) |
 | **Recurring Measurement Reminders** | Planned | Configurable daily/weekly/custom reminders for blood pressure, weight, body measurements, glucose, and notes with completion awareness | [`measurement_reminders.md`](./measurement_reminders.md) |
 | **Medication & Supplement Reminders & Scheduling** | Planned | Schedule fixed, interval/rolling, cyclic, or PRN medication doses, track next-dose countdowns & intake adherence, and deliver local/HA/watch reminders | [`medication_reminders.md`](./medication_reminders.md) |
+| **Web Dashboard Auto-Refresh (Active-Tab Freshness)** | Planned | Automatically check for and refresh new server data every 20 minutes (configurable 15–20m) while the dashboard tab is active or upon returning after inactivity | [`web_dashboard_auto_refresh.md`](./web_dashboard_auto_refresh.md) |
 
 ---
 

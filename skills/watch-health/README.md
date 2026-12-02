@@ -2,13 +2,10 @@
 
 An AI agent skill for grounded personal health insights, sleep/trend analysis, daily note journaling, and watch control for the **VWAR Air Ultra Smart Band (`HK13_XXXX`)** platform.
 
-## Operating Modes
+## How It Works
 
-1. **Remote HTTP API Mode (Recommended):**
-   - Talks to your always-on `web_dashboard` backend (`/api/v1/*`) using Python's standard library only — **zero database coupling and zero third-party packages required**.
-   - Supports health intelligence reports (`GET /api/v1/health-report`), daily notes & ground-truth sleep logging (`/api/v1/notes`), desired sensor config updates (`/api/v1/device/config`), remote sync triggers (`/api/v1/sync/trigger`), and Find Device (`/api/v1/device/find`).
-2. **Local Fallback Mode:**
-   - When `WATCH_API_URL` is unset (or `--local` / `--fallback-local` is passed), lazily imports `core` to read the local SQLAlchemy database directly and uses `watchctl` for direct local BLE control (including live PPG measurements and wrist-wear checks).
+- Talks to your always-on `web_dashboard` backend (`/api/v1/*`) using Python's standard library only — **zero database coupling and zero third-party packages required**.
+- Supports health intelligence reports (`GET /api/v1/health-report`), daily notes & ground-truth sleep logging (`/api/v1/notes`), desired sensor config updates (`/api/v1/device/config`), remote sync triggers (`/api/v1/sync/trigger`), and Find Device (`/api/v1/device/find`).
 
 ## Installation
 
@@ -37,7 +34,7 @@ Configuration lookup priority: CLI flags (`--api-url`, `--api-token`) → enviro
 ## Quick Verification
 
 ```bash
-# Fetch a 30-day health report (uses Remote API when WATCH_API_URL is set)
+# Fetch a 30-day health report from the remote Watch Health API
 python3 skills/watch-health/scripts/health_report.py --range 30d
 
 # Trigger a remote sync and wait for completion
@@ -59,7 +56,7 @@ python3 skills/watch-health/scripts/watch_api.py find
 ## Files
 
 - [`SKILL.md`](./SKILL.md) — Agent skill instructions and analysis workflow.
-- [`scripts/health_report.py`](./scripts/health_report.py) — Remote API + local DB fallback health report generator.
+- [`scripts/health_report.py`](./scripts/health_report.py) — Stdlib-only remote HTTP API health report fetcher.
 - [`scripts/watch_api.py`](./scripts/watch_api.py) — Stdlib-only REST API client CLI for reports, sync, find, config, and daily notes.
-- [`references/watch_reference.md`](./references/watch_reference.md) — Hardware capabilities, metric thresholds, API endpoints, and BLE troubleshooting.
-- [`.env.template`](./.env.template) — Template for local/remote skill configuration.
+- [`references/watch_reference.md`](./references/watch_reference.md) — Hardware capabilities, metric thresholds, and API endpoints.
+- [`.env.template`](./.env.template) — Template for remote API skill configuration.

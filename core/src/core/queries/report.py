@@ -1,0 +1,311 @@
+"""Compact, LLM-friendly health intelligence report builder shared by API and local CLI."""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import time
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from core.analytics.correlations import compute_correlation
+from core.analytics.metrics import format_duration_min
+from core.analytics.trends import (
+    build_scorecards,
+    compute_baseline,
+    compute_weekday_vs_weekend,
+    detect_anomalies,
+)
+from core.db.connection import get_sync_version_token
+from core.db.models import DailyNote
+from core.queries.device import (
+    get_primary_device,
+    query_device_status,
+    query_meta,
+    query_watch_config,
+)
+from core.queries.intraday import query_today_dashboard
+from core.queries.rollups import query_daily_rollups
+from core.queries.schemas import DailyMetricRow, TrendRangePreset
+
+REPORT_RANGE_DAYS: dict[TrendRangePreset, int] = {"7d": 7, "30d": 30, "90d": 90, "1y": 365}
+
+CURATED_CORRELATIONS: list[tuple[str, str, int, str]] = [
+    ("sleep_total_min", "energy_peak", 0, "Sleep duration vs. same-day energy peak"),
+    ("overnight_hrv", "stress_avg", 0, "Overnight HRV vs. same-day avg stress"),
+    ("steps", "sleep_deep_min", 1, "Daily steps vs. next-night deep sleep"),
+    ("bedtime_hour", "sleep_efficiency_pct", 0, "Bedtime hour vs. sleep efficiency"),
+]
+
+
+def _fmt_local_hhmm(ts_utc: int, tz_offset_min: int) -> str:
+    tz = dt.timezone(dt.timedelta(minutes=tz_offset_min))
+    return dt.datetime.fromtimestamp(ts_utc, tz=tz).strftime("%Y-%m-%d %H:%M")
+
+
+def _summarize_day_row(row: DailyMetricRow) -> dict[str, Any]:
+    data = row.model_dump()
+    data["sleep_total_formatted"] = format_duration_min(row.sleep_total_min)
+    data["active_min"] = round(row.active_seconds / 60.0, 1) if row.active_seconds else 0.0
+    return data
+
+
+def _safe_json_loads(raw: str | None, default: Any) -> Any:
+    if not raw:
+        return default
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return default
+
+
+def _serialize_daily_note(row: DailyNote) -> dict[str, Any]:
+    raw_naps = _safe_json_loads(row.nap_windows_json, [])
+    raw_tags = _safe_json_loads(row.tags_json, [])
+    return {
+        "local_date": row.local_date,
+        "actual_sleep_start": row.actual_sleep_start,
+        "actual_sleep_end": row.actual_sleep_end,
+        "actual_sleep_quality": row.actual_sleep_quality,
+        "nap_windows": raw_naps if isinstance(raw_naps, list) else [],
+        "tags": raw_tags if isinstance(raw_tags, list) else [],
+        "notes": row.notes,
+        "updated_utc": row.updated_utc,
+    }
+
+
+def _query_daily_notes_map(
+    session: Session, start_date: str, end_date: str
+) -> dict[str, dict[str, Any]]:
+    try:
+        rows = (
+            session.execute(
+                select(DailyNote)
+                .where(DailyNote.local_date >= start_date, DailyNote.local_date <= end_date)
+                .order_by(DailyNote.local_date.desc())
+            )
+            .scalars()
+            .all()
+        )
+    except Exception:
+        # Older DB files before daily_notes table existed should not break reports.
+        return {}
+    return {row.local_date: _serialize_daily_note(row) for row in rows}
+
+
+def build_health_report(
+    session: Session,
+    *,
+    range_preset: TrendRangePreset = "30d",
+    target_date: str | None = None,
+    step_goal: int = 8000,
+    include_incomplete: bool = False,
+    sync_version: str | None = None,
+) -> dict[str, Any]:
+    """Build a compact JSON-serializable health intelligence report from a read-only session."""
+    version = sync_version if sync_version is not None else get_sync_version_token(session)
+    meta = query_meta(session, version)
+    device = get_primary_device(session)
+
+    now_utc = int(time.time())
+    hours_since_sync = (
+        round((now_utc - meta.last_sync_utc) / 3600.0, 2)
+        if meta.last_sync_utc is not None
+        else None
+    )
+
+    report: dict[str, Any] = {
+        "generated_at_local": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+        "meta": {
+            "device": meta.device.model_dump() if meta.device else None,
+            "earliest_date": meta.earliest_date,
+            "latest_date": meta.latest_date,
+            "total_days": meta.total_days,
+            "complete_days": meta.complete_days,
+            "last_sync_utc": meta.last_sync_utc,
+            "last_sync_status": meta.last_sync_status,
+            "hours_since_last_sync": hours_since_sync,
+            "latest_battery": (meta.latest_battery.model_dump() if meta.latest_battery else None),
+        },
+    }
+
+    if device is None:
+        report["error"] = "No watch data found in database. Run a sync first."
+        return report
+
+    anchor_str = target_date or meta.latest_date or dt.date.today().isoformat()
+    anchor_dt = dt.date.fromisoformat(anchor_str)
+    days = REPORT_RANGE_DAYS[range_preset]
+    start_dt = anchor_dt - dt.timedelta(days=days - 1)
+    prev_end_dt = start_dt - dt.timedelta(days=1)
+    prev_start_dt = prev_end_dt - dt.timedelta(days=days - 1)
+    fetch_start = min(prev_start_dt, anchor_dt - dt.timedelta(days=29))
+
+    start_str = start_dt.isoformat()
+    prev_start_str = prev_start_dt.isoformat()
+    prev_end_str = prev_end_dt.isoformat()
+    base_30_start = (anchor_dt - dt.timedelta(days=29)).isoformat()
+
+    notes_map = _query_daily_notes_map(session, start_str, anchor_str)
+
+    # 1. Target Day (Intraday Summary)
+    today_resp = query_today_dashboard(session, anchor_str, step_goal=step_goal)
+    energy_drivers: dict[str, int] = {}
+    for pt in today_resp.energy:
+        if pt.driver:
+            energy_drivers[pt.driver] = energy_drivers.get(pt.driver, 0) + 1
+    top_drivers = sorted(energy_drivers.items(), key=lambda kv: kv[1], reverse=True)[:5]
+
+    spo2_dips_95 = [p for p in today_resp.spo2 if p.min_spo2 < 95]
+    spo2_dips_90 = [p for p in today_resp.spo2 if p.min_spo2 < 90]
+
+    report["today"] = {
+        "date": today_resp.date,
+        "wear_coverage_pct": today_resp.wear_coverage_pct,
+        "hr_slots_count": today_resp.hr_slots_count,
+        "expected_hr_slots": today_resp.expected_hr_slots,
+        "is_complete": today_resp.is_complete,
+        "kpis": [
+            {
+                "key": k.key,
+                "title": k.title,
+                "value": k.formatted_value,
+                "unit": k.unit,
+                "subtitle": k.subtitle,
+                "status_badge": k.status_badge,
+                "delta": k.delta.model_dump() if k.delta else None,
+            }
+            for k in today_resp.kpis
+        ],
+        "hr_zones": today_resp.hr_zones.model_dump(),
+        "stress_zones": today_resp.stress_zones.model_dump(),
+        "energy_top_drivers": [{"driver": d, "slots_5m": c} for d, c in top_drivers],
+        "spo2_dips": {
+            "below_95_hours": [
+                {"time": p.time_label, "min": p.min_spo2, "max": p.max_spo2} for p in spo2_dips_95
+            ],
+            "below_90_count": len(spo2_dips_90),
+        },
+        "sleep_sessions": [
+            {
+                "is_nap": s.is_nap,
+                "start_local": _fmt_local_hhmm(s.start_ts_utc, s.tz_offset_min),
+                "end_local": _fmt_local_hhmm(s.end_ts_utc, s.tz_offset_min),
+                "total_min": s.total_min,
+                "total_formatted": format_duration_min(s.total_min),
+                "deep_min": s.deep_min,
+                "light_min": s.light_min,
+                "rem_min": s.rem_min,
+                "awake_min": s.awake_min,
+                "efficiency_pct": s.efficiency_pct,
+            }
+            for s in today_resp.sleep_sessions
+        ],
+        "point_measurements": [pm.model_dump() for pm in today_resp.point_measurements],
+        "alerts": [a.model_dump() for a in today_resp.alerts],
+        "daily_note": notes_map.get(anchor_str),
+    }
+
+    # 2. Multi-day rollups, baselines, trends, anomalies, correlations
+    all_rows = query_daily_rollups(session, device.device_mac, fetch_start.isoformat(), anchor_str)
+
+    curr_raw = [r for r in all_rows if start_str <= r.date <= anchor_str]
+    prev_raw = [r for r in all_rows if prev_start_str <= r.date <= prev_end_str]
+    base_raw = [r for r in all_rows if base_30_start <= r.date <= anchor_str]
+
+    curr_rows = [r for r in curr_raw if include_incomplete or r.is_complete]
+    prev_rows = [r for r in prev_raw if include_incomplete or r.is_complete]
+    base_rows = [r for r in base_raw if include_incomplete or r.is_complete]
+
+    baseline_metrics = (
+        "resting_hr",
+        "overnight_hrv",
+        "sleep_total_min",
+        "stress_avg",
+        "steps",
+        "energy_peak",
+    )
+    baselines_obj = {
+        m: compute_baseline(
+            [float(getattr(r, m)) if getattr(r, m) is not None else None for r in base_rows]
+        )
+        for m in baseline_metrics
+    }
+
+    anomalies = detect_anomalies(
+        curr_rows,
+        {k: baselines_obj[k] for k in ("resting_hr", "overnight_hrv", "stress_avg")},
+    )
+
+    corr_range: Any = "30d" if range_preset == "7d" else range_preset
+    corr_rows = base_rows if range_preset == "7d" else curr_rows
+    correlations_out = []
+    for x_m, y_m, lag, label in CURATED_CORRELATIONS:
+        c = compute_correlation(corr_rows, corr_range, x_m, y_m, lag=lag)
+        correlations_out.append(
+            {
+                "label": label,
+                "x_metric": x_m,
+                "y_metric": y_m,
+                "lag_days": lag,
+                "sample_size": c.sample_size,
+                "pearson_r": c.pearson_r,
+                "spearman_rho": c.spearman_rho,
+                "strength": c.strength,
+            }
+        )
+
+    report["trends"] = {
+        "range": range_preset,
+        "start_date": start_str,
+        "end_date": anchor_str,
+        "include_incomplete": include_incomplete,
+        "complete_days_in_window": sum(1 for r in curr_raw if r.is_complete),
+        "total_days_in_window": len(curr_raw),
+        "baselines_30d": {
+            k: (v.model_dump() if v is not None else None) for k, v in baselines_obj.items()
+        },
+        "scorecards": [sc.model_dump() for sc in build_scorecards(curr_rows, prev_rows)],
+        "anomalies": [a.model_dump() for a in anomalies],
+        "weekday_vs_weekend": [w.model_dump() for w in compute_weekday_vs_weekend(curr_rows)],
+        "correlations": correlations_out,
+        "recent_active_days": [
+            _summarize_day_row(r)
+            for r in curr_raw
+            if r.wear_coverage_pct > 0 or r.steps is not None or r.sleep_total_min is not None
+        ][-7:],
+        "recent_notes": list(notes_map.values())[:7],
+    }
+
+    # 3. Device configs (actual + desired reconciliation status) & recent alerts
+    dev_status = query_device_status(session, days=14)
+    try:
+        watch_config_status: dict[str, Any] | None = query_watch_config(session).model_dump()
+    except Exception:
+        watch_config_status = None
+
+    report["device_health"] = {
+        "configs": [
+            {
+                "key": c.config_key,
+                "config": _safe_json_loads(c.config_json, {}),
+                "updated_utc": c.updated_utc,
+            }
+            for c in dev_status.configs
+        ],
+        "config_status": watch_config_status,
+        "recent_alerts": [a.model_dump() for a in dev_status.alerts[:10]],
+        "recent_syncs": [
+            {
+                "run_id": r.run_id,
+                "status": r.status,
+                "started_utc": r.started_utc,
+                "finished_utc": r.finished_utc,
+                "error": r.error_message,
+            }
+            for r in dev_status.sync_runs[:5]
+        ],
+    }
+    return report

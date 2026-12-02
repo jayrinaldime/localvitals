@@ -78,7 +78,7 @@ uv run web-dashboard --host 0.0.0.0 --port 8765 --db-url sqlite:///data/watch_he
 - **CLI & Diagnostic Scripts (`cli/` + `scripts/`):** `uv run watchctl` CLI (`cli`) and thin standalone BLE scripts in [`scripts/`](./scripts/README.md) delegating to `core`.
 - **Web Dashboard (`web_dashboard/`):** `uv run web-dashboard` (alias `uv run watch-viz`) serves the offline React + ECharts dashboard on `http://127.0.0.1:8765` (docs in [`web_dashboard/`](./web_dashboard/prd.md)).
 - **Home Sync Server (`sync_server/`):** `uv run sync-server` or root [`docker-compose.yml`](./docker-compose.yml) (`cp .env.template .env && docker compose up -d --build`) to run both `sync-server` and `web-dashboard` on a Linux home server (docs in [`sync_server/README.md`](./sync_server/README.md)).
-- **Global Antigravity Skill (`watch-health`):** Installed at `~/.gemini/config/skills/watch-health/` for health insights, trend/baseline advice, and BLE device control (`watchctl`) from any workspace.
+- **Antigravity Skill (`skills/watch-health/`):** [`watch-health`](./skills/watch-health/README.md) for AI health insights, daily note/sleep logging, sensor config updates, and watch control — supports storage-agnostic Remote HTTP API mode (`WATCH_API_URL` + optional `WATCH_API_TOKEN`) with local DB & `watchctl` BLE fallback.
 
 ## Documentation & Tests
 - **Roadmap & Future Scope:** [`roadmap/`](./roadmap/README.md) (per-feature roadmap specs, starting with [`android_mobile_app.md`](./roadmap/android_mobile_app.md))
@@ -90,6 +90,6 @@ uv run web-dashboard --host 0.0.0.0 --port 8765 --db-url sqlite:///data/watch_he
 - **Run Tests & Linter:**
   ```bash
   uv run pytest -v
-  uv run ruff check core cli web_dashboard/backend sync_server scripts/_ble_common.py
-  uv run black --check core cli web_dashboard/backend sync_server scripts/_ble_common.py
+  uv run ruff check core cli web_dashboard/backend sync_server scripts/_ble_common.py skills/watch-health/scripts
+  uv run black --check core cli web_dashboard/backend sync_server scripts/_ble_common.py skills/watch-health/scripts
   ```

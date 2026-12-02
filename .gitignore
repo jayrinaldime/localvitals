@@ -11,6 +11,7 @@ data/adv_log_*.csv
 # Secrets, local environment & personal host inventory
 .env
 sync_server/.env
+skills/watch-health/.env
 docs/remote_server_ble_setup.md
 
 # Python / uv

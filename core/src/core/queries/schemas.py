@@ -517,3 +517,11 @@ class WatchConfigResponse(BaseModel):
 class WatchConfigDeleteResponse(BaseModel):
     device_mac: str | None = None
     cleared_count: int = 0
+
+
+class DeviceActionResponse(BaseModel):
+    action: str
+    ok: bool
+    message: str
+    exit_code: int = 0
+    output_lines: list[str] = Field(default_factory=list)

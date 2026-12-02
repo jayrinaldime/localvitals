@@ -1,0 +1,403 @@
+"""Stdlib-only HTTP client and CLI for the Watch Health backend REST API.
+
+Allows the `watch-health` skill to query health reports, daily notes, and device configs,
+and trigger remote watch actions (sync, find device, sensor config updates) over HTTP
+without coupling to any local database engine or driver.
+
+Configuration lookup order:
+  1. Explicit CLI flags (`--api-url`, `--api-token`)
+  2. Environment variables (`WATCH_API_URL`, `WATCH_API_TOKEN`)
+  3. Optional local skill env file (`<skill-dir>/.env`)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+SKILL_DIR = Path(__file__).resolve().parent.parent
+DEFAULT_SKILL_ENV_FILE = SKILL_DIR / ".env"
+
+
+class WatchApiError(RuntimeError):
+    """Raised when a remote Watch Health API request fails."""
+
+    def __init__(self, message: str, *, status_code: int | None = None) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
+def _parse_env_file(env_path: Path) -> dict[str, str]:
+    values: dict[str, str] = {}
+    if not env_path.is_file():
+        return values
+    try:
+        for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, _, val = line.partition("=")
+            key = key.strip()
+            val = val.strip()
+            if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+                val = val[1:-1]
+            if key:
+                values[key] = val
+    except OSError:
+        return {}
+    return values
+
+
+def load_api_config(
+    api_url: str | None = None,
+    api_token: str | None = None,
+    *,
+    env_file: Path | None = DEFAULT_SKILL_ENV_FILE,
+) -> tuple[str | None, str | None]:
+    """Resolve `(api_url, api_token)` from CLI args -> env vars -> skill `.env` file."""
+    file_env = _parse_env_file(env_file) if env_file is not None else {}
+
+    resolved_url = (
+        api_url
+        if api_url is not None
+        else os.environ.get("WATCH_API_URL") or file_env.get("WATCH_API_URL")
+    )
+    resolved_token = (
+        api_token
+        if api_token is not None
+        else os.environ.get("WATCH_API_TOKEN") or file_env.get("WATCH_API_TOKEN")
+    )
+
+    clean_url = resolved_url.strip().rstrip("/") if resolved_url and resolved_url.strip() else None
+    clean_token = resolved_token.strip() if resolved_token and resolved_token.strip() else None
+    return clean_url, clean_token
+
+
+def api_request(
+    base_url: str,
+    path: str,
+    *,
+    method: str = "GET",
+    token: str | None = None,
+    params: dict[str, Any] | None = None,
+    body: dict[str, Any] | None = None,
+    timeout: float = 30.0,
+) -> dict[str, Any]:
+    """Perform a JSON HTTP request against the Watch Health backend API."""
+    url = f"{base_url.rstrip('/')}/{path.lstrip('/')}"
+    parsed_url = urllib.parse.urlparse(url)
+    if parsed_url.scheme not in ("http", "https"):
+        raise WatchApiError(f"Unsupported URL scheme: {parsed_url.scheme!r} (expected http/https)")
+    if params:
+        filtered = {k: str(v) for k, v in params.items() if v is not None}
+        if filtered:
+            url = f"{url}?{urllib.parse.urlencode(filtered)}"
+
+    headers: dict[str, str] = {"Accept": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    data_bytes: bytes | None = None
+    if body is not None:
+        data_bytes = json.dumps(body).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+
+    req = urllib.request.Request(  # noqa: S310
+        url, data=data_bytes, headers=headers, method=method.upper()
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
+            raw = resp.read().decode("utf-8")
+            if not raw.strip():
+                return {}
+            parsed = json.loads(raw)
+            return parsed if isinstance(parsed, dict) else {"data": parsed}
+    except urllib.error.HTTPError as exc:
+        detail = ""
+        try:
+            err_body = exc.read().decode("utf-8", errors="replace")
+            parsed_err = json.loads(err_body)
+            if isinstance(parsed_err, dict) and "detail" in parsed_err:
+                detail = str(parsed_err["detail"])
+            else:
+                detail = err_body.strip()
+        except Exception:
+            detail = exc.reason if isinstance(exc.reason, str) else ""
+        msg = f"HTTP {exc.code} on {method.upper()} {path}: {detail or exc.reason}"
+        raise WatchApiError(msg, status_code=exc.code) from exc
+    except urllib.error.URLError as exc:
+        raise WatchApiError(
+            f"Could not reach Watch Health API at {base_url}: {exc.reason}"
+        ) from exc
+    except TimeoutError as exc:
+        raise WatchApiError(f"Request timed out calling {method.upper()} {url}") from exc
+
+
+def _require_url(args: argparse.Namespace) -> tuple[str, str | None]:
+    url, token = load_api_config(args.api_url, args.api_token)
+    if not url:
+        raise WatchApiError(
+            "WATCH_API_URL is not configured. Set WATCH_API_URL in your environment, "
+            f"pass --api-url, or add WATCH_API_URL=http://<host>:8765 to {DEFAULT_SKILL_ENV_FILE}."
+        )
+    return url, token
+
+
+def _cmd_report(args: argparse.Namespace) -> dict[str, Any]:
+    url, token = _require_url(args)
+    params: dict[str, Any] = {
+        "range": args.range_preset,
+        "step_goal": args.step_goal,
+        "include_incomplete": "true" if args.include_incomplete else "false",
+    }
+    if args.date:
+        params["date"] = args.date
+    data = api_request(url, "/api/v1/health-report", token=token, params=params, timeout=30.0)
+    data["source"] = {"mode": "remote_api", "api_url": url}
+    return data
+
+
+def _cmd_meta(args: argparse.Namespace) -> dict[str, Any]:
+    url, token = _require_url(args)
+    return api_request(url, "/api/v1/meta", token=token)
+
+
+def _cmd_sync(args: argparse.Namespace) -> dict[str, Any]:
+    url, token = _require_url(args)
+    body = {"days": args.days} if args.days is not None else {}
+    status = api_request(url, "/api/v1/sync/trigger", method="POST", token=token, body=body)
+    if not args.wait:
+        return status
+
+    deadline = time.monotonic() + args.timeout
+    while status.get("state") == "running" and time.monotonic() < deadline:
+        time.sleep(args.poll_interval)
+        status = api_request(url, "/api/v1/sync/status", token=token)
+    return status
+
+
+def _cmd_sync_status(args: argparse.Namespace) -> dict[str, Any]:
+    url, token = _require_url(args)
+    return api_request(url, "/api/v1/sync/status", token=token)
+
+
+def _cmd_find(args: argparse.Namespace) -> dict[str, Any]:
+    url, token = _require_url(args)
+    return api_request(url, "/api/v1/device/find", method="POST", token=token, timeout=60.0)
+
+
+def _cmd_config_get(args: argparse.Namespace) -> dict[str, Any]:
+    url, token = _require_url(args)
+    return api_request(url, "/api/v1/device/config", token=token)
+
+
+def _cmd_config_clear(args: argparse.Namespace) -> dict[str, Any]:
+    url, token = _require_url(args)
+    return api_request(url, "/api/v1/device/config", method="DELETE", token=token)
+
+
+def _cmd_config_set(args: argparse.Namespace) -> dict[str, Any]:
+    url, token = _require_url(args)
+    current = api_request(url, "/api/v1/device/config", token=token)
+    payload: dict[str, Any] = {}
+
+    hr_flags = (args.hr, args.hr_interval, args.hr_low, args.hr_high, args.hr_warn)
+    if any(v is not None for v in hr_flags):
+        hr_entry = current.get("hr_continuous") or {}
+        base_hr = hr_entry.get("desired") or hr_entry.get("actual") or {}
+        payload["hr_continuous"] = {
+            "enabled": (
+                args.hr == "on" if args.hr is not None else bool(base_hr.get("enabled", True))
+            ),
+            "interval_min": (
+                args.hr_interval
+                if args.hr_interval is not None
+                else int(base_hr.get("interval_min", 10))
+            ),
+            "low_hr_threshold": (
+                args.hr_low if args.hr_low is not None else int(base_hr.get("low_hr_threshold", 0))
+            ),
+            "high_hr_threshold": (
+                args.hr_high
+                if args.hr_high is not None
+                else int(base_hr.get("high_hr_threshold", 0))
+            ),
+            "warning_switch": (
+                args.hr_warn if args.hr_warn is not None else int(base_hr.get("warning_switch", 0))
+            ),
+        }
+
+    if args.spo2 is not None:
+        payload["spo2_timed"] = {"enabled": args.spo2 == "on"}
+    if args.stress is not None:
+        payload["stress_continuous"] = {"enabled": args.stress == "on"}
+    if args.hrv is not None:
+        payload["hrv_continuous"] = {"enabled": args.hrv == "on"}
+
+    if not payload:
+        raise WatchApiError(
+            "No sensor config flags specified. Use --hr, --hr-interval, --spo2, --stress, or --hrv."
+        )
+
+    return api_request(url, "/api/v1/device/config", method="PUT", token=token, body=payload)
+
+
+def _cmd_notes_list(args: argparse.Namespace) -> dict[str, Any]:
+    url, token = _require_url(args)
+    return api_request(
+        url,
+        "/api/v1/notes",
+        token=token,
+        params={
+            "start_date": args.start_date,
+            "end_date": args.end_date,
+            "q": args.query,
+            "limit": args.limit,
+        },
+    )
+
+
+def _cmd_notes_get(args: argparse.Namespace) -> dict[str, Any]:
+    url, token = _require_url(args)
+    return api_request(url, f"/api/v1/notes/{args.date}", token=token)
+
+
+def _cmd_notes_set(args: argparse.Namespace) -> dict[str, Any]:
+    url, token = _require_url(args)
+    existing = api_request(url, f"/api/v1/notes/{args.date}", token=token)
+    body: dict[str, Any] = {
+        "actual_sleep_start": (
+            args.sleep_start if args.sleep_start is not None else existing.get("actual_sleep_start")
+        ),
+        "actual_sleep_end": (
+            args.sleep_end if args.sleep_end is not None else existing.get("actual_sleep_end")
+        ),
+        "actual_sleep_quality": (
+            args.sleep_quality
+            if args.sleep_quality is not None
+            else existing.get("actual_sleep_quality")
+        ),
+        "nap_windows": existing.get("nap_windows", []),
+        "tags": (
+            [t.strip() for t in args.tags.split(",") if t.strip()]
+            if args.tags is not None
+            else existing.get("tags", [])
+        ),
+        "notes": args.notes if args.notes is not None else existing.get("notes", ""),
+    }
+    return api_request(url, f"/api/v1/notes/{args.date}", method="PUT", token=token, body=body)
+
+
+def _cmd_notes_delete(args: argparse.Namespace) -> dict[str, Any]:
+    url, token = _require_url(args)
+    return api_request(url, f"/api/v1/notes/{args.date}", method="DELETE", token=token)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Remote HTTP API client for the Watch Health backend."
+    )
+    parser.add_argument("--api-url", default=None, help="Backend base URL (or set WATCH_API_URL)")
+    parser.add_argument(
+        "--api-token", default=None, help="Optional Bearer token (or set WATCH_API_TOKEN)"
+    )
+
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_rep = sub.add_parser("report", help="Fetch compact health intelligence report")
+    p_rep.add_argument(
+        "--range", dest="range_preset", choices=["7d", "30d", "90d", "1y"], default="30d"
+    )
+    p_rep.add_argument("--date", default=None, help="Anchor date YYYY-MM-DD")
+    p_rep.add_argument("--step-goal", type=int, default=8000)
+    p_rep.add_argument("--include-incomplete", action="store_true")
+    p_rep.set_defaults(handler=_cmd_report)
+
+    p_meta = sub.add_parser("meta", help="Fetch device metadata and sync freshness")
+    p_meta.set_defaults(handler=_cmd_meta)
+
+    p_sync = sub.add_parser("sync", help="Trigger remote watch sync on the backend server")
+    p_sync.add_argument("--days", type=int, default=None, help="Lookback days (1-30)")
+    p_sync.add_argument("--wait", action="store_true", help="Poll until sync finishes")
+    p_sync.add_argument("--poll-interval", type=float, default=2.0)
+    p_sync.add_argument("--timeout", type=float, default=120.0)
+    p_sync.set_defaults(handler=_cmd_sync)
+
+    p_sync_st = sub.add_parser("sync-status", help="Check current remote sync job status")
+    p_sync_st.set_defaults(handler=_cmd_sync_status)
+
+    p_find = sub.add_parser("find", help="Trigger Find Device vibration via the backend server")
+    p_find.set_defaults(handler=_cmd_find)
+
+    p_cfg = sub.add_parser("config", help="View or update desired watch sensor settings")
+    cfg_sub = p_cfg.add_subparsers(dest="config_action", required=True)
+    p_cfg_get = cfg_sub.add_parser("get", help="Read desired vs. actual sensor settings")
+    p_cfg_get.set_defaults(handler=_cmd_config_get)
+
+    p_cfg_set = cfg_sub.add_parser("set", help="Queue desired sensor settings for next sync")
+    p_cfg_set.add_argument("--hr", choices=["on", "off"], default=None)
+    p_cfg_set.add_argument("--hr-interval", type=int, choices=[5, 10, 15, 20, 30, 60], default=None)
+    p_cfg_set.add_argument("--hr-low", type=int, default=None)
+    p_cfg_set.add_argument("--hr-high", type=int, default=None)
+    p_cfg_set.add_argument("--hr-warn", type=int, choices=[0, 1, 2], default=None)
+    p_cfg_set.add_argument("--spo2", choices=["on", "off"], default=None)
+    p_cfg_set.add_argument("--stress", choices=["on", "off"], default=None)
+    p_cfg_set.add_argument("--hrv", choices=["on", "off"], default=None)
+    p_cfg_set.set_defaults(handler=_cmd_config_set)
+
+    p_cfg_clear = cfg_sub.add_parser("clear", help="Clear desired sensor config overrides")
+    p_cfg_clear.set_defaults(handler=_cmd_config_clear)
+
+    p_notes = sub.add_parser("notes", help="Read or write daily notes & ground-truth sleep logs")
+    notes_sub = p_notes.add_subparsers(dest="notes_action", required=True)
+
+    p_nl = notes_sub.add_parser("list", help="List recent daily notes")
+    p_nl.add_argument("--from", dest="start_date", default=None)
+    p_nl.add_argument("--to", dest="end_date", default=None)
+    p_nl.add_argument("--q", dest="query", default=None)
+    p_nl.add_argument("--limit", type=int, default=30)
+    p_nl.set_defaults(handler=_cmd_notes_list)
+
+    p_ng = notes_sub.add_parser("get", help="Get note for a date (YYYY-MM-DD)")
+    p_ng.add_argument("date")
+    p_ng.set_defaults(handler=_cmd_notes_get)
+
+    p_ns = notes_sub.add_parser("set", help="Create or update note for a date (YYYY-MM-DD)")
+    p_ns.add_argument("date")
+    p_ns.add_argument("--sleep-start", default=None, help="HH:MM")
+    p_ns.add_argument("--sleep-end", default=None, help="HH:MM")
+    p_ns.add_argument("--sleep-quality", type=int, choices=[1, 2, 3, 4, 5], default=None)
+    p_ns.add_argument("--tags", default=None, help="Comma-separated tags")
+    p_ns.add_argument("--notes", default=None, help="Free-form daily note text")
+    p_ns.set_defaults(handler=_cmd_notes_set)
+
+    p_nd = notes_sub.add_parser("delete", help="Delete note for a date (YYYY-MM-DD)")
+    p_nd.add_argument("date")
+    p_nd.set_defaults(handler=_cmd_notes_delete)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        result = args.handler(args)
+        print(json.dumps(result, indent=2))
+        return 0
+    except WatchApiError as exc:
+        err_payload = json.dumps({"error": str(exc), "status_code": exc.status_code}, indent=2)
+        print(err_payload, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

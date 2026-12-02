@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import hmac
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from core.db.connection import (
@@ -18,7 +19,8 @@ from core.db.connection import (
 )
 from web_dashboard.cache import SyncAwareCache
 from web_dashboard.config import VizSettings
-from web_dashboard.routers import dashboard, device, meta, notes, sync, trends
+from web_dashboard.routers import dashboard, device, meta, notes, report, sync, trends
+from web_dashboard.routers.device import default_device_action_runner
 from web_dashboard.sync_runner import SyncJobManager
 
 
@@ -52,6 +54,7 @@ def create_app(
     app.state.write_session_factory = write_session_factory
     app.state.cache = cache
     app.state.sync_manager = SyncJobManager(db_url=cfg.db_url)
+    app.state.device_action_runner = default_device_action_runner
 
     # Allow local Vite dev server during development only
     app.add_middleware(
@@ -65,6 +68,23 @@ def create_app(
         allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["*"],
     )
+
+    @app.middleware("http")
+    async def verify_optional_api_token(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        expected = cfg.api_token
+        if expected and request.method != "OPTIONS" and request.url.path.startswith("/api/v1/"):
+            auth_header = request.headers.get("authorization", "")
+            scheme, _, supplied = auth_header.partition(" ")
+            if scheme.lower() != "bearer" or not hmac.compare_digest(supplied.strip(), expected):
+                return JSONResponse(
+                    status_code=401,
+                    content={"detail": "Invalid or missing API token"},
+                    headers={"WWW-Authenticate": "Bearer"},
+                )
+        return await call_next(request)
 
     @app.middleware("http")
     async def add_offline_csp(
@@ -89,6 +109,7 @@ def create_app(
     app.include_router(device.router)
     app.include_router(sync.router)
     app.include_router(notes.router)
+    app.include_router(report.router)
 
     dist_dir = cfg.frontend_dist
     assets_dir = dist_dir / "assets"

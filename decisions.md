@@ -21,6 +21,7 @@ A chronological record of all project decisions and **why** we made each choice.
 | D-011 | 2026-11-29 | Pin Linux BLE adapter dynamically by MAC address (`BLE_ADAPTER`) via BlueZ D-Bus ObjectManager and automate `main` deploys via a self-hosted GitHub Actions runner + `.github/workflows/deploy.yml` | Accepted |
 | D-012 | 2026-11-30 | Harden BLE GATT connect timeout (`20s` + retry) and sync immediately after first presence scan via `asyncio.Event`; enforce public-repo privacy rules in `AGENTS.md` | Accepted |
 | D-013 | 2026-12-03 | Add `desired_device_configs` table, `SyncEngine` `"configs"` domain reconciliation/drift repair, `/api/v1/device/config` endpoints, and Watch Sensor Settings UI in `web_dashboard/` | Accepted |
+| D-014 | 2026-12-03 | Extract shared `core.queries.report.build_health_report`, expose `GET /api/v1/health-report`, `POST /api/v1/device/find`, and optional `WATCH_API_TOKEN` Bearer auth in `web_dashboard/`, and upgrade `watch-health` skill to stdlib HTTP API client mode with local DB fallback | Accepted |
 | D-014 | 2026-12-03 | Prioritize `daily_notes` sleep windows (full or partial start/end) over watch-measured sleep across dashboard analytics, include `daily_notes` in the sync cache token, and render next-day evening sleep spillover on the 24h intraday timeline | Accepted |
 
 ---
@@ -91,6 +92,11 @@ A chronological record of all project decisions and **why** we made each choice.
 - **Date:** 2026-12-03
 - **Decision:** Add a `desired_device_configs` ORM table (`DesiredDeviceConfig` in `core/src/core/db/models.py`, registered in `EXPORTABLE_TABLES`) created alongside `daily_notes` in `build_notes_write_engine`. Add a `"configs"` domain to `SyncEngine` (`core/src/core/sync/engine.py`) that reads actual `0x16`/`0x2C`/`0x36`/`0x38` configs on every BLE sync, compares against desired configs, pushes only pending or drifted settings, re-reads to confirm, and stamps `applied_utc`. Expose `GET/PUT/DELETE /api/v1/device/config` in `web_dashboard` and render an interactive **Watch Sensor Settings** panel (`WatchConfigCard.tsx`) on `/device` with per-sensor `Synced` / `Pending` / `Drift` status badges.
 - **Rationale:** Keeps `web_dashboard` decoupled from BLE hardware while giving `sync_server` (and `watchctl sync`) automatic configuration reconciliation and post-reboot drift repair via the shared SQLAlchemy database, reusing the isolated write-engine pattern from `D-008`.
+
+### D-014: Remote HTTP API Support for `watch-health` Skill
+- **Date:** 2026-12-03
+- **Decision:** Extract the compact LLM-friendly health report builder into `core/src/core/queries/report.py` (`build_health_report`, enriched with `daily_notes` and desired-vs-actual `config_status`), expose `GET /api/v1/health-report`, `POST /api/v1/device/find`, and optional `WATCH_API_TOKEN` Bearer authentication middleware on `/api/v1/*` in `web_dashboard/`, and update the global `watch-health` skill (`health_report.py` + new stdlib-only `watch_api.py`) to query health reports and trigger remote actions (`sync`, `find`, `config`, `notes`) over HTTP via `WATCH_API_URL` / `WATCH_API_TOKEN` (or `~/.gemini/config/skills/watch-health/.env`) with lazy-imported local DB fallback.
+- **Rationale:** Decouples the `watch-health` skill from local SQLite files and database drivers so it works remotely against the always-on home server regardless of the underlying SQLAlchemy RDBMS, requires zero third-party packages in remote mode, and preserves seamless offline/local fallback when `WATCH_API_URL` is unset.
 
 ### D-014: Logged Sleep Precedence & Evening Overnight Sleep Spillover
 - **Date:** 2026-12-03

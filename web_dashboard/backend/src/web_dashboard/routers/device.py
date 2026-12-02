@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 import time
+from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -19,6 +22,7 @@ from core.protocol.settings import (
 )
 from core.queries.device import get_primary_device, query_device_status, query_watch_config
 from core.queries.schemas import (
+    DeviceActionResponse,
     DeviceStatusResponse,
     WatchConfigDeleteResponse,
     WatchConfigResponse,
@@ -117,3 +121,66 @@ def clear_desired_watch_config(request: Request) -> WatchConfigDeleteResponse:
         )
         session.commit()
         return WatchConfigDeleteResponse(device_mac=mac, cleared_count=int(res.rowcount or 0))
+
+
+DeviceActionRunner = Callable[[str], DeviceActionResponse]
+
+
+def default_device_action_runner(action: str) -> DeviceActionResponse:
+    """Invoke a one-shot `watchctl` device command (e.g. `find`) over host BLE."""
+    if action != "find":
+        raise HTTPException(status_code=400, detail=f"Unsupported device action: {action}")
+
+    cmd = [
+        sys.executable,
+        "-u",
+        "-c",
+        "from cli.main import main; main()",
+        "find",
+    ]
+    try:
+        proc = subprocess.run(  # noqa: S603
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=45,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return DeviceActionResponse(
+            action=action,
+            ok=False,
+            message="Timed out waiting for BLE watch response.",
+            exit_code=-1,
+            output_lines=[],
+        )
+    except Exception as exc:
+        return DeviceActionResponse(
+            action=action,
+            ok=False,
+            message=str(exc),
+            exit_code=-1,
+            output_lines=[],
+        )
+
+    combined = "\n".join(part for part in (proc.stdout, proc.stderr) if part)
+    lines = [line.strip() for line in combined.splitlines() if line.strip()]
+    ok = proc.returncode == 0
+    if ok:
+        message = lines[-1] if lines else "Find device command sent."
+    else:
+        message = lines[-1] if lines else f"Command failed with exit code {proc.returncode}"
+    return DeviceActionResponse(
+        action=action,
+        ok=ok,
+        message=message,
+        exit_code=proc.returncode,
+        output_lines=lines[-20:],
+    )
+
+
+@router.post("/find", response_model=DeviceActionResponse)
+def trigger_find_device(request: Request) -> DeviceActionResponse:
+    """Trigger watch Find Device vibration (`0x50`) via the server's BLE adapter."""
+    runner: DeviceActionRunner = request.app.state.device_action_runner
+    return runner("find")

@@ -7,6 +7,7 @@
 - **Feature Analysis (from Source Code):** [`docs/feature_analysis_via_sourcecode.md`](./docs/feature_analysis_via_sourcecode.md)
 - **Watch Capability Investigation:** [`docs/watch_capability_investigation.md`](./docs/watch_capability_investigation.md)
 - **BLE Broadcast & Interval Investigation:** [`docs/broadcast_interval.md`](./docs/broadcast_interval.md) (raw capture: [`data/adv_log_HK13_XXXX.csv`](./data/adv_log_HK13_XXXX.csv))
+- **BLE Device Discovery & Filtering Investigation:** [`docs/device_discovery.md`](./docs/device_discovery.md)
 - **App Background & Sync Architecture:** [`docs/app_data_sync.md`](./docs/app_data_sync.md)
 - **Security, Privacy & Telemetry Analysis:** [`docs/security_analysis.md`](./docs/security_analysis.md)
 - **Shared Core Library & CLI (`core/` + `cli/`):** [`README.md`](./README.md) · [`prd.md`](./prd.md) · [`architectural_design.md`](./architectural_design.md) · `core/src/core/` (BLE protocol, transport, SQLAlchemy 2.x ORM + RW/RO/notes engines, `SyncEngine`, read-only queries, Energy Score, trends, correlations, offline state evaluator) + `cli/src/cli/` (`watchctl` CLI, live sync verified against `HK13_XXXX` on `2026-11-29`, `D-010`)

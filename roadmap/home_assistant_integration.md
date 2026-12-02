@@ -35,7 +35,7 @@ Explore richer, practical Home Assistant integrations that turn watch telemetry 
    - **Sleep & Wake Automations:** Dim/turn off lights, enable DND, or adjust HVAC when `sleep_detected` transitions `ON` (combined with `presence` and time-of-day); trigger morning routines on wake-up.
    - **Battery Care Reminders:** Smart notifications / TTS reminders when `low_battery` triggers or when `full_charge` is reached so the watch isn't left on the charger indefinitely.
    - **Attention-Then-TTS Workflows:** Reusable HA blueprint that buzzes the wrist (`vibrate`), waits for the MQTT ack, and plays a contextual TTS message on the nearest speaker.
-   - **Room-Level Presence (Multi-Proxy BLE):** Combine `sync_server` passive scans with ESPHome Bluetooth Proxies / Bermuda BLE Trilateration to estimate which room the watch is in.
+   - **Room-Level Presence (Multi-Proxy BLE):** Combine `sync_server` passive scans with ESPHome Bluetooth Proxies / satellite scanners ([`satellite_ble_scanners.md`](./satellite_ble_scanners.md)) or Bermuda BLE Trilateration to estimate which room the watch is in.
 4. **Home Assistant Dashboard & Packaging:**
    - **Embedded / Linked Dashboard:** Embed `web_dashboard` inside Home Assistant via an iframe panel / Ingress or provide Lovelace card templates for key watch metrics.
    - **Config Controls in HA:** Expose desired sensor config toggles (`0x16`, `0x2C`, `0x36`, `0x38`) via HA `switch`/`select` entities backed by the same desired-vs-actual DB handoff planned in [`web_dashboard_watch_config.md`](./web_dashboard_watch_config.md).

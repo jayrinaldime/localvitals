@@ -9,7 +9,7 @@ This directory tracks planned features and future scope for the **VWAR Air Ultra
 The goal of this project is to serve as **one single, local-first personal health platform** where **all** health tracking data lives under your own control—with zero cloud lock-in and zero third-party telemetry:
 - **Wearable Biometrics:** Continuous HR, Sleep/Naps, Steps/Activity, SpO2, Stress, HRV, and Energy Score from `HK13_XXXX` (synced seamlessly at home via `sync_server` and on the go via `android_app`).
 - **Fitness & Strength Training:** Live-HR workouts, per-machine sets/reps/weights, personal records, and structured/AI-assisted workout plans.
-- **Clinical, Nutrition & Body Metrics:** Weight, body measurements, real external blood pressure readings, finger-prick & CGM blood glucose, daily calorie/diet tracking, and daily context/sleep notes (`daily_notes`)—extensible to additional personal health domains over time (e.g., medications/supplements or lab results).
+- **Clinical, Nutrition & Body Metrics:** Weight, body measurements, real external blood pressure readings, finger-prick & CGM blood glucose, daily calorie/diet tracking, medication/supplement schedules & adherence, and daily context/sleep notes (`daily_notes`)—extensible to additional personal health domains over time (e.g., lab results).
 - **Unified Access & Automation:** One shared SQLAlchemy database (`core/`) powering `web_dashboard`, `android_app`, Home Assistant automations, and AI health insights (`watch-health` skill).
 
 ---
@@ -28,8 +28,9 @@ Today, the platform runs as a local-first Python & Web monorepo:
 
 | Feature | Status | Summary | Spec |
 | --- | --- | --- | --- |
+| **Satellite Bluetooth Scanners (Remote BLE Proxies)** | Planned | Distributed Raspberry Pi / Linux BLE satellites (extensible to ESPHome) that extend home coverage and automatically route presence, syncs, and commands via the nearest scanner | [`satellite_ble_scanners.md`](./satellite_ble_scanners.md) |
 | **Android Mobile Companion App** | Planned | Away-from-home BLE sync, watch control, mobile health viewing, and home Wi-Fi detection for automatic BLE pause & server sync handoff | [`android_mobile_app.md`](./android_mobile_app.md) |
-| **Web Dashboard: Watch Config Settings UI** | Planned | View/edit desired watch sensor settings (`0x16`/`0x2C`/`0x36`/`0x38`) in `web_dashboard` with `sync_server` desired-vs-actual DB handoff | [`web_dashboard_watch_config.md`](./web_dashboard_watch_config.md) |
+| **Web Dashboard: Watch Config Settings UI** | Implemented (`D-013`) | View/edit desired watch sensor settings (`0x16`/`0x2C`/`0x36`/`0x38`) in `web_dashboard` with `sync_server` desired-vs-actual DB handoff | [`web_dashboard_watch_config.md`](./web_dashboard_watch_config.md) |
 | **Remote API Support for `watch-health` Skill** | Planned | Query health data and trigger actions via the backend HTTP API instead of direct DB access, keeping the skill DB-agnostic and remote-capable | [`watch_health_skill_remote_api.md`](./watch_health_skill_remote_api.md) |
 | **Deeper Home Assistant Integration** | Exploratory | Expand MQTT entities (Energy Score, HRV, anomalies), HA→watch commands (`sync_now`, live measurements, haptic patterns), automation blueprints, and room-level BLE presence | [`home_assistant_integration.md`](./home_assistant_integration.md) |
 | **Gym & Workout Tracking + AI Planning** | Planned | Mobile live HR workouts, per-machine sets/reps/weight & PR tracking, web dashboard sync & plan builder, and AI/skill-generated workout plans | [`gym_workout_tracking.md`](./gym_workout_tracking.md) |
@@ -37,3 +38,4 @@ Today, the platform runs as a local-first Python & Web monorepo:
 | **Blood Glucose (Finger-Prick & CGM)** | Planned | Log pin-prick BGM readings and ingest Continuous Glucose Monitor (CGM) streams with TIR analytics and 24h timeline correlation | [`blood_glucose_and_cgm.md`](./blood_glucose_and_cgm.md) |
 | **Diet & Calorie Counting Tracking** | Planned | Log daily meals, calories, and macros to visualize diet trends, calorie balance, and post-meal glucose/fitness correlations | [`diet_and_calorie_tracking.md`](./diet_and_calorie_tracking.md) |
 | **Recurring Measurement Reminders** | Planned | Configurable daily/weekly/custom reminders for blood pressure, weight, body measurements, glucose, and notes with completion awareness | [`measurement_reminders.md`](./measurement_reminders.md) |
+| **Medication & Supplement Reminders & Scheduling** | Planned | Schedule fixed, interval/rolling, cyclic, or PRN medication doses, track next-dose countdowns & intake adherence, and deliver local/HA/watch reminders | [`medication_reminders.md`](./medication_reminders.md) |

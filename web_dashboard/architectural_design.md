@@ -111,7 +111,7 @@ watch_apk/
 ### 3.1 Database Connections (`backend/app/db.py`)
 - **Telemetry Read-Only Engine (`build_readonly_engine`):** Used by all analytics/dashboard/trends/device endpoints with `PRAGMA query_only = ON; PRAGMA busy_timeout = 3000; PRAGMA temp_store = MEMORY; PRAGMA cache_size = -16000;`, guaranteeing zero accidental writes to synced watch telemetry.
 - **Notes Write Engine (`build_notes_write_engine`):** Dedicated SQLite WAL engine (`PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;`) used exclusively by `/api/v1/notes` for the `daily_notes` table (`DailyNote`), auto-creating `daily_notes` on startup if missing (`D-008`).
-- **Today Energy Score Cap:** Both `compute_energy_score_for_date` (`core/src/core/analytics/energy_score.py`) and `query_today_dashboard` (`queries/intraday.py`) cap today's 5-minute energy buckets at the current local time slot and prune stale future slots, preventing projected evening/night values before they happen.
+- **Today Energy Score Cap & Past-Day Backfill:** Both `compute_energy_score_for_date` (`core/src/core/analytics/energy_score.py`) and `query_today_dashboard` (`queries/intraday.py`) cap today's 5-minute energy buckets at the current local time slot and prune stale future slots, preventing projected evening/night values before they happen. On subsequent syncs, `SyncEngine.run_sync` (`core/src/core/sync/engine.py`) automatically recomputes any past date that received new/updated telemetry as well as any past date with incomplete energy scores (`< 288` slots via `WatchRepository.get_incomplete_energy_dates`), ensuring late-night hours synced after midnight are always filled in.
 
 ### 3.2 Query Resolution & Payload Size Budgets
 

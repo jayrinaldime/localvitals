@@ -141,6 +141,42 @@ class WatchRepository:
             )
             return datetime.date.fromisoformat(max_date) if max_date else None
 
+    def get_incomplete_energy_dates(self, device_mac: str, before_date: str) -> list[str]:
+        """Return past local_dates (< before_date) that have telemetry but fewer than 288 energy slots."""
+        telemetry_models = (
+            HeartRate5m,
+            Activity15m,
+            SleepSession,
+            Stress30m,
+            HRV30m,
+            SpO2Hourly,
+        )
+        candidate_dates: set[str] = set()
+        with self.session() as sess:
+            for model in telemetry_models:
+                rows = sess.scalars(
+                    select(model.local_date)
+                    .where(model.device_mac == device_mac, model.local_date < before_date)
+                    .distinct()
+                ).all()
+                candidate_dates.update(rows)
+
+            if not candidate_dates:
+                return []
+
+            counts = dict(
+                sess.execute(
+                    select(EnergyScore5m.local_date, func.count(EnergyScore5m.slot_index))
+                    .where(
+                        EnergyScore5m.device_mac == device_mac,
+                        EnergyScore5m.local_date < before_date,
+                    )
+                    .group_by(EnergyScore5m.local_date)
+                ).all()
+            )
+
+        return sorted(d for d in candidate_dates if int(counts.get(d, 0)) < 288)
+
     def upsert_device_config(
         self,
         device_mac: str,

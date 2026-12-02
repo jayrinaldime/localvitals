@@ -174,6 +174,7 @@ class SyncEngine:
         )
         result = SyncResult(run_id=run_id, device_mac=self.device_mac, status="running")
         requested = list(dict.fromkeys(domains))
+        touched_dates: set[str] = {anchor_date.isoformat()}
 
         for domain in requested:
             try:
@@ -189,32 +190,66 @@ class SyncEngine:
                     result.domain_stats.append(stats)
                 elif domain == "activity_15m":
                     stats = await self._sync_activity_15m(
-                        transport, run_id, lookback_days, anchor_date, tz_offset_min, save_raw
+                        transport,
+                        run_id,
+                        lookback_days,
+                        anchor_date,
+                        tz_offset_min,
+                        save_raw,
+                        touched_dates=touched_dates,
                     )
                     result.domain_stats.append(stats)
                 elif domain == "hr_5m":
                     stats_list = await self._sync_hr(
-                        transport, run_id, lookback_days, anchor_date, tz_offset_min, save_raw
+                        transport,
+                        run_id,
+                        lookback_days,
+                        anchor_date,
+                        tz_offset_min,
+                        save_raw,
+                        touched_dates=touched_dates,
                     )
                     result.domain_stats.extend(stats_list)
                 elif domain == "sleep":
                     stats_list = await self._sync_sleep(
-                        transport, run_id, anchor_date, tz_offset_min, save_raw
+                        transport,
+                        run_id,
+                        anchor_date,
+                        tz_offset_min,
+                        save_raw,
+                        touched_dates=touched_dates,
                     )
                     result.domain_stats.extend(stats_list)
                 elif domain == "spo2":
                     stats_list = await self._sync_spo2(
-                        transport, run_id, anchor_date, tz_offset_min, save_raw
+                        transport,
+                        run_id,
+                        anchor_date,
+                        tz_offset_min,
+                        save_raw,
+                        touched_dates=touched_dates,
                     )
                     result.domain_stats.extend(stats_list)
                 elif domain == "stress":
                     stats = await self._sync_stress(
-                        transport, run_id, lookback_days, anchor_date, tz_offset_min, save_raw
+                        transport,
+                        run_id,
+                        lookback_days,
+                        anchor_date,
+                        tz_offset_min,
+                        save_raw,
+                        touched_dates=touched_dates,
                     )
                     result.domain_stats.append(stats)
                 elif domain == "hrv":
                     stats = await self._sync_hrv(
-                        transport, run_id, lookback_days, anchor_date, tz_offset_min, save_raw
+                        transport,
+                        run_id,
+                        lookback_days,
+                        anchor_date,
+                        tz_offset_min,
+                        save_raw,
+                        touched_dates=touched_dates,
                     )
                     result.domain_stats.append(stats)
                 else:
@@ -238,10 +273,34 @@ class SyncEngine:
 
         if compute_energy and not result.errors.get("hr_5m"):
             try:
-                _, energy_stats = compute_energy_score_for_date(
-                    self.repo, self.device_mac, anchor_date.isoformat()
+                anchor_iso = anchor_date.isoformat()
+                energy_dates = set(touched_dates)
+                energy_dates.update(
+                    self.repo.get_incomplete_energy_dates(self.device_mac, anchor_iso)
                 )
-                result.domain_stats.append(energy_stats)
+                computed_utc = int(now_local.timestamp()) if now_local is not None else None
+                e_fetched = e_valid = e_skipped = e_inserted = e_updated = e_unchanged = 0
+                for d_iso in sorted(energy_dates):
+                    _, day_energy = compute_energy_score_for_date(
+                        self.repo, self.device_mac, d_iso, computed_utc=computed_utc
+                    )
+                    e_fetched += day_energy.fetched_raw
+                    e_valid += day_energy.valid_records
+                    e_skipped += day_energy.skipped_invalid
+                    e_inserted += day_energy.inserted
+                    e_updated += day_energy.updated
+                    e_unchanged += day_energy.unchanged
+                result.domain_stats.append(
+                    WriteStats(
+                        domain="energy_scores_5m",
+                        fetched_raw=e_fetched,
+                        valid_records=e_valid,
+                        skipped_invalid=e_skipped,
+                        inserted=e_inserted,
+                        updated=e_updated,
+                        unchanged=e_unchanged,
+                    )
+                )
             except Exception as exc:
                 result.errors["energy_scores_5m"] = str(exc)
 
@@ -475,6 +534,7 @@ class SyncEngine:
         anchor_date: datetime.date,
         tz_offset_min: int,
         save_raw: bool,
+        touched_dates: set[str] | None = None,
     ) -> WriteStats:
         auto_mode = lookback_days is None
         max_days = (
@@ -510,6 +570,8 @@ class SyncEngine:
                 fetched_raw=collector.fetched_raw,
                 skipped_invalid=collector.skipped_invalid,
             )
+            if touched_dates is not None and (day_stats.inserted > 0 or day_stats.updated > 0):
+                touched_dates.update(r.local_date for r in collector.records)
             total_fetched += day_stats.fetched_raw
             total_valid += day_stats.valid_records
             total_skipped += day_stats.skipped_invalid
@@ -543,6 +605,7 @@ class SyncEngine:
         anchor_date: datetime.date,
         tz_offset_min: int,
         save_raw: bool,
+        touched_dates: set[str] | None = None,
     ) -> list[WriteStats]:
         auto_mode = lookback_days is None
         max_days = (
@@ -579,6 +642,8 @@ class SyncEngine:
             day_stats = self.repo.upsert_heart_rate_5m(
                 valid, fetched_raw=f_raw, skipped_invalid=skip
             )
+            if touched_dates is not None and (day_stats.inserted > 0 or day_stats.updated > 0):
+                touched_dates.add(target_date.isoformat())
             total_fetched += day_stats.fetched_raw
             total_valid += day_stats.valid_records
             total_skipped += day_stats.skipped_invalid
@@ -636,6 +701,7 @@ class SyncEngine:
         anchor_date: datetime.date,
         tz_offset_min: int,
         save_raw: bool,
+        touched_dates: set[str] | None = None,
     ) -> list[WriteStats]:
         stats_list: list[WriteStats] = []
         frame = await transport.send_bigdata(BD_SLEEP, bytes([0xFF, 0x01]))
@@ -645,16 +711,17 @@ class SyncEngine:
         sessions, f_raw, skip = parse_sleep_bigdata(
             self.device_mac, frame.payload, anchor_date, tz_offset_min, is_nap=False
         )
-        stats_list.append(
-            self.repo.upsert_sleep_sessions(
-                sessions,
-                fetched_raw=f_raw,
-                skipped_invalid=skip,
-                domain="sleep",
-                run_id=run_id,
-                payload_sha256=sha,
-            )
+        sleep_stats = self.repo.upsert_sleep_sessions(
+            sessions,
+            fetched_raw=f_raw,
+            skipped_invalid=skip,
+            domain="sleep",
+            run_id=run_id,
+            payload_sha256=sha,
         )
+        if touched_dates is not None and (sleep_stats.inserted > 0 or sleep_stats.updated > 0):
+            touched_dates.update(s.local_date for s in sessions)
+        stats_list.append(sleep_stats)
 
         # Best-effort naps (BigData 0x3E)
         try:
@@ -668,16 +735,17 @@ class SyncEngine:
                 self.device_mac, nap_frame.payload, anchor_date, tz_offset_min, is_nap=True
             )
             if n_raw > 0:
-                stats_list.append(
-                    self.repo.upsert_sleep_sessions(
-                        naps,
-                        fetched_raw=n_raw,
-                        skipped_invalid=n_skip,
-                        domain="naps",
-                        run_id=run_id,
-                        payload_sha256=nap_sha,
-                    )
+                nap_stats = self.repo.upsert_sleep_sessions(
+                    naps,
+                    fetched_raw=n_raw,
+                    skipped_invalid=n_skip,
+                    domain="naps",
+                    run_id=run_id,
+                    payload_sha256=nap_sha,
                 )
+                if touched_dates is not None and (nap_stats.inserted > 0 or nap_stats.updated > 0):
+                    touched_dates.update(s.local_date for s in naps)
+                stats_list.append(nap_stats)
         except Exception:
             pass
 
@@ -690,6 +758,7 @@ class SyncEngine:
         anchor_date: datetime.date,
         tz_offset_min: int,
         save_raw: bool,
+        touched_dates: set[str] | None = None,
     ) -> list[WriteStats]:
         frame = await transport.send_bigdata(BD_HOURLY_SPO2, bytes([0xFF]))
         sha = self._hash_bytes([frame.raw_frame])
@@ -698,11 +767,12 @@ class SyncEngine:
         recs, f_raw, skip = parse_hourly_spo2(
             self.device_mac, frame.payload, anchor_date, tz_offset_min
         )
-        stats_list = [
-            self.repo.upsert_spo2_hourly(
-                recs, fetched_raw=f_raw, skipped_invalid=skip, run_id=run_id, payload_sha256=sha
-            )
-        ]
+        spo2_stats = self.repo.upsert_spo2_hourly(
+            recs, fetched_raw=f_raw, skipped_invalid=skip, run_id=run_id, payload_sha256=sha
+        )
+        if touched_dates is not None and (spo2_stats.inserted > 0 or spo2_stats.updated > 0):
+            touched_dates.update(r.local_date for r in recs)
+        stats_list = [spo2_stats]
 
         try:
             m_frame = await transport.send_bigdata(BD_MANUAL_SPO2, bytes([0xFF]))
@@ -738,6 +808,7 @@ class SyncEngine:
         anchor_date: datetime.date,
         tz_offset_min: int,
         save_raw: bool,
+        touched_dates: set[str] | None = None,
     ) -> WriteStats:
         auto_mode = lookback_days is None
         max_days = (
@@ -772,6 +843,8 @@ class SyncEngine:
                 self.device_mac, anchor_date, tz_offset_min
             )
             day_stats = self.repo.upsert_stress_30m(recs, fetched_raw=f_raw, skipped_invalid=skip)
+            if touched_dates is not None and (day_stats.inserted > 0 or day_stats.updated > 0):
+                touched_dates.add(target_date.isoformat())
             total_fetched += day_stats.fetched_raw
             total_valid += day_stats.valid_records
             total_skipped += day_stats.skipped_invalid
@@ -805,6 +878,7 @@ class SyncEngine:
         anchor_date: datetime.date,
         tz_offset_min: int,
         save_raw: bool,
+        touched_dates: set[str] | None = None,
     ) -> WriteStats:
         auto_mode = lookback_days is None
         max_days = (
@@ -839,6 +913,8 @@ class SyncEngine:
                 self.device_mac, anchor_date, tz_offset_min
             )
             day_stats = self.repo.upsert_hrv_30m(recs, fetched_raw=f_raw, skipped_invalid=skip)
+            if touched_dates is not None and (day_stats.inserted > 0 or day_stats.updated > 0):
+                touched_dates.add(target_date.isoformat())
             total_fetched += day_stats.fetched_raw
             total_valid += day_stats.valid_records
             total_skipped += day_stats.skipped_invalid

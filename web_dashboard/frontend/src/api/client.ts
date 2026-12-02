@@ -291,6 +291,11 @@ export function useSaveDailyNote() {
     onSuccess: (saved) => {
       qc.setQueryData(["daily-note", saved.local_date], saved);
       void qc.invalidateQueries({ queryKey: ["notes-list"] });
+      void qc.invalidateQueries({ queryKey: ["today"] });
+      void qc.invalidateQueries({ queryKey: ["range"] });
+      void qc.invalidateQueries({ queryKey: ["trends"] });
+      void qc.invalidateQueries({ queryKey: ["correlations"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
     },
   });
 }
@@ -308,6 +313,11 @@ export function useDeleteDailyNote() {
     onSuccess: (_res, localDate) => {
       void qc.invalidateQueries({ queryKey: ["daily-note", localDate] });
       void qc.invalidateQueries({ queryKey: ["notes-list"] });
+      void qc.invalidateQueries({ queryKey: ["today"] });
+      void qc.invalidateQueries({ queryKey: ["range"] });
+      void qc.invalidateQueries({ queryKey: ["trends"] });
+      void qc.invalidateQueries({ queryKey: ["correlations"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
     },
   });
 }

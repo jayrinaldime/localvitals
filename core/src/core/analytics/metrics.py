@@ -152,6 +152,93 @@ def utc_to_local_hour(ts_utc: int, tz_offset_min: int) -> float:
     return round(local_dt.hour + local_dt.minute / 60.0, 2)
 
 
+def utc_to_local_hhmm(ts_utc: int, tz_offset_min: int) -> str:
+    """Convert UTC epoch + tz offset to local 'HH:MM'."""
+    local_dt = dt.datetime.fromtimestamp(ts_utc + tz_offset_min * 60, tz=dt.UTC)
+    return f"{local_dt.hour:02d}:{local_dt.minute:02d}"
+
+
+def resolve_effective_sleep(
+    note_start: str | None,
+    note_end: str | None,
+    watch_start: str | None,
+    watch_end: str | None,
+) -> tuple[str, str, int] | None:
+    """Resolve (start_hhmm, end_hhmm, duration_min) when a note overrides start and/or end.
+
+    Returns None when neither note_start nor note_end is set, or when a complete window
+    cannot be formed (e.g., only start is set and no watch wake time exists).
+    """
+    if not note_start and not note_end:
+        return None
+    eff_start = note_start or watch_start
+    eff_end = note_end or watch_end
+    if not eff_start or not eff_end:
+        return None
+    dur = compute_logged_sleep_duration_min(eff_start, eff_end)
+    if dur is None:
+        return None
+    return (eff_start, eff_end, dur)
+
+
+def hhmm_to_minutes(hhmm: str | None) -> int | None:
+    """Parse 'HH:MM' into minutes since midnight [0, 1439], or None if invalid."""
+    if not hhmm or ":" not in hhmm:
+        return None
+    parts = hhmm.split(":", 1)
+    try:
+        hours = int(parts[0])
+        mins = int(parts[1])
+    except ValueError:
+        return None
+    if not (0 <= hours <= 23 and 0 <= mins <= 59):
+        return None
+    return hours * 60 + mins
+
+
+def compute_logged_sleep_duration_min(start: str | None, end: str | None) -> int | None:
+    """Compute sleep duration in minutes from 'HH:MM' start/end (handles overnight wrap)."""
+    start_m = hhmm_to_minutes(start)
+    end_m = hhmm_to_minutes(end)
+    if start_m is None or end_m is None:
+        return None
+    delta = (end_m - start_m) % 1440
+    return delta if delta > 0 else None
+
+
+def hhmm_to_decimal_hour(hhmm: str | None) -> float | None:
+    """Convert 'HH:MM' to local decimal hour in [0, 24)."""
+    mins = hhmm_to_minutes(hhmm)
+    if mins is None:
+        return None
+    return round(mins / 60.0, 2)
+
+
+def logged_sleep_window_utc(
+    local_date: str,
+    start_hhmm: str | None,
+    end_hhmm: str | None,
+    tz_offset_min: int,
+) -> tuple[int, int] | None:
+    """Convert a note's logged sleep ('HH:MM' -> 'HH:MM') on local_date to a UTC epoch window."""
+    start_m = hhmm_to_minutes(start_hhmm)
+    end_m = hhmm_to_minutes(end_hhmm)
+    if start_m is None or end_m is None or start_m == end_m:
+        return None
+    day_dt = dt.date.fromisoformat(local_date)
+    midnight_utc = (
+        int(dt.datetime(day_dt.year, day_dt.month, day_dt.day, tzinfo=dt.UTC).timestamp())
+        - tz_offset_min * 60
+    )
+    end_ts = midnight_utc + end_m * 60
+    if start_m > end_m:
+        # Overnight sleep starting the previous local evening
+        start_ts = midnight_utc - (1440 - start_m) * 60
+    else:
+        start_ts = midnight_utc + start_m * 60
+    return (start_ts, end_ts)
+
+
 def percentile(values: Sequence[float | int], p: float) -> float:
     sorted_vals = sorted(float(v) for v in values)
     if not sorted_vals:

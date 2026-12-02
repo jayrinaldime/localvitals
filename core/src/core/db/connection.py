@@ -150,17 +150,22 @@ def build_write_session_factory(engine: Engine) -> sessionmaker[Session]:
 
 
 def get_sync_version_token(session: Session) -> str:
-    """O(1) sync version token that advances whenever sync or energy score runs."""
+    """O(1) version token that advances whenever sync, energy score, or daily_notes changes."""
     run_row = session.execute(
         text("SELECT COALESCE(MAX(run_id), 0), COALESCE(MAX(finished_utc), 0) FROM sync_runs")
     ).first()
     energy_row = session.execute(
         text("SELECT COALESCE(MAX(computed_utc), 0) FROM energy_scores_5m")
     ).first()
+    notes_row = session.execute(
+        text("SELECT COUNT(*), COALESCE(MAX(updated_utc), 0) FROM daily_notes")
+    ).first()
     max_run_id = int(run_row[0]) if run_row else 0
     max_finished = int(run_row[1]) if run_row else 0
     max_energy = int(energy_row[0]) if energy_row else 0
-    return f"{max_run_id}:{max_finished}:{max_energy}"
+    notes_cnt = int(notes_row[0]) if notes_row else 0
+    notes_updated = int(notes_row[1]) if notes_row else 0
+    return f"{max_run_id}:{max_finished}:{max_energy}:{notes_cnt}:{notes_updated}"
 
 
 def session_scope(factory: sessionmaker[Session]) -> Iterator[Session]:

@@ -79,7 +79,9 @@ export function DailyNoteCard({
     );
   }, [naps, note, notesText, sleepEnd, sleepQuality, sleepStart, tags]);
 
-  const durationMin = computeDurationMin(sleepStart, sleepEnd);
+  const effStart = sleepStart || (sleepEnd ? (note?.watch_sleep_start ?? "") : "");
+  const effEnd = sleepEnd || (sleepStart ? (note?.watch_sleep_end ?? "") : "");
+  const durationMin = computeDurationMin(effStart, effEnd);
   const watchDiffMin =
     durationMin !== null && note?.watch_sleep_total_min != null
       ? durationMin - note.watch_sleep_total_min

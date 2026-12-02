@@ -625,12 +625,12 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
   }, [data.heart_rate]);
 
   const mainSleep = useMemo(
-    () => data.sleep_sessions.find((s) => !s.is_nap),
-    [data.sleep_sessions],
+    () => data.sleep_sessions.find((s) => !s.is_nap && s.local_date === data.date),
+    [data.date, data.sleep_sessions],
   );
 
   const sleepStats = useMemo(() => {
-    const naps = data.sleep_sessions.filter((s) => s.is_nap);
+    const naps = data.sleep_sessions.filter((s) => s.is_nap && s.local_date === data.date);
     const parts: string[] = [];
     if (mainSleep) {
       parts.push(`Watch ${formatDuration(mainSleep.total_min)}`);
@@ -641,12 +641,16 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
       parts.push(`${naps.length} nap${naps.length > 1 ? "s" : ""}`);
     }
     if (dailyNote?.actual_sleep_duration_min) {
-      parts.push(
-        `Logged ${dailyNote.actual_sleep_start}→${dailyNote.actual_sleep_end} (${formatDuration(dailyNote.actual_sleep_duration_min)})`,
-      );
+      const effStart = dailyNote.actual_sleep_start ?? dailyNote.watch_sleep_start;
+      const effEnd = dailyNote.actual_sleep_end ?? dailyNote.watch_sleep_end;
+      if (effStart && effEnd) {
+        parts.push(
+          `Logged ${effStart}→${effEnd} (${formatDuration(dailyNote.actual_sleep_duration_min)})`,
+        );
+      }
     }
     return parts.join(" · ");
-  }, [dailyNote, data.sleep_sessions, mainSleep]);
+  }, [dailyNote, data.date, data.sleep_sessions, mainSleep]);
 
   return (
     <div className="viz-card p-4 sm:p-5 space-y-5">

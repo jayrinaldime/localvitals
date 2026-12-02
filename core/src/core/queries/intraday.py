@@ -16,10 +16,26 @@ from core.analytics.metrics import (
     compute_stress_zones,
     compute_wear_coverage,
     format_duration_min,
+    logged_sleep_window_utc,
+    resolve_effective_sleep,
     slot_to_hhmm,
     stress_zone_for_value,
+    utc_to_local_hhmm,
 )
 from core.analytics.trends import compute_baseline, compute_polarity
+from core.db.models import (
+    Activity15m,
+    DailyActivitySummary,
+    DailyNote,
+    DeviceAlert,
+    EnergyScore5m,
+    HeartRate5m,
+    HRV30m,
+    PointMeasurement,
+    SleepSession,
+    SpO2Hourly,
+    Stress30m,
+)
 from core.queries.device import get_primary_device
 from core.queries.rollups import query_daily_rollups
 from core.queries.schemas import (
@@ -36,18 +52,6 @@ from core.queries.schemas import (
     SpO2Point,
     StressPoint,
     TodayDashboardResponse,
-)
-from core.db.models import (
-    Activity15m,
-    DailyActivitySummary,
-    DeviceAlert,
-    EnergyScore5m,
-    HeartRate5m,
-    HRV30m,
-    PointMeasurement,
-    SleepSession,
-    SpO2Hourly,
-    Stress30m,
 )
 
 
@@ -155,22 +159,34 @@ def query_today_dashboard(
         .all()
     )
 
-    sleep_rows = (
+    day_dt = dt.date.fromisoformat(target_date)
+    next_date = (day_dt + dt.timedelta(days=1)).isoformat()
+    midnight_utc_naive = int(
+        dt.datetime(day_dt.year, day_dt.month, day_dt.day, tzinfo=dt.UTC).timestamp()
+    )
+
+    raw_sleep_rows = (
         session.execute(
             select(SleepSession)
             .options(selectinload(SleepSession.segments))
-            .where(SleepSession.device_mac == mac, SleepSession.local_date == target_date)
-            .order_by(SleepSession.is_nap, SleepSession.start_ts_utc)
+            .where(
+                SleepSession.device_mac == mac,
+                SleepSession.local_date.in_([target_date, next_date]),
+            )
+            .order_by(SleepSession.local_date, SleepSession.is_nap, SleepSession.start_ts_utc)
         )
         .scalars()
         .all()
     )
+    sleep_rows = [
+        s
+        for s in raw_sleep_rows
+        if s.local_date == target_date
+        or s.start_ts_utc < (midnight_utc_naive - s.tz_offset_min * 60 + 86400)
+    ]
 
     # Point measurements & alerts within target_date (+/- 14h UTC window, then exact local_date)
-    day_dt = dt.date.fromisoformat(target_date)
-    utc_lo = (
-        int(dt.datetime(day_dt.year, day_dt.month, day_dt.day, tzinfo=dt.UTC).timestamp()) - 50400
-    )
+    utc_lo = midnight_utc_naive - 50400
     utc_hi = utc_lo + 86400 + 100800
 
     point_rows = (
@@ -209,8 +225,55 @@ def query_today_dashboard(
         .all()
     )
 
-    main_sleep = next((s for s in sleep_rows if s.is_nap == 0), None)
-    sleep_window = (main_sleep.start_ts_utc, main_sleep.end_ts_utc) if main_sleep else None
+    daily_note = session.get(DailyNote, target_date)
+    main_sleep = next(
+        (s for s in sleep_rows if s.local_date == target_date and s.is_nap == 0), None
+    )
+    watch_start_hhmm = (
+        utc_to_local_hhmm(main_sleep.start_ts_utc, main_sleep.tz_offset_min)
+        if main_sleep is not None
+        else None
+    )
+    watch_end_hhmm = (
+        utc_to_local_hhmm(main_sleep.end_ts_utc, main_sleep.tz_offset_min)
+        if main_sleep is not None
+        else None
+    )
+    resolved_logged_sleep = (
+        resolve_effective_sleep(
+            daily_note.actual_sleep_start,
+            daily_note.actual_sleep_end,
+            watch_start_hhmm,
+            watch_end_hhmm,
+        )
+        if daily_note is not None
+        else None
+    )
+    if main_sleep is not None:
+        tz_offset_min = main_sleep.tz_offset_min
+    elif hr_rows:
+        tz_offset_min = hr_rows[0].tz_offset_min
+    elif hrv_rows:
+        tz_offset_min = hrv_rows[0].tz_offset_min
+    else:
+        local_off = dt.datetime.now().astimezone().utcoffset()
+        tz_offset_min = int(local_off.total_seconds() // 60) if local_off else 0
+
+    logged_window = (
+        logged_sleep_window_utc(
+            target_date,
+            resolved_logged_sleep[0],
+            resolved_logged_sleep[1],
+            tz_offset_min,
+        )
+        if resolved_logged_sleep is not None
+        else None
+    )
+    sleep_window = (
+        logged_window
+        if logged_window is not None
+        else ((main_sleep.start_ts_utc, main_sleep.end_ts_utc) if main_sleep else None)
+    )
 
     rhr = compute_resting_hr([(r.bucket_ts_utc, r.bpm) for r in hr_rows], sleep_window)
     overnight_hrv = compute_overnight_hrv(
@@ -244,10 +307,27 @@ def query_today_dashboard(
         steps_total = daily_sum.total_steps
     steps_pct = round(100.0 * steps_total / step_goal, 0) if step_goal > 0 else 0.0
 
-    sleep_total_min = main_sleep.total_min if main_sleep else None
-    sleep_eff = (
-        compute_sleep_efficiency(main_sleep.total_min, main_sleep.awake_min) if main_sleep else None
-    )
+    if resolved_logged_sleep is not None:
+        eff_start, eff_end, logged_sleep_min = resolved_logged_sleep
+        sleep_total_min: int | None = logged_sleep_min
+        sleep_badge: str | None = "Logged"
+        if main_sleep is not None:
+            sleep_subtitle = (
+                f"{eff_start}→{eff_end}" f" · Watch {format_duration_min(main_sleep.total_min)}"
+            )
+        else:
+            sleep_subtitle = f"Logged {eff_start} → {eff_end}"
+    else:
+        sleep_total_min = main_sleep.total_min if main_sleep else None
+        sleep_badge = None
+        sleep_eff = (
+            compute_sleep_efficiency(main_sleep.total_min, main_sleep.awake_min)
+            if main_sleep
+            else None
+        )
+        sleep_subtitle = (
+            f"{sleep_eff:.0f}% efficiency" if sleep_eff is not None else "No sleep recorded"
+        )
 
     avg_stress = (
         round(sum(s.stress_value for s in stress_rows) / len(stress_rows), 1)
@@ -303,9 +383,8 @@ def query_today_dashboard(
             value=float(sleep_total_min) if sleep_total_min is not None else None,
             formatted_value=format_duration_min(sleep_total_min),
             unit="",
-            subtitle=(
-                f"{sleep_eff:.0f}% efficiency" if sleep_eff is not None else "No sleep recorded"
-            ),
+            subtitle=sleep_subtitle,
+            status_badge=sleep_badge,
         ),
         KpiCardData(
             key="steps",

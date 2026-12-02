@@ -218,6 +218,8 @@ class DailyMetricRow(BaseModel):
     sleep_rem_min: int | None = None
     sleep_awake_min: int | None = None
     sleep_efficiency_pct: float | None = None
+    sleep_source: Literal["watch", "note"] | None = None
+    watch_sleep_total_min: int | None = None
     bedtime_hour: float | None = None
     waketime_hour: float | None = None
     energy_peak: int | None = None

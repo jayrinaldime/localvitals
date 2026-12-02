@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from core.analytics.metrics import resolve_effective_sleep
 from core.db.models import DailyNote, SleepSession
 from core.queries.schemas import (
     DailyNoteDeleteResponse,
@@ -28,18 +29,6 @@ def _validate_iso_date(value: str) -> str:
         return dt.date.fromisoformat(value).isoformat()
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=f"Invalid ISO date: {value}") from exc
-
-
-def _hhmm_to_minutes(hhmm: str) -> int:
-    hours_s, mins_s = hhmm.split(":", 1)
-    return int(hours_s) * 60 + int(mins_s)
-
-
-def _compute_sleep_duration_min(start: str | None, end: str | None) -> int | None:
-    if not start or not end:
-        return None
-    delta = (_hhmm_to_minutes(end) - _hhmm_to_minutes(start)) % 1440
-    return delta if delta > 0 else None
 
 
 def _fmt_local_hhmm(ts_utc: int, tz_offset_min: int) -> str:
@@ -104,14 +93,13 @@ def _to_response(
             watch_sleep_start=w_start,
             watch_sleep_end=w_end,
         )
+    resolved = resolve_effective_sleep(row.actual_sleep_start, row.actual_sleep_end, w_start, w_end)
     return DailyNoteResponse(
         local_date=row.local_date,
         exists=True,
         actual_sleep_start=row.actual_sleep_start,
         actual_sleep_end=row.actual_sleep_end,
-        actual_sleep_duration_min=_compute_sleep_duration_min(
-            row.actual_sleep_start, row.actual_sleep_end
-        ),
+        actual_sleep_duration_min=resolved[2] if resolved is not None else None,
         actual_sleep_quality=row.actual_sleep_quality,
         nap_windows=_parse_json_naps(row.nap_windows_json),
         tags=_parse_json_tags(row.tags_json),

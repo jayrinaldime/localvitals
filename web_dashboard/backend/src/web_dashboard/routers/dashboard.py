@@ -82,6 +82,19 @@ def _build_range_kpis(
     min_spo2 = min(spo2_mins) if spo2_mins else None
 
     eff_avg = _mean(_vals(active_rows, "sleep_efficiency_pct"))
+    logged_sleep_days = sum(1 for r in active_rows if r.sleep_source == "note")
+    if sleep_avg is None:
+        sleep_subtitle = "No sleep recorded"
+    elif logged_sleep_days > 0:
+        if eff_avg is not None:
+            sleep_subtitle = f"{eff_avg:.0f}% eff · {logged_sleep_days}d logged"
+        else:
+            unit_lbl = "night" if logged_sleep_days == 1 else "nights"
+            sleep_subtitle = f"From {logged_sleep_days} logged {unit_lbl}"
+    elif eff_avg is not None:
+        sleep_subtitle = f"{eff_avg:.0f}% avg efficiency"
+    else:
+        sleep_subtitle = "Watch sleep recorded"
     goal_pct = round(100.0 * steps_avg / step_goal, 0) if steps_avg and step_goal > 0 else None
 
     def _spark(vals: list[float | None]) -> list[float | None]:
@@ -109,12 +122,11 @@ def _build_range_kpis(
             value=round(sleep_avg, 1) if sleep_avg is not None else None,
             formatted_value=format_duration_min(sleep_avg),
             unit="",
-            subtitle=(
-                f"{eff_avg:.0f}% avg efficiency" if eff_avg is not None else "No sleep recorded"
-            ),
+            subtitle=sleep_subtitle,
             delta=compute_period_delta(
                 "sleep_total_min", sleep_vals, _vals(prev_rows, "sleep_total_min"), prior_label
             ),
+            status_badge=("Logged" if logged_sleep_days > 0 else None),
             sparkline=_spark(sleep_vals),
         ),
         KpiCardData(

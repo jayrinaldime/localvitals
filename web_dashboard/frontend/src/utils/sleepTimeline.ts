@@ -169,18 +169,22 @@ export function buildLoggedSleepBands(note: DailyNoteResponse | undefined): Logg
   if (!note || !note.exists) return [];
   const bands: LoggedSleepBand[] = [];
 
-  if (note.actual_sleep_start && note.actual_sleep_end) {
-    const startSlot = hhmmToSlot(note.actual_sleep_start);
-    const endSlot = hhmmToSlot(note.actual_sleep_end);
+  const effStart =
+    note.actual_sleep_start ?? (note.actual_sleep_end ? note.watch_sleep_start : null);
+  const effEnd = note.actual_sleep_end ?? (note.actual_sleep_start ? note.watch_sleep_end : null);
+
+  if (effStart && effEnd) {
+    const startSlot = hhmmToSlot(effStart);
+    const endSlot = hhmmToSlot(effEnd);
     if (startSlot !== null && endSlot !== null && startSlot !== endSlot) {
       // If start > end (e.g. 23:30 -> 07:15), overnight sleep on this local_date spans 00:00 -> end
       const clampedStart = startSlot > endSlot ? 0 : startSlot;
       bands.push({
         startSlot: clampedStart,
         endSlot,
-        startLabel: note.actual_sleep_start,
-        endLabel: note.actual_sleep_end,
-        label: `Logged sleep (${note.actual_sleep_start} → ${note.actual_sleep_end})`,
+        startLabel: effStart,
+        endLabel: effEnd,
+        label: `Logged sleep (${effStart} → ${effEnd})`,
         isNap: false,
       });
     }

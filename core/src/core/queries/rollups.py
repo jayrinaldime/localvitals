@@ -5,11 +5,18 @@ from __future__ import annotations
 import datetime as dt
 from collections import defaultdict
 from collections.abc import Sequence
+from typing import Literal
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from core.analytics.metrics import compute_sleep_efficiency, utc_to_local_hour
+from core.analytics.metrics import (
+    compute_sleep_efficiency,
+    hhmm_to_decimal_hour,
+    resolve_effective_sleep,
+    utc_to_local_hhmm,
+    utc_to_local_hour,
+)
 from core.queries.schemas import DailyMetricRow, PeriodRollupRow, TimeOfDayCell
 
 
@@ -178,6 +185,23 @@ def query_daily_rollups(
                 int(r[8]),
             )
 
+    note_sleep_rows = session.execute(
+        text("""
+            SELECT local_date, actual_sleep_start, actual_sleep_end
+            FROM daily_notes
+            WHERE local_date BETWEEN :start AND :end
+              AND (actual_sleep_start IS NOT NULL OR actual_sleep_end IS NOT NULL)
+            """),
+        {"start": start_date, "end": end_date},
+    ).all()
+    note_sleep_map: dict[str, tuple[str | None, str | None]] = {
+        str(nr[0]): (
+            str(nr[1]) if nr[1] is not None else None,
+            str(nr[2]) if nr[2] is not None else None,
+        )
+        for nr in note_sleep_rows
+    }
+
     now = dt.datetime.now()
     ref_today = today_str or now.strftime("%Y-%m-%d")
     today_expected = max(1, min(288, (now.hour * 60 + now.minute) // 5 + 1))
@@ -236,18 +260,38 @@ def query_daily_rollups(
 
         sleep_total = sleep_deep = sleep_light = sleep_rem = sleep_awake = None
         sleep_eff: float | None = None
+        sleep_source: Literal["watch", "note"] | None = None
+        watch_sleep_total: int | None = None
         bed_h: float | None = None
         wake_h: float | None = None
+        watch_start_hhmm: str | None = None
+        watch_end_hhmm: str | None = None
         if sleep:
             s_start, s_end, s_tz, s_tot, s_deep, s_light, s_rem, s_awk = sleep
             sleep_total = s_tot
+            watch_sleep_total = s_tot
             sleep_deep = s_deep
             sleep_light = s_light
             sleep_rem = s_rem
             sleep_awake = s_awk
             sleep_eff = compute_sleep_efficiency(s_tot, s_awk)
+            sleep_source = "watch"
             bed_h = utc_to_local_hour(s_start, s_tz)
             wake_h = utc_to_local_hour(s_end, s_tz)
+            watch_start_hhmm = utc_to_local_hhmm(s_start, s_tz)
+            watch_end_hhmm = utc_to_local_hhmm(s_end, s_tz)
+
+        note_sleep = note_sleep_map.get(d)
+        if note_sleep:
+            resolved = resolve_effective_sleep(
+                note_sleep[0], note_sleep[1], watch_start_hhmm, watch_end_hhmm
+            )
+            if resolved is not None:
+                eff_start, eff_end, eff_dur = resolved
+                sleep_total = eff_dur
+                sleep_source = "note"
+                bed_h = hhmm_to_decimal_hour(eff_start)
+                wake_h = hhmm_to_decimal_hour(eff_end)
 
         overnight_hrv: float | None = None
         hrv_avg: float | None = None
@@ -284,6 +328,8 @@ def query_daily_rollups(
                 sleep_rem_min=sleep_rem,
                 sleep_awake_min=sleep_awake,
                 sleep_efficiency_pct=sleep_eff,
+                sleep_source=sleep_source,
+                watch_sleep_total_min=watch_sleep_total,
                 bedtime_hour=bed_h,
                 waketime_hour=wake_h,
                 energy_peak=int(energy[1]) if energy else None,

@@ -209,6 +209,8 @@ export interface DailyMetricRow {
   sleep_rem_min: number | null;
   sleep_awake_min: number | null;
   sleep_efficiency_pct: number | null;
+  sleep_source: "watch" | "note" | null;
+  watch_sleep_total_min: number | null;
   bedtime_hour: number | null;
   waketime_hour: number | null;
   energy_peak: number | null;

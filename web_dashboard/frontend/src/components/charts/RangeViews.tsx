@@ -125,7 +125,9 @@ export function RangeViews({ data, stepGoal, onDrillDay }: RangeViewsProps) {
           stack: "sleep",
           itemStyle: { color: "#3b82f6" },
           data: data.daily.map((d) =>
-            d.sleep_deep_min != null ? Number((d.sleep_deep_min / 60).toFixed(2)) : null,
+            d.sleep_source !== "note" && d.sleep_deep_min != null
+              ? Number((d.sleep_deep_min / 60).toFixed(2))
+              : null,
           ),
         },
         {
@@ -134,7 +136,9 @@ export function RangeViews({ data, stepGoal, onDrillDay }: RangeViewsProps) {
           stack: "sleep",
           itemStyle: { color: "#a855f7" },
           data: data.daily.map((d) =>
-            d.sleep_rem_min != null ? Number((d.sleep_rem_min / 60).toFixed(2)) : null,
+            d.sleep_source !== "note" && d.sleep_rem_min != null
+              ? Number((d.sleep_rem_min / 60).toFixed(2))
+              : null,
           ),
         },
         {
@@ -143,7 +147,9 @@ export function RangeViews({ data, stepGoal, onDrillDay }: RangeViewsProps) {
           stack: "sleep",
           itemStyle: { color: "#60a5fa" },
           data: data.daily.map((d) =>
-            d.sleep_light_min != null ? Number((d.sleep_light_min / 60).toFixed(2)) : null,
+            d.sleep_source !== "note" && d.sleep_light_min != null
+              ? Number((d.sleep_light_min / 60).toFixed(2))
+              : null,
           ),
         },
         {
@@ -152,7 +158,20 @@ export function RangeViews({ data, stepGoal, onDrillDay }: RangeViewsProps) {
           stack: "sleep",
           itemStyle: { color: "#f97316", borderRadius: [4, 4, 0, 0] },
           data: data.daily.map((d) =>
-            d.sleep_awake_min != null ? Number((d.sleep_awake_min / 60).toFixed(2)) : null,
+            d.sleep_source !== "note" && d.sleep_awake_min != null
+              ? Number((d.sleep_awake_min / 60).toFixed(2))
+              : null,
+          ),
+        },
+        {
+          name: "Logged",
+          type: "bar",
+          stack: "sleep",
+          itemStyle: { color: "#818cf8", borderRadius: [4, 4, 0, 0] },
+          data: data.daily.map((d) =>
+            d.sleep_source === "note" && d.sleep_total_min != null
+              ? Number((d.sleep_total_min / 60).toFixed(2))
+              : null,
           ),
         },
       ],
@@ -509,10 +528,23 @@ export function RangeViews({ data, stepGoal, onDrillDay }: RangeViewsProps) {
                 key={d.date}
                 type="button"
                 onClick={() => onDrillDay(d.date)}
-                className="viz-pill rounded py-1 hover:border-sky-500/40 cursor-pointer"
+                title={
+                  d.sleep_source === "note"
+                    ? `Logged sleep (${formatDuration(d.sleep_total_min)})${
+                        d.watch_sleep_total_min != null
+                          ? ` · Watch: ${formatDuration(d.watch_sleep_total_min)}`
+                          : ""
+                      }`
+                    : undefined
+                }
+                className={`viz-pill rounded py-1 hover:border-sky-500/40 cursor-pointer ${
+                  d.sleep_source === "note" ? "border-indigo-400/40" : ""
+                }`}
               >
                 <div className="text-slate-400">{formatShortDate(d.date).split(" ")[1]}</div>
-                <div className="text-blue-300">{formatDecimalHour(d.bedtime_hour)}</div>
+                <div className={d.sleep_source === "note" ? "text-indigo-300" : "text-blue-300"}>
+                  {formatDecimalHour(d.bedtime_hour)}
+                </div>
                 <div className="text-slate-300">{formatDecimalHour(d.waketime_hour)}</div>
               </button>
             ))}

@@ -141,3 +141,129 @@ def test_notes_validation_errors(empty_client: TestClient) -> None:
         ).status_code
         == 422
     )
+
+
+def test_logged_sleep_overrides_today_and_range_dashboards(year_client: TestClient) -> None:
+    target_date = "2026-11-29"
+
+    # 1. Before adding a note, Today & 7D Range use watch-measured sleep (480 min = 8h 00m)
+    today_before = year_client.get(f"/api/v1/dashboard/today?date={target_date}")
+    assert today_before.status_code == 200
+    sleep_kpi_before = next(k for k in today_before.json()["kpis"] if k["key"] == "sleep")
+    assert sleep_kpi_before["value"] == 480.0
+    assert sleep_kpi_before["formatted_value"] == "8h 00m"
+    assert sleep_kpi_before["status_badge"] is None
+
+    range_before = year_client.get(f"/api/v1/dashboard/range?range=7d&anchor={target_date}")
+    assert range_before.status_code == 200
+    day_before = next(d for d in range_before.json()["daily"] if d["date"] == target_date)
+    assert day_before["sleep_total_min"] == 480
+    assert day_before["sleep_source"] == "watch"
+
+    # 2. Save a Daily Note specifying actual sleep 22:30 -> 07:30 (540 min = 9h 00m)
+    put_res = year_client.put(
+        f"/api/v1/notes/{target_date}",
+        json={
+            "actual_sleep_start": "22:30",
+            "actual_sleep_end": "07:30",
+            "notes": "Watch missed the first hour of sleep.",
+        },
+    )
+    assert put_res.status_code == 200
+    assert put_res.json()["actual_sleep_duration_min"] == 540
+
+    # 3. Today dashboard immediately reflects logged sleep (cache invalidated via sync token)
+    today_after = year_client.get(f"/api/v1/dashboard/today?date={target_date}")
+    assert today_after.status_code == 200
+    sleep_kpi_after = next(k for k in today_after.json()["kpis"] if k["key"] == "sleep")
+    assert sleep_kpi_after["value"] == 540.0
+    assert sleep_kpi_after["formatted_value"] == "9h 00m"
+    assert sleep_kpi_after["status_badge"] == "Logged"
+    assert "22:30→07:30" in sleep_kpi_after["subtitle"]
+    assert "Watch 8h 00m" in sleep_kpi_after["subtitle"]
+
+    # 4. 7D Range dashboard reflects logged sleep duration, bedtime/wake hours, and KPI badge
+    range_after = year_client.get(f"/api/v1/dashboard/range?range=7d&anchor={target_date}")
+    assert range_after.status_code == 200
+    range_body = range_after.json()
+    day_after = next(d for d in range_body["daily"] if d["date"] == target_date)
+    assert day_after["sleep_total_min"] == 540
+    assert day_after["sleep_source"] == "note"
+    assert day_after["watch_sleep_total_min"] == 480
+    assert day_after["bedtime_hour"] == 22.5
+    assert day_after["waketime_hour"] == 7.5
+    range_sleep_kpi = next(k for k in range_body["kpis"] if k["key"] == "sleep")
+    assert range_sleep_kpi["status_badge"] == "Logged"
+    assert "1d logged" in range_sleep_kpi["subtitle"]
+
+    # 5. Deleting the note reverts Today & Range back to watch-measured sleep immediately
+    del_res = year_client.delete(f"/api/v1/notes/{target_date}")
+    assert del_res.status_code == 200
+    assert del_res.json()["deleted"] is True
+
+    today_reverted = year_client.get(f"/api/v1/dashboard/today?date={target_date}")
+    assert today_reverted.status_code == 200
+    sleep_kpi_reverted = next(k for k in today_reverted.json()["kpis"] if k["key"] == "sleep")
+    assert sleep_kpi_reverted["value"] == 480.0
+    assert sleep_kpi_reverted["status_badge"] is None
+
+    range_reverted = year_client.get(f"/api/v1/dashboard/range?range=7d&anchor={target_date}")
+    assert range_reverted.status_code == 200
+    day_reverted = next(d for d in range_reverted.json()["daily"] if d["date"] == target_date)
+    assert day_reverted["sleep_total_min"] == 480
+    assert day_reverted["sleep_source"] == "watch"
+
+
+def test_partial_logged_sleep_falls_back_to_watch_boundary(year_client: TestClient) -> None:
+    target_date = "2026-11-29"
+    # Watch recorded 480m on this day; fetch watch_sleep_end to compute expected duration
+    note_before = year_client.get(f"/api/v1/notes/{target_date}").json()
+    watch_end = note_before["watch_sleep_end"]
+    assert watch_end is not None
+
+    # User only overrides actual_sleep_start (leaves actual_sleep_end blank)
+    put_res = year_client.put(
+        f"/api/v1/notes/{target_date}",
+        json={"actual_sleep_start": "01:50", "notes": "Fell asleep later than watch thought."},
+    )
+    assert put_res.status_code == 200
+    saved = put_res.json()
+    assert saved["actual_sleep_start"] == "01:50"
+    assert saved["actual_sleep_end"] is None
+    assert saved["actual_sleep_duration_min"] is not None
+    expected_min = saved["actual_sleep_duration_min"]
+
+    today = year_client.get(f"/api/v1/dashboard/today?date={target_date}").json()
+    sleep_kpi = next(k for k in today["kpis"] if k["key"] == "sleep")
+    assert sleep_kpi["value"] == float(expected_min)
+    assert sleep_kpi["status_badge"] == "Logged"
+    assert f"01:50→{watch_end}" in sleep_kpi["subtitle"]
+
+    rng = year_client.get(f"/api/v1/dashboard/range?range=7d&anchor={target_date}").json()
+    day_row = next(d for d in rng["daily"] if d["date"] == target_date)
+    assert day_row["sleep_total_min"] == expected_min
+    assert day_row["sleep_source"] == "note"
+    assert day_row["bedtime_hour"] == round(1 + 50 / 60, 2)
+
+    # Cleanup
+    assert year_client.delete(f"/api/v1/notes/{target_date}").status_code == 200
+
+
+def test_previous_day_includes_next_day_evening_sleep_spillover(year_client: TestClient) -> None:
+    # In synthetic_year_db, weekday sleep starts at 23:30 on the previous evening,
+    # while weekend sleep starts at 00:30 after midnight.
+    # 1. 2026-11-26 (Thu) should include 2026-11-27 (Fri, started 23:30 Thu) for evening display,
+    #    while keeping 2026-11-26's own Sleep KPI (430m).
+    thu = year_client.get("/api/v1/dashboard/today?date=2026-11-26")
+    assert thu.status_code == 200
+    thu_body = thu.json()
+    thu_dates = {s["local_date"] for s in thu_body["sleep_sessions"]}
+    assert thu_dates == {"2026-11-26", "2026-11-27"}
+    thu_kpi = next(k for k in thu_body["kpis"] if k["key"] == "sleep")
+    assert thu_kpi["value"] == 430.0
+
+    # 2. 2026-11-28 (Sat) should NOT include 2026-11-29 (Sun, started 00:30 Sun after midnight).
+    sat = year_client.get("/api/v1/dashboard/today?date=2026-11-28")
+    assert sat.status_code == 200
+    sat_dates = {s["local_date"] for s in sat.json()["sleep_sessions"]}
+    assert sat_dates == {"2026-11-28"}

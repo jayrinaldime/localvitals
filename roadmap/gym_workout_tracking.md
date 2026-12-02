@@ -2,7 +2,7 @@
 
 > **Status:** Planned  
 > **Target Components:** `android_app/` + `web_dashboard/` + `core/` (shared DB) + `watch-health` skill  
-> **Related Roadmap:** [`android_mobile_app.md`](./android_mobile_app.md) · [`watch_health_skill_remote_api.md`](./watch_health_skill_remote_api.md) · [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md)
+> **Related Roadmap:** [`android_mobile_app.md`](./android_mobile_app.md) · [`done/watch_health_skill_remote_api.md`](./done/watch_health_skill_remote_api.md) · [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md)
 
 ---
 
@@ -25,7 +25,7 @@ Turn the Android companion app and `web_dashboard` into a complete **local-first
    - View exercise progression charts, volume/PR history, and workout HR overlays in `web_dashboard`.
    - Create, edit, and organize structured **workout plans / templates** (e.g., Push/Pull/Legs, target sets/reps/weights per machine) in `web_dashboard` and sync them down to the Android app for gym-floor use.
 4. **AI / Skill-Driven Workout Plan Generation (`watch-health` / Fitness Skill):**
-   - Expose workout history, per-machine PRs, body measurements, and recovery metrics (Energy Score, HRV, Sleep, Resting HR) via the backend API ([`watch_health_skill_remote_api.md`](./watch_health_skill_remote_api.md)).
+   - Expose workout history, per-machine PRs, body measurements, and recovery metrics (Energy Score, HRV, Sleep, Resting HR) via the backend API ([`done/watch_health_skill_remote_api.md`](./done/watch_health_skill_remote_api.md)).
    - Allow an AI skill to analyze progress, plateaus, and recovery state to **generate or adapt workout plans** tailored to the user's stated goals (e.g., strength, hypertrophy, fat loss, endurance) and optionally save those plans back into the dashboard/app.
 
 ---

@@ -2,7 +2,7 @@
 
 > **Status:** Implemented (`D-014`)  
 > **Target Component:** `watch-health` Antigravity skill + `web_dashboard/` + `core/`  
-> **Related Decisions:** [`decisions.md`](../decisions.md) (`D-007`, `D-010`, `D-013`, `D-014`)
+> **Related Decisions:** [`decisions.md`](../../decisions.md) (`D-007`, `D-010`, `D-013`, `D-014`)
 
 ---
 

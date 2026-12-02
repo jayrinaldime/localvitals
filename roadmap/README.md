@@ -17,9 +17,10 @@ The goal of this project is to serve as **one single, local-first personal healt
 ## Current State (Implemented)
 
 Today, the platform runs as a local-first Python & Web monorepo:
-- **Shared Core (`core/`):** Verified BLE GATT protocol codecs, SQLAlchemy 2.x ORM with schema-enforced deduplication, `SyncEngine`, and Energy Score / trend analytics.
-- **Home Sync Server (`sync_server/`):** Always-on Python Docker daemon on a self-hosted Linux server performing passive BLE presence scans, automatic incremental syncs, and Home Assistant MQTT integration.
-- **Web Dashboard (`web_dashboard/`):** FastAPI + React/ECharts SPA visualizing the data collected by `sync_server`, plus daily journaling (`daily_notes`).
+- **Shared Core (`core/`):** Verified BLE GATT protocol codecs, SQLAlchemy 2.x ORM with schema-enforced deduplication, `SyncEngine` (including desired-vs-actual config reconciliation), Energy Score / trend analytics, and shared LLM health report builder.
+- **Home Sync Server (`sync_server/`):** Always-on Python Docker daemon on a self-hosted Linux server performing passive BLE presence scans, automatic incremental syncs, config drift repair, and Home Assistant MQTT integration.
+- **Web Dashboard (`web_dashboard/`):** FastAPI + React/ECharts SPA visualizing the data collected by `sync_server`, daily journaling & sleep ground-truth overrides (`daily_notes`), Watch Sensor Settings UI (`/device`, `D-013`), and Bearer-authenticated `/api/v1/*` endpoints (`D-014`).
+- **AI Health Skill (`skills/watch-health/`):** Grounded health insights and remote watch control via the `web_dashboard` HTTP API (`WATCH_API_URL` / `WATCH_API_TOKEN`) with local DB & `watchctl` BLE fallback (`D-014`).
 - **CLI (`cli/`):** `watchctl` for manual BLE sync, live measurements, sensor config, and offline queries.
 
 ---
@@ -30,8 +31,6 @@ Today, the platform runs as a local-first Python & Web monorepo:
 | --- | --- | --- | --- |
 | **Satellite Bluetooth Scanners (Remote BLE Proxies)** | Planned | Distributed Raspberry Pi / Linux BLE satellites (extensible to ESPHome) that extend home coverage and automatically route presence, syncs, and commands via the nearest scanner | [`satellite_ble_scanners.md`](./satellite_ble_scanners.md) |
 | **Android Mobile Companion App** | Planned | Away-from-home BLE sync, watch control, mobile health viewing, and home Wi-Fi detection for automatic BLE pause & server sync handoff | [`android_mobile_app.md`](./android_mobile_app.md) |
-| **Web Dashboard: Watch Config Settings UI** | Implemented (`D-013`) | View/edit desired watch sensor settings (`0x16`/`0x2C`/`0x36`/`0x38`) in `web_dashboard` with `sync_server` desired-vs-actual DB handoff | [`web_dashboard_watch_config.md`](./web_dashboard_watch_config.md) |
-| **Remote API Support for `watch-health` Skill** | Implemented (`D-014`) | Query health data and trigger actions via the backend HTTP API instead of direct DB access, keeping the skill DB-agnostic and remote-capable | [`watch_health_skill_remote_api.md`](./watch_health_skill_remote_api.md) |
 | **Deeper Home Assistant Integration** | Exploratory | Expand MQTT entities (Energy Score, HRV, anomalies), HA→watch commands (`sync_now`, live measurements, haptic patterns), automation blueprints, and room-level BLE presence | [`home_assistant_integration.md`](./home_assistant_integration.md) |
 | **Gym & Workout Tracking + AI Planning** | Planned | Mobile live HR workouts, per-machine sets/reps/weight & PR tracking, web dashboard sync & plan builder, and AI/skill-generated workout plans | [`gym_workout_tracking.md`](./gym_workout_tracking.md) |
 | **Body Measurements, Weight & Blood Pressure** | Planned | Track weight, body measurements, and real external blood pressure readings across mobile, web dashboard, shared DB, and `watch-health` skill | [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md) |
@@ -39,3 +38,12 @@ Today, the platform runs as a local-first Python & Web monorepo:
 | **Diet & Calorie Counting Tracking** | Planned | Log daily meals, calories, and macros to visualize diet trends, calorie balance, and post-meal glucose/fitness correlations | [`diet_and_calorie_tracking.md`](./diet_and_calorie_tracking.md) |
 | **Recurring Measurement Reminders** | Planned | Configurable daily/weekly/custom reminders for blood pressure, weight, body measurements, glucose, and notes with completion awareness | [`measurement_reminders.md`](./measurement_reminders.md) |
 | **Medication & Supplement Reminders & Scheduling** | Planned | Schedule fixed, interval/rolling, cyclic, or PRN medication doses, track next-dose countdowns & intake adherence, and deliver local/HA/watch reminders | [`medication_reminders.md`](./medication_reminders.md) |
+
+---
+
+## Completed (`done/`)
+
+| Feature | Decision | Summary | Spec |
+| --- | --- | --- | --- |
+| **Web Dashboard: Watch Config Settings UI** | `D-013` | View/edit desired watch sensor settings (`0x16`/`0x2C`/`0x36`/`0x38`) in `web_dashboard` with `sync_server` desired-vs-actual DB handoff | [`done/web_dashboard_watch_config.md`](./done/web_dashboard_watch_config.md) |
+| **Remote API Support for `watch-health` Skill** | `D-014` | Query health data and trigger actions via the backend HTTP API instead of direct DB access, keeping the skill DB-agnostic and remote-capable | [`done/watch_health_skill_remote_api.md`](./done/watch_health_skill_remote_api.md) |

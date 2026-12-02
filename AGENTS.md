@@ -34,3 +34,6 @@ Always follow these rules in this repository:
      - **Server hostnames/names**, **server IP addresses** (LAN or VPN/Tailscale), and **server filesystem paths** — use generic terms (e.g., `Linux host`, `self-hosted server`, `<deploy-dir>`).
      - Credentials, tokens, or personal health databases.
    - Keep all real device/server values strictly in gitignored `.env` files or GitHub Secrets.
+
+8. **Archive Completed Roadmap Features (`roadmap/done/`):**
+   - Whenever a feature documented in `roadmap/` is implemented, move its spec file into `roadmap/done/`, update [`roadmap/README.md`](./roadmap/README.md) (moving it from **Planned Features** to **Completed (`done/`)** and updating **Current State**), and update any relative links pointing to the moved file.

@@ -38,7 +38,7 @@ Explore richer, practical Home Assistant integrations that turn watch telemetry 
    - **Room-Level Presence (Multi-Proxy BLE):** Combine `sync_server` passive scans with ESPHome Bluetooth Proxies / satellite scanners ([`satellite_ble_scanners.md`](./satellite_ble_scanners.md)) or Bermuda BLE Trilateration to estimate which room the watch is in.
 4. **Home Assistant Dashboard & Packaging:**
    - **Embedded / Linked Dashboard:** Embed `web_dashboard` inside Home Assistant via an iframe panel / Ingress or provide Lovelace card templates for key watch metrics.
-   - **Config Controls in HA:** Expose desired sensor config toggles (`0x16`, `0x2C`, `0x36`, `0x38`) via HA `switch`/`select` entities backed by the same desired-vs-actual DB handoff planned in [`web_dashboard_watch_config.md`](./web_dashboard_watch_config.md).
+   - **Config Controls in HA:** Expose desired sensor config toggles (`0x16`, `0x2C`, `0x36`, `0x38`) via HA `switch`/`select` entities backed by the same desired-vs-actual DB handoff implemented in [`done/web_dashboard_watch_config.md`](./done/web_dashboard_watch_config.md).
 
 ---
 

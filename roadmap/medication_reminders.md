@@ -2,7 +2,7 @@
 
 > **Status:** Planned  
 > **Target Components:** `core/` (shared DB) + `web_dashboard/` + `android_app/` + optional `sync_server/` (Home Assistant / watch vibration) + `watch-health` skill  
-> **Related Roadmap:** [`measurement_reminders.md`](./measurement_reminders.md) · [`diet_and_calorie_tracking.md`](./diet_and_calorie_tracking.md) · [`android_mobile_app.md`](./android_mobile_app.md) · [`home_assistant_integration.md`](./home_assistant_integration.md) · [`watch_health_skill_remote_api.md`](./watch_health_skill_remote_api.md)
+> **Related Roadmap:** [`measurement_reminders.md`](./measurement_reminders.md) · [`diet_and_calorie_tracking.md`](./diet_and_calorie_tracking.md) · [`android_mobile_app.md`](./android_mobile_app.md) · [`home_assistant_integration.md`](./home_assistant_integration.md) · [`done/watch_health_skill_remote_api.md`](./done/watch_health_skill_remote_api.md)
 
 ---
 

@@ -2,7 +2,7 @@
 
 > **Status:** Implemented (`D-013`)  
 > **Target Component:** `web_dashboard/` + `sync_server/` (shared DB handoff via `core/`)  
-> **Related Decisions:** [`decisions.md`](../decisions.md) (`D-008`, `D-009`, `D-013`)
+> **Related Decisions:** [`decisions.md`](../../decisions.md) (`D-008`, `D-009`, `D-013`)
 
 ---
 

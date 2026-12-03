@@ -2,7 +2,7 @@
 
 > **Status:** Implemented v2.0 (Workspace Monorepo & Shared `core` Library)  
 > **Date:** 2026-11-29  
-> **Decisions:** [`decisions.md`](./decisions.md) (`D-001` – `D-010`)  
+> **Decisions:** [`decisions.md`](./decisions.md) (`D-001` – `D-019`)  
 > **Protocol Spec:** [`docs/bluetooth_spec.md`](./docs/bluetooth_spec.md)  
 > **Hardware Profile:** `HK13_XXXX` (`AA:BB:CC:DD:EE:FF`, FW `HK13_1.00.10_260902`, HW `HK13_V1.0`)
 
@@ -117,7 +117,7 @@ watch_apk/
 | --- | --- | --- |
 | `core.protocol` | GATT UUIDs, command IDs, BCD encode/decode, 16-byte & `0xBC` BigData parsers (`0x01`, `0x03`, `0x15`, `0x27`, `0x2A`, `0x37`, `0x39`, `0x3C`, `0x43`, `0x48`, `0x49`, `0x50`, `0x69`/`0x6A`, `0x72` notification push, `0x73`/`0x78` push) | `core.sync`, `cli`, `scripts`, `sync_server` |
 | `core.ble` | Multi-signal watch discovery (name, MAC, manufacturer data), passive BLE presence scanning (`scan_presence`, zero GATT connections), 16-byte checksum & CRC-16/MODBUS BigData reassembly, `WatchBLEClient` transport | `core.sync`, `cli`, `scripts`, `sync_server` |
-| `core.db` | Declarative SQLAlchemy 2.x ORM models (all telemetry tables + `daily_notes` + `sync_runs`), unified engine factories (`build_engine`, `build_readonly_engine`, `build_notes_write_engine`), O(1) `get_sync_version_token`, idempotent `WatchRepository`, integrity `verifier` | All apps + `watch-health` |
+| `core.db` | Declarative SQLAlchemy 2.x ORM models (`v2` multi-user telemetry tables + `users`, `device_assignments`, `daily_notes`, `body_weight_logs`, `body_height_logs`, `sync_runs`), unified engine factories (`build_engine`, `build_readonly_engine`, `build_app_write_engine`), O(1) `get_sync_version_token`, idempotent `WatchRepository`, integrity `verifier` | All apps + `watch-health` |
 | `core.sync` | Transactional `SyncEngine` with auto-lookback bridging, per-domain error isolation, natural-key deduplication, and `sync_runs` / `sync_domain_logs` audit trail | `cli`, `sync_server` |
 | `core.queries` | Read-only intraday, daily rollup, device metadata, and sync status queries returning strict Pydantic v2 contracts (`core.queries.schemas`) | `web_dashboard`, `watch-health` |
 | `core.analytics` | Host-computed Energy Score (`BodyBattery`), low-battery alerts, resting HR / overnight HRV / sleep efficiency metrics, 30-day baselines, Z-score anomalies, Pearson/Spearman lag correlations, and offline `evaluate_watch_snapshot` (wear, battery, sleep/activity state) | `core.sync`, `cli`, `web_dashboard`, `sync_server`, `watch-health` |

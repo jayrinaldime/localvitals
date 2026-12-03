@@ -19,6 +19,8 @@ from core.db.models import (
     EXPORTABLE_TABLES,
     Activity15m,
     BatteryReading,
+    BodyHeightLog,
+    BodyWeightLog,
     DailyActivitySummary,
     DesiredDeviceConfig,
     Device,
@@ -1381,6 +1383,250 @@ class WatchRepository:
                 )
             )
             return int(result.rowcount or 0)
+
+    # ------------------------------------------------------------------
+    # Body Weight & Height Logs (per-profile dated time series)
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _default_measured_ts(local_date: str, now_utc: int) -> int:
+        """Compute a sensible UTC timestamp for a dated body measurement."""
+        today_iso = datetime.date.fromtimestamp(now_utc).isoformat()
+        if local_date == today_iso:
+            return now_utc
+        d = datetime.date.fromisoformat(local_date)
+        return int(
+            datetime.datetime(d.year, d.month, d.day, 12, 0, tzinfo=datetime.UTC).timestamp()
+        )
+
+    def _sync_user_latest_height(self, sess: Session, user_id: int, now_utc: int) -> None:
+        """Keep `users.height_cm` synced with the latest `body_height_logs` entry for the user."""
+        user = sess.get(User, user_id)
+        if user is None:
+            return
+        latest = sess.execute(
+            select(BodyHeightLog)
+            .where(BodyHeightLog.user_id == user_id)
+            .order_by(
+                BodyHeightLog.local_date.desc(),
+                BodyHeightLog.measured_ts_utc.desc(),
+                BodyHeightLog.log_id.desc(),
+            )
+            .limit(1)
+        ).scalar_one_or_none()
+        new_height = latest.height_cm if latest is not None else None
+        if user.height_cm != new_height:
+            user.height_cm = new_height
+            user.updated_utc = now_utc
+
+    def create_body_weight_log(
+        self,
+        *,
+        user_id: int,
+        local_date: str,
+        weight_kg: float,
+        measured_ts_utc: int | None = None,
+        body_fat_pct: float | None = None,
+        source: str = "manual",
+        notes: str = "",
+        now_utc: int | None = None,
+    ) -> BodyWeightLog:
+        ts = now_utc if now_utc is not None else int(time.time())
+        measured = (
+            measured_ts_utc
+            if measured_ts_utc is not None
+            else self._default_measured_ts(local_date, ts)
+        )
+        row = BodyWeightLog(
+            user_id=user_id,
+            local_date=local_date,
+            measured_ts_utc=measured,
+            weight_kg=round(float(weight_kg), 3),
+            body_fat_pct=round(float(body_fat_pct), 2) if body_fat_pct is not None else None,
+            source=source,
+            notes=notes.strip(),
+            created_utc=ts,
+            updated_utc=ts,
+        )
+        with self.session() as sess, sess.begin():
+            sess.add(row)
+            sess.flush()
+            sess.refresh(row)
+            return row
+
+    def update_body_weight_log(
+        self,
+        log_id: int,
+        *,
+        user_id: int | None = None,
+        local_date: str | object = _UNSET,
+        measured_ts_utc: int | object = _UNSET,
+        weight_kg: float | object = _UNSET,
+        body_fat_pct: float | None | object = _UNSET,
+        notes: str | object = _UNSET,
+        now_utc: int | None = None,
+    ) -> BodyWeightLog | None:
+        ts = now_utc if now_utc is not None else int(time.time())
+        with self.session() as sess, sess.begin():
+            row = sess.get(BodyWeightLog, log_id)
+            if row is None:
+                return None
+            if user_id is not None and row.user_id != user_id:
+                return None
+            if local_date is not _UNSET and isinstance(local_date, str):
+                row.local_date = local_date
+                if measured_ts_utc is _UNSET:
+                    row.measured_ts_utc = self._default_measured_ts(local_date, ts)
+            if measured_ts_utc is not _UNSET and isinstance(measured_ts_utc, int):
+                row.measured_ts_utc = measured_ts_utc
+            if weight_kg is not _UNSET and isinstance(weight_kg, (int, float)):
+                row.weight_kg = round(float(weight_kg), 3)
+            if body_fat_pct is not _UNSET:
+                row.body_fat_pct = (
+                    round(float(body_fat_pct), 2)
+                    if isinstance(body_fat_pct, (int, float))
+                    else None
+                )
+            if notes is not _UNSET and isinstance(notes, str):
+                row.notes = notes.strip()
+            row.updated_utc = ts
+            sess.flush()
+            sess.refresh(row)
+            return row
+
+    def delete_body_weight_log(self, log_id: int, *, user_id: int | None = None) -> bool:
+        with self.session() as sess, sess.begin():
+            row = sess.get(BodyWeightLog, log_id)
+            if row is None:
+                return False
+            if user_id is not None and row.user_id != user_id:
+                return False
+            sess.delete(row)
+            return True
+
+    def list_body_weight_logs(
+        self,
+        user_id: int,
+        *,
+        from_date: str | None = None,
+        to_date: str | None = None,
+        limit: int = 365,
+    ) -> list[BodyWeightLog]:
+        stmt = select(BodyWeightLog).where(BodyWeightLog.user_id == user_id)
+        if from_date:
+            stmt = stmt.where(BodyWeightLog.local_date >= from_date)
+        if to_date:
+            stmt = stmt.where(BodyWeightLog.local_date <= to_date)
+        stmt = stmt.order_by(
+            BodyWeightLog.local_date.desc(),
+            BodyWeightLog.measured_ts_utc.desc(),
+            BodyWeightLog.log_id.desc(),
+        ).limit(limit)
+        with self.session() as sess:
+            return list(sess.execute(stmt).scalars().all())
+
+    def create_body_height_log(
+        self,
+        *,
+        user_id: int,
+        local_date: str,
+        height_cm: float,
+        measured_ts_utc: int | None = None,
+        source: str = "manual",
+        notes: str = "",
+        now_utc: int | None = None,
+    ) -> BodyHeightLog:
+        ts = now_utc if now_utc is not None else int(time.time())
+        measured = (
+            measured_ts_utc
+            if measured_ts_utc is not None
+            else self._default_measured_ts(local_date, ts)
+        )
+        row = BodyHeightLog(
+            user_id=user_id,
+            local_date=local_date,
+            measured_ts_utc=measured,
+            height_cm=round(float(height_cm), 2),
+            source=source,
+            notes=notes.strip(),
+            created_utc=ts,
+            updated_utc=ts,
+        )
+        with self.session() as sess, sess.begin():
+            sess.add(row)
+            sess.flush()
+            self._sync_user_latest_height(sess, user_id, ts)
+            sess.refresh(row)
+            return row
+
+    def update_body_height_log(
+        self,
+        log_id: int,
+        *,
+        user_id: int | None = None,
+        local_date: str | object = _UNSET,
+        measured_ts_utc: int | object = _UNSET,
+        height_cm: float | object = _UNSET,
+        notes: str | object = _UNSET,
+        now_utc: int | None = None,
+    ) -> BodyHeightLog | None:
+        ts = now_utc if now_utc is not None else int(time.time())
+        with self.session() as sess, sess.begin():
+            row = sess.get(BodyHeightLog, log_id)
+            if row is None:
+                return None
+            if user_id is not None and row.user_id != user_id:
+                return None
+            if local_date is not _UNSET and isinstance(local_date, str):
+                row.local_date = local_date
+                if measured_ts_utc is _UNSET:
+                    row.measured_ts_utc = self._default_measured_ts(local_date, ts)
+            if measured_ts_utc is not _UNSET and isinstance(measured_ts_utc, int):
+                row.measured_ts_utc = measured_ts_utc
+            if height_cm is not _UNSET and isinstance(height_cm, (int, float)):
+                row.height_cm = round(float(height_cm), 2)
+            if notes is not _UNSET and isinstance(notes, str):
+                row.notes = notes.strip()
+            row.updated_utc = ts
+            sess.flush()
+            self._sync_user_latest_height(sess, row.user_id, ts)
+            sess.refresh(row)
+            return row
+
+    def delete_body_height_log(self, log_id: int, *, user_id: int | None = None) -> bool:
+        ts = int(time.time())
+        with self.session() as sess, sess.begin():
+            row = sess.get(BodyHeightLog, log_id)
+            if row is None:
+                return False
+            if user_id is not None and row.user_id != user_id:
+                return False
+            uid = row.user_id
+            sess.delete(row)
+            sess.flush()
+            self._sync_user_latest_height(sess, uid, ts)
+            return True
+
+    def list_body_height_logs(
+        self,
+        user_id: int,
+        *,
+        from_date: str | None = None,
+        to_date: str | None = None,
+        limit: int = 365,
+    ) -> list[BodyHeightLog]:
+        stmt = select(BodyHeightLog).where(BodyHeightLog.user_id == user_id)
+        if from_date:
+            stmt = stmt.where(BodyHeightLog.local_date >= from_date)
+        if to_date:
+            stmt = stmt.where(BodyHeightLog.local_date <= to_date)
+        stmt = stmt.order_by(
+            BodyHeightLog.local_date.desc(),
+            BodyHeightLog.measured_ts_utc.desc(),
+            BodyHeightLog.log_id.desc(),
+        ).limit(limit)
+        with self.session() as sess:
+            return list(sess.execute(stmt).scalars().all())
 
     # ------------------------------------------------------------------
     # Pandas Query & Export Helpers

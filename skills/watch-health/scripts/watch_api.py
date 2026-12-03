@@ -383,6 +383,83 @@ def _cmd_notes_delete(args: argparse.Namespace) -> dict[str, Any]:
     )
 
 
+def _cmd_body_summary(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    return api_request(
+        url,
+        "/api/v1/body/summary",
+        token=token,
+        params=_user_params(
+            user,
+            {"from": args.start_date, "to": args.end_date, "limit": args.limit},
+        ),
+    )
+
+
+def _cmd_body_weight_add(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    import datetime as dt
+
+    local_date = args.date or dt.date.today().isoformat()
+    payload: dict[str, Any] = {
+        "local_date": local_date,
+        "weight_kg": args.kg,
+        "notes": args.notes or "",
+    }
+    if args.body_fat is not None:
+        payload["body_fat_pct"] = args.body_fat
+    return api_request(
+        url,
+        "/api/v1/body/weight",
+        method="POST",
+        token=token,
+        params=_user_params(user),
+        body=payload,
+    )
+
+
+def _cmd_body_weight_delete(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    return api_request(
+        url,
+        f"/api/v1/body/weight/{args.log_id}",
+        method="DELETE",
+        token=token,
+        params=_user_params(user),
+    )
+
+
+def _cmd_body_height_add(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    import datetime as dt
+
+    local_date = args.date or dt.date.today().isoformat()
+    payload: dict[str, Any] = {
+        "local_date": local_date,
+        "height_cm": args.cm,
+        "notes": args.notes or "",
+    }
+    return api_request(
+        url,
+        "/api/v1/body/height",
+        method="POST",
+        token=token,
+        params=_user_params(user),
+        body=payload,
+    )
+
+
+def _cmd_body_height_delete(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    return api_request(
+        url,
+        f"/api/v1/body/height/{args.log_id}",
+        method="DELETE",
+        token=token,
+        params=_user_params(user),
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Remote HTTP API client for the Watch Health backend."
@@ -470,6 +547,38 @@ def build_parser() -> argparse.ArgumentParser:
     p_nd = notes_sub.add_parser("delete", help="Delete note for a date (YYYY-MM-DD)")
     p_nd.add_argument("date")
     p_nd.set_defaults(handler=_cmd_notes_delete)
+
+    p_body = sub.add_parser("body", help="Read or log dated body weight & height entries")
+    body_sub = p_body.add_subparsers(dest="body_action", required=True)
+
+    p_bs = body_sub.add_parser("summary", help="Fetch body weight, height, BMI, and history")
+    p_bs.add_argument("--from", dest="start_date", default=None)
+    p_bs.add_argument("--to", dest="end_date", default=None)
+    p_bs.add_argument("--limit", type=int, default=90)
+    p_bs.set_defaults(handler=_cmd_body_summary)
+
+    p_bw = body_sub.add_parser("weight", help="Add or delete body weight logs")
+    bw_sub = p_bw.add_subparsers(dest="weight_action", required=True)
+    p_bwa = bw_sub.add_parser("add", help="Log body weight in kg")
+    p_bwa.add_argument("kg", type=float)
+    p_bwa.add_argument("--date", default=None, help="YYYY-MM-DD (default: today)")
+    p_bwa.add_argument("--body-fat", type=float, default=None, help="Optional body fat percentage")
+    p_bwa.add_argument("--notes", default="", help="Optional note")
+    p_bwa.set_defaults(handler=_cmd_body_weight_add)
+    p_bwd = bw_sub.add_parser("delete", help="Delete a weight log by ID")
+    p_bwd.add_argument("log_id", type=int)
+    p_bwd.set_defaults(handler=_cmd_body_weight_delete)
+
+    p_bh = body_sub.add_parser("height", help="Add or delete body height logs")
+    bh_sub = p_bh.add_subparsers(dest="height_action", required=True)
+    p_bha = bh_sub.add_parser("add", help="Log body height in cm")
+    p_bha.add_argument("cm", type=float)
+    p_bha.add_argument("--date", default=None, help="YYYY-MM-DD (default: today)")
+    p_bha.add_argument("--notes", default="", help="Optional note")
+    p_bha.set_defaults(handler=_cmd_body_height_add)
+    p_bhd = bh_sub.add_parser("delete", help="Delete a height log by ID")
+    p_bhd.add_argument("log_id", type=int)
+    p_bhd.set_defaults(handler=_cmd_body_height_delete)
 
     return parser
 

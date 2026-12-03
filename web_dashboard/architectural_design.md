@@ -74,13 +74,17 @@ watch_apk/
     │   │       ├── meta.py               # GET /api/v1/meta & lightweight GET /api/v1/version (sync version token)
     │   │       ├── dashboard.py          # GET /api/v1/dashboard/today, /dashboard/range
     │   │       ├── trends.py             # GET /api/v1/trends, /api/v1/correlations
-    │   │       ├── device.py             # GET /api/v1/device/status
+    │   │       ├── device.py             # GET /api/v1/device/status, /device/config, /device/find
     │   │       ├── sync.py               # POST /api/v1/sync/trigger, GET /api/v1/sync/status
-    │   │       └── notes.py              # GET/PUT/DELETE /api/v1/notes (daily notes & sleep ground truth)
+    │   │       ├── notes.py              # GET/PUT/DELETE /api/v1/notes (daily notes & sleep ground truth)
+    │   │       ├── body.py               # GET/POST/PUT/DELETE /api/v1/body/{summary,weight,height} (D-019)
+    │   │       ├── users.py              # /api/v1/users profiles, WebP avatars, device assignments & BLE scan
+    │   │       └── report.py             # GET /api/v1/health-report (compact LLM intelligence report)
     │   └── tests/
     │       ├── conftest.py               # Synthetic 365-day SQLite DB fixture (~105k HR rows)
     │       ├── test_api_and_perf.py      # Contract, cache invalidation, sync trigger & latency tests
     │       ├── test_notes_api.py         # Daily notes CRUD, sleep duration math & validation tests
+    │       ├── test_body_metrics_api.py  # Per-profile weight/height CRUD, BMI, deltas & report tests
     │       └── test_trends_math.py       # Baseline, slope, Z-score, correlation, wear-guard tests
     └── frontend/
         ├── package.json                  # React 19, Vite, TypeScript, Tailwind CSS, ECharts, TanStack Query
@@ -100,6 +104,7 @@ watch_apk/
             └── pages/
                 ├── OverviewPage.tsx      # Adaptive 1D / 7D / 30D / 1Y dashboard
                 ├── TrendsPage.tsx        # Scorecards, Anomaly Watchlist, Weekday/Weekend, Correlations
+                ├── BodyPage.tsx          # Per-profile dated Weight & Height logs, BMI & ECharts trends (D-019)
                 ├── NotesPage.tsx         # Searchable Daily Notes & Watch vs. Actual Sleep log
                 └── DevicePage.tsx        # Watch info, Battery curve, Sync audit log, Alerts
 ```

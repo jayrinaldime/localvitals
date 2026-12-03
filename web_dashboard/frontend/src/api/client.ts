@@ -6,6 +6,14 @@ import type {
   AssignedDeviceSummary,
   BleProbeResponse,
   BleScanResponse,
+  BodyHeightCreateRequest,
+  BodyHeightLogEntry,
+  BodyHeightUpdateRequest,
+  BodyMetricDeleteResponse,
+  BodyMetricsSummaryResponse,
+  BodyWeightCreateRequest,
+  BodyWeightLogEntry,
+  BodyWeightUpdateRequest,
   CorrelationResponse,
   DailyNoteDeleteResponse,
   DailyNoteListResponse,
@@ -593,6 +601,153 @@ export function useUnassignDevice() {
         void qc.invalidateQueries({ queryKey: ["device-status"] });
         void qc.invalidateQueries({ queryKey: ["watch-config"] });
       }
+    },
+  });
+}
+
+// ------------------------------------------------------------------
+// Body Weight & Height Logs
+// ------------------------------------------------------------------
+
+export function useBodySummary(fromDate?: string, toDate?: string, limit = 500) {
+  const { activeUserId } = useProfile();
+  return useQuery({
+    queryKey: ["body-summary", activeUserId, fromDate ?? "", toDate ?? "", limit],
+    queryFn: () => {
+      const params = new URLSearchParams({ limit: String(limit) });
+      if (fromDate) params.set("from", fromDate);
+      if (toDate) params.set("to", toDate);
+      appendUserParam(params, activeUserId);
+      return fetchJson<BodyMetricsSummaryResponse>(`/api/v1/body/summary?${params.toString()}`);
+    },
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+}
+
+export function useCreateWeightLog() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (payload: BodyWeightCreateRequest) => {
+      const params = new URLSearchParams();
+      appendUserParam(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<BodyWeightLogEntry>(`/api/v1/body/weight${qs ? `?${qs}` : ""}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["body-summary"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useUpdateWeightLog() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({ logId, payload }: { logId: number; payload: BodyWeightUpdateRequest }) => {
+      const params = new URLSearchParams();
+      appendUserParam(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<BodyWeightLogEntry>(`/api/v1/body/weight/${logId}${qs ? `?${qs}` : ""}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["body-summary"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDeleteWeightLog() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (logId: number) => {
+      const params = new URLSearchParams();
+      appendUserParam(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<BodyMetricDeleteResponse>(
+        `/api/v1/body/weight/${logId}${qs ? `?${qs}` : ""}`,
+        { method: "DELETE" },
+      );
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["body-summary"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useCreateHeightLog() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (payload: BodyHeightCreateRequest) => {
+      const params = new URLSearchParams();
+      appendUserParam(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<BodyHeightLogEntry>(`/api/v1/body/height${qs ? `?${qs}` : ""}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["body-summary"] });
+      void qc.invalidateQueries({ queryKey: ["users"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useUpdateHeightLog() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({ logId, payload }: { logId: number; payload: BodyHeightUpdateRequest }) => {
+      const params = new URLSearchParams();
+      appendUserParam(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<BodyHeightLogEntry>(`/api/v1/body/height/${logId}${qs ? `?${qs}` : ""}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["body-summary"] });
+      void qc.invalidateQueries({ queryKey: ["users"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDeleteHeightLog() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (logId: number) => {
+      const params = new URLSearchParams();
+      appendUserParam(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<BodyMetricDeleteResponse>(
+        `/api/v1/body/height/${logId}${qs ? `?${qs}` : ""}`,
+        { method: "DELETE" },
+      );
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["body-summary"] });
+      void qc.invalidateQueries({ queryKey: ["users"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
     },
   });
 }

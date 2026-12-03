@@ -9,6 +9,7 @@ import {
   NotebookPen,
   RefreshCw,
   RotateCw,
+  Scale,
   Settings,
   TrendingUp,
   X,
@@ -110,6 +111,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {[
                 { to: "/", label: "Overview", icon: Activity },
                 { to: "/trends", label: "Trends", icon: TrendingUp },
+                { to: "/body", label: "Body", icon: Scale },
                 { to: "/notes", label: "Notes", icon: NotebookPen },
                 { to: "/device", label: "Devices", icon: Cpu },
               ].map(({ to, label, icon: Icon }) => (

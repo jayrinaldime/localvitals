@@ -52,6 +52,7 @@ uv run watchctl summary
 | `watchctl energy [--date YYYY-MM-DD]` | Compute/recompute 288×5-min Energy Score (`BodyBattery`) from DB via Pandas |
 | `watchctl summary [--date YYYY-MM-DD]` | Print offline daily health summary JSON from DB |
 | `watchctl history <hr\|steps\|sleep\|spo2\|stress\|hrv\|energy\|battery>` | Query stored metric history offline |
+| `watchctl [--user SLUG] body <weight\|height> <add\|list\|delete>` | Log, list, or delete dated body weight (`kg`, optional body fat %) and height (`cm`) entries per profile |
 | `watchctl verify` | Run integrity check, foreign-key check, duplicate audit, and sync run coverage report |
 | `watchctl export <table\|all> --format csv\|json --out <path>` | Export tables via Pandas |
 
@@ -79,9 +80,9 @@ uv run web-dashboard --host 0.0.0.0 --port 8765 --db-url sqlite:///data/watch_he
 ## Workspace Packages & Applications
 - **Shared Core Library (`core/`):** Installable Python library (`core`) providing BLE protocol codecs (including `0xFF` factory reset & history probe), transport, passive presence scanning, SQLAlchemy 2.x `v2` multi-user ORM + ORM copy/swap migration + WAL/RO/app-write engines, overlap-aware multi-watch merging, `SyncEngine`, read-only queries, Energy Score, trends/correlations, and offline state evaluation.
 - **CLI & Diagnostic Scripts (`cli/` + `scripts/`):** `uv run watchctl` CLI (`cli`, with `db migrate`, `profile`, `device`, and `--user` scoping) and thin standalone BLE scripts in [`scripts/`](./scripts/README.md) delegating to `core`.
-- **Web Dashboard (`web_dashboard/`):** `uv run web-dashboard` (alias `uv run watch-viz`) serves the offline React + ECharts dashboard on `http://127.0.0.1:8765` with multi-user profile switching, local `256×256` WebP avatars, onboarding wizard, and multi-watch management (docs in [`web_dashboard/`](./web_dashboard/prd.md)).
+- **Web Dashboard (`web_dashboard/`):** `uv run web-dashboard` (alias `uv run watch-viz`) serves the offline React + ECharts dashboard on `http://127.0.0.1:8765` with multi-user profile switching (including birth year/age, sex, and local `256×256` WebP avatars), onboarding wizard, multi-watch management, and unit-aware `/body` weight & height tracking with BMI and trend charts (docs in [`web_dashboard/`](./web_dashboard/prd.md)).
 - **Home Sync Server (`sync_server/`):** `uv run sync-server` or root [`docker-compose.yml`](./docker-compose.yml) (`cp .env.template .env && docker compose up -d --build`) to run both `sync-server` (with dynamic active-assignment multi-user discovery & per-profile HA MQTT) and `web-dashboard` on a Linux home server (docs in [`sync_server/README.md`](./sync_server/README.md)).
-- **Antigravity Skill (`skills/watch-health/`):** [`watch-health`](./skills/watch-health/README.md) for AI health insights, daily note/sleep logging, sensor config updates, and remote watch actions — connects exclusively to the `web_dashboard` REST API (`WATCH_API_URL`, optional `WATCH_API_TOKEN`, optional `WATCH_PROFILE_SLUG` / `--user`) using Python stdlib only.
+- **Antigravity Skill (`skills/watch-health/`):** [`watch-health`](./skills/watch-health/README.md) for AI health insights (incorporating profile age/sex and body weight/height/BMI trends), daily note/sleep logging, body weight/height logging, sensor config updates, and remote watch actions — connects exclusively to the `web_dashboard` REST API (`WATCH_API_URL`, optional `WATCH_API_TOKEN`, optional `WATCH_PROFILE_SLUG` / `--user`) using Python stdlib only.
 
 ## Documentation & Tests
 - **Roadmap & Future Scope:** [`roadmap/`](./roadmap/README.md) (per-feature roadmap specs, starting with [`android_mobile_app.md`](./roadmap/android_mobile_app.md))

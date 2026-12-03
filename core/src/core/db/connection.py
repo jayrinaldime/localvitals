@@ -148,7 +148,7 @@ def build_write_session_factory(engine: Engine) -> sessionmaker[Session]:
 
 
 def get_sync_version_token(session: Session, user_id: int | None = None) -> str:
-    """O(1) version token advancing on sync, energy, notes, configs, profiles, or assignments."""
+    """O(1) version token advancing on sync, energy, notes, body logs, configs, or profiles."""
     run_row = session.execute(
         text("SELECT COALESCE(MAX(run_id), 0), COALESCE(MAX(finished_utc), 0) FROM sync_runs")
     ).first()
@@ -165,12 +165,32 @@ def get_sync_version_token(session: Session, user_id: int | None = None) -> str:
             ),
             {"uid": user_id},
         ).first()
+        weight_row = session.execute(
+            text(
+                "SELECT COUNT(*), COALESCE(MAX(updated_utc), 0) "
+                "FROM body_weight_logs WHERE user_id = :uid"
+            ),
+            {"uid": user_id},
+        ).first()
+        height_row = session.execute(
+            text(
+                "SELECT COUNT(*), COALESCE(MAX(updated_utc), 0) "
+                "FROM body_height_logs WHERE user_id = :uid"
+            ),
+            {"uid": user_id},
+        ).first()
     else:
         energy_row = session.execute(
             text("SELECT COALESCE(MAX(computed_utc), 0) FROM energy_scores_5m")
         ).first()
         notes_row = session.execute(
             text("SELECT COUNT(*), COALESCE(MAX(updated_utc), 0) FROM daily_notes")
+        ).first()
+        weight_row = session.execute(
+            text("SELECT COUNT(*), COALESCE(MAX(updated_utc), 0) FROM body_weight_logs")
+        ).first()
+        height_row = session.execute(
+            text("SELECT COUNT(*), COALESCE(MAX(updated_utc), 0) FROM body_height_logs")
         ).first()
 
     cfg_row = session.execute(
@@ -198,6 +218,10 @@ def get_sync_version_token(session: Session, user_id: int | None = None) -> str:
         int(energy_row[0]) if energy_row else 0,
         int(notes_row[0]) if notes_row else 0,
         int(notes_row[1]) if notes_row else 0,
+        int(weight_row[0]) if weight_row else 0,
+        int(weight_row[1]) if weight_row else 0,
+        int(height_row[0]) if height_row else 0,
+        int(height_row[1]) if height_row else 0,
         int(cfg_row[0]) if cfg_row else 0,
         int(cfg_row[1]) if cfg_row else 0,
         int(desired_cfg_row[0]) if desired_cfg_row else 0,

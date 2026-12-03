@@ -604,3 +604,99 @@ export interface WatchConfigDeleteResponse {
   device_mac: string | null;
   cleared_count: number;
 }
+
+export type BodyWeightSource = "manual" | "ble_scale" | "import";
+export type BodyHeightSource = "manual" | "import";
+export type BmiCategory = "underweight" | "normal" | "overweight" | "obese";
+
+export interface BodyWeightLogEntry {
+  log_id: number;
+  user_id: number;
+  local_date: string;
+  measured_ts_utc: number;
+  weight_kg: number;
+  body_fat_pct: number | null;
+  source: BodyWeightSource;
+  notes: string;
+  created_utc: number;
+  updated_utc: number;
+}
+
+export interface BodyWeightCreateRequest {
+  local_date: string;
+  weight_kg: number;
+  measured_ts_utc?: number | null;
+  body_fat_pct?: number | null;
+  source?: BodyWeightSource;
+  notes?: string;
+}
+
+export interface BodyWeightUpdateRequest {
+  local_date?: string;
+  weight_kg?: number;
+  measured_ts_utc?: number | null;
+  body_fat_pct?: number | null;
+  notes?: string;
+}
+
+export interface BodyHeightLogEntry {
+  log_id: number;
+  user_id: number;
+  local_date: string;
+  measured_ts_utc: number;
+  height_cm: number;
+  source: BodyHeightSource;
+  notes: string;
+  created_utc: number;
+  updated_utc: number;
+}
+
+export interface BodyHeightCreateRequest {
+  local_date: string;
+  height_cm: number;
+  measured_ts_utc?: number | null;
+  source?: BodyHeightSource;
+  notes?: string;
+}
+
+export interface BodyHeightUpdateRequest {
+  local_date?: string;
+  height_cm?: number;
+  measured_ts_utc?: number | null;
+  notes?: string;
+}
+
+export interface BodyMetricDeleteResponse {
+  log_id: number;
+  deleted: boolean;
+}
+
+export interface WeightTrendPoint {
+  local_date: string;
+  weight_kg: number;
+  rolling_7d_avg_kg: number | null;
+  body_fat_pct: number | null;
+}
+
+export interface HeightTrendPoint {
+  local_date: string;
+  height_cm: number;
+}
+
+export interface BodyMetricsSummaryResponse {
+  user_id: number;
+  unit_system: UnitSystem;
+  latest_weight: BodyWeightLogEntry | null;
+  latest_height: BodyHeightLogEntry | null;
+  profile_height_cm: number | null;
+  bmi: number | null;
+  bmi_category: BmiCategory | null;
+  weight_delta_30d_kg: number | null;
+  height_delta_total_cm: number | null;
+  weight_count: number;
+  height_count: number;
+  weight_trend: WeightTrendPoint[];
+  height_trend: HeightTrendPoint[];
+  weight_logs: BodyWeightLogEntry[];
+  height_logs: BodyHeightLogEntry[];
+}

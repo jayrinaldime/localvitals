@@ -20,6 +20,7 @@ from core.analytics.trends import (
 )
 from core.db.connection import get_sync_version_token
 from core.db.models import DailyNote
+from core.queries.body import query_body_metrics_summary
 from core.queries.device import (
     query_device_status,
     query_meta,
@@ -123,6 +124,13 @@ def build_health_report(
         else None
     )
 
+    current_year = dt.date.today().year
+    age_years = (
+        max(0, current_year - user.birth_year)
+        if user is not None and user.birth_year is not None
+        else None
+    )
+
     profile_info = (
         {
             "user_id": user.user_id,
@@ -131,6 +139,10 @@ def build_health_report(
             "timezone": user.timezone,
             "unit_system": user.unit_system,
             "merge_strategy": user.merge_strategy,
+            "birth_year": user.birth_year,
+            "age_years": age_years,
+            "sex": user.sex,
+            "height_cm": user.height_cm,
         }
         if user is not None
         else None
@@ -340,4 +352,50 @@ def build_health_report(
             for r in dev_status.sync_runs[:5]
         ],
     }
+
+    # 4. Body metrics (weight, height, BMI & recent manual logs)
+    try:
+        body_summary = query_body_metrics_summary(session, user.user_id, limit=14)
+        report["body_metrics"] = {
+            "unit_system": body_summary.unit_system,
+            "latest_weight_kg": (
+                body_summary.latest_weight.weight_kg if body_summary.latest_weight else None
+            ),
+            "latest_weight_date": (
+                body_summary.latest_weight.local_date if body_summary.latest_weight else None
+            ),
+            "latest_body_fat_pct": (
+                body_summary.latest_weight.body_fat_pct if body_summary.latest_weight else None
+            ),
+            "latest_height_cm": body_summary.profile_height_cm,
+            "latest_height_date": (
+                body_summary.latest_height.local_date if body_summary.latest_height else None
+            ),
+            "bmi": body_summary.bmi,
+            "bmi_category": body_summary.bmi_category,
+            "weight_delta_30d_kg": body_summary.weight_delta_30d_kg,
+            "height_delta_total_cm": body_summary.height_delta_total_cm,
+            "recent_weight_logs": [
+                {
+                    "log_id": e.log_id,
+                    "local_date": e.local_date,
+                    "weight_kg": e.weight_kg,
+                    "body_fat_pct": e.body_fat_pct,
+                    "notes": e.notes,
+                }
+                for e in body_summary.weight_logs[:7]
+            ],
+            "recent_height_logs": [
+                {
+                    "log_id": e.log_id,
+                    "local_date": e.local_date,
+                    "height_cm": e.height_cm,
+                    "notes": e.notes,
+                }
+                for e in body_summary.height_logs[:7]
+            ],
+        }
+    except Exception:
+        report["body_metrics"] = None
+
     return report

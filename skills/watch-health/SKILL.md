@@ -4,9 +4,10 @@ description: >-
   Retrieves and analyzes personal health data from the user's smartwatch
   backend (the source of truth) to provide grounded health insights, trend
   analysis, and wellness advice, and manages the watch through the backend
-  (sync, find/vibrate, sensor settings, daily notes). Use whenever the user
-  asks about their health, sleep, heart rate, HRV, stress, SpO2, steps, energy
-  score, recovery, or wants to sync, locate, or configure their smartwatch.
+  (sync, find/vibrate, sensor settings, daily notes, body weight & height). Use
+  whenever the user asks about their health, sleep, heart rate, HRV, stress,
+  SpO2, steps, energy score, recovery, weight, height, BMI, or wants to sync,
+  locate, or configure their smartwatch.
 ---
 
 # Watch Health Advisor & Device Controller
@@ -38,10 +39,10 @@ Check `meta.hours_since_last_sync` and `meta.latest_date`:
 Ground every point in the JSON numbers, prioritizing signal over noise:
 
 1. **Wear Coverage & Notes:** If `wear_coverage_pct < 50%` (`is_complete: false`), flag partial wear and do not treat missing slots as zero activity. Check `today.daily_note` and `trends.recent_notes` for sleep logs, tags, or context (illness, travel, workouts).
-2. **Personal Context:** Compare against 30-day baselines ($\mu_{30} \pm \sigma_{30}$) and `scorecards`. If `complete_days < 5`, note baselines are still calibrating.
+2. **Personal & Body Context:** Factor in `profile` (`age_years` / `birth_year`, `sex`, `unit_system`) and `body_metrics` (`latest_weight_kg`, `latest_height_cm`, `bmi`, `bmi_category`, `latest_body_fat_pct`, `weight_delta_30d_kg`, `height_delta_total_cm`, and recent logs) when interpreting HR zones (`max_hr ≈ 220 - age_years`), HRV norms, sleep targets, calorie/activity load, and body-composition trends. Compare biometrics against 30-day baselines ($\mu_{30} \pm \sigma_{30}$) and `scorecards`. If `complete_days < 5`, note baselines are still calibrating.
 3. **Evaluate 3 Tiers:**
    - **Recovery & Readiness:** Energy Score (current, wake peak, overnight recharge, `energy_top_drivers`), Sleep (duration, efficiency %, Deep/REM/Light/Awake, regularity, naps), Resting HR, Overnight HRV.
-   - **Activity & Load:** Steps vs. goal, running steps, active minutes, Stress average & % in Medium (`60–79`) / High (`≥80`).
+   - **Activity, Body & Load:** Steps vs. goal, running steps, active minutes, Stress average & % in Medium (`60–79`) / High (`≥80`), plus body weight/height/BMI trends when logged.
    - **Oxygenation & Device:** SpO2 min–max & dips (`<95%` / `<90%`), HR/low-battery alerts (`<=10%`), `device_health.config_status`.
 4. **Compound Patterns:**
    - **Recovery Strain:** High RHR + low HRV → lighter load, hydration, stress reduction, earlier bedtime.
@@ -74,3 +75,5 @@ Global optional flags (before subcommand): `--user SLUG`, `--api-url URL`, `--ap
 | **Update sensors** | `python3 scripts/watch_api.py config set [flags]` | `--hr on\|off`, `--hr-interval 5\|10\|15\|20\|30\|60`, `--hr-low N`, `--hr-high N`, `--hr-warn 0\|1\|2`, `--spo2 on\|off`, `--stress on\|off`, `--hrv on\|off`. Clear overrides with `config clear`. |
 | **Read notes** | `python3 scripts/watch_api.py notes list --limit 14` | `--from YYYY-MM-DD`, `--to YYYY-MM-DD`, `--q TEXT`, `--limit N` (default `30`). Single day: `notes get YYYY-MM-DD`. |
 | **Log note / sleep** | `python3 scripts/watch_api.py notes set YYYY-MM-DD [flags]` | `--sleep-start HH:MM`, `--sleep-end HH:MM`, `--sleep-quality 1..5`, `--tags a,b`, `--notes "..."`. Remove with `notes delete YYYY-MM-DD`. |
+| **Body metrics** | `python3 scripts/watch_api.py body summary` | `--from YYYY-MM-DD`, `--to YYYY-MM-DD`, `--limit N`. |
+| **Log weight / height** | `python3 scripts/watch_api.py body weight add 70.5` | Optional `--date YYYY-MM-DD`, `--body-fat N`, `--notes "..."`. Height: `body height add 175.0 [--date ...] [--notes ...]`. Delete by ID: `body weight\|height delete ID`. |

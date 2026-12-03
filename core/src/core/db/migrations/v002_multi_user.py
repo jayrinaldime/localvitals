@@ -149,9 +149,11 @@ def get_schema_version(engine: Engine) -> int:
 
 
 def ensure_schema_v2(engine: Engine, *, create_if_empty: bool = True) -> None:
-    """Fail fast on legacy v1 databases; initialize brand-new empty databases to v2."""
+    """Fail fast on legacy v1 databases; initialize/sync additive tables on v2 databases."""
     version = get_schema_version(engine)
     if version >= SCHEMA_VERSION:
+        if create_if_empty:
+            Base.metadata.create_all(engine, checkfirst=True)
         return
     if version == 1:
         raise SchemaVersionError(

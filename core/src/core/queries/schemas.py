@@ -663,3 +663,114 @@ class DeviceActionResponse(BaseModel):
     message: str
     exit_code: int = 0
     output_lines: list[str] = Field(default_factory=list)
+
+
+# ------------------------------------------------------------------
+# Body Weight & Height Logs
+# ------------------------------------------------------------------
+
+BodyWeightSource = Literal["manual", "ble_scale", "import"]
+BodyHeightSource = Literal["manual", "import"]
+BmiCategory = Literal["underweight", "normal", "overweight", "obese"]
+
+
+class BodyWeightLogEntry(BaseModel):
+    log_id: int
+    user_id: int
+    local_date: str
+    measured_ts_utc: int
+    weight_kg: float
+    body_fat_pct: float | None = None
+    source: BodyWeightSource = "manual"
+    notes: str = ""
+    created_utc: int
+    updated_utc: int
+
+
+class BodyWeightCreateRequest(BaseModel):
+    local_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    weight_kg: float = Field(gt=0.0, le=500.0)
+    measured_ts_utc: int | None = None
+    body_fat_pct: float | None = Field(default=None, gt=0.0, lt=100.0)
+    source: BodyWeightSource = "manual"
+    notes: str = Field(default="", max_length=2000)
+
+
+class BodyWeightUpdateRequest(BaseModel):
+    local_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    weight_kg: float | None = Field(default=None, gt=0.0, le=500.0)
+    measured_ts_utc: int | None = None
+    body_fat_pct: float | None = Field(default=None, gt=0.0, lt=100.0)
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class BodyWeightListResponse(BaseModel):
+    items: list[BodyWeightLogEntry] = Field(default_factory=list)
+    total: int = 0
+
+
+class BodyHeightLogEntry(BaseModel):
+    log_id: int
+    user_id: int
+    local_date: str
+    measured_ts_utc: int
+    height_cm: float
+    source: BodyHeightSource = "manual"
+    notes: str = ""
+    created_utc: int
+    updated_utc: int
+
+
+class BodyHeightCreateRequest(BaseModel):
+    local_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    height_cm: float = Field(gt=0.0, le=300.0)
+    measured_ts_utc: int | None = None
+    source: BodyHeightSource = "manual"
+    notes: str = Field(default="", max_length=2000)
+
+
+class BodyHeightUpdateRequest(BaseModel):
+    local_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    height_cm: float | None = Field(default=None, gt=0.0, le=300.0)
+    measured_ts_utc: int | None = None
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class BodyHeightListResponse(BaseModel):
+    items: list[BodyHeightLogEntry] = Field(default_factory=list)
+    total: int = 0
+
+
+class BodyMetricDeleteResponse(BaseModel):
+    log_id: int
+    deleted: bool
+
+
+class WeightTrendPoint(BaseModel):
+    local_date: str
+    weight_kg: float
+    rolling_7d_avg_kg: float | None = None
+    body_fat_pct: float | None = None
+
+
+class HeightTrendPoint(BaseModel):
+    local_date: str
+    height_cm: float
+
+
+class BodyMetricsSummaryResponse(BaseModel):
+    user_id: int
+    unit_system: UnitSystem = "metric"
+    latest_weight: BodyWeightLogEntry | None = None
+    latest_height: BodyHeightLogEntry | None = None
+    profile_height_cm: float | None = None
+    bmi: float | None = None
+    bmi_category: BmiCategory | None = None
+    weight_delta_30d_kg: float | None = None
+    height_delta_total_cm: float | None = None
+    weight_count: int = 0
+    height_count: int = 0
+    weight_trend: list[WeightTrendPoint] = Field(default_factory=list)
+    height_trend: list[HeightTrendPoint] = Field(default_factory=list)
+    weight_logs: list[BodyWeightLogEntry] = Field(default_factory=list)
+    height_logs: list[BodyHeightLogEntry] = Field(default_factory=list)

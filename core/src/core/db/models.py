@@ -510,6 +510,59 @@ class DailyNote(Base):
     updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
+class BodyWeightLog(Base):
+    """Dated body weight entries (canonical kg) owned by a user profile."""
+
+    __tablename__ = "body_weight_logs"
+    __table_args__ = (
+        CheckConstraint("weight_kg > 0 AND weight_kg <= 500", name="ck_body_weight_kg"),
+        CheckConstraint(
+            "body_fat_pct IS NULL OR (body_fat_pct > 0 AND body_fat_pct < 100)",
+            name="ck_body_weight_fat_pct",
+        ),
+        CheckConstraint(
+            "source IN ('manual', 'ble_scale', 'import')", name="ck_body_weight_source"
+        ),
+        Index("ix_body_weight_user_date", "user_id", "local_date", "measured_ts_utc"),
+    )
+
+    log_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    local_date: Mapped[str] = mapped_column(String(10), nullable=False)
+    measured_ts_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    weight_kg: Mapped[float] = mapped_column(Float, nullable=False)
+    body_fat_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    source: Mapped[str] = mapped_column(String(24), nullable=False, default="manual")
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class BodyHeightLog(Base):
+    """Dated body height entries (canonical cm) owned by a user profile."""
+
+    __tablename__ = "body_height_logs"
+    __table_args__ = (
+        CheckConstraint("height_cm > 0 AND height_cm <= 300", name="ck_body_height_cm"),
+        CheckConstraint("source IN ('manual', 'import')", name="ck_body_height_source"),
+        Index("ix_body_height_user_date", "user_id", "local_date", "measured_ts_utc"),
+    )
+
+    log_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    local_date: Mapped[str] = mapped_column(String(10), nullable=False)
+    measured_ts_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    height_cm: Mapped[float] = mapped_column(Float, nullable=False)
+    source: Mapped[str] = mapped_column(String(24), nullable=False, default="manual")
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
 EXPORTABLE_TABLES: dict[str, type[Base]] = {
     "users": User,
     "devices": Device,
@@ -531,4 +584,6 @@ EXPORTABLE_TABLES: dict[str, type[Base]] = {
     "device_alerts": DeviceAlert,
     "energy_scores_5m": EnergyScore5m,
     "daily_notes": DailyNote,
+    "body_weight_logs": BodyWeightLog,
+    "body_height_logs": BodyHeightLog,
 }

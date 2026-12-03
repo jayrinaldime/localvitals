@@ -100,6 +100,7 @@ A persistent top bar lets the user switch timeframes with a single click or keyb
   - **Heart Rate Zones & Context** (top): At-a-glance 5-zone HR distribution bars and any day alerts.
   - **Daily Notes & Sleep Log** (below): Optional per-day journaling and ground-truth sleep clarification (actual bedtime/wake time, sleep quality `1–5`, optional naps, context tags, and free-form notes) saved to `daily_notes` in SQLite for future multi-sensor (HR + SpO2) sleep calibration.
 - **Dedicated Notes Log (`/notes`):** Searchable history of all logged days comparing **Actual vs. Watch** sleep side-by-side with one-click navigation to any day's intraday charts.
+- **Body Weight & Height (`/body`, `D-019`):** Per-profile dated tracking for manual body weight (`kg`/`lb`, optional body fat %) and height (`cm`/`ft'in"`), featuring KPI summary cards (latest weight + 30-day delta, latest height + total change, computed BMI + WHO category badge), interactive Weight Trend (raw + 7D rolling average) and Height History ECharts charts, and quick-add / inline edit & delete history lists. Profile settings also support birth year (age) and sex for contextualized health insights.
 
 #### C. `Week (7D)` — Daily Patterns & Consistency
 - **Activity Bars:** Daily steps bar chart with dashed goal line + toggle for calories/distance/active minutes.

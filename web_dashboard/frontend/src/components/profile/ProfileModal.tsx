@@ -48,6 +48,10 @@ export function ProfileModal({
   const [timezone, setTimezone] = useState(user?.timezone ?? DEFAULT_TZ);
   const [unitSystem, setUnitSystem] = useState<UnitSystem>(user?.unit_system ?? "metric");
   const [mergeStrategy, setMergeStrategy] = useState<MergeStrategy>(user?.merge_strategy ?? "max");
+  const [birthYear, setBirthYear] = useState(user?.birth_year ? String(user.birth_year) : "");
+  const [sex, setSex] = useState<"" | "male" | "female" | "other">(
+    user?.sex === "male" || user?.sex === "female" || user?.sex === "other" ? user.sex : "",
+  );
   const [isDefault, setIsDefault] = useState(user?.is_default ?? false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null | undefined>(user?.avatar_url);
@@ -78,6 +82,15 @@ export function ProfileModal({
       return;
     }
 
+    const parsedBirthYear = birthYear.trim() ? Number.parseInt(birthYear.trim(), 10) : null;
+    if (
+      parsedBirthYear !== null &&
+      (!Number.isFinite(parsedBirthYear) || parsedBirthYear < 1900 || parsedBirthYear > 2100)
+    ) {
+      setErrorMsg("Birth year must be between 1900 and 2100.");
+      return;
+    }
+
     try {
       if (mode === "create") {
         const created = await createUser.mutateAsync({
@@ -86,6 +99,8 @@ export function ProfileModal({
           timezone: timezone.trim() || DEFAULT_TZ,
           unit_system: unitSystem,
           merge_strategy: mergeStrategy,
+          birth_year: parsedBirthYear,
+          sex: sex || null,
           is_default: isDefault,
         });
         if (pendingFile) {
@@ -102,6 +117,8 @@ export function ProfileModal({
             timezone: timezone.trim() || DEFAULT_TZ,
             unit_system: unitSystem,
             merge_strategy: mergeStrategy,
+            birth_year: parsedBirthYear,
+            sex: sex || null,
             is_default: isDefault,
           },
         });
@@ -288,6 +305,42 @@ export function ProfileModal({
                 >
                   <option value="metric">Metric (km, cm)</option>
                   <option value="imperial">Imperial (mi, in)</option>
+                </select>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="block text-xs">
+                <span className="text-slate-400">
+                  Birth Year
+                  {birthYear.trim() &&
+                  Number.parseInt(birthYear.trim(), 10) >= 1900 &&
+                  Number.parseInt(birthYear.trim(), 10) <= new Date().getFullYear()
+                    ? ` (Age ~${new Date().getFullYear() - Number.parseInt(birthYear.trim(), 10)})`
+                    : " (Optional)"}
+                </span>
+                <input
+                  type="number"
+                  min={1900}
+                  max={2100}
+                  placeholder="1995"
+                  value={birthYear}
+                  onChange={(e) => setBirthYear(e.target.value)}
+                  className="mt-1 w-full rounded-lg px-2.5 py-1.5 text-xs viz-pill"
+                />
+              </label>
+
+              <label className="block text-xs">
+                <span className="text-slate-400">Sex (Optional)</span>
+                <select
+                  value={sex}
+                  onChange={(e) => setSex(e.target.value as "" | "male" | "female" | "other")}
+                  className="mt-1 w-full rounded-lg px-2.5 py-1.5 text-xs viz-pill"
+                >
+                  <option value="">Not specified</option>
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                  <option value="other">Other</option>
                 </select>
               </label>
             </div>

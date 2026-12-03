@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/layout/AppShell";
 import { OnboardingWizard } from "./components/profile/OnboardingWizard";
+import { BodyPage } from "./pages/BodyPage";
 import { DevicePage } from "./pages/DevicePage";
 import { NotesPage } from "./pages/NotesPage";
 import { OverviewPage } from "./pages/OverviewPage";
@@ -31,6 +32,7 @@ function AppContent() {
       <Routes>
         <Route path="/" element={<OverviewPage />} />
         <Route path="/trends" element={<TrendsPage />} />
+        <Route path="/body" element={<BodyPage />} />
         <Route path="/notes" element={<NotesPage />} />
         <Route path="/device" element={<DevicePage />} />
       </Routes>

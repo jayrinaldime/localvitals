@@ -757,6 +757,77 @@ def _cmd_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_body(args: argparse.Namespace) -> int:
+    repo = _make_repo(args)
+    uid = _resolve_user_or_fail(repo, args.user)
+    today_iso = datetime.date.today().isoformat()
+
+    if args.body_metric == "weight":
+        if args.body_action == "add":
+            local_date = datetime.date.fromisoformat(args.date or today_iso).isoformat()
+            row = repo.create_body_weight_log(
+                user_id=uid,
+                local_date=local_date,
+                weight_kg=args.kg,
+                body_fat_pct=args.body_fat,
+                notes=args.notes or "",
+            )
+            fat_s = f" | BF {row.body_fat_pct:.1f}%" if row.body_fat_pct is not None else ""
+            print(f"Logged weight #{row.log_id}: {row.local_date} {row.weight_kg:.2f} kg{fat_s}")
+            return 0
+        if args.body_action == "list":
+            rows = repo.list_body_weight_logs(
+                uid, from_date=args.date_from, to_date=args.date_to, limit=args.limit
+            )
+            if not rows:
+                print("No weight logs found.")
+                return 0
+            for r in rows:
+                fat_s = f"  BF={r.body_fat_pct:.1f}%" if r.body_fat_pct is not None else ""
+                note_s = f"  ({r.notes})" if r.notes else ""
+                print(f"#{r.log_id:<4d} {r.local_date}  {r.weight_kg:6.2f} kg{fat_s}{note_s}")
+            return 0
+        if args.body_action == "delete":
+            ok = repo.delete_body_weight_log(args.log_id, user_id=uid)
+            if not ok:
+                print(f"Weight log #{args.log_id} not found for this profile.", file=sys.stderr)
+                return 1
+            print(f"Deleted weight log #{args.log_id}.")
+            return 0
+
+    if args.body_metric == "height":
+        if args.body_action == "add":
+            local_date = datetime.date.fromisoformat(args.date or today_iso).isoformat()
+            h_row = repo.create_body_height_log(
+                user_id=uid,
+                local_date=local_date,
+                height_cm=args.cm,
+                notes=args.notes or "",
+            )
+            print(f"Logged height #{h_row.log_id}: {h_row.local_date} {h_row.height_cm:.1f} cm")
+            return 0
+        if args.body_action == "list":
+            h_rows = repo.list_body_height_logs(
+                uid, from_date=args.date_from, to_date=args.date_to, limit=args.limit
+            )
+            if not h_rows:
+                print("No height logs found.")
+                return 0
+            for hr in h_rows:
+                note_s = f"  ({hr.notes})" if hr.notes else ""
+                print(f"#{hr.log_id:<4d} {hr.local_date}  {hr.height_cm:6.1f} cm{note_s}")
+            return 0
+        if args.body_action == "delete":
+            ok = repo.delete_body_height_log(args.log_id, user_id=uid)
+            if not ok:
+                print(f"Height log #{args.log_id} not found for this profile.", file=sys.stderr)
+                return 1
+            print(f"Deleted height log #{args.log_id}.")
+            return 0
+
+    return 2
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="watchctl",
@@ -938,6 +1009,38 @@ def build_parser() -> argparse.ArgumentParser:
     p_exp.add_argument("--from", dest="date_from", default=None)
     p_exp.add_argument("--to", dest="date_to", default=None)
 
+    p_body = sub.add_parser("body", help="Manage dated body weight and height logs per profile")
+    body_sub = p_body.add_subparsers(dest="body_metric", required=True)
+
+    p_bw = body_sub.add_parser("weight", help="Log, list, or delete body weight entries")
+    bw_sub = p_bw.add_subparsers(dest="body_action", required=True)
+    p_bw_add = bw_sub.add_parser("add", help="Add a dated weight log (kg)")
+    p_bw_add.add_argument("kg", type=float, help="Weight in kg")
+    p_bw_add.add_argument("--date", default=None, help="Date YYYY-MM-DD (default: today)")
+    p_bw_add.add_argument(
+        "--body-fat", type=float, default=None, help="Optional body fat percentage"
+    )
+    p_bw_add.add_argument("--notes", default="", help="Optional notes")
+    p_bw_list = bw_sub.add_parser("list", help="List weight logs")
+    p_bw_list.add_argument("--from", dest="date_from", default=None)
+    p_bw_list.add_argument("--to", dest="date_to", default=None)
+    p_bw_list.add_argument("--limit", type=int, default=30)
+    p_bw_del = bw_sub.add_parser("delete", help="Delete a weight log by ID")
+    p_bw_del.add_argument("log_id", type=int)
+
+    p_bh = body_sub.add_parser("height", help="Log, list, or delete body height entries")
+    bh_sub = p_bh.add_subparsers(dest="body_action", required=True)
+    p_bh_add = bh_sub.add_parser("add", help="Add a dated height log (cm)")
+    p_bh_add.add_argument("cm", type=float, help="Height in cm")
+    p_bh_add.add_argument("--date", default=None, help="Date YYYY-MM-DD (default: today)")
+    p_bh_add.add_argument("--notes", default="", help="Optional notes")
+    p_bh_list = bh_sub.add_parser("list", help="List height logs")
+    p_bh_list.add_argument("--from", dest="date_from", default=None)
+    p_bh_list.add_argument("--to", dest="date_to", default=None)
+    p_bh_list.add_argument("--limit", type=int, default=30)
+    p_bh_del = bh_sub.add_parser("delete", help="Delete a height log by ID")
+    p_bh_del.add_argument("log_id", type=int)
+
     return parser
 
 
@@ -981,6 +1084,8 @@ def main(argv: list[str] | None = None) -> None:
             rc = _cmd_verify(args)
         elif args.command == "export":
             rc = _cmd_export(args)
+        elif args.command == "body":
+            rc = _cmd_body(args)
         else:
             parser.error(f"Unknown command: {args.command}")
             rc = 2

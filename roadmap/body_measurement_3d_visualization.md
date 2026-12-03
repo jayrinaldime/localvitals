@@ -14,7 +14,7 @@ Raw circumference numbers and 2D trend charts make it hard to intuitively percei
 
 ## Goal
 
-Build a local-first, interactive **3D human body figure** in `web_dashboard` driven by logged body measurements (`body_measurements` and `body_weight_logs`) that can be freely rotated, posed, and animated to inspect body shape and track visual changes over time.
+Build a local-first, interactive **3D human body figure** in `web_dashboard` driven by logged body measurements (`body_measurements`, plus the already-implemented `body_weight_logs`, `body_height_logs`, and profile `sex`/`birth_year` fields from `D-019`) that can be freely rotated, posed, and animated to inspect body shape and track visual changes over time.
 
 ---
 

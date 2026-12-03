@@ -24,5 +24,6 @@
 | **Sleep Efficiency** | `100 × (total_min - awake_min) / total_min`. `≥ 85%` is generally solid; `< 80%` suggests fragmented sleep. Optimal adult duration target defaults to `7–9h` (`7.5h` default). |
 | **Stress (`Pressure`)** | Watch-native `1–100` buckets: **Relaxed** (`1–29`), **Normal** (`30–59`), **Medium** (`60–79`), **High** (`80–100`). |
 | **SpO2** | Hourly `(min, max)`. Normal is `95–100%`. Dips `< 95%` warrant checking band fit; repeated `< 90%` warrants clinical follow-up. |
-| **HR Zones** | Default `max_hr = 190`: Rest (`<50%`), Light (`50–60%`), Moderate (`60–70%`), Vigorous (`70–85%`), Peak (`≥85%`). |
+| **HR Zones** | Age-adjusted when `profile.age_years` is set (`max_hr ≈ 220 - age_years`; default `190`): Rest (`<50%`), Light (`50–60%`), Moderate (`60–70%`), Vigorous (`70–85%`), Peak (`≥85%`). |
+| **Body Metrics & BMI** | Dated manual logs per profile: canonical `weight_kg` (optional `body_fat_pct`) and `height_cm`. Adult WHO BMI categories: Underweight (`<18.5`), Normal (`18.5–24.9`), Overweight (`25.0–29.9`), Obese (`≥30.0`). Use `profile.age_years`, `profile.sex`, and `body_metrics` trends to contextualize HRV, RHR, sleep targets, and training load. |
 | **Recovery Strain** | Compound anomaly flag when `z_RHR ≥ +1.2` AND `z_HRV ≤ -1.2` vs. 30-day baseline. |

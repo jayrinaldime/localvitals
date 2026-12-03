@@ -1,6 +1,6 @@
 # Feature: 3D Interactive Body Measurement Visualization
 
-> **Status:** Planned  
+> **Status:** Prototype (standalone web prototype on branch `prototype/body-3d-visualization`; not yet integrated into `main` / `web_dashboard/`)  
 > **Target Components:** `web_dashboard/` (primary) + `core/` (shared body measurements & profile data) + optional `android_app/`  
 > **Related Roadmap:** [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md) · [`gym_workout_tracking.md`](./gym_workout_tracking.md) · [`android_mobile_app.md`](./android_mobile_app.md)
 
@@ -47,6 +47,17 @@ Build a local-first, interactive **3D human body figure** in `web_dashboard` dri
    - **Local Storage Hygiene:** Store image files in a dedicated local data folder (gitignored), strip unnecessary EXIF/GPS metadata on ingest, and offer an optional UI privacy blur toggle when viewing the dashboard around others.
 6. **Local-First & Privacy-Preserving:**
    - All 3D rendering, shape fitting, and progress photo storage run strictly on your own hardware (`web_dashboard` / self-hosted server / `android_app`)—no body metrics, photos, or renders ever leave your private network.
+
+---
+
+## Standalone Prototype (`prototype/body-3d-visualization` Branch)
+
+A standalone, zero-backend React + Vite + TypeScript + Three.js prototype has been built on branch **`prototype/body-3d-visualization`** (`body_3d_prototype/`, intentionally kept off `main` until integration into `web_dashboard/`):
+
+- **Male & Female Base Models:** Local CC0 1.0 MakeHuman `hm08` mesh with universal Male & Female macrodetails packed into a `633 KB` binary (`body_mesh.bin` + `body_meta.json`), stationary A-pose, 100% offline.
+- **Height & Proportions:** Height (`cm`) with 2.0 m reference ruler, leg-to-torso ratio (inseam), knee height (shin ratio), arm length, and cheek/face fullness (`%`).
+- **Metric Deformation & Virtual Tape Solver (`±0.1 cm`):** Per-part sliders & inputs for head (forehead), neck, shoulders width, chest/bust, waist, hips, left/right biceps, forearms, thighs, and calves (with optional L/R linking), directional anatomical growth (forward/lateral waist with anchored spine), and live 3D convex-hull tape-measure rings.
+- **Privacy Clothing & Browser Persistence:** Matte black fitted athletic briefs (Male) and briefs + sports bra (Female) rendered as a multi-material mesh group, plus per-gender `localStorage` persistence for measurements, proportions, and 3D camera perspective.
 
 ---
 

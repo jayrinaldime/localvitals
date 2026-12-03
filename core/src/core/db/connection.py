@@ -150,7 +150,7 @@ def build_write_session_factory(engine: Engine) -> sessionmaker[Session]:
 
 
 def get_sync_version_token(session: Session) -> str:
-    """O(1) version token that advances whenever sync, energy score, or daily_notes changes."""
+    """O(1) version token advancing on sync, energy score, daily_notes, or device config updates."""
     run_row = session.execute(
         text("SELECT COALESCE(MAX(run_id), 0), COALESCE(MAX(finished_utc), 0) FROM sync_runs")
     ).first()
@@ -160,12 +160,29 @@ def get_sync_version_token(session: Session) -> str:
     notes_row = session.execute(
         text("SELECT COUNT(*), COALESCE(MAX(updated_utc), 0) FROM daily_notes")
     ).first()
+    cfg_row = session.execute(
+        text("SELECT COUNT(*), COALESCE(MAX(updated_utc), 0) FROM device_configs")
+    ).first()
+    desired_cfg_row = session.execute(
+        text(
+            "SELECT COUNT(*), COALESCE(MAX(updated_utc), 0), COALESCE(MAX(applied_utc), 0) "
+            "FROM desired_device_configs"
+        )
+    ).first()
     max_run_id = int(run_row[0]) if run_row else 0
     max_finished = int(run_row[1]) if run_row else 0
     max_energy = int(energy_row[0]) if energy_row else 0
     notes_cnt = int(notes_row[0]) if notes_row else 0
     notes_updated = int(notes_row[1]) if notes_row else 0
-    return f"{max_run_id}:{max_finished}:{max_energy}:{notes_cnt}:{notes_updated}"
+    cfg_cnt = int(cfg_row[0]) if cfg_row else 0
+    cfg_updated = int(cfg_row[1]) if cfg_row else 0
+    desired_cnt = int(desired_cfg_row[0]) if desired_cfg_row else 0
+    desired_updated = int(desired_cfg_row[1]) if desired_cfg_row else 0
+    desired_applied = int(desired_cfg_row[2]) if desired_cfg_row else 0
+    return (
+        f"{max_run_id}:{max_finished}:{max_energy}:{notes_cnt}:{notes_updated}:"
+        f"{cfg_cnt}:{cfg_updated}:{desired_cnt}:{desired_updated}:{desired_applied}"
+    )
 
 
 def session_scope(factory: sessionmaker[Session]) -> Iterator[Session]:

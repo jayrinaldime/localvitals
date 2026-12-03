@@ -161,8 +161,9 @@ Designed specifically to answer *"Am I improving, what changed, and what correla
 - **FR-3 (Multi-Day & Yearly Rollups):** Server-side daily, weekly, and monthly aggregations with rolling moving averages (SMA-7 / SMA-30) and personal baseline bands ($\mu \pm 1\sigma$).
 - **FR-4 (Trend Analytics):** Compute period-over-period deltas, OLS trend slopes, Z-score anomaly flags, weekday vs. weekend splits, and cross-metric correlations with wear-time filtering.
 - **FR-5 (Empty & Sparse Data Handling):** Work gracefully from Day 1 (when only 1–2 days exist in SQLite) through 1+ years of data, clearly distinguishing "not worn / no data" gaps from `0` values.
-- **FR-6 (Configurable Targets):** Allow user-adjustable local preferences (stored in `localStorage`) for Daily Step Goal (default `8,000`), Sleep Target (default `7.5h`), and unit display (`km`/`mi`).
+- **FR-6 (Configurable Targets & Preferences):** Allow user-adjustable local preferences (stored in `localStorage`) for Daily Step Goal (default `8,000`), Sleep Target (default `7.5h`), unit display (`km`/`mi`), and Auto-Refresh interval (`Off` / `15m` / `20m` / `30m`, default `20m`).
 - **FR-7 (Read-Only Non-Blocking DB Access):** Read `data/watch_health.db` safely in WAL mode while `watchctl sync` runs independently, and automatically reflect newly synced data on refresh (no server restart required).
+- **FR-8 (Active-Tab Change-Aware Auto-Refresh, `D-016`):** Automatically check `GET /api/v1/version` while the tab is visible (or upon returning via `visibilitychange`/`focus` after the configured interval elapses), invalidating and refetching dashboard queries only when `sync_version` changes or the local calendar date rolls past midnight, while providing a manual refresh trigger + last-checked indicator and preserving unsaved form drafts on `/notes` and `/device`.
 
 ---
 

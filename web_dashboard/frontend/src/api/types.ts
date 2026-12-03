@@ -31,6 +31,11 @@ export interface MetaResponse {
   latest_battery: BatterySnapshot | null;
 }
 
+export interface VersionResponse {
+  sync_version: string;
+  server_utc: number;
+}
+
 export interface BaselineBand {
   mean: number;
   std: number;

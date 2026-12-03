@@ -19,7 +19,7 @@ The goal of this project is to serve as **one single, local-first personal healt
 Today, the platform runs as a local-first Python & Web monorepo:
 - **Shared Core (`core/`):** Verified BLE GATT protocol codecs, SQLAlchemy 2.x ORM with schema-enforced deduplication, `SyncEngine` (including desired-vs-actual config reconciliation), Energy Score / trend analytics, and shared LLM health report builder.
 - **Home Sync Server (`sync_server/`):** Always-on Python Docker daemon on a self-hosted Linux server performing passive BLE presence scans, automatic incremental syncs, config drift repair, and Home Assistant MQTT integration.
-- **Web Dashboard (`web_dashboard/`):** FastAPI + React/ECharts SPA visualizing the data collected by `sync_server`, daily journaling & sleep ground-truth overrides (`daily_notes`), Watch Sensor Settings UI (`/device`, `D-013`), and Bearer-authenticated `/api/v1/*` endpoints (`D-014`).
+- **Web Dashboard (`web_dashboard/`):** FastAPI + React/ECharts SPA visualizing the data collected by `sync_server`, daily journaling & sleep ground-truth overrides (`daily_notes`), Watch Sensor Settings UI (`/device`, `D-013`), Bearer-authenticated `/api/v1/*` endpoints (`D-014`), and active-tab change-aware auto-refresh (`D-016`).
 - **AI Health Skill (`skills/watch-health/`):** Grounded health insights and remote watch control via the `web_dashboard` HTTP API (`WATCH_API_URL` / `WATCH_API_TOKEN`) with local DB & `watchctl` BLE fallback (`D-014`).
 - **CLI (`cli/`):** `watchctl` for manual BLE sync, live measurements, sensor config, and offline queries.
 
@@ -40,7 +40,6 @@ Today, the platform runs as a local-first Python & Web monorepo:
 | **Diet & Calorie Counting Tracking** | Planned | Log daily meals, calories, and macros to visualize diet trends, calorie balance, and post-meal glucose/fitness correlations | [`diet_and_calorie_tracking.md`](./diet_and_calorie_tracking.md) |
 | **Recurring Measurement Reminders** | Planned | Configurable daily/weekly/custom reminders for blood pressure, weight, body measurements, glucose, and notes with completion awareness | [`measurement_reminders.md`](./measurement_reminders.md) |
 | **Medication & Supplement Reminders & Scheduling** | Planned | Schedule fixed, interval/rolling, cyclic, or PRN medication doses, track next-dose countdowns & intake adherence, and deliver local/HA/watch reminders | [`medication_reminders.md`](./medication_reminders.md) |
-| **Web Dashboard Auto-Refresh (Active-Tab Freshness)** | Planned | Automatically check for and refresh new server data every 20 minutes (configurable 15–20m) while the dashboard tab is active or upon returning after inactivity | [`web_dashboard_auto_refresh.md`](./web_dashboard_auto_refresh.md) |
 
 ---
 
@@ -50,3 +49,4 @@ Today, the platform runs as a local-first Python & Web monorepo:
 | --- | --- | --- | --- |
 | **Web Dashboard: Watch Config Settings UI** | `D-013` | View/edit desired watch sensor settings (`0x16`/`0x2C`/`0x36`/`0x38`) in `web_dashboard` with `sync_server` desired-vs-actual DB handoff | [`done/web_dashboard_watch_config.md`](./done/web_dashboard_watch_config.md) |
 | **Remote API Support for `watch-health` Skill** | `D-014` | Query health data and trigger actions via the backend HTTP API instead of direct DB access, keeping the skill DB-agnostic and remote-capable | [`done/watch_health_skill_remote_api.md`](./done/watch_health_skill_remote_api.md) |
+| **Web Dashboard Auto-Refresh (Active-Tab Freshness)** | `D-016` | Change-aware active-tab & focus catch-up polling (`GET /api/v1/version`, default 20m, configurable `Off`/`15m`/`20m`/`30m`), midnight rollover, and form draft protection | [`done/web_dashboard_auto_refresh.md`](./done/web_dashboard_auto_refresh.md) |

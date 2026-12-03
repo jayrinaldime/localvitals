@@ -41,7 +41,7 @@ def test_readonly_engine_blocks_writes_while_notes_engine_allows_notes(tmp_path:
     ro_engine = build_readonly_engine(db_path=db_file)
     ro_factory = build_readonly_session_factory(ro_engine)
     with ro_factory() as s:
-        assert get_sync_version_token(s) == "0:0:0:0:0"
+        assert get_sync_version_token(s) == "0:0:0:0:0:0:0:0:0:0"
         with pytest.raises(OperationalError):
             s.execute(text("DELETE FROM devices"))
 
@@ -73,7 +73,7 @@ def test_readonly_engine_blocks_writes_while_notes_engine_allows_notes(tmp_path:
         s.commit()
 
     with ro_factory() as s:
-        assert get_sync_version_token(s) == "1:1764400020:0:1:1764400000"
+        assert get_sync_version_token(s) == "1:1764400020:0:1:1764400000:0:0:0:0:0"
 
     rw_engine.dispose()
     ro_engine.dispose()

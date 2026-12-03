@@ -40,6 +40,11 @@ class MetaResponse(BaseModel):
     latest_battery: BatterySnapshot | None = None
 
 
+class VersionResponse(BaseModel):
+    sync_version: str
+    server_utc: int
+
+
 class BaselineBand(BaseModel):
     mean: float
     std: float

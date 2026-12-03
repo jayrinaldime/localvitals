@@ -15,7 +15,7 @@
 Key architectural choices:
 1. **Zero Schema Duplication:** The backend directly imports `core.db.models` (SQLAlchemy 2.x) and honors the same `WATCH_DB_URL` (default `sqlite:///data/watch_health.db`).
 2. **Non-Blocking Concurrent Reads & Isolated Notes Writes:** SQLite runs in WAL mode; telemetry/analytics endpoints open connections with `PRAGMA query_only = ON`, while `/api/v1/notes` uses a dedicated WAL write engine restricted to the `daily_notes` table (`D-008`), ensuring `watch-viz` can never corrupt synced watch telemetry or lock out `watchctl sync`.
-3. **Server-Side Aggregation + Sync-Aware Caching:** Raw 5-minute rows (`~105,120/year`) are **never** sent over HTTP for multi-day views. SQLite aggregates directly to daily/weekly/monthly rollups, and results are cached in memory keyed by `(last_sync_run_id, last_sync_finished_utc, max_energy_computed_utc, daily_notes_count, max_daily_notes_updated_utc)` — giving `< 2 ms` cache hits and automatic invalidation the moment `watchctl sync` completes or a user saves/deletes a daily note.
+3. **Server-Side Aggregation + Sync-Aware Caching:** Raw 5-minute rows (`~105,120/year`) are **never** sent over HTTP for multi-day views. SQLite aggregates directly to daily/weekly/monthly rollups, and results are cached in memory keyed by `get_sync_version_token` (covering `sync_runs`, `energy_scores_5m`, `daily_notes`, `device_configs`, and `desired_device_configs`, `D-016`) — giving `< 2 ms` cache hits and automatic invalidation the moment `watchctl sync` / `sync_server` completes or a user updates notes or watch configs.
 4. **Canvas-Based Charting + Client Prefetching:** Apache ECharts (Canvas renderer) handles linked crosshairs across all 6 unified 5-min intraday charts and dense series at 60 fps without SVG DOM overhead, while TanStack Query prefetches adjacent timeframes (`1D`, `7D`, `30D`, `1Y`) in the background for `0 ms` tab switches.
 
 ```mermaid
@@ -71,7 +71,7 @@ watch_apk/
     │   │   │   ├── trends.py             # Period deltas, SMA-7/30, 30D baselines, OLS slope, Z-score anomalies
     │   │   │   └── correlations.py       # Weekday/weekend split & Pearson/Spearman cross-metric pairs
     │   │   └── routers/
-    │   │       ├── meta.py               # GET /api/v1/meta (available date bounds, sync version, device)
+    │   │       ├── meta.py               # GET /api/v1/meta & lightweight GET /api/v1/version (sync version token)
     │   │       ├── dashboard.py          # GET /api/v1/dashboard/today, /dashboard/range
     │   │       ├── trends.py             # GET /api/v1/trends, /api/v1/correlations
     │   │       ├── device.py             # GET /api/v1/device/status
@@ -175,6 +175,7 @@ Telemetry/analytics endpoints are strictly read-only `GET` endpoints; `/api/v1/n
 | Endpoint | Query / Body Params | Purpose |
 | --- | --- | --- |
 | `GET /api/v1/meta` | — | Active device info, earliest/latest `local_date` in DB, total complete days, current `sync_version` token, last sync timestamp. |
+| `GET /api/v1/version` | — | Ultra-lightweight freshness check returning only `sync_version` (from `get_sync_version_token`) and `checked_utc` for active-tab auto-refresh (`D-016`). |
 | `GET /api/v1/dashboard/today` | `date=YYYY-MM-DD`, `step_goal` | Full `1D` payload: KPI cards (with 30D baseline context), 5m HR, 5m Energy (capped at current time for today), 15m Activity, 30m Stress/HRV, 1h SpO2, Sleep sessions + minute segments, point measurements, and day alerts. |
 | `GET /api/v1/dashboard/range` | `range=7d\|30d\|1y`, `anchor=YYYY-MM-DD`, `include_incomplete=false` | Adaptive multi-day payload: KPI strip with period-over-period deltas, daily/weekly/monthly series, SMA-7/30 curves, personal baseline bands, sleep schedule ranges, stress zone stacks, and calendar / 24h heatmaps. |
 | `GET /api/v1/trends` | `range=7d\|30d\|90d\|1y`, `anchor=YYYY-MM-DD`, `include_incomplete=false` | Period-over-period scorecard, OLS trend slopes, Z-score anomaly watchlist, and Weekday vs. Weekend comparison. |
@@ -192,7 +193,7 @@ Telemetry/analytics endpoints are strictly read-only `GET` endpoints; `/api/v1/n
 | --- | --- | --- |
 | **Framework & Build** | React 19 + TypeScript + Vite | Fast HMR, tiny production bundle, strict API type safety; runs via already-installed `bun` or `npm` (no host installs). |
 | **Charting Library** | **Apache ECharts (`echarts`, Canvas renderer)** | Natively supports linked crosshairs (`echarts.connect()`), custom Gantt/step hypnograms, floating min–max range bars, calendar & matrix heatmaps, dataZoom, and 60 fps Canvas rendering. |
-| **Data Fetching & Caching** | **TanStack Query v5** | Instant `0 ms` timeframe switching via client cache (`staleTime: 60s`), background prefetching of adjacent presets (`7d`/`30d`/`1y`) on idle, and automatic refetch on window focus when `sync_version` changes. |
+| **Data Fetching & Caching** | **TanStack Query v5** | Instant `0 ms` timeframe switching via client cache (`staleTime: 60s`), background prefetching of adjacent presets (`7d`/`30d`/`1y`) on idle, and change-aware active-tab auto-refresh via `useAutoRefresh` + `GET /api/v1/version` (`D-016`). |
 | **Styling** | **Tailwind CSS v4** | Zero-runtime utility CSS, crisp dark-first health dashboard theme, clean responsive grid. |
 | **Routing** | React Router | Clean routes (`/`, `/trends`, `/notes`, `/device`) with URL-synced `?range=&date=` state. |
 
@@ -201,6 +202,7 @@ Telemetry/analytics endpoints are strictly read-only `GET` endpoints; `/api/v1/n
 2. **Chart Instance Reuse:** ECharts components initialize once and call `chart.setOption(nextOption, { notMerge: true, lazyUpdate: true })` on timeframe change — avoiding expensive Canvas teardown/recreation.
 3. **Linked Intraday Crosshairs:** All 6 intraday charts on `Today (1D)` (**Energy Score**, **Heart Rate**, **Activity**, **Sleep Stages**, **Stress Zones & HRV**, **SpO2**) share `echarts.connect('intraday-sync')` and an identical 288-slot (`00:00`–`23:55`, 5-min) X-axis so hovering any chart aligns every other biometric metric bidirectionally (with 15m/30m/1h buckets anchored at their starting 5-min slot).
 4. **Skeleton-Free Transitions:** Using TanStack Query's `placeholderData: keepPreviousData`, stepping `← Prev` / `→ Next` smoothly updates charts in place without jarring layout shifts or blank flashes.
+5. **Active-Tab Change-Aware Auto-Refresh (`D-016`):** `useAutoRefresh` (`frontend/src/state/autoRefresh.ts`) polls the lightweight `GET /api/v1/version` endpoint only while the tab is visible (`document.visibilityState === "visible"`) or on `visibilitychange`/`focus` catch-up once the configured interval (`Off` / `15m` / `20m` / `30m`, default `20m`) elapses, invalidating TanStack Query caches only when `sync_version` changes or the local date rolls past midnight. `AppShell` exposes a manual refresh button and last-checked status, while `DailyNoteCard` and `WatchConfigCard` protect unsaved form drafts from being overwritten during background refetches.
 
 ### 6.3 Visual Design System (Dark-First, Color-Consistent)
 Consistent semantic color palette across every chart and timeframe so the user builds instant visual muscle memory:

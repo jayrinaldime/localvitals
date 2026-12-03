@@ -10,7 +10,7 @@ import {
   Sparkles,
   Wind,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useClearWatchConfig, useUpdateWatchConfig, useWatchConfig } from "../../api/client";
 import type { ConfigSyncState, HrIntervalOption, WatchConfigResponse } from "../../api/types";
 import { formatRelativeTime } from "../../utils/format";
@@ -118,15 +118,24 @@ export function WatchConfigCard() {
   const baselineDraft = useMemo(() => buildDraftFromResponse(config), [config]);
   const [draft, setDraft] = useState<DraftConfig>(baselineDraft);
   const [savedBanner, setSavedBanner] = useState<string | null>(null);
-
-  useEffect(() => {
-    setDraft(baselineDraft);
-  }, [baselineDraft]);
+  const hasHydratedRef = useRef(false);
+  const isDirtyRef = useRef(false);
 
   const isDirty = useMemo(
     () => JSON.stringify(draft) !== JSON.stringify(baselineDraft),
     [draft, baselineDraft],
   );
+  isDirtyRef.current = isDirty;
+
+  // Hydrate form on initial load or when clean; never overwrite unsaved edits during auto-refresh
+  useEffect(() => {
+    if (!config) return;
+    if (hasHydratedRef.current && isDirtyRef.current) {
+      return;
+    }
+    hasHydratedRef.current = true;
+    setDraft(baselineDraft);
+  }, [baselineDraft, config]);
 
   const thresholdError =
     draft.hrWarnEnabled && draft.hrLow > 0 && draft.hrHigh > 0 && draft.hrLow >= draft.hrHigh
@@ -158,6 +167,8 @@ export function WatchConfigCard() {
       },
       {
         onSuccess: (res) => {
+          hasHydratedRef.current = false;
+          setDraft(buildDraftFromResponse(res));
           setSavedBanner(
             res.overall_status === "synced"
               ? "Desired settings saved — already matched on watch."
@@ -202,7 +213,11 @@ export function WatchConfigCard() {
               disabled={clearConfig.isPending || updateConfig.isPending}
               onClick={() => {
                 setSavedBanner(null);
-                clearConfig.mutate();
+                clearConfig.mutate(undefined, {
+                  onSuccess: () => {
+                    hasHydratedRef.current = false;
+                  },
+                });
               }}
               className="px-2.5 py-1.5 rounded-lg text-xs text-slate-400 hover:text-slate-200 viz-pill cursor-pointer disabled:opacity-50"
               title="Stop enforcing desired overrides"

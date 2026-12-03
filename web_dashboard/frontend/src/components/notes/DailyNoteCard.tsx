@@ -1,5 +1,5 @@
 import { Check, Moon, NotebookPen, Plus, Save, Trash2, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useDailyNote, useDeleteDailyNote, useSaveDailyNote } from "../../api/client";
 import type { NapWindow } from "../../api/types";
 import { formatDuration, formatFullDate } from "../../utils/format";
@@ -55,17 +55,8 @@ export function DailyNoteCard({
   const [notesText, setNotesText] = useState("");
   const [justSaved, setJustSaved] = useState(false);
 
-  // Sync local form state whenever date or fetched record changes
-  useEffect(() => {
-    if (!note) return;
-    setSleepStart(note.actual_sleep_start ?? "");
-    setSleepEnd(note.actual_sleep_end ?? "");
-    setSleepQuality(note.actual_sleep_quality ?? null);
-    setNaps(note.nap_windows ?? []);
-    setTags(note.tags ?? []);
-    setNotesText(note.notes ?? "");
-    setJustSaved(false);
-  }, [note]);
+  const hydratedDateRef = useRef<string | null>(null);
+  const isDirtyRef = useRef(false);
 
   const isDirty = useMemo(() => {
     if (!note) return false;
@@ -78,6 +69,26 @@ export function DailyNoteCard({
       JSON.stringify(naps) !== JSON.stringify(note.nap_windows ?? [])
     );
   }, [naps, note, notesText, sleepEnd, sleepQuality, sleepStart, tags]);
+  isDirtyRef.current = isDirty;
+
+  // Sync local form state when switching dates or when clean (never overwrite unsaved edits)
+  useEffect(() => {
+    if (!note) return;
+    const isSameDate = hydratedDateRef.current === note.local_date;
+    if (isSameDate && isDirtyRef.current) {
+      return;
+    }
+    hydratedDateRef.current = note.local_date;
+    setSleepStart(note.actual_sleep_start ?? "");
+    setSleepEnd(note.actual_sleep_end ?? "");
+    setSleepQuality(note.actual_sleep_quality ?? null);
+    setNaps(note.nap_windows ?? []);
+    setTags(note.tags ?? []);
+    setNotesText(note.notes ?? "");
+    if (!isSameDate) {
+      setJustSaved(false);
+    }
+  }, [note]);
 
   const effStart = sleepStart || (sleepEnd ? (note?.watch_sleep_start ?? "") : "");
   const effEnd = sleepEnd || (sleepStart ? (note?.watch_sleep_end ?? "") : "");
@@ -134,6 +145,7 @@ export function DailyNoteCard({
       },
       {
         onSuccess: () => {
+          hydratedDateRef.current = null;
           setJustSaved(true);
           window.setTimeout(() => setJustSaved(false), 2000);
         },
@@ -142,7 +154,11 @@ export function DailyNoteCard({
   };
 
   const handleDelete = () => {
-    deleteNote.mutate(localDate);
+    deleteNote.mutate(localDate, {
+      onSuccess: () => {
+        hydratedDateRef.current = null;
+      },
+    });
   };
 
   const customTags = tags.filter((t) => !PRESET_TAGS.some((p) => p.id === t));

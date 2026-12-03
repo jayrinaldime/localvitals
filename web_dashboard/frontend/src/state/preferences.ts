@@ -1,11 +1,16 @@
 import { createContext, useContext, useEffect, useState } from "react";
 
+export type AutoRefreshInterval = 0 | 15 | 20 | 30;
+
+const VALID_AUTO_REFRESH: ReadonlySet<number> = new Set([0, 15, 20, 30]);
+
 export interface UserPreferences {
   stepGoal: number;
   sleepTargetMin: number;
   units: "metric" | "imperial";
   theme: "dark" | "light";
   includeIncomplete: boolean;
+  autoRefreshMin: AutoRefreshInterval;
 }
 
 const STORAGE_KEY = "watch-viz-preferences-v1";
@@ -16,6 +21,7 @@ const DEFAULT_PREFS: UserPreferences = {
   units: "metric",
   theme: "dark",
   includeIncomplete: false,
+  autoRefreshMin: 20,
 };
 
 function loadPreferences(): UserPreferences {
@@ -23,7 +29,11 @@ function loadPreferences(): UserPreferences {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_PREFS;
     const parsed = JSON.parse(raw) as Partial<UserPreferences>;
-    return { ...DEFAULT_PREFS, ...parsed };
+    const merged = { ...DEFAULT_PREFS, ...parsed };
+    if (!VALID_AUTO_REFRESH.has(merged.autoRefreshMin)) {
+      merged.autoRefreshMin = DEFAULT_PREFS.autoRefreshMin;
+    }
+    return merged;
   } catch {
     return DEFAULT_PREFS;
   }

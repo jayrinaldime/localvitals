@@ -221,3 +221,66 @@ def test_sync_trigger_and_status_lifecycle(tmp_path: Path) -> None:
     assert final["state"] == "succeeded"
     assert final["exit_code"] == 0
     assert any("Sync Run #1" in line for line in final["output_lines"])
+
+
+def test_version_endpoint_tracks_sync_notes_and_configs(tmp_path: Path) -> None:
+    db_file = tmp_path / "version_test.db"
+    rw_engine = create_engine(f"sqlite:///{db_file}", future=True)
+    Base.metadata.create_all(rw_engine)
+    mac = "AA:BB:CC:DD:EE:FF"
+    with Session(rw_engine) as s:
+        s.add(Device(device_mac=mac, name="HK13_XXXX", first_seen_utc=100, last_seen_utc=100))
+        s.commit()
+
+    client = TestClient(create_app(VizSettings(db_url=f"sqlite:///{db_file}")))
+
+    v0 = client.get("/api/v1/version")
+    assert v0.status_code == 200
+    v0_data = v0.json()
+    assert isinstance(v0_data["sync_version"], str)
+    assert isinstance(v0_data["server_utc"], int)
+    assert v0_data["sync_version"] == client.get("/api/v1/meta").json()["sync_version"]
+
+    # 1. Saving a daily note advances sync_version
+    put_note = client.put(
+        "/api/v1/notes/2026-11-29",
+        json={
+            "actual_sleep_start": "23:15",
+            "actual_sleep_end": "07:05",
+            "actual_sleep_quality": 4,
+            "nap_windows": [],
+            "tags": ["workout"],
+            "notes": "Version bump check",
+        },
+    )
+    assert put_note.status_code == 200
+    v1 = client.get("/api/v1/version").json()["sync_version"]
+    assert v1 != v0_data["sync_version"]
+
+    # 2. Updating desired watch config advances sync_version
+    put_cfg = client.put(
+        "/api/v1/device/config",
+        json={"spo2_timed": {"enabled": True}},
+    )
+    assert put_cfg.status_code == 200
+    v2 = client.get("/api/v1/version").json()["sync_version"]
+    assert v2 != v1
+
+    # 3. A new sync_runs row advances sync_version
+    with Session(rw_engine) as s:
+        s.add(
+            SyncRun(
+                device_mac=mac,
+                started_utc=500,
+                finished_utc=520,
+                status="completed",
+                tz_offset_min=0,
+                lookback_days=1,
+            )
+        )
+        s.commit()
+
+    v3 = client.get("/api/v1/version").json()["sync_version"]
+    assert v3 != v2
+    assert v3 == client.get("/api/v1/meta").json()["sync_version"]
+    rw_engine.dispose()

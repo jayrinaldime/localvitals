@@ -10,7 +10,8 @@ import { PreferencesContext, usePreferencesProvider } from "./state/preferences"
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      refetchOnWindowFocus: true,
+      // Active-tab & focus catch-up freshness is managed by useAutoRefresh (/api/v1/version)
+      refetchOnWindowFocus: false,
       retry: 1,
     },
   },

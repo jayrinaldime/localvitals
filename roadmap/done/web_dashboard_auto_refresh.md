@@ -1,8 +1,8 @@
 # Feature: Web Dashboard Auto-Refresh (Active-Tab Freshness)
 
-> **Status:** Planned  
+> **Status:** Completed (`D-016`)  
 > **Target Components:** `web_dashboard/` (React/TanStack Query frontend + lightweight backend version metadata)  
-> **Related Docs:** [`web_dashboard/architectural_design.md`](../web_dashboard/architectural_design.md) · [`web_dashboard/prd.md`](../web_dashboard/prd.md)
+> **Related Docs:** [`web_dashboard/architectural_design.md`](../../web_dashboard/architectural_design.md) · [`web_dashboard/prd.md`](../../web_dashboard/prd.md)
 
 ---
 

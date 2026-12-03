@@ -8,6 +8,7 @@ import {
   Cpu,
   NotebookPen,
   RefreshCw,
+  RotateCw,
   Settings,
   TrendingUp,
   X,
@@ -17,7 +18,8 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useMeta, usePrefetchRange, useSyncStatus, useTriggerSync } from "../../api/client";
 import type { TimeframePreset } from "../../api/types";
-import { usePreferences } from "../../state/preferences";
+import { useAutoRefresh } from "../../state/autoRefresh";
+import { type AutoRefreshInterval, usePreferences } from "../../state/preferences";
 import { useTimeframeState } from "../../state/timeframe";
 import { formatFullDate, formatRelativeTime } from "../../utils/format";
 
@@ -28,9 +30,17 @@ const PRESETS: Array<{ id: TimeframePreset; label: string; keyHint: string }> = 
   { id: "1y", label: "1Y", keyHint: "4" },
 ];
 
+const AUTO_REFRESH_OPTIONS: Array<{ value: AutoRefreshInterval; label: string }> = [
+  { value: 0, label: "Off" },
+  { value: 15, label: "15m" },
+  { value: 20, label: "20m" },
+  { value: 30, label: "30m" },
+];
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { data: meta } = useMeta();
   const { prefs, updatePrefs } = usePreferences();
+  const autoRefresh = useAutoRefresh(prefs.autoRefreshMin, meta?.sync_version);
   const location = useLocation();
   const defaultDate = meta?.latest_date ?? new Date().toISOString().slice(0, 10);
   const { range, anchorDate, setRange, setAnchorDate, stepWindow } = useTimeframeState(defaultDate);
@@ -71,6 +81,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [setAnchorDate, setRange, stepWindow]);
 
   const bat = meta?.latest_battery;
+  const lastCheckedSec = autoRefresh.lastCheckedAtMs
+    ? Math.floor(autoRefresh.lastCheckedAtMs / 1000)
+    : null;
+  const refreshTooltip = `Refresh dashboard data · Checked ${formatRelativeTime(lastCheckedSec)} · Auto: ${
+    prefs.autoRefreshMin > 0 ? `${prefs.autoRefreshMin}m` : "Off"
+  }`;
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -184,7 +200,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           )}
 
-          {/* Right Sync Button, Status Pill & Settings */}
+          {/* Right Sync Button, Status Pill, Refresh & Settings */}
           <div className="flex items-center gap-2 relative">
             <button
               type="button"
@@ -199,6 +215,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} />
               <span className="hidden sm:inline">{isSyncing ? "Syncing…" : "Sync"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void autoRefresh.checkNow()}
+              disabled={autoRefresh.isChecking}
+              aria-label="Refresh dashboard data"
+              title={refreshTooltip}
+              className="p-2 rounded-lg viz-pill text-slate-400 hover:text-slate-100 transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <RotateCw className={`w-3.5 h-3.5 ${autoRefresh.isChecking ? "animate-spin" : ""}`} />
             </button>
 
             <Link
@@ -330,6 +357,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     className="accent-sky-400"
                   />
                 </label>
+
+                <div className="pt-2 border-t border-white/10 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-400">Auto-refresh</span>
+                    <div className="flex gap-1">
+                      {AUTO_REFRESH_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => updatePrefs({ autoRefreshMin: opt.value })}
+                          className={`px-2 py-1 rounded text-[11px] font-medium cursor-pointer ${
+                            prefs.autoRefreshMin === opt.value
+                              ? "bg-sky-500/20 text-sky-300"
+                              : "text-slate-400 hover:text-slate-200"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                    <span className="tabular-nums">
+                      Checked {formatRelativeTime(lastCheckedSec)}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={autoRefresh.isChecking}
+                      onClick={() => void autoRefresh.checkNow()}
+                      className="text-sky-400 hover:text-sky-300 cursor-pointer disabled:opacity-50"
+                    >
+                      {autoRefresh.isChecking ? "Checking…" : "Check now"}
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
           </div>

@@ -6,7 +6,7 @@ without coupling to any local database engine or driver.
 
 Configuration lookup order:
   1. Explicit CLI flags (`--api-url`, `--api-token`, `--user`)
-  2. Environment variables (`WATCH_API_URL`, `WATCH_API_TOKEN`, `WATCH_USER`)
+  2. Environment variables (`WATCH_API_URL`, `WATCH_API_TOKEN`, `WATCH_PROFILE_SLUG`)
   3. Optional local skill env file (`<skill-dir>/.env`)
 """
 
@@ -86,10 +86,15 @@ def load_user_config(
     *,
     env_file: Path | None = DEFAULT_SKILL_ENV_FILE,
 ) -> str | None:
-    """Resolve target profile slug/id from CLI `--user` -> `WATCH_USER` env -> skill `.env`."""
+    """Resolve target profile slug/id from CLI `--user` -> `WATCH_PROFILE_SLUG` env -> `.env`."""
     file_env = _parse_env_file(env_file) if env_file is not None else {}
     resolved_user = (
-        user if user is not None else os.environ.get("WATCH_USER") or file_env.get("WATCH_USER")
+        user
+        if user is not None
+        else os.environ.get("WATCH_PROFILE_SLUG")
+        or os.environ.get("WATCH_USER")
+        or file_env.get("WATCH_PROFILE_SLUG")
+        or file_env.get("WATCH_USER")
     )
     return resolved_user.strip() if resolved_user and resolved_user.strip() else None
 
@@ -387,7 +392,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--api-token", default=None, help="Optional Bearer token (or set WATCH_API_TOKEN)"
     )
     parser.add_argument(
-        "--user", default=None, help="Target profile slug or ID (or set WATCH_USER)"
+        "--user", default=None, help="Target profile slug or ID (or set WATCH_PROFILE_SLUG)"
     )
 
     sub = parser.add_subparsers(dest="command", required=True)

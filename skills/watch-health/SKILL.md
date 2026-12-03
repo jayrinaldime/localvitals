@@ -21,7 +21,7 @@ Always use the backend scripts (`health_report.py`, `watch_api.py`) — never co
 ```bash
 python3 scripts/health_report.py --range 30d
 ```
-Optional flags: `--user SLUG` (overrides `WATCH_USER` / server default), `--range 7d|30d|90d|1y` (default `30d`), `--date YYYY-MM-DD`, `--step-goal 8000`, `--include-incomplete`, `--api-url URL`, `--api-token TOKEN`.
+Optional flags: `--user SLUG` (overrides `WATCH_PROFILE_SLUG` / server default), `--range 7d|30d|90d|1y` (default `30d`), `--date YYYY-MM-DD`, `--step-goal 8000`, `--include-incomplete`, `--api-url URL`, `--api-token TOKEN`.
 
 Always verify `profile.display_name` / `profile.slug` in the JSON output so you never mix data between profiles; only pass `--user <slug>` when the user explicitly asks about another profile.
 

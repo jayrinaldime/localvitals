@@ -5,7 +5,7 @@ Fetches `GET <WATCH_API_URL>/api/v1/health-report` using Python stdlib only
 
 Configuration lookup order:
   1. Explicit CLI flags (`--api-url`, `--api-token`, `--user`)
-  2. Environment variables (`WATCH_API_URL`, `WATCH_API_TOKEN`, `WATCH_USER`)
+  2. Environment variables (`WATCH_API_URL`, `WATCH_API_TOKEN`, `WATCH_PROFILE_SLUG`)
   3. Optional local skill env file (`<skill-dir>/.env`)
 """
 
@@ -113,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
         "--api-token", default=None, help="Optional Bearer token (or set WATCH_API_TOKEN)"
     )
     parser.add_argument(
-        "--user", default=None, help="Target profile slug or ID (or set WATCH_USER)"
+        "--user", default=None, help="Target profile slug or ID (or set WATCH_PROFILE_SLUG)"
     )
     args = parser.parse_args(argv)
 

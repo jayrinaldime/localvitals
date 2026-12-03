@@ -2,7 +2,7 @@
 
 > **Status:** Planned  
 > **Target Components:** `core/` (shared DB) + `android_app/` + `web_dashboard/` + `watch-health` skill  
-> **Related Roadmap:** [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md) · [`android_mobile_app.md`](./android_mobile_app.md) · [`gym_workout_tracking.md`](./gym_workout_tracking.md) · [`done/watch_health_skill_remote_api.md`](./done/watch_health_skill_remote_api.md)
+> **Related Roadmap:** [`ble_blood_glucose_monitor.md`](./ble_blood_glucose_monitor.md) · [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md) · [`android_mobile_app.md`](./android_mobile_app.md) · [`gym_workout_tracking.md`](./gym_workout_tracking.md) · [`done/watch_health_skill_remote_api.md`](./done/watch_health_skill_remote_api.md)
 
 ---
 
@@ -23,7 +23,7 @@ Store, ingest, visualize, and correlate **finger-prick blood glucose** and **CGM
 1. **Finger-Prick (Pin-Prick) Blood Glucose Logging:**
    - Log timestamped capillary blood glucose readings from `android_app` or `web_dashboard` (supporting both `mg/dL` and `mmol/L`, normalized to a canonical unit in DB).
    - Attach meal/context tags (`fasting`, `pre_meal`, `post_meal_1h`, `post_meal_2h`, `pre_workout`, `post_workout`, `bedtime`, `other`) and optional notes / meal descriptions.
-   - *(Future stretch: direct BLE import from standard Bluetooth Glucose Profile `0x1808` meters.)*
+   - *(Direct BLE import from a Bluetooth Blood Glucose Monitor `0x1808` is tracked in [`ble_blood_glucose_monitor.md`](./ble_blood_glucose_monitor.md).)*
 2. **Continuous Glucose Monitor (CGM) Ingestion:**
    - Support importing and syncing continuous interstitial glucose streams (e.g., 1-min or 5-min intervals) with schema-level deduplication (`(source_device, measured_ts_utc)`).
    - Support practical local-first ingestion paths:

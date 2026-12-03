@@ -2,7 +2,7 @@
 
 > **Status:** Planned  
 > **Target Components:** `core/` (shared DB) + `android_app/` + `web_dashboard/` + `watch-health` skill  
-> **Related Roadmap:** [`body_measurement_3d_visualization.md`](./body_measurement_3d_visualization.md) · [`android_mobile_app.md`](./android_mobile_app.md) · [`gym_workout_tracking.md`](./gym_workout_tracking.md) · [`done/watch_health_skill_remote_api.md`](./done/watch_health_skill_remote_api.md)
+> **Related Roadmap:** [`ble_blood_pressure_monitor.md`](./ble_blood_pressure_monitor.md) · [`ble_body_weight_scale.md`](./ble_body_weight_scale.md) · [`ble_body_tape_measure.md`](./ble_body_tape_measure.md) · [`body_measurement_3d_visualization.md`](./body_measurement_3d_visualization.md) · [`android_mobile_app.md`](./android_mobile_app.md) · [`gym_workout_tracking.md`](./gym_workout_tracking.md) · [`done/watch_health_skill_remote_api.md`](./done/watch_health_skill_remote_api.md)
 
 ---
 
@@ -29,7 +29,7 @@ Add first-class, local-first tracking for **body weight**, **body measurements**
 3. **Blood Pressure Logging (Real External Readings Only):**
    - Record timestamped **Systolic (SBP)**, **Diastolic (DBP)**, and **Pulse** readings taken from a dedicated external blood pressure monitor/cuff, with optional metadata (left/right arm, seated/resting posture, medication/context notes).
    - Classify readings against standard clinical BP ranges and plot trends over time alongside resting HR, stress, and sleep in `web_dashboard` and `android_app`.
-   - *(Future stretch: optional BLE import from standard Bluetooth Blood Pressure Profile `0x1810` cuffs or smart scales `0x181D`/`0x181B`.)*
+   - *(Automatic BLE ingestion from external cuffs, smart scales, and smart body tape measures is tracked in dedicated roadmap specs: [`ble_blood_pressure_monitor.md`](./ble_blood_pressure_monitor.md), [`ble_body_weight_scale.md`](./ble_body_weight_scale.md), and [`ble_body_tape_measure.md`](./ble_body_tape_measure.md).)*
 4. **Holistic Skill & Analytics Integration:**
    - Store all metrics in the shared SQLAlchemy database (`core/`), include them in `watchctl export`, and expose them via the backend API so the `watch-health` skill can factor weight, body trends, and blood pressure into wellness insights and workout recommendations.
 

@@ -1,6 +1,11 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
+import { useProfile } from "../state/profile";
 import type {
+  AssignDeviceRequest,
+  AssignedDeviceSummary,
+  BleProbeResponse,
+  BleScanResponse,
   CorrelationResponse,
   DailyNoteDeleteResponse,
   DailyNoteListResponse,
@@ -14,33 +19,60 @@ import type {
   TodayDashboardResponse,
   TrendRangePreset,
   TrendsResponse,
+  UnassignDeviceResponse,
+  UpdateAssignmentRequest,
+  UserCreateRequest,
+  UserDeleteResponse,
+  UserProfileSummary,
+  UserUpdateRequest,
   WatchConfigDeleteResponse,
   WatchConfigResponse,
   WatchConfigUpdateRequest,
 } from "./types";
 
-async function fetchJson<T>(url: string): Promise<T> {
-  const res = await fetch(url);
+async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init);
   if (!res.ok) {
-    throw new Error(`API ${res.status}: ${await res.text()}`);
+    let detail = await res.text();
+    try {
+      const parsed = JSON.parse(detail) as { detail?: string };
+      if (parsed.detail) detail = parsed.detail;
+    } catch {
+      // keep raw text
+    }
+    throw new Error(detail || `API ${res.status}`);
   }
   return (await res.json()) as T;
 }
 
+function appendUserParam(params: URLSearchParams, userId: number | null) {
+  if (userId !== null) {
+    params.set("user", String(userId));
+  }
+}
+
 export function useMeta() {
+  const { activeUserId } = useProfile();
   return useQuery({
-    queryKey: ["meta"],
-    queryFn: () => fetchJson<MetaResponse>("/api/v1/meta"),
+    queryKey: ["meta", activeUserId],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      appendUserParam(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MetaResponse>(`/api/v1/meta${qs ? `?${qs}` : ""}`);
+    },
     staleTime: 30_000,
   });
 }
 
 export function useTodayDashboard(date: string | undefined, stepGoal: number) {
+  const { activeUserId } = useProfile();
   return useQuery({
-    queryKey: ["today", date ?? "latest", stepGoal],
+    queryKey: ["today", activeUserId, date ?? "latest", stepGoal],
     queryFn: () => {
       const params = new URLSearchParams({ step_goal: String(stepGoal) });
       if (date) params.set("date", date);
+      appendUserParam(params, activeUserId);
       return fetchJson<TodayDashboardResponse>(`/api/v1/dashboard/today?${params.toString()}`);
     },
     placeholderData: keepPreviousData,
@@ -55,8 +87,9 @@ export function useRangeDashboard(
   stepGoal: number,
   enabled = true,
 ) {
+  const { activeUserId } = useProfile();
   return useQuery({
-    queryKey: ["range", range, anchor ?? "latest", includeIncomplete, stepGoal],
+    queryKey: ["range", activeUserId, range, anchor ?? "latest", includeIncomplete, stepGoal],
     queryFn: () => {
       const params = new URLSearchParams({
         range,
@@ -64,6 +97,7 @@ export function useRangeDashboard(
         step_goal: String(stepGoal),
       });
       if (anchor) params.set("anchor", anchor);
+      appendUserParam(params, activeUserId);
       return fetchJson<RangeDashboardResponse>(`/api/v1/dashboard/range?${params.toString()}`);
     },
     enabled,
@@ -74,6 +108,7 @@ export function useRangeDashboard(
 
 export function usePrefetchRange() {
   const qc = useQueryClient();
+  const { activeUserId } = useProfile();
   return useCallback(
     (
       range: RangePreset,
@@ -87,14 +122,15 @@ export function usePrefetchRange() {
         step_goal: String(stepGoal),
       });
       if (anchor) params.set("anchor", anchor);
+      appendUserParam(params, activeUserId);
       void qc.prefetchQuery({
-        queryKey: ["range", range, anchor ?? "latest", includeIncomplete, stepGoal],
+        queryKey: ["range", activeUserId, range, anchor ?? "latest", includeIncomplete, stepGoal],
         queryFn: () =>
           fetchJson<RangeDashboardResponse>(`/api/v1/dashboard/range?${params.toString()}`),
         staleTime: 60_000,
       });
     },
-    [qc],
+    [activeUserId, qc],
   );
 }
 
@@ -103,14 +139,16 @@ export function useTrends(
   anchor: string | undefined,
   includeIncomplete: boolean,
 ) {
+  const { activeUserId } = useProfile();
   return useQuery({
-    queryKey: ["trends", range, anchor ?? "latest", includeIncomplete],
+    queryKey: ["trends", activeUserId, range, anchor ?? "latest", includeIncomplete],
     queryFn: () => {
       const params = new URLSearchParams({
         range,
         include_incomplete: String(includeIncomplete),
       });
       if (anchor) params.set("anchor", anchor);
+      appendUserParam(params, activeUserId);
       return fetchJson<TrendsResponse>(`/api/v1/trends?${params.toString()}`);
     },
     placeholderData: keepPreviousData,
@@ -126,8 +164,18 @@ export function useCorrelations(
   lag: number,
   includeIncomplete: boolean,
 ) {
+  const { activeUserId } = useProfile();
   return useQuery({
-    queryKey: ["correlations", range, anchor ?? "latest", xMetric, yMetric, lag, includeIncomplete],
+    queryKey: [
+      "correlations",
+      activeUserId,
+      range,
+      anchor ?? "latest",
+      xMetric,
+      yMetric,
+      lag,
+      includeIncomplete,
+    ],
     queryFn: () => {
       const params = new URLSearchParams({
         range,
@@ -137,6 +185,7 @@ export function useCorrelations(
         include_incomplete: String(includeIncomplete),
       });
       if (anchor) params.set("anchor", anchor);
+      appendUserParam(params, activeUserId);
       return fetchJson<CorrelationResponse>(`/api/v1/correlations?${params.toString()}`);
     },
     placeholderData: keepPreviousData,
@@ -144,52 +193,69 @@ export function useCorrelations(
   });
 }
 
-export function useDeviceStatus(days = 30) {
+export function useDeviceStatus(days = 30, deviceMac?: string | null) {
+  const { activeUserId } = useProfile();
   return useQuery({
-    queryKey: ["device-status", days],
-    queryFn: () => fetchJson<DeviceStatusResponse>(`/api/v1/device/status?days=${days}`),
+    queryKey: ["device-status", activeUserId, deviceMac ?? "primary", days],
+    queryFn: () => {
+      const params = new URLSearchParams({ days: String(days) });
+      appendUserParam(params, activeUserId);
+      if (deviceMac) params.set("device_mac", deviceMac);
+      return fetchJson<DeviceStatusResponse>(`/api/v1/device/status?${params.toString()}`);
+    },
     staleTime: 30_000,
   });
 }
 
-export function useWatchConfig() {
+export function useWatchConfig(deviceMac?: string | null) {
+  const { activeUserId } = useProfile();
   return useQuery({
-    queryKey: ["watch-config"],
-    queryFn: () => fetchJson<WatchConfigResponse>("/api/v1/device/config"),
+    queryKey: ["watch-config", activeUserId, deviceMac ?? "primary"],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      appendUserParam(params, activeUserId);
+      if (deviceMac) params.set("device_mac", deviceMac);
+      const qs = params.toString();
+      return fetchJson<WatchConfigResponse>(`/api/v1/device/config${qs ? `?${qs}` : ""}`);
+    },
     staleTime: 15_000,
   });
 }
 
-export function useUpdateWatchConfig() {
+export function useUpdateWatchConfig(deviceMac?: string | null) {
   const qc = useQueryClient();
+  const { activeUserId } = useProfile();
   return useMutation({
     mutationFn: async (payload: WatchConfigUpdateRequest) => {
-      const res = await fetch("/api/v1/device/config", {
+      const params = new URLSearchParams();
+      appendUserParam(params, activeUserId);
+      if (deviceMac) params.set("device_mac", deviceMac);
+      const qs = params.toString();
+      return fetchJson<WatchConfigResponse>(`/api/v1/device/config${qs ? `?${qs}` : ""}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      if (!res.ok) {
-        throw new Error(`Failed to save watch config (${res.status}): ${await res.text()}`);
-      }
-      return (await res.json()) as WatchConfigResponse;
     },
     onSuccess: (saved) => {
-      qc.setQueryData(["watch-config"], saved);
+      qc.setQueryData(["watch-config", activeUserId, deviceMac ?? "primary"], saved);
       void qc.invalidateQueries({ queryKey: ["device-status"] });
     },
   });
 }
 
-export function useClearWatchConfig() {
+export function useClearWatchConfig(deviceMac?: string | null) {
   const qc = useQueryClient();
+  const { activeUserId } = useProfile();
   return useMutation({
     mutationFn: async () => {
-      const res = await fetch("/api/v1/device/config", { method: "DELETE" });
-      if (!res.ok) {
-        throw new Error(`Failed to clear watch config (${res.status}): ${await res.text()}`);
-      }
-      return (await res.json()) as WatchConfigDeleteResponse;
+      const params = new URLSearchParams();
+      appendUserParam(params, activeUserId);
+      if (deviceMac) params.set("device_mac", deviceMac);
+      const qs = params.toString();
+      return fetchJson<WatchConfigDeleteResponse>(`/api/v1/device/config${qs ? `?${qs}` : ""}`, {
+        method: "DELETE",
+      });
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["watch-config"] });
@@ -208,7 +274,6 @@ export function useSyncStatus() {
     staleTime: 0,
   });
 
-  // When a running sync finishes, immediately refresh all dashboard/meta/device queries
   useEffect(() => {
     const curr = query.data?.state;
     if (prevStateRef.current === "running" && (curr === "succeeded" || curr === "failed")) {
@@ -219,6 +284,7 @@ export function useSyncStatus() {
       void qc.invalidateQueries({ queryKey: ["correlations"] });
       void qc.invalidateQueries({ queryKey: ["device-status"] });
       void qc.invalidateQueries({ queryKey: ["watch-config"] });
+      void qc.invalidateQueries({ queryKey: ["user-devices"] });
     }
     if (curr) prevStateRef.current = curr;
   }, [qc, query.data?.state]);
@@ -228,17 +294,22 @@ export function useSyncStatus() {
 
 export function useTriggerSync() {
   const qc = useQueryClient();
+  const { activeUserId } = useProfile();
   return useMutation({
-    mutationFn: async (days?: number) => {
-      const res = await fetch("/api/v1/sync/trigger", {
+    mutationFn: async (opts?: number | { days?: number; deviceMac?: string }) => {
+      const body: Record<string, unknown> = {};
+      if (typeof opts === "number") {
+        body.days = opts;
+      } else if (opts) {
+        if (opts.days !== undefined) body.days = opts.days;
+        if (opts.deviceMac) body.device_mac = opts.deviceMac;
+      }
+      if (activeUserId !== null) body.user = String(activeUserId);
+      return fetchJson<SyncJobStatus>("/api/v1/sync/trigger", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(days ? { days } : {}),
+        body: JSON.stringify(body),
       });
-      if (!res.ok) {
-        throw new Error(`Sync trigger failed (${res.status}): ${await res.text()}`);
-      }
-      return (await res.json()) as SyncJobStatus;
     },
     onSuccess: (data) => {
       qc.setQueryData(["sync-status"], data);
@@ -247,20 +318,28 @@ export function useTriggerSync() {
 }
 
 export function useDailyNote(localDate: string | undefined) {
+  const { activeUserId } = useProfile();
   return useQuery({
-    queryKey: ["daily-note", localDate],
-    queryFn: () => fetchJson<DailyNoteResponse>(`/api/v1/notes/${localDate}`),
+    queryKey: ["daily-note", activeUserId, localDate],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      appendUserParam(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DailyNoteResponse>(`/api/v1/notes/${localDate}${qs ? `?${qs}` : ""}`);
+    },
     enabled: Boolean(localDate),
     staleTime: 30_000,
   });
 }
 
 export function useNotesList(q?: string, limit = 120) {
+  const { activeUserId } = useProfile();
   return useQuery({
-    queryKey: ["notes-list", q ?? "", limit],
+    queryKey: ["notes-list", activeUserId, q ?? "", limit],
     queryFn: () => {
       const params = new URLSearchParams({ limit: String(limit) });
       if (q?.trim()) params.set("q", q.trim());
+      appendUserParam(params, activeUserId);
       return fetchJson<DailyNoteListResponse>(`/api/v1/notes?${params.toString()}`);
     },
     placeholderData: keepPreviousData,
@@ -270,6 +349,7 @@ export function useNotesList(q?: string, limit = 120) {
 
 export function useSaveDailyNote() {
   const qc = useQueryClient();
+  const { activeUserId } = useProfile();
   return useMutation({
     mutationFn: async ({
       localDate,
@@ -278,18 +358,17 @@ export function useSaveDailyNote() {
       localDate: string;
       payload: DailyNoteUpsertRequest;
     }) => {
-      const res = await fetch(`/api/v1/notes/${localDate}`, {
+      const params = new URLSearchParams();
+      appendUserParam(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DailyNoteResponse>(`/api/v1/notes/${localDate}${qs ? `?${qs}` : ""}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      if (!res.ok) {
-        throw new Error(`Failed to save note (${res.status}): ${await res.text()}`);
-      }
-      return (await res.json()) as DailyNoteResponse;
     },
     onSuccess: (saved) => {
-      qc.setQueryData(["daily-note", saved.local_date], saved);
+      qc.setQueryData(["daily-note", activeUserId, saved.local_date], saved);
       void qc.invalidateQueries({ queryKey: ["notes-list"] });
       void qc.invalidateQueries({ queryKey: ["today"] });
       void qc.invalidateQueries({ queryKey: ["range"] });
@@ -302,22 +381,218 @@ export function useSaveDailyNote() {
 
 export function useDeleteDailyNote() {
   const qc = useQueryClient();
+  const { activeUserId } = useProfile();
   return useMutation({
     mutationFn: async (localDate: string) => {
-      const res = await fetch(`/api/v1/notes/${localDate}`, { method: "DELETE" });
-      if (!res.ok) {
-        throw new Error(`Failed to delete note (${res.status}): ${await res.text()}`);
-      }
-      return (await res.json()) as DailyNoteDeleteResponse;
+      const params = new URLSearchParams();
+      appendUserParam(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DailyNoteDeleteResponse>(`/api/v1/notes/${localDate}${qs ? `?${qs}` : ""}`, {
+        method: "DELETE",
+      });
     },
     onSuccess: (_res, localDate) => {
-      void qc.invalidateQueries({ queryKey: ["daily-note", localDate] });
+      void qc.invalidateQueries({ queryKey: ["daily-note", activeUserId, localDate] });
       void qc.invalidateQueries({ queryKey: ["notes-list"] });
       void qc.invalidateQueries({ queryKey: ["today"] });
       void qc.invalidateQueries({ queryKey: ["range"] });
       void qc.invalidateQueries({ queryKey: ["trends"] });
       void qc.invalidateQueries({ queryKey: ["correlations"] });
       void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+// ------------------------------------------------------------------
+// User Profiles, Avatars, Multi-Watch Assignments & BLE Ops
+// ------------------------------------------------------------------
+
+export function useCreateUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: UserCreateRequest) =>
+      fetchJson<UserProfileSummary>("/api/v1/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["users"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useUpdateUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, body }: { userId: number; body: UserUpdateRequest }) =>
+      fetchJson<UserProfileSummary>(`/api/v1/users/${userId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["users"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+      void qc.invalidateQueries({ queryKey: ["today"] });
+      void qc.invalidateQueries({ queryKey: ["range"] });
+    },
+  });
+}
+
+export function useDeleteUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: number) =>
+      fetchJson<UserDeleteResponse>(`/api/v1/users/${userId}`, { method: "DELETE" }),
+    onSuccess: () => {
+      void qc.invalidateQueries();
+    },
+  });
+}
+
+export function useUploadAvatar() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ userId, file }: { userId: number; file: File }) => {
+      const form = new FormData();
+      form.append("file", file);
+      return fetchJson<UserProfileSummary>(`/api/v1/users/${userId}/avatar`, {
+        method: "PUT",
+        body: form,
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["users"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDeleteAvatar() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: number) =>
+      fetchJson<UserProfileSummary>(`/api/v1/users/${userId}/avatar`, { method: "DELETE" }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["users"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useUserDevices(userId?: number | null) {
+  const { activeUserId } = useProfile();
+  const uid = userId ?? activeUserId;
+  return useQuery({
+    queryKey: ["user-devices", uid],
+    queryFn: () => fetchJson<AssignedDeviceSummary[]>(`/api/v1/users/${uid}/devices`),
+    enabled: uid !== null,
+    staleTime: 15_000,
+  });
+}
+
+export function useBleScan() {
+  return useMutation({
+    mutationFn: () => fetchJson<BleScanResponse>("/api/v1/ble/scan", { method: "POST" }),
+  });
+}
+
+export function useBleProbe() {
+  return useMutation({
+    mutationFn: (body: {
+      device_mac: string;
+      device_name?: string | null;
+      os_address?: string | null;
+    }) =>
+      fetchJson<BleProbeResponse>("/api/v1/ble/probe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+  });
+}
+
+export function useAssignDevice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, body }: { userId: number; body: AssignDeviceRequest }) =>
+      fetchJson<AssignedDeviceSummary>(`/api/v1/users/${userId}/devices`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["user-devices"] });
+      void qc.invalidateQueries({ queryKey: ["users"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+      void qc.invalidateQueries({ queryKey: ["device-status"] });
+      void qc.invalidateQueries({ queryKey: ["watch-config"] });
+    },
+  });
+}
+
+export function useUpdateAssignment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      userId,
+      deviceMac,
+      body,
+    }: {
+      userId: number;
+      deviceMac: string;
+      body: UpdateAssignmentRequest;
+    }) =>
+      fetchJson<AssignedDeviceSummary>(
+        `/api/v1/users/${userId}/devices/${encodeURIComponent(deviceMac)}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        },
+      ),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["user-devices"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useUnassignDevice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      userId,
+      deviceMac,
+      forceWithoutReset = false,
+      archiveDevice = false,
+    }: {
+      userId: number;
+      deviceMac: string;
+      forceWithoutReset?: boolean;
+      archiveDevice?: boolean;
+    }) =>
+      fetchJson<UnassignDeviceResponse>(
+        `/api/v1/users/${userId}/devices/${encodeURIComponent(deviceMac)}`,
+        {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            force_without_reset: forceWithoutReset,
+            archive_device: archiveDevice,
+          }),
+        },
+      ),
+    onSuccess: (res) => {
+      if (res.unassigned) {
+        void qc.invalidateQueries({ queryKey: ["user-devices"] });
+        void qc.invalidateQueries({ queryKey: ["users"] });
+        void qc.invalidateQueries({ queryKey: ["meta"] });
+        void qc.invalidateQueries({ queryKey: ["device-status"] });
+        void qc.invalidateQueries({ queryKey: ["watch-config"] });
+      }
     },
   });
 }

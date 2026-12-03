@@ -12,22 +12,26 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from core.db.models import (
+    SCHEMA_VERSION,
     Activity15m,
     Base,
     BatteryReading,
     DailyActivitySummary,
     Device,
     DeviceAlert,
+    DeviceAssignment,
     DeviceConfig,
     EnergyScore5m,
     HeartRate5m,
     HRV30m,
+    SchemaMigration,
     SleepSegment,
     SleepSession,
     SpO2Hourly,
     Stress30m,
     SyncDomainLog,
     SyncRun,
+    User,
 )
 from web_dashboard.config import VizSettings
 from web_dashboard.main import create_app
@@ -47,6 +51,24 @@ def synthetic_year_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
     with Session(engine) as session:
         session.add(
+            SchemaMigration(
+                version=SCHEMA_VERSION, name="multi_user_profiles", applied_utc=1760000000
+            )
+        )
+        session.add(
+            User(
+                user_id=1,
+                slug="default",
+                display_name="Default",
+                timezone="Asia/Tokyo",
+                unit_system="metric",
+                merge_strategy="max",
+                is_default=1,
+                created_utc=1760000000,
+                updated_utc=1760000000,
+            )
+        )
+        session.add(
             Device(
                 device_mac=MAC,
                 name="HK13_XXXX",
@@ -54,6 +76,15 @@ def synthetic_year_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
                 hardware_rev="HK13_V1.0",
                 first_seen_utc=1760000000,
                 last_seen_utc=1795880000,
+            )
+        )
+        session.add(
+            DeviceAssignment(
+                device_mac=MAC,
+                user_id=1,
+                priority=100,
+                assigned_at_utc=1760000000,
+                is_active=1,
             )
         )
         session.add(
@@ -66,6 +97,7 @@ def synthetic_year_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
         )
         run = SyncRun(
             device_mac=MAC,
+            user_id=1,
             started_utc=1795879900,
             finished_utc=1795880000,
             status="completed",
@@ -118,7 +150,8 @@ def synthetic_year_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
                 )
                 hr_batch.append(
                     {
-                        "device_mac": MAC,
+                        "user_id": 1,
+                        "source_device_mac": MAC,
                         "local_date": d_str,
                         "slot_index": slot,
                         "bucket_ts_utc": base_utc + slot * 300,
@@ -135,7 +168,7 @@ def synthetic_year_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
                     score = max(18, 95 - int((slot - 84) * 0.3))
                 energy_batch.append(
                     {
-                        "device_mac": MAC,
+                        "user_id": 1,
                         "local_date": d_str,
                         "slot_index": slot,
                         "score": score,
@@ -149,7 +182,8 @@ def synthetic_year_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
             for slot in range(32, 64):
                 act_batch.append(
                     {
-                        "device_mac": MAC,
+                        "user_id": 1,
+                        "source_device_mac": MAC,
                         "local_date": d_str,
                         "slot_index": slot,
                         "bucket_ts_utc": base_utc + slot * 900,
@@ -163,7 +197,8 @@ def synthetic_year_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
                 )
             dsum_batch.append(
                 {
-                    "device_mac": MAC,
+                    "user_id": 1,
+                    "source_device_mac": MAC,
                     "local_date": d_str,
                     "total_steps": steps_target,
                     "running_steps": steps_target // 10,
@@ -179,7 +214,8 @@ def synthetic_year_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
                 min_o2 = 93 if (anomaly and hr_idx == 3) else 97
                 spo2_batch.append(
                     {
-                        "device_mac": MAC,
+                        "user_id": 1,
+                        "source_device_mac": MAC,
                         "local_date": d_str,
                         "hour_index": hr_idx,
                         "bucket_ts_utc": base_utc + hr_idx * 3600,
@@ -197,7 +233,8 @@ def synthetic_year_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
                 )
                 stress_batch.append(
                     {
-                        "device_mac": MAC,
+                        "user_id": 1,
+                        "source_device_mac": MAC,
                         "local_date": d_str,
                         "slot_index": slot,
                         "bucket_ts_utc": base_utc + slot * 1800,
@@ -209,7 +246,8 @@ def synthetic_year_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
                 )
                 hrv_batch.append(
                     {
-                        "device_mac": MAC,
+                        "user_id": 1,
+                        "source_device_mac": MAC,
                         "local_date": d_str,
                         "slot_index": slot,
                         "bucket_ts_utc": base_utc + slot * 1800,
@@ -234,7 +272,8 @@ def synthetic_year_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
             sleep_total = 480 if is_weekend else 430
             sleep_start = base_utc - (1800 if not is_weekend else -1800)
             sleep_sess = SleepSession(
-                device_mac=MAC,
+                user_id=1,
+                source_device_mac=MAC,
                 local_date=d_str,
                 is_nap=0,
                 start_ts_utc=sleep_start,

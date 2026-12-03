@@ -2,7 +2,7 @@
 
 > **Status:** Planned (hardware already owned; BLE service/protocol discovery pending)  
 > **Target Components:** `core/` (BLE driver + shared DB) + `sync_server/` + `cli/` (`watchctl`) + `web_dashboard/` + `android_app/` + `watch-health` skill  
-> **Related Roadmap:** [`ble_blood_pressure_monitor.md`](./ble_blood_pressure_monitor.md) · [`ble_body_weight_scale.md`](./ble_body_weight_scale.md) · [`ble_blood_glucose_monitor.md`](./ble_blood_glucose_monitor.md) · [`user_profiles_and_device_ownership.md`](./user_profiles_and_device_ownership.md) · [`satellite_ble_scanners.md`](./satellite_ble_scanners.md) · [`android_mobile_app.md`](./android_mobile_app.md)
+> **Related Roadmap:** [`ble_blood_pressure_monitor.md`](./ble_blood_pressure_monitor.md) · [`ble_body_weight_scale.md`](./ble_body_weight_scale.md) · [`ble_blood_glucose_monitor.md`](./ble_blood_glucose_monitor.md) · [`done/user_profiles_and_device_ownership.md`](./done/user_profiles_and_device_ownership.md) · [`satellite_ble_scanners.md`](./satellite_ble_scanners.md) · [`android_mobile_app.md`](./android_mobile_app.md)
 
 ---
 

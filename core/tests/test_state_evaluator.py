@@ -24,6 +24,7 @@ MAC = "AA:BB:CC:DD:EE:FF"
 def _make_repo() -> WatchRepository:
     engine = build_engine(db_url="sqlite:///:memory:")
     repo = WatchRepository(engine)
+    user = repo.create_user("Default", "default")
     with repo.session() as session:
         session.add(
             Device(
@@ -34,6 +35,7 @@ def _make_repo() -> WatchRepository:
             )
         )
         session.commit()
+    repo.assign_device(MAC, user.user_id)
     return repo
 
 
@@ -51,7 +53,8 @@ def test_battery_alerts_and_worn_derivation() -> None:
         )
         session.add(
             HeartRate5m(
-                device_mac=MAC,
+                user_id=1,
+                source_device_mac=MAC,
                 local_date="2026-11-29",
                 slot_index=10,
                 bucket_ts_utc=now - 300,
@@ -104,7 +107,8 @@ def test_stale_hr_marks_watch_unworn() -> None:
         )
         session.add(
             HeartRate5m(
-                device_mac=MAC,
+                user_id=1,
+                source_device_mac=MAC,
                 local_date="2026-11-29",
                 slot_index=10,
                 bucket_ts_utc=now - 3600,  # 60 min old > 40 min threshold
@@ -131,7 +135,8 @@ def test_biometrics_sleep_activity_and_sync_status() -> None:
     with repo.session() as session:
         session.add(
             Stress30m(
-                device_mac=MAC,
+                user_id=1,
+                source_device_mac=MAC,
                 local_date="2026-11-29",
                 slot_index=20,
                 bucket_ts_utc=now - 600,
@@ -141,7 +146,8 @@ def test_biometrics_sleep_activity_and_sync_status() -> None:
         )
         session.add(
             SpO2Hourly(
-                device_mac=MAC,
+                user_id=1,
+                source_device_mac=MAC,
                 local_date="2026-11-29",
                 hour_index=10,
                 bucket_ts_utc=now - 1800,
@@ -152,7 +158,8 @@ def test_biometrics_sleep_activity_and_sync_status() -> None:
         )
         session.add(
             PointMeasurement(
-                device_mac=MAC,
+                user_id=1,
+                source_device_mac=MAC,
                 metric_type="hr",
                 measured_ts_utc=now - 120,
                 source="live_ble",
@@ -162,7 +169,8 @@ def test_biometrics_sleep_activity_and_sync_status() -> None:
         )
         session.add(
             SleepSession(
-                device_mac=MAC,
+                user_id=1,
+                source_device_mac=MAC,
                 local_date="2026-11-29",
                 is_nap=0,
                 start_ts_utc=now - 25200,
@@ -179,7 +187,8 @@ def test_biometrics_sleep_activity_and_sync_status() -> None:
         )
         session.add(
             Activity15m(
-                device_mac=MAC,
+                user_id=1,
+                source_device_mac=MAC,
                 local_date="2026-11-29",
                 slot_index=40,
                 bucket_ts_utc=now - 900,
@@ -191,7 +200,8 @@ def test_biometrics_sleep_activity_and_sync_status() -> None:
         )
         session.add(
             DailyActivitySummary(
-                device_mac=MAC,
+                user_id=1,
+                source_device_mac=MAC,
                 local_date="2026-11-29",
                 total_steps=4200,
                 running_steps=300,

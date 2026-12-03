@@ -1,5 +1,6 @@
-import { AlertTriangle, HeartPulse } from "lucide-react";
+import { AlertTriangle, Bluetooth, HeartPulse } from "lucide-react";
 import { useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useMeta, usePrefetchRange, useRangeDashboard, useTodayDashboard } from "../api/client";
 import { IntradayStack } from "../components/charts/IntradayStack";
 import { RangeViews } from "../components/charts/RangeViews";
@@ -41,8 +42,29 @@ export function OverviewPage() {
       return <div className="text-sm text-rose-400 py-10">Unable to load watch data.</div>;
     }
 
+    const noWatchBanner =
+      meta && meta.devices.length === 0 ? (
+        <div className="viz-card p-4 border-sky-500/25 flex items-center justify-between flex-wrap gap-3">
+          <div className="flex items-center gap-2.5 text-xs">
+            <Bluetooth className="w-4 h-4 text-sky-400 shrink-0" />
+            <span className="text-slate-300">
+              No watch paired to <strong>{meta.active_user?.display_name ?? "this profile"}</strong>{" "}
+              yet. Pair a watch to start syncing biometrics — your Daily Notes and historical data
+              remain available.
+            </span>
+          </div>
+          <Link
+            to="/device"
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 hover:bg-sky-500/30 border border-sky-500/30"
+          >
+            Pair a Watch →
+          </Link>
+        </div>
+      ) : null;
+
     return (
       <div className="space-y-5">
+        {noWatchBanner}
         <KpiStrip kpis={data.kpis} />
 
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">

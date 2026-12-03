@@ -15,6 +15,8 @@ from core.analytics.energy_score import (
     build_daily_summary,
     compute_energy_score_for_date,
 )
+from core.ble.discovery import normalize_mac
+from core.ble.operations import factory_reset_watch, probe_watch_history_days
 from core.ble.transport import WatchBLEClient
 from core.config import (
     DEFAULT_DB_PATH,
@@ -23,6 +25,7 @@ from core.config import (
     DEFAULT_LOOKBACK_DAYS,
     DEFAULT_SCAN_TIMEOUT,
 )
+from core.db.migrations import migrate_v1_to_v2
 from core.db.models import EXPORTABLE_TABLES
 from core.db.repository import WatchRepository
 from core.db.verifier import verify_database
@@ -72,6 +75,259 @@ def _parse_bool(val: str) -> bool:
 
 def _make_repo(args: argparse.Namespace) -> WatchRepository:
     return WatchRepository.from_config(db_path=args.db, db_url=args.db_url)
+
+
+def _resolve_user_or_fail(repo: WatchRepository, user_ref: str | None) -> int:
+    user = repo.resolve_user(user_ref)
+    if user is None:
+        if user_ref:
+            raise ValueError(f"Profile '{user_ref}' not found.")
+        raise ValueError(
+            "No user profile found in database. Create one with `watchctl profile create <name>`."
+        )
+    return user.user_id
+
+
+def _cmd_db_migrate(args: argparse.Namespace) -> int:
+    report = migrate_v1_to_v2(
+        args.db,
+        default_user_name=args.default_user_name,
+        default_user_slug=args.default_user_slug,
+        timezone=args.timezone,
+        dry_run=args.dry_run,
+        create_backup=not args.no_backup,
+    )
+    mode = "DRY-RUN" if report.dry_run else "LIVE"
+    if report.already_v2:
+        print(f"[{mode}] Database '{report.db_path}' is already on schema v2 (no-op).")
+        return 0
+    print(f"[{mode}] Migration v1 -> v2 succeeded for '{report.db_path}'.")
+    if report.backup_path:
+        print(f"  Backup           : {report.backup_path} (sha256={report.backup_sha256})")
+    print(f"  Default Profile  : #{report.default_user_id} ({report.default_user_slug})")
+    print(f"  Watches Assigned : {report.devices_assigned}")
+    print(f"  Integrity / FKs  : ok={report.integrity_ok}, fk_violations={report.fk_violations}")
+    print(f"  Orphan Segments  : {report.orphan_sleep_segments}")
+    for tbl, cnt in sorted(report.after_counts.items()):
+        before = report.before_counts.get(tbl, 0)
+        print(f"  {tbl:<24} : {before} -> {cnt}")
+    return 0
+
+
+def _cmd_profile(args: argparse.Namespace) -> int:
+    repo = _make_repo(args)
+    action = args.profile_action
+    if action == "list":
+        users = repo.list_users()
+        if not users:
+            print("No profiles found. Create one with `watchctl profile create <name>`.")
+            return 0
+        for u in users:
+            watches = repo.list_user_assignments(u.user_id, active_only=True)
+            star = "*" if u.is_default else " "
+            print(
+                f"{star} #{u.user_id:<3d} {u.slug:<16} | {u.display_name:<20} "
+                f"| tz={u.timezone} | units={u.unit_system} | merge={u.merge_strategy} "
+                f"| watches={len(watches)}"
+            )
+        return 0
+
+    if action == "create":
+        user = repo.create_user(
+            display_name=args.display_name,
+            slug=args.slug,
+            timezone=args.timezone,
+            unit_system=args.units,
+            merge_strategy=args.merge_strategy,
+            is_default=args.default,
+        )
+        print(
+            f"Created profile #{user.user_id} '{user.display_name}' (slug={user.slug}, "
+            f"default={bool(user.is_default)})."
+        )
+        return 0
+
+    if action == "edit":
+        uid = _resolve_user_or_fail(repo, args.target_user)
+        kwargs: dict[str, object] = {}
+        if args.display_name is not None:
+            kwargs["display_name"] = args.display_name
+        if args.slug is not None:
+            kwargs["slug"] = args.slug
+        if args.timezone is not None:
+            kwargs["timezone"] = args.timezone
+        if args.units is not None:
+            kwargs["unit_system"] = args.units
+        if args.merge_strategy is not None:
+            kwargs["merge_strategy"] = args.merge_strategy
+        if args.default:
+            kwargs["is_default"] = True
+        updated = repo.update_user(uid, **kwargs)  # type: ignore[arg-type]
+        if updated is None:
+            print(f"Profile '{args.target_user}' not found.", file=sys.stderr)
+            return 1
+        print(f"Updated profile #{updated.user_id} '{updated.display_name}' (slug={updated.slug}).")
+        return 0
+
+    if action == "use":
+        uid = _resolve_user_or_fail(repo, args.target_user)
+        updated = repo.update_user(uid, is_default=True)
+        assert updated is not None
+        print(
+            f"Default profile set to #{updated.user_id} '{updated.display_name}' ({updated.slug})."
+        )
+        return 0
+
+    if action == "delete":
+        uid = _resolve_user_or_fail(repo, args.target_user)
+        target_user = repo.get_user(uid)
+        assert target_user is not None
+        if not args.yes:
+            print(
+                f"WARNING: Deleting '{target_user.display_name}' ({target_user.slug}) is PERMANENT (forever). "
+                "All health history, sleep logs, daily notes, and profile photo will be erased."
+            )
+            confirm = input(f"Type '{target_user.slug}' to confirm permanent deletion: ").strip()
+            if confirm != target_user.slug:
+                print("Cancelled.")
+                return 1
+        deleted, avatar_path = repo.delete_user(uid)
+        if deleted and avatar_path:
+            avatar_file = Path(args.db).resolve().parent / avatar_path
+            if avatar_file.is_file():
+                avatar_file.unlink(missing_ok=True)
+        print(f"Permanently deleted profile #{uid} '{target_user.display_name}'.")
+        return 0
+
+    return 1
+
+
+async def _cmd_device(args: argparse.Namespace) -> int:
+    repo = _make_repo(args)
+    action = args.device_action
+    if action == "list":
+        uid = _resolve_user_or_fail(repo, args.user) if args.user else None
+        assignments = (
+            repo.list_user_assignments(uid, active_only=True)
+            if uid is not None
+            else repo.list_all_active_assignments()
+        )
+        if not assignments:
+            print("No active watch assignments found.")
+            return 0
+        for a in assignments:
+            owner = repo.get_user(a.user_id)
+            dev = repo.get_device(a.device_mac)
+            owner_str = f"{owner.slug} (#{owner.user_id})" if owner else f"#{a.user_id}"
+            name_str = dev.name if dev and dev.name else "-"
+            label_str = f" [{a.label}]" if a.label else ""
+            print(
+                f"  {a.device_mac} | {name_str}{label_str} | owner={owner_str} | priority={a.priority}"
+            )
+        return 0
+
+    if action == "add":
+        uid = _resolve_user_or_fail(repo, args.user)
+        mac = normalize_mac(args.target_mac)
+        existing_active = repo.get_active_assignment(mac)
+        if existing_active is not None and existing_active.user_id != uid:
+            owner = repo.get_user(existing_active.user_id)
+            owner_name = owner.display_name if owner else f"user #{existing_active.user_id}"
+            print(
+                f"Error: Watch {mac} is already assigned to '{owner_name}'. Remove it there first.",
+                file=sys.stderr,
+            )
+            return 1
+
+        should_reset = bool(args.reset)
+        if not args.no_probe and not args.keep and not should_reset:
+            try:
+                client = WatchBLEClient(
+                    device_name=args.device_name or args.name,
+                    device_mac=mac,
+                    os_address=args.address,
+                    scan_timeout=min(args.scan_timeout, 20.0),
+                )
+                async with client:
+                    probe = await probe_watch_history_days(client, mac)
+                    if probe.has_prior_data:
+                        print(
+                            f"Alert: Watch {mac} contains {probe.days_detected} days of prior data "
+                            f"(earliest: {probe.earliest_date})."
+                        )
+                        ans = (
+                            input("Factory reset watch (0xFF) to start fresh? [y/N]: ")
+                            .strip()
+                            .lower()
+                        )
+                        if ans in ("y", "yes"):
+                            await factory_reset_watch(client)
+                            print("Watch factory reset (0xFF) sent.")
+            except Exception as exc:
+                print(f"Note: BLE history probe skipped ({exc}); proceeding with assignment.")
+        elif should_reset:
+            client = WatchBLEClient(
+                device_name=args.device_name or args.name,
+                device_mac=mac,
+                os_address=args.address,
+                scan_timeout=min(args.scan_timeout, 20.0),
+            )
+            async with client:
+                await factory_reset_watch(client)
+                print("Watch factory reset (0xFF) sent.")
+
+        a = repo.assign_device(
+            mac,
+            uid,
+            label=args.label,
+            priority=args.priority,
+            device_name=args.device_name,
+        )
+        print(f"Assigned watch {a.device_mac} to profile #{uid} (priority={a.priority}).")
+        return 0
+
+    if action == "remove":
+        mac = normalize_mac(args.target_mac)
+        uid = _resolve_user_or_fail(repo, args.user) if args.user else None
+        active = repo.get_active_assignment(mac)
+        if active is None:
+            print(f"Watch {mac} has no active assignment.", file=sys.stderr)
+            return 1
+
+        if not args.force_without_reset:
+            dev = repo.get_device(mac)
+            try:
+                client = WatchBLEClient(
+                    device_name=(dev.name if dev and dev.name else args.name),
+                    device_mac=mac,
+                    os_address=args.address,
+                    cached_address=dev.os_ble_address if dev else None,
+                    scan_timeout=min(args.scan_timeout, 20.0),
+                )
+                async with client:
+                    await factory_reset_watch(client)
+                print(f"Watch {mac} factory reset (0xFF) sent.")
+            except Exception as exc:
+                print(f"Watch {mac} unreachable over BLE ({exc}).")
+                ans = (
+                    input(
+                        "Remove from server without wiping the watch? (Server history is KEPT) [y/N]: "
+                    )
+                    .strip()
+                    .lower()
+                )
+                if ans not in ("y", "yes"):
+                    print("Cancelled — watch remains assigned.")
+                    return 1
+
+        repo.unassign_device(mac, user_id=uid, archive_device=args.archive)
+        print(
+            f"Unlinked watch {mac} and cleared pending desired configs. "
+            "All server health history was preserved."
+        )
+        return 0
+
+    return 1
 
 
 def _make_ble_client(args: argparse.Namespace, repo: WatchRepository) -> WatchBLEClient:
@@ -168,7 +424,8 @@ async def _cmd_find(args: argparse.Namespace) -> int:
 
 async def _cmd_sync(args: argparse.Namespace) -> int:
     repo = _make_repo(args)
-    engine = SyncEngine(repo, args.mac)
+    uid = _resolve_user_or_fail(repo, args.user) if args.user else None
+    engine = SyncEngine(repo, args.mac, user_id=uid)
     domains = (
         [d.strip() for d in args.only.split(",") if d.strip()]
         if args.only
@@ -398,20 +655,25 @@ async def _cmd_worn(args: argparse.Namespace) -> int:
 
 def _cmd_energy(args: argparse.Namespace) -> int:
     repo = _make_repo(args)
+    uid = _resolve_user_or_fail(repo, args.user)
     target_date = args.date or datetime.date.today().isoformat()
-    dtos, stats = compute_energy_score_for_date(repo, args.mac, target_date)
+    dtos, stats = compute_energy_score_for_date(repo, uid, target_date)
     scores = [d.score for d in dtos]
-    print(
-        f"Energy Score for {target_date}: latest={scores[-1]}, min={min(scores)}, "
-        f"max={max(scores)} (inserted={stats.inserted}, updated={stats.updated}, unchanged={stats.unchanged})"
-    )
+    if scores:
+        print(
+            f"Energy Score for {target_date}: latest={scores[-1]}, min={min(scores)}, "
+            f"max={max(scores)} (inserted={stats.inserted}, updated={stats.updated}, unchanged={stats.unchanged})"
+        )
+    else:
+        print(f"No energy slots computed for {target_date}.")
     return 0
 
 
 def _cmd_summary(args: argparse.Namespace) -> int:
     repo = _make_repo(args)
+    uid = _resolve_user_or_fail(repo, args.user)
     target_date = args.date or datetime.date.today().isoformat()
-    summary = build_daily_summary(repo, args.mac, target_date)
+    summary = build_daily_summary(repo, uid, target_date)
     print(json.dumps(summary, indent=2))
     return 0
 
@@ -428,8 +690,13 @@ def _cmd_history(args: argparse.Namespace) -> int:
         "battery": "battery_readings",
     }[args.metric]
     repo = _make_repo(args)
+    uid = _resolve_user_or_fail(repo, args.user) if metric_table != "battery_readings" else None
     df = repo.read_table_df(
-        metric_table, device_mac=args.mac, date_from=args.date_from, date_to=args.date_to
+        metric_table,
+        user_id=uid,
+        device_mac=args.mac if metric_table == "battery_readings" else None,
+        date_from=args.date_from,
+        date_to=args.date_to,
     )
     if df.empty:
         print(f"No rows found in {metric_table}.")
@@ -466,6 +733,7 @@ def _cmd_verify(args: argparse.Namespace) -> int:
 
 def _cmd_export(args: argparse.Namespace) -> int:
     repo = _make_repo(args)
+    uid = _resolve_user_or_fail(repo, args.user) if args.user else None
     out = Path(args.out)
     tables = list(EXPORTABLE_TABLES.keys()) if args.table == "all" else [args.table]
     if args.table == "all":
@@ -475,7 +743,10 @@ def _cmd_export(args: argparse.Namespace) -> int:
 
     for tbl in tables:
         df = repo.read_table_df(
-            tbl, device_mac=args.mac, date_from=args.date_from, date_to=args.date_to
+            tbl,
+            user_id=uid,
+            date_from=args.date_from,
+            date_to=args.date_to,
         )
         dest = (out / f"{tbl}.{args.format}") if args.table == "all" else out
         if args.format == "csv":
@@ -512,9 +783,79 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--db-url", default=None, help="SQLAlchemy DB URL (overrides --db / WATCH_DB_URL)"
     )
+    parser.add_argument(
+        "--user",
+        default=None,
+        help="Target user profile slug or ID (default: server default profile)",
+    )
     parser.add_argument("--raw", action="store_true", help="Print raw BLE TX/RX hex packets")
 
     sub = parser.add_subparsers(dest="command", required=True)
+
+    p_db = sub.add_parser("db", help="Database maintenance and schema migrations")
+    db_sub = p_db.add_subparsers(dest="db_action", required=True)
+    p_mig = db_sub.add_parser(
+        "migrate", help="Upgrade a legacy v1 database to v2 multi-user schema"
+    )
+    p_mig.add_argument("--dry-run", action="store_true", help="Test migration on a copy first")
+    p_mig.add_argument("--default-user-name", default="Default", help="Display name for user #1")
+    p_mig.add_argument("--default-user-slug", default="default", help="Slug for user #1")
+    p_mig.add_argument("--timezone", default=None, help="Timezone (default: server TZ or UTC)")
+    p_mig.add_argument(
+        "--no-backup", action="store_true", help="Skip timestamped pre-migration backup"
+    )
+
+    p_prof = sub.add_parser("profile", help="Manage user profiles")
+    prof_sub = p_prof.add_subparsers(dest="profile_action", required=True)
+    prof_sub.add_parser("list", help="List all user profiles")
+    p_pc = prof_sub.add_parser("create", help="Create a new user profile")
+    p_pc.add_argument("display_name", help="Profile display name")
+    p_pc.add_argument("--slug", default=None, help="URL/CLI slug (auto-generated if omitted)")
+    p_pc.add_argument("--timezone", default="UTC", help="IANA timezone")
+    p_pc.add_argument("--units", choices=["metric", "imperial"], default="metric")
+    p_pc.add_argument("--merge-strategy", choices=["max", "priority", "average"], default="max")
+    p_pc.add_argument("--default", action="store_true", help="Set as default profile")
+
+    p_pe = prof_sub.add_parser("edit", help="Edit an existing user profile")
+    p_pe.add_argument("target_user", help="Profile slug or ID")
+    p_pe.add_argument("--display-name", default=None)
+    p_pe.add_argument("--slug", default=None)
+    p_pe.add_argument("--timezone", default=None)
+    p_pe.add_argument("--units", choices=["metric", "imperial"], default=None)
+    p_pe.add_argument("--merge-strategy", choices=["max", "priority", "average"], default=None)
+    p_pe.add_argument("--default", action="store_true", help="Promote to default profile")
+
+    p_pu = prof_sub.add_parser("use", help="Set the default profile")
+    p_pu.add_argument("target_user", help="Profile slug or ID")
+
+    p_pd = prof_sub.add_parser(
+        "delete", help="Permanently delete a profile and all its health data"
+    )
+    p_pd.add_argument("target_user", help="Profile slug or ID")
+    p_pd.add_argument("--yes", action="store_true", help="Skip interactive confirmation prompt")
+
+    p_dev = sub.add_parser("device", help="Manage per-profile watch assignments")
+    dev_sub = p_dev.add_subparsers(dest="device_action", required=True)
+    dev_sub.add_parser("list", help="List active watch assignments")
+    p_da = dev_sub.add_parser("add", help="Assign a watch to a user profile")
+    p_da.add_argument("target_mac", help="Watch Bluetooth MAC address")
+    p_da.add_argument("--device-name", default=None, help="Watch BLE advertised name")
+    p_da.add_argument("--label", default=None, help="Friendly nickname (e.g. 'Sleep Band')")
+    p_da.add_argument("--priority", type=int, default=100, help="Merge priority (lower = higher)")
+    p_da.add_argument("--reset", action="store_true", help="Factory reset (0xFF) before assigning")
+    p_da.add_argument("--keep", action="store_true", help="Keep existing data without prompting")
+    p_da.add_argument("--no-probe", action="store_true", help="Skip BLE >1d history probe")
+
+    p_dr = dev_sub.add_parser(
+        "remove", help="Unlink a watch (attempts 0xFF reset; keeps server history)"
+    )
+    p_dr.add_argument("target_mac", help="Watch Bluetooth MAC address")
+    p_dr.add_argument(
+        "--force-without-reset",
+        action="store_true",
+        help="Skip BLE 0xFF factory reset and unlink immediately",
+    )
+    p_dr.add_argument("--archive", action="store_true", help="Mark device as archived")
 
     sub.add_parser(
         "info", help="Connect, read FW/HW info, decode capabilities, update devices table"
@@ -604,7 +945,17 @@ def main(argv: list[str] | None = None) -> None:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
-        if args.command == "info":
+        if args.command == "db":
+            if args.db_action == "migrate":
+                rc = _cmd_db_migrate(args)
+            else:
+                parser.error(f"Unknown db action: {args.db_action}")
+                rc = 2
+        elif args.command == "profile":
+            rc = _cmd_profile(args)
+        elif args.command == "device":
+            rc = asyncio.run(_cmd_device(args))
+        elif args.command == "info":
             rc = asyncio.run(_cmd_info(args))
         elif args.command == "battery":
             rc = asyncio.run(_cmd_battery(args))

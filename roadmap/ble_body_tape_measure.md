@@ -2,7 +2,7 @@
 
 > **Status:** Planned (hardware already owned; BLE service/protocol discovery pending)  
 > **Target Components:** `core/` (BLE driver + shared DB) + `sync_server/` + `cli/` (`watchctl`) + `web_dashboard/` + `android_app/` + `watch-health` skill  
-> **Related Roadmap:** [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md) · [`body_measurement_3d_visualization.md`](./body_measurement_3d_visualization.md) · [`ble_body_weight_scale.md`](./ble_body_weight_scale.md) · [`user_profiles_and_device_ownership.md`](./user_profiles_and_device_ownership.md) · [`measurement_reminders.md`](./measurement_reminders.md)
+> **Related Roadmap:** [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md) · [`body_measurement_3d_visualization.md`](./body_measurement_3d_visualization.md) · [`ble_body_weight_scale.md`](./ble_body_weight_scale.md) · [`done/user_profiles_and_device_ownership.md`](./done/user_profiles_and_device_ownership.md) · [`measurement_reminders.md`](./measurement_reminders.md)
 
 ---
 
@@ -30,7 +30,7 @@ Add direct, local-first **BLE** support for an external **Bluetooth smart body t
      - Display the live streaming circumference from the tape in real time; pressing the **hold/confirm button** on the tape (or tapping **Save** in the UI) commits the reading and advances to the next body part.
    - Support quick single-measurement capture (e.g., waist-only check-in) as well as full-body sessions.
 3. **Storage, Deduplication & Direct 3D Visualization Feed (`core/`, `web_dashboard/`):**
-   - Save confirmed measurements into `body_measurements` ([`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md)) with `source = "ble_tape_measure"`, `source_device_mac`, timestamp, and user profile ownership ([`user_profiles_and_device_ownership.md`](./user_profiles_and_device_ownership.md)).
+   - Save confirmed measurements into `body_measurements` ([`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md)) with `source = "ble_tape_measure"`, `source_device_mac`, timestamp, and user profile ownership ([`done/user_profiles_and_device_ownership.md`](./done/user_profiles_and_device_ownership.md)).
    - Immediately reflect newly captured circumferences in 30-day / 90-day delta cards and the interactive 3D human body figure ([`body_measurement_3d_visualization.md`](./body_measurement_3d_visualization.md)).
    - Automatically mark matching body-measurement reminders in [`measurement_reminders.md`](./measurement_reminders.md) as completed.
 4. **Home Sync, CLI & AI Skill Integration (`sync_server/`, `cli/`, `watch-health`):**

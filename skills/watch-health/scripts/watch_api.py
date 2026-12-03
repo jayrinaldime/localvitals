@@ -5,8 +5,8 @@ and trigger remote watch actions (sync, find device, sensor config updates) over
 without coupling to any local database engine or driver.
 
 Configuration lookup order:
-  1. Explicit CLI flags (`--api-url`, `--api-token`)
-  2. Environment variables (`WATCH_API_URL`, `WATCH_API_TOKEN`)
+  1. Explicit CLI flags (`--api-url`, `--api-token`, `--user`)
+  2. Environment variables (`WATCH_API_URL`, `WATCH_API_TOKEN`, `WATCH_USER`)
   3. Optional local skill env file (`<skill-dir>/.env`)
 """
 
@@ -81,6 +81,19 @@ def load_api_config(
     return clean_url, clean_token
 
 
+def load_user_config(
+    user: str | None = None,
+    *,
+    env_file: Path | None = DEFAULT_SKILL_ENV_FILE,
+) -> str | None:
+    """Resolve target profile slug/id from CLI `--user` -> `WATCH_USER` env -> skill `.env`."""
+    file_env = _parse_env_file(env_file) if env_file is not None else {}
+    resolved_user = (
+        user if user is not None else os.environ.get("WATCH_USER") or file_env.get("WATCH_USER")
+    )
+    return resolved_user.strip() if resolved_user and resolved_user.strip() else None
+
+
 def api_request(
     base_url: str,
     path: str,
@@ -141,18 +154,31 @@ def api_request(
         raise WatchApiError(f"Request timed out calling {method.upper()} {url}") from exc
 
 
-def _require_url(args: argparse.Namespace) -> tuple[str, str | None]:
+def _require_url(args: argparse.Namespace) -> tuple[str, str | None, str | None]:
     url, token = load_api_config(args.api_url, args.api_token)
     if not url:
         raise WatchApiError(
             "WATCH_API_URL is not configured. Set WATCH_API_URL in your environment, "
             f"pass --api-url, or add WATCH_API_URL=http://<host>:8765 to {DEFAULT_SKILL_ENV_FILE}."
         )
-    return url, token
+    user = load_user_config(getattr(args, "user", None))
+    return url, token, user
+
+
+def _user_params(user: str | None, extra: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    params: dict[str, Any] = dict(extra) if extra else {}
+    if user:
+        params["user"] = user
+    return params or None
+
+
+def _cmd_profiles(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, _ = _require_url(args)
+    return api_request(url, "/api/v1/users", token=token)
 
 
 def _cmd_report(args: argparse.Namespace) -> dict[str, Any]:
-    url, token = _require_url(args)
+    url, token, user = _require_url(args)
     params: dict[str, Any] = {
         "range": args.range_preset,
         "step_goal": args.step_goal,
@@ -160,20 +186,37 @@ def _cmd_report(args: argparse.Namespace) -> dict[str, Any]:
     }
     if args.date:
         params["date"] = args.date
-    data = api_request(url, "/api/v1/health-report", token=token, params=params, timeout=30.0)
+    data = api_request(
+        url,
+        "/api/v1/health-report",
+        token=token,
+        params=_user_params(user, params),
+        timeout=30.0,
+    )
     data["source"] = {"mode": "remote_api", "api_url": url}
     return data
 
 
 def _cmd_meta(args: argparse.Namespace) -> dict[str, Any]:
-    url, token = _require_url(args)
-    return api_request(url, "/api/v1/meta", token=token)
+    url, token, user = _require_url(args)
+    return api_request(url, "/api/v1/meta", token=token, params=_user_params(user))
 
 
 def _cmd_sync(args: argparse.Namespace) -> dict[str, Any]:
-    url, token = _require_url(args)
-    body = {"days": args.days} if args.days is not None else {}
-    status = api_request(url, "/api/v1/sync/trigger", method="POST", token=token, body=body)
+    url, token, user = _require_url(args)
+    body: dict[str, Any] = {}
+    if args.days is not None:
+        body["days"] = args.days
+    if user:
+        body["user"] = user
+    status = api_request(
+        url,
+        "/api/v1/sync/trigger",
+        method="POST",
+        token=token,
+        params=_user_params(user),
+        body=body,
+    )
     if not args.wait:
         return status
 
@@ -185,28 +228,37 @@ def _cmd_sync(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def _cmd_sync_status(args: argparse.Namespace) -> dict[str, Any]:
-    url, token = _require_url(args)
+    url, token, _ = _require_url(args)
     return api_request(url, "/api/v1/sync/status", token=token)
 
 
 def _cmd_find(args: argparse.Namespace) -> dict[str, Any]:
-    url, token = _require_url(args)
-    return api_request(url, "/api/v1/device/find", method="POST", token=token, timeout=60.0)
+    url, token, user = _require_url(args)
+    return api_request(
+        url,
+        "/api/v1/device/find",
+        method="POST",
+        token=token,
+        params=_user_params(user),
+        timeout=60.0,
+    )
 
 
 def _cmd_config_get(args: argparse.Namespace) -> dict[str, Any]:
-    url, token = _require_url(args)
-    return api_request(url, "/api/v1/device/config", token=token)
+    url, token, user = _require_url(args)
+    return api_request(url, "/api/v1/device/config", token=token, params=_user_params(user))
 
 
 def _cmd_config_clear(args: argparse.Namespace) -> dict[str, Any]:
-    url, token = _require_url(args)
-    return api_request(url, "/api/v1/device/config", method="DELETE", token=token)
+    url, token, user = _require_url(args)
+    return api_request(
+        url, "/api/v1/device/config", method="DELETE", token=token, params=_user_params(user)
+    )
 
 
 def _cmd_config_set(args: argparse.Namespace) -> dict[str, Any]:
-    url, token = _require_url(args)
-    current = api_request(url, "/api/v1/device/config", token=token)
+    url, token, user = _require_url(args)
+    current = api_request(url, "/api/v1/device/config", token=token, params=_user_params(user))
     payload: dict[str, Any] = {}
 
     hr_flags = (args.hr, args.hr_interval, args.hr_low, args.hr_high, args.hr_warn)
@@ -247,32 +299,44 @@ def _cmd_config_set(args: argparse.Namespace) -> dict[str, Any]:
             "No sensor config flags specified. Use --hr, --hr-interval, --spo2, --stress, or --hrv."
         )
 
-    return api_request(url, "/api/v1/device/config", method="PUT", token=token, body=payload)
+    return api_request(
+        url,
+        "/api/v1/device/config",
+        method="PUT",
+        token=token,
+        params=_user_params(user),
+        body=payload,
+    )
 
 
 def _cmd_notes_list(args: argparse.Namespace) -> dict[str, Any]:
-    url, token = _require_url(args)
+    url, token, user = _require_url(args)
     return api_request(
         url,
         "/api/v1/notes",
         token=token,
-        params={
-            "start_date": args.start_date,
-            "end_date": args.end_date,
-            "q": args.query,
-            "limit": args.limit,
-        },
+        params=_user_params(
+            user,
+            {
+                "start_date": args.start_date,
+                "end_date": args.end_date,
+                "q": args.query,
+                "limit": args.limit,
+            },
+        ),
     )
 
 
 def _cmd_notes_get(args: argparse.Namespace) -> dict[str, Any]:
-    url, token = _require_url(args)
-    return api_request(url, f"/api/v1/notes/{args.date}", token=token)
+    url, token, user = _require_url(args)
+    return api_request(url, f"/api/v1/notes/{args.date}", token=token, params=_user_params(user))
 
 
 def _cmd_notes_set(args: argparse.Namespace) -> dict[str, Any]:
-    url, token = _require_url(args)
-    existing = api_request(url, f"/api/v1/notes/{args.date}", token=token)
+    url, token, user = _require_url(args)
+    existing = api_request(
+        url, f"/api/v1/notes/{args.date}", token=token, params=_user_params(user)
+    )
     body: dict[str, Any] = {
         "actual_sleep_start": (
             args.sleep_start if args.sleep_start is not None else existing.get("actual_sleep_start")
@@ -293,12 +357,25 @@ def _cmd_notes_set(args: argparse.Namespace) -> dict[str, Any]:
         ),
         "notes": args.notes if args.notes is not None else existing.get("notes", ""),
     }
-    return api_request(url, f"/api/v1/notes/{args.date}", method="PUT", token=token, body=body)
+    return api_request(
+        url,
+        f"/api/v1/notes/{args.date}",
+        method="PUT",
+        token=token,
+        params=_user_params(user),
+        body=body,
+    )
 
 
 def _cmd_notes_delete(args: argparse.Namespace) -> dict[str, Any]:
-    url, token = _require_url(args)
-    return api_request(url, f"/api/v1/notes/{args.date}", method="DELETE", token=token)
+    url, token, user = _require_url(args)
+    return api_request(
+        url,
+        f"/api/v1/notes/{args.date}",
+        method="DELETE",
+        token=token,
+        params=_user_params(user),
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -309,8 +386,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--api-token", default=None, help="Optional Bearer token (or set WATCH_API_TOKEN)"
     )
+    parser.add_argument(
+        "--user", default=None, help="Target profile slug or ID (or set WATCH_USER)"
+    )
 
     sub = parser.add_subparsers(dest="command", required=True)
+
+    p_profiles = sub.add_parser("profiles", help="List available user profiles")
+    p_profiles.set_defaults(handler=_cmd_profiles)
 
     p_rep = sub.add_parser("report", help="Fetch compact health intelligence report")
     p_rep.add_argument(

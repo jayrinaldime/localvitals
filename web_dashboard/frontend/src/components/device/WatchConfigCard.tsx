@@ -110,10 +110,10 @@ function ToggleSwitch({
   );
 }
 
-export function WatchConfigCard() {
-  const { data: config, isLoading } = useWatchConfig();
-  const updateConfig = useUpdateWatchConfig();
-  const clearConfig = useClearWatchConfig();
+export function WatchConfigCard({ deviceMac }: { deviceMac?: string | null }) {
+  const { data: config, isLoading } = useWatchConfig(deviceMac);
+  const updateConfig = useUpdateWatchConfig(deviceMac);
+  const clearConfig = useClearWatchConfig(deviceMac);
 
   const baselineDraft = useMemo(() => buildDraftFromResponse(config), [config]);
   const [draft, setDraft] = useState<DraftConfig>(baselineDraft);

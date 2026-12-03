@@ -15,7 +15,8 @@ from core.analytics.trends import (
     detect_anomalies,
 )
 from core.db.connection import get_sync_version_token
-from core.queries.device import get_primary_device, query_meta
+from core.queries.device import query_meta
+from core.queries.merge import resolve_user_in_session
 from core.queries.rollups import query_daily_rollups
 from core.queries.schemas import CorrelationResponse, TrendRangePreset, TrendsResponse
 from web_dashboard.cache import SyncAwareCache
@@ -25,13 +26,13 @@ router = APIRouter(prefix="/api/v1", tags=["trends"])
 TREND_DAYS: dict[TrendRangePreset, int] = {"7d": 7, "30d": 30, "90d": 90, "1y": 365}
 
 
-def _resolve_anchor(session, anchor: str | None) -> dt.date:  # type: ignore[no-untyped-def]
+def _resolve_anchor(session, anchor: str | None, user_id: int | None) -> dt.date:  # type: ignore[no-untyped-def]
     if anchor:
         try:
             return dt.date.fromisoformat(anchor)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=f"Invalid ISO date: {anchor}") from exc
-    meta = query_meta(session, "0")
+    meta = query_meta(session, "0", user_ref=user_id)
     if meta.latest_date:
         return dt.date.fromisoformat(meta.latest_date)
     return dt.date.today()
@@ -43,13 +44,18 @@ def get_trends(
     range: Annotated[TrendRangePreset, Query()] = "30d",
     anchor: Annotated[str | None, Query()] = None,
     include_incomplete: Annotated[bool, Query()] = False,
+    user: Annotated[str | None, Query(description="User ID or slug")] = None,
 ) -> TrendsResponse:
     session_factory = request.app.state.session_factory
     cache: SyncAwareCache = request.app.state.cache
     with session_factory() as session:
-        anchor_dt = _resolve_anchor(session, anchor)
+        resolved = resolve_user_in_session(session, user)
+        if user is not None and resolved is None:
+            raise HTTPException(status_code=404, detail=f"User profile '{user}' not found")
+        uid = resolved.user_id if resolved else None
+        anchor_dt = _resolve_anchor(session, anchor, uid)
         anchor_str = anchor_dt.isoformat()
-        version = get_sync_version_token(session)
+        version = get_sync_version_token(session, user_id=uid)
 
         def _compute() -> TrendsResponse:
             days = TREND_DAYS[range]
@@ -58,8 +64,7 @@ def get_trends(
             prev_start_dt = prev_end_dt - dt.timedelta(days=days - 1)
             fetch_start = min(prev_start_dt, anchor_dt - dt.timedelta(days=29))
 
-            device = get_primary_device(session)
-            if device is None:
+            if uid is None:
                 return TrendsResponse(
                     range=range,
                     anchor_date=anchor_str,
@@ -72,9 +77,7 @@ def get_trends(
                     weekday_vs_weekend=[],
                 )
 
-            all_rows = query_daily_rollups(
-                session, device.device_mac, fetch_start.isoformat(), anchor_str
-            )
+            all_rows = query_daily_rollups(session, uid, fetch_start.isoformat(), anchor_str)
             start_str = start_dt.isoformat()
             prev_start_str = prev_start_dt.isoformat()
             prev_end_str = prev_end_dt.isoformat()
@@ -109,7 +112,7 @@ def get_trends(
 
         return cache.get_or_compute(
             version,
-            f"trends:{range}:{anchor_str}:{include_incomplete}",
+            f"trends:{uid}:{range}:{anchor_str}:{include_incomplete}",
             _compute,
         )
 
@@ -123,6 +126,7 @@ def get_correlations(
     y: Annotated[str, Query()] = "energy_peak",
     lag: Annotated[int, Query(ge=0, le=1)] = 0,
     include_incomplete: Annotated[bool, Query()] = False,
+    user: Annotated[str | None, Query(description="User ID or slug")] = None,
 ) -> CorrelationResponse:
     if x not in ALLOWED_CORRELATION_METRICS or y not in ALLOWED_CORRELATION_METRICS:
         raise HTTPException(status_code=422, detail="Unsupported correlation metric")
@@ -130,15 +134,18 @@ def get_correlations(
     session_factory = request.app.state.session_factory
     cache: SyncAwareCache = request.app.state.cache
     with session_factory() as session:
-        anchor_dt = _resolve_anchor(session, anchor)
+        resolved = resolve_user_in_session(session, user)
+        if user is not None and resolved is None:
+            raise HTTPException(status_code=404, detail=f"User profile '{user}' not found")
+        uid = resolved.user_id if resolved else None
+        anchor_dt = _resolve_anchor(session, anchor, uid)
         anchor_str = anchor_dt.isoformat()
-        version = get_sync_version_token(session)
+        version = get_sync_version_token(session, user_id=uid)
 
         def _compute() -> CorrelationResponse:
             days = TREND_DAYS[range]
             start_dt = anchor_dt - dt.timedelta(days=days - 1)
-            device = get_primary_device(session)
-            if device is None:
+            if uid is None:
                 return CorrelationResponse(
                     range=range,
                     x_metric=x,
@@ -148,12 +155,12 @@ def get_correlations(
                     strength="insufficient_data",
                     points=[],
                 )
-            rows = query_daily_rollups(session, device.device_mac, start_dt.isoformat(), anchor_str)
+            rows = query_daily_rollups(session, uid, start_dt.isoformat(), anchor_str)
             active = [r for r in rows if include_incomplete or r.is_complete]
             return compute_correlation(active, range, x, y, lag=lag)
 
         return cache.get_or_compute(
             version,
-            f"corr:{range}:{anchor_str}:{x}:{y}:{lag}:{include_incomplete}",
+            f"corr:{uid}:{range}:{anchor_str}:{x}:{y}:{lag}:{include_incomplete}",
             _compute,
         )

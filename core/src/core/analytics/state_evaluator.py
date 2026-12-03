@@ -110,6 +110,7 @@ def evaluate_watch_snapshot(
     device_mac: str,
     now_utc: int,
     settings: StateThresholds | None = None,
+    user_id: int | None = None,
 ) -> WatchStateSnapshot:
     """Query the shared watch database and compute all derived states cleanly."""
     if settings is None:
@@ -131,20 +132,19 @@ def evaluate_watch_snapshot(
         snap.full_charge = (snap.battery_pct == 100) and snap.is_charging
 
     # 2. Latest Heart Rate (5m history vs point measurements)
+    hr5m_stmt = select(HeartRate5m).where(HeartRate5m.source_device_mac == device_mac)
+    hr_pt_stmt = select(PointMeasurement).where(
+        PointMeasurement.source_device_mac == device_mac,
+        PointMeasurement.metric_type == "hr",
+    )
+    if user_id is not None:
+        hr5m_stmt = hr5m_stmt.where(HeartRate5m.user_id == user_id)
+        hr_pt_stmt = hr_pt_stmt.where(PointMeasurement.user_id == user_id)
     latest_hr_5m = session.execute(
-        select(HeartRate5m)
-        .where(HeartRate5m.device_mac == device_mac)
-        .order_by(desc(HeartRate5m.bucket_ts_utc))
-        .limit(1)
+        hr5m_stmt.order_by(desc(HeartRate5m.bucket_ts_utc)).limit(1)
     ).scalar_one_or_none()
     latest_hr_pt = session.execute(
-        select(PointMeasurement)
-        .where(
-            PointMeasurement.device_mac == device_mac,
-            PointMeasurement.metric_type == "hr",
-        )
-        .order_by(desc(PointMeasurement.measured_ts_utc))
-        .limit(1)
+        hr_pt_stmt.order_by(desc(PointMeasurement.measured_ts_utc)).limit(1)
     ).scalar_one_or_none()
 
     hr_candidates: list[tuple[int, int, str]] = []
@@ -183,11 +183,11 @@ def evaluate_watch_snapshot(
         snap.worn_attributes = {"reason": "no_hr_data"}
 
     # 4. Latest Stress (30m history)
+    stress_stmt = select(Stress30m).where(Stress30m.source_device_mac == device_mac)
+    if user_id is not None:
+        stress_stmt = stress_stmt.where(Stress30m.user_id == user_id)
     latest_stress = session.execute(
-        select(Stress30m)
-        .where(Stress30m.device_mac == device_mac)
-        .order_by(desc(Stress30m.bucket_ts_utc))
-        .limit(1)
+        stress_stmt.order_by(desc(Stress30m.bucket_ts_utc)).limit(1)
     ).scalar_one_or_none()
     if latest_stress is not None:
         snap.latest_stress = int(latest_stress.stress_value)
@@ -195,20 +195,19 @@ def evaluate_watch_snapshot(
         snap.latest_stress_ts_utc = int(latest_stress.bucket_ts_utc)
 
     # 5. Latest SpO2 (hourly vs manual/live point measurement)
+    spo2_hr_stmt = select(SpO2Hourly).where(SpO2Hourly.source_device_mac == device_mac)
+    spo2_pt_stmt = select(PointMeasurement).where(
+        PointMeasurement.source_device_mac == device_mac,
+        PointMeasurement.metric_type == "spo2",
+    )
+    if user_id is not None:
+        spo2_hr_stmt = spo2_hr_stmt.where(SpO2Hourly.user_id == user_id)
+        spo2_pt_stmt = spo2_pt_stmt.where(PointMeasurement.user_id == user_id)
     latest_spo2_hr = session.execute(
-        select(SpO2Hourly)
-        .where(SpO2Hourly.device_mac == device_mac)
-        .order_by(desc(SpO2Hourly.bucket_ts_utc))
-        .limit(1)
+        spo2_hr_stmt.order_by(desc(SpO2Hourly.bucket_ts_utc)).limit(1)
     ).scalar_one_or_none()
     latest_spo2_pt = session.execute(
-        select(PointMeasurement)
-        .where(
-            PointMeasurement.device_mac == device_mac,
-            PointMeasurement.metric_type == "spo2",
-        )
-        .order_by(desc(PointMeasurement.measured_ts_utc))
-        .limit(1)
+        spo2_pt_stmt.order_by(desc(PointMeasurement.measured_ts_utc)).limit(1)
     ).scalar_one_or_none()
 
     hr_ts = int(latest_spo2_hr.bucket_ts_utc) if latest_spo2_hr is not None else -1
@@ -228,11 +227,11 @@ def evaluate_watch_snapshot(
         snap.latest_spo2_source = "spo2_hourly"
 
     # 6. Sleep Detection (latest sleep_sessions record)
+    sleep_stmt = select(SleepSession).where(SleepSession.source_device_mac == device_mac)
+    if user_id is not None:
+        sleep_stmt = sleep_stmt.where(SleepSession.user_id == user_id)
     latest_sleep = session.execute(
-        select(SleepSession)
-        .where(SleepSession.device_mac == device_mac)
-        .order_by(desc(SleepSession.end_ts_utc))
-        .limit(1)
+        sleep_stmt.order_by(desc(SleepSession.end_ts_utc)).limit(1)
     ).scalar_one_or_none()
     if latest_sleep is not None:
         end_age_sec = now_utc - int(latest_sleep.end_ts_utc)
@@ -252,17 +251,18 @@ def evaluate_watch_snapshot(
         }
 
     # 7. Activity Detection (latest activity_15m bucket + today's summary)
+    act_stmt = select(Activity15m).where(Activity15m.source_device_mac == device_mac)
+    daily_stmt = select(DailyActivitySummary).where(
+        DailyActivitySummary.source_device_mac == device_mac
+    )
+    if user_id is not None:
+        act_stmt = act_stmt.where(Activity15m.user_id == user_id)
+        daily_stmt = daily_stmt.where(DailyActivitySummary.user_id == user_id)
     latest_act = session.execute(
-        select(Activity15m)
-        .where(Activity15m.device_mac == device_mac)
-        .order_by(desc(Activity15m.bucket_ts_utc))
-        .limit(1)
+        act_stmt.order_by(desc(Activity15m.bucket_ts_utc)).limit(1)
     ).scalar_one_or_none()
     latest_daily = session.execute(
-        select(DailyActivitySummary)
-        .where(DailyActivitySummary.device_mac == device_mac)
-        .order_by(desc(DailyActivitySummary.local_date))
-        .limit(1)
+        daily_stmt.order_by(desc(DailyActivitySummary.local_date)).limit(1)
     ).scalar_one_or_none()
 
     if latest_act is not None:

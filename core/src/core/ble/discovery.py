@@ -231,3 +231,78 @@ async def scan_presence(
         address=found_address[0],
         checked_at_utc=int(time.time()),
     )
+
+
+class DiscoveredWatch(BaseModel):
+    """Nearby BLE device discovered during an interactive scan."""
+
+    device_mac: str
+    os_address: str
+    name: str | None = None
+    rssi: int | None = None
+    is_likely_watch: bool = False
+
+
+_WATCH_SERVICE_HINTS = (
+    "6e40fff0-b5a3-f393-e0a9-e50e24dcca9e",
+    "de5bf728-d711-4e47-af26-65e3012a5dc7",
+    "0000fee7-0000-1000-8000-00805f9b34fb",
+)
+_WATCH_NAME_PREFIXES = ("hk", "r0", "p8", "p2", "p7", "qc", "colmi", "watch", "ring")
+
+
+def _extract_mac_from_adv(device: BLEDevice, adv: AdvertisementData) -> str:
+    if is_mac_address(device.address):
+        return normalize_mac(device.address)
+    # On macOS CoreBluetooth, device.address is a UUID; check manufacturer data for a 6-byte MAC
+    for payload in adv.manufacturer_data.values():
+        if len(payload) >= 6:
+            candidate = ":".join(f"{b:02X}" for b in payload[-6:])
+            if is_mac_address(candidate):
+                return candidate
+    return device.address
+
+
+async def scan_nearby_watches(
+    scan_timeout: float = 10.0,
+    adapter: str | None = None,
+) -> list[DiscoveredWatch]:
+    """Scan nearby BLE advertisements and return discovered devices sorted by relevance & RSSI."""
+    resolved_adapter = await resolve_ble_adapter(adapter)
+    seen: dict[str, DiscoveredWatch] = {}
+
+    def on_detect(device: BLEDevice, adv: AdvertisementData) -> None:
+        name = (adv.local_name or device.name or "").strip() or None
+        svc_uuids = {u.lower() for u in (adv.service_uuids or [])}
+        likely = bool(svc_uuids.intersection(_WATCH_SERVICE_HINTS)) or (
+            name is not None and name.lower().startswith(_WATCH_NAME_PREFIXES)
+        )
+        if not name and not likely:
+            return
+        mac = _extract_mac_from_adv(device, adv)
+        prev = seen.get(mac)
+        rssi = adv.rssi
+        if prev is None or (rssi is not None and (prev.rssi is None or rssi > prev.rssi)):
+            seen[mac] = DiscoveredWatch(
+                device_mac=mac,
+                os_address=device.address,
+                name=name or (prev.name if prev else None),
+                rssi=rssi,
+                is_likely_watch=likely or (prev.is_likely_watch if prev else False),
+            )
+
+    scanner_kwargs: dict[str, Any] = {"detection_callback": on_detect}
+    if resolved_adapter is not None:
+        scanner_kwargs["adapter"] = resolved_adapter
+
+    scanner = BleakScanner(**scanner_kwargs)
+    await scanner.start()
+    try:
+        await asyncio.sleep(max(1.0, scan_timeout))
+    finally:
+        await scanner.stop()
+
+    return sorted(
+        seen.values(),
+        key=lambda d: (not d.is_likely_watch, -(d.rssi if d.rssi is not None else -999)),
+    )

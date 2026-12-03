@@ -6,6 +6,8 @@ import type { AutoRefreshInterval } from "./preferences";
 const HEARTBEAT_MS = 60_000;
 
 export const DASHBOARD_QUERY_KEYS: ReadonlyArray<readonly [string]> = [
+  ["users"],
+  ["user-devices"],
   ["meta"],
   ["today"],
   ["range"],

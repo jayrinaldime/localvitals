@@ -1,4 +1,4 @@
-"""Device metadata, battery history, sync audit logs, and alert queries."""
+"""Device metadata, multi-watch ownership, battery history, sync audit logs, and alert queries."""
 
 from __future__ import annotations
 
@@ -9,13 +9,16 @@ from typing import Any, Literal
 from sqlalchemy import desc, func, select, text
 from sqlalchemy.orm import Session, selectinload
 
+from core.ble.discovery import normalize_mac
 from core.db.models import (
     BatteryReading,
     DesiredDeviceConfig,
     Device,
     DeviceAlert,
+    DeviceAssignment,
     DeviceConfig,
     SyncRun,
+    User,
 )
 from core.protocol.settings import (
     CONFIG_KEY_HR,
@@ -24,8 +27,10 @@ from core.protocol.settings import (
     CONFIG_KEY_STRESS,
     sensor_configs_match,
 )
+from core.queries.merge import resolve_user_in_session
 from core.queries.schemas import (
     AlertData,
+    AssignedDeviceSummary,
     BatterySnapshot,
     ConfigSyncState,
     DeviceConfigItem,
@@ -38,73 +43,205 @@ from core.queries.schemas import (
     SimpleSensorConfigValues,
     SyncDomainLogItem,
     SyncRunItem,
+    UserProfileSummary,
     WatchConfigResponse,
 )
 
 
-def get_primary_device(session: Session) -> Device | None:
+def serialize_user_profile(session: Session, user: User) -> UserProfileSummary:
+    device_count = int(
+        session.scalar(
+            select(func.count())
+            .select_from(DeviceAssignment)
+            .where(DeviceAssignment.user_id == user.user_id, DeviceAssignment.is_active == 1)
+        )
+        or 0
+    )
+    avatar_url = (
+        f"/api/v1/users/{user.user_id}/avatar?v={user.avatar_updated_utc or user.updated_utc}"
+        if user.avatar_path
+        else None
+    )
+    return UserProfileSummary(
+        user_id=user.user_id,
+        slug=user.slug,
+        display_name=user.display_name,
+        timezone=user.timezone,
+        unit_system=user.unit_system,  # type: ignore[arg-type]
+        merge_strategy=user.merge_strategy,  # type: ignore[arg-type]
+        birth_year=user.birth_year,
+        sex=user.sex,
+        height_cm=user.height_cm,
+        avatar_url=avatar_url,
+        avatar_updated_utc=user.avatar_updated_utc,
+        is_default=bool(user.is_default),
+        device_count=device_count,
+        created_utc=user.created_utc,
+        updated_utc=user.updated_utc,
+    )
+
+
+def list_user_assigned_devices(session: Session, user_id: int) -> list[AssignedDeviceSummary]:
+    """Return all actively assigned watches for user_id with latest battery & sync status."""
+    assignments = session.scalars(
+        select(DeviceAssignment)
+        .where(DeviceAssignment.user_id == user_id, DeviceAssignment.is_active == 1)
+        .order_by(DeviceAssignment.priority.asc(), DeviceAssignment.assigned_at_utc.asc())
+    ).all()
+
+    out: list[AssignedDeviceSummary] = []
+    for a in assignments:
+        dev = session.get(Device, a.device_mac)
+        last_bat = session.execute(
+            select(BatteryReading)
+            .where(BatteryReading.device_mac == a.device_mac)
+            .order_by(desc(BatteryReading.recorded_ts_utc))
+            .limit(1)
+        ).scalar_one_or_none()
+        last_run = session.execute(
+            select(SyncRun)
+            .where(SyncRun.device_mac == a.device_mac)
+            .order_by(desc(SyncRun.run_id))
+            .limit(1)
+        ).scalar_one_or_none()
+
+        roles: list[str] = []
+        if a.preferred_roles_json:
+            try:
+                parsed = json.loads(a.preferred_roles_json)
+                if isinstance(parsed, list):
+                    roles = [str(x) for x in parsed]
+            except json.JSONDecodeError:
+                pass
+
+        out.append(
+            AssignedDeviceSummary(
+                assignment_id=a.assignment_id,
+                device_mac=a.device_mac,
+                user_id=a.user_id,
+                name=dev.name if dev else None,
+                label=a.label,
+                priority=a.priority,
+                preferred_roles=roles,
+                is_active=bool(a.is_active),
+                assigned_at_utc=a.assigned_at_utc,
+                firmware_rev=dev.firmware_rev if dev else None,
+                hardware_rev=dev.hardware_rev if dev else None,
+                last_seen_utc=dev.last_seen_utc if dev else None,
+                latest_battery=(
+                    BatterySnapshot(
+                        level_pct=last_bat.level_pct,
+                        is_charging=bool(last_bat.is_charging),
+                        recorded_ts_utc=last_bat.recorded_ts_utc,
+                        source=last_bat.source,
+                    )
+                    if last_bat
+                    else None
+                ),
+                last_sync_utc=(last_run.finished_utc or last_run.started_utc) if last_run else None,
+                last_sync_status=last_run.status if last_run else None,
+            )
+        )
+    return out
+
+
+def get_primary_device(
+    session: Session,
+    *,
+    user_id: int | None = None,
+    device_mac: str | None = None,
+) -> Device | None:
+    """Resolve target watch: explicit device_mac, else highest-priority active watch for user."""
+    if device_mac:
+        return session.get(Device, normalize_mac(device_mac))
+    if user_id is not None:
+        assignment = session.scalar(
+            select(DeviceAssignment)
+            .where(DeviceAssignment.user_id == user_id, DeviceAssignment.is_active == 1)
+            .order_by(DeviceAssignment.priority.asc(), DeviceAssignment.assigned_at_utc.asc())
+            .limit(1)
+        )
+        if assignment is None:
+            return None
+        return session.get(Device, assignment.device_mac)
     return session.execute(
-        select(Device).order_by(desc(Device.last_seen_utc)).limit(1)
+        select(Device).where(Device.is_archived == 0).order_by(desc(Device.last_seen_utc)).limit(1)
     ).scalar_one_or_none()
 
 
-def query_meta(session: Session, sync_version: str) -> MetaResponse:
-    device = get_primary_device(session)
-    if device is None:
-        return MetaResponse(sync_version=sync_version)
+def query_meta(
+    session: Session,
+    sync_version: str,
+    user_ref: int | str | None = None,
+) -> MetaResponse:
+    users_count = int(session.scalar(select(func.count()).select_from(User)) or 0)
+    user = resolve_user_in_session(session, user_ref)
+    if user is None:
+        return MetaResponse(users_count=users_count, sync_version=sync_version)
 
-    mac = device.device_mac
-    # Fast date bounds across primary time-series tables
+    uid = user.user_id
+    active_user_summary = serialize_user_profile(session, user)
+    assigned_devices = list_user_assigned_devices(session, uid)
+    primary_assigned = assigned_devices[0] if assigned_devices else None
+    primary_dev = (
+        session.get(Device, primary_assigned.device_mac) if primary_assigned is not None else None
+    )
+
     bounds_row = session.execute(
         text("""
             SELECT MIN(d) AS min_d, MAX(d) AS max_d, COUNT(DISTINCT d) AS total_d
             FROM (
-                SELECT local_date AS d FROM heart_rate_5m WHERE device_mac = :mac
+                SELECT local_date AS d FROM heart_rate_5m WHERE user_id = :uid
                 UNION
-                SELECT local_date AS d FROM activity_15m WHERE device_mac = :mac
+                SELECT local_date AS d FROM activity_15m WHERE user_id = :uid
                 UNION
-                SELECT local_date AS d FROM daily_activity_summary WHERE device_mac = :mac
+                SELECT local_date AS d FROM daily_activity_summary WHERE user_id = :uid
                 UNION
-                SELECT local_date AS d FROM sleep_sessions WHERE device_mac = :mac
+                SELECT local_date AS d FROM sleep_sessions WHERE user_id = :uid
                 UNION
-                SELECT local_date AS d FROM energy_scores_5m WHERE device_mac = :mac
+                SELECT local_date AS d FROM energy_scores_5m WHERE user_id = :uid
             )
             """),
-        {"mac": mac},
+        {"uid": uid},
     ).first()
 
     complete_row = session.execute(
         text("""
             SELECT COUNT(*) FROM (
                 SELECT local_date
-                FROM heart_rate_5m
-                WHERE device_mac = :mac
+                FROM (
+                    SELECT DISTINCT local_date, slot_index
+                    FROM heart_rate_5m
+                    WHERE user_id = :uid
+                )
                 GROUP BY local_date
                 HAVING COUNT(*) >= 144
             )
             """),
-        {"mac": mac},
+        {"uid": uid},
     ).first()
 
     last_run = session.execute(
-        select(SyncRun).where(SyncRun.device_mac == mac).order_by(desc(SyncRun.run_id)).limit(1)
+        select(SyncRun).where(SyncRun.user_id == uid).order_by(desc(SyncRun.run_id)).limit(1)
     ).scalar_one_or_none()
 
-    last_bat = session.execute(
-        select(BatteryReading)
-        .where(BatteryReading.device_mac == mac)
-        .order_by(desc(BatteryReading.recorded_ts_utc))
-        .limit(1)
-    ).scalar_one_or_none()
+    latest_battery = primary_assigned.latest_battery if primary_assigned else None
 
     return MetaResponse(
-        device=DeviceSummary(
-            device_mac=device.device_mac,
-            name=device.name,
-            firmware_rev=device.firmware_rev,
-            hardware_rev=device.hardware_rev,
-            last_seen_utc=device.last_seen_utc,
+        users_count=users_count,
+        active_user=active_user_summary,
+        device=(
+            DeviceSummary(
+                device_mac=primary_dev.device_mac,
+                name=primary_dev.name,
+                firmware_rev=primary_dev.firmware_rev,
+                hardware_rev=primary_dev.hardware_rev,
+                last_seen_utc=primary_dev.last_seen_utc,
+            )
+            if primary_dev
+            else None
         ),
+        devices=assigned_devices,
         earliest_date=str(bounds_row[0]) if bounds_row and bounds_row[0] else None,
         latest_date=str(bounds_row[1]) if bounds_row and bounds_row[1] else None,
         total_days=int(bounds_row[2]) if bounds_row and bounds_row[2] else 0,
@@ -112,21 +249,18 @@ def query_meta(session: Session, sync_version: str) -> MetaResponse:
         sync_version=sync_version,
         last_sync_utc=(last_run.finished_utc or last_run.started_utc) if last_run else None,
         last_sync_status=last_run.status if last_run else None,
-        latest_battery=(
-            BatterySnapshot(
-                level_pct=last_bat.level_pct,
-                is_charging=bool(last_bat.is_charging),
-                recorded_ts_utc=last_bat.recorded_ts_utc,
-                source=last_bat.source,
-            )
-            if last_bat
-            else None
-        ),
+        latest_battery=latest_battery,
     )
 
 
-def query_device_status(session: Session, days: int = 30) -> DeviceStatusResponse:
-    device = get_primary_device(session)
+def query_device_status(
+    session: Session,
+    days: int = 30,
+    *,
+    user_id: int | None = None,
+    device_mac: str | None = None,
+) -> DeviceStatusResponse:
+    device = get_primary_device(session, user_id=user_id, device_mac=device_mac)
     if device is None:
         return DeviceStatusResponse()
 
@@ -179,7 +313,6 @@ def query_device_status(session: Session, days: int = 30) -> DeviceStatusRespons
         .all()
     )
 
-    _ = func  # keep import clean if needed
     return DeviceStatusResponse(
         device=DeviceSummary(
             device_mac=device.device_mac,
@@ -299,9 +432,14 @@ def _parse_simple_values(raw: dict[str, Any] | None) -> SimpleSensorConfigValues
     )
 
 
-def query_watch_config(session: Session) -> WatchConfigResponse:
-    """Return desired vs. actual sensor configs and sync status for the primary watch."""
-    device = get_primary_device(session)
+def query_watch_config(
+    session: Session,
+    *,
+    user_id: int | None = None,
+    device_mac: str | None = None,
+) -> WatchConfigResponse:
+    """Return desired vs. actual sensor configs and sync status for a watch."""
+    device = get_primary_device(session, user_id=user_id, device_mac=device_mac)
     if device is None:
         return WatchConfigResponse()
 
@@ -319,7 +457,6 @@ def query_watch_config(session: Session) -> WatchConfigResponse:
         ).scalars()
     }
 
-    # HR (0x16)
     hr_act_row = actual_rows.get(CONFIG_KEY_HR)
     hr_des_row = desired_rows.get(CONFIG_KEY_HR)
     hr_act_dict = _parse_config_dict(hr_act_row.config_json if hr_act_row else None)

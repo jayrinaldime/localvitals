@@ -1,4 +1,4 @@
-"""High-resolution 1D intraday queries for Today view."""
+"""High-resolution 1D intraday queries for Today view (multi-user + multi-watch merged)."""
 
 from __future__ import annotations
 
@@ -28,6 +28,7 @@ from core.db.models import (
     DailyActivitySummary,
     DailyNote,
     DeviceAlert,
+    DeviceAssignment,
     EnergyScore5m,
     HeartRate5m,
     HRV30m,
@@ -37,6 +38,17 @@ from core.db.models import (
     Stress30m,
 )
 from core.queries.device import get_primary_device
+from core.queries.merge import (
+    get_user_device_priorities,
+    merge_activity_15m,
+    merge_daily_activity_summary,
+    merge_hr_5m,
+    merge_hrv_30m,
+    merge_sleep_sessions,
+    merge_spo2_hourly,
+    merge_stress_30m,
+    resolve_user_in_session,
+)
 from core.queries.rollups import query_daily_rollups
 from core.queries.schemas import (
     ActivityPoint,
@@ -60,10 +72,11 @@ def query_today_dashboard(
     target_date: str,
     step_goal: int = 8000,
     max_hr: int = 190,
+    user_id: int | None = None,
 ) -> TodayDashboardResponse:
-    device = get_primary_device(session)
+    user = resolve_user_in_session(session, user_id)
     expected_slots = compute_expected_hr_slots(target_date)
-    if device is None:
+    if user is None:
         return TodayDashboardResponse(
             date=target_date,
             wear_coverage_pct=0.0,
@@ -84,79 +97,87 @@ def query_today_dashboard(
             stress_zones=compute_stress_zones([]),
         )
 
-    mac = device.device_mac
+    uid = user.user_id
+    strategy = user.merge_strategy
+    priorities = get_user_device_priorities(session, uid)
+    primary_dev = get_primary_device(session, user_id=uid)
+    primary_mac = primary_dev.device_mac if primary_dev else None
 
-    hr_rows = (
-        session.execute(
+    hr_rows = merge_hr_5m(
+        session.scalars(
             select(HeartRate5m)
-            .where(HeartRate5m.device_mac == mac, HeartRate5m.local_date == target_date)
+            .where(HeartRate5m.user_id == uid, HeartRate5m.local_date == target_date)
             .order_by(HeartRate5m.slot_index)
-        )
-        .scalars()
-        .all()
+        ).all(),
+        strategy=strategy,
+        priorities=priorities,
     )
 
     energy_rows = (
         session.execute(
             select(EnergyScore5m)
-            .where(EnergyScore5m.device_mac == mac, EnergyScore5m.local_date == target_date)
+            .where(EnergyScore5m.user_id == uid, EnergyScore5m.local_date == target_date)
             .order_by(EnergyScore5m.slot_index)
         )
         .scalars()
         .all()
     )
 
-    # For today, hide stale future energy buckets past current local time (or latest HR)
     if target_date == dt.date.today().isoformat() and energy_rows:
         last_hr_slot = hr_rows[-1].slot_index if hr_rows else -1
         max_energy_slot = max(expected_slots - 1, last_hr_slot)
         energy_rows = [e for e in energy_rows if e.slot_index <= max_energy_slot]
 
-    act_rows = (
-        session.execute(
+    act_rows = merge_activity_15m(
+        session.scalars(
             select(Activity15m)
-            .where(Activity15m.device_mac == mac, Activity15m.local_date == target_date)
+            .where(Activity15m.user_id == uid, Activity15m.local_date == target_date)
             .order_by(Activity15m.slot_index)
-        )
-        .scalars()
-        .all()
+        ).all(),
+        strategy=strategy,
+        priorities=priorities,
     )
 
-    daily_sum = session.execute(
-        select(DailyActivitySummary).where(
-            DailyActivitySummary.device_mac == mac,
-            DailyActivitySummary.local_date == target_date,
-        )
-    ).scalar_one_or_none()
+    daily_sums = merge_daily_activity_summary(
+        session.scalars(
+            select(DailyActivitySummary).where(
+                DailyActivitySummary.user_id == uid,
+                DailyActivitySummary.local_date == target_date,
+            )
+        ).all(),
+        strategy=strategy,
+        priorities=priorities,
+    )
+    daily_sum = daily_sums[0] if daily_sums else None
 
-    stress_rows = (
-        session.execute(
+    stress_rows = merge_stress_30m(
+        session.scalars(
             select(Stress30m)
-            .where(Stress30m.device_mac == mac, Stress30m.local_date == target_date)
+            .where(Stress30m.user_id == uid, Stress30m.local_date == target_date)
             .order_by(Stress30m.slot_index)
-        )
-        .scalars()
-        .all()
+        ).all(),
+        strategy=strategy,
+        priorities=priorities,
     )
 
-    hrv_rows = (
-        session.execute(
+    hrv_rows = merge_hrv_30m(
+        session.scalars(
             select(HRV30m)
-            .where(HRV30m.device_mac == mac, HRV30m.local_date == target_date)
+            .where(HRV30m.user_id == uid, HRV30m.local_date == target_date)
             .order_by(HRV30m.slot_index)
-        )
-        .scalars()
-        .all()
+        ).all(),
+        strategy=strategy,
+        priorities=priorities,
     )
 
-    spo2_rows = (
-        session.execute(
+    spo2_rows = merge_spo2_hourly(
+        session.scalars(
             select(SpO2Hourly)
-            .where(SpO2Hourly.device_mac == mac, SpO2Hourly.local_date == target_date)
+            .where(SpO2Hourly.user_id == uid, SpO2Hourly.local_date == target_date)
             .order_by(SpO2Hourly.hour_index)
-        )
-        .scalars()
-        .all()
+        ).all(),
+        strategy=strategy,
+        priorities=priorities,
     )
 
     day_dt = dt.date.fromisoformat(target_date)
@@ -170,7 +191,7 @@ def query_today_dashboard(
             select(SleepSession)
             .options(selectinload(SleepSession.segments))
             .where(
-                SleepSession.device_mac == mac,
+                SleepSession.user_id == uid,
                 SleepSession.local_date.in_([target_date, next_date]),
             )
             .order_by(SleepSession.local_date, SleepSession.is_nap, SleepSession.start_ts_utc)
@@ -178,14 +199,14 @@ def query_today_dashboard(
         .scalars()
         .all()
     )
-    sleep_rows = [
+    filtered_sleep = [
         s
         for s in raw_sleep_rows
         if s.local_date == target_date
         or s.start_ts_utc < (midnight_utc_naive - s.tz_offset_min * 60 + 86400)
     ]
+    sleep_rows = merge_sleep_sessions(filtered_sleep, strategy=strategy, priorities=priorities)
 
-    # Point measurements & alerts within target_date (+/- 14h UTC window, then exact local_date)
     utc_lo = midnight_utc_naive - 50400
     utc_hi = utc_lo + 86400 + 100800
 
@@ -193,7 +214,7 @@ def query_today_dashboard(
         session.execute(
             select(PointMeasurement)
             .where(
-                PointMeasurement.device_mac == mac,
+                PointMeasurement.user_id == uid,
                 PointMeasurement.measured_ts_utc >= utc_lo,
                 PointMeasurement.measured_ts_utc <= utc_hi,
             )
@@ -211,11 +232,18 @@ def query_today_dashboard(
         == target_date
     ]
 
+    active_macs = list(
+        session.scalars(
+            select(DeviceAssignment.device_mac).where(
+                DeviceAssignment.user_id == uid, DeviceAssignment.is_active == 1
+            )
+        ).all()
+    )
     alert_rows = (
         session.execute(
             select(DeviceAlert)
             .where(
-                DeviceAlert.device_mac == mac,
+                DeviceAlert.device_mac.in_(active_macs),
                 DeviceAlert.triggered_ts_utc >= utc_lo,
                 DeviceAlert.triggered_ts_utc <= utc_hi,
             )
@@ -223,9 +251,11 @@ def query_today_dashboard(
         )
         .scalars()
         .all()
+        if active_macs
+        else []
     )
 
-    daily_note = session.get(DailyNote, target_date)
+    daily_note = session.get(DailyNote, (uid, target_date))
     main_sleep = next(
         (s for s in sleep_rows if s.local_date == target_date and s.is_nap == 0), None
     )
@@ -286,15 +316,13 @@ def query_today_dashboard(
     hr_zones = compute_hr_zones([r.bpm for r in hr_rows], max_hr=max_hr)
     stress_zones = compute_stress_zones([r.stress_value for r in stress_rows])
 
-    # Trailing 30-day baseline context for Today's KPI delta badges
     base_start = (day_dt - dt.timedelta(days=30)).isoformat()
     base_end = (day_dt - dt.timedelta(days=1)).isoformat()
-    hist_rows = query_daily_rollups(session, mac, base_start, base_end)
+    hist_rows = query_daily_rollups(session, uid, base_start, base_end)
     complete_hist = [r for r in hist_rows if r.is_complete]
     rhr_base = compute_baseline([r.resting_hr for r in complete_hist])
     hrv_base = compute_baseline([r.overnight_hrv for r in complete_hist])
 
-    # Build 6 KPI cards matching design.md
     energy_now = energy_rows[-1].score if energy_rows else None
     energy_peak = max((e.score for e in energy_rows), default=None)
     energy_min = min((e.score for e in energy_rows), default=None)
@@ -313,7 +341,7 @@ def query_today_dashboard(
         sleep_badge: str | None = "Logged"
         if main_sleep is not None:
             sleep_subtitle = (
-                f"{eff_start}→{eff_end}" f" · Watch {format_duration_min(main_sleep.total_min)}"
+                f"{eff_start}→{eff_end} · Watch {format_duration_min(main_sleep.total_min)}"
             )
         else:
             sleep_subtitle = f"Logged {eff_start} → {eff_end}"
@@ -444,7 +472,8 @@ def query_today_dashboard(
 
     return TodayDashboardResponse(
         date=target_date,
-        device_mac=mac,
+        user_id=uid,
+        device_mac=primary_mac,
         wear_coverage_pct=coverage,
         hr_slots_count=len(hr_rows),
         expected_hr_slots=expected_slots,

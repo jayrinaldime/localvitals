@@ -9,7 +9,16 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from core.db.models import Base, Device, HeartRate5m, SyncRun
+from core.db.models import (
+    SCHEMA_VERSION,
+    Base,
+    Device,
+    DeviceAssignment,
+    HeartRate5m,
+    SchemaMigration,
+    SyncRun,
+    User,
+)
 from web_dashboard.config import VizSettings
 from web_dashboard.main import create_app
 
@@ -94,10 +103,30 @@ def test_sync_aware_cache_auto_invalidates_on_new_sync(tmp_path: Path) -> None:
     Base.metadata.create_all(rw_engine)
     mac = "AA:BB:CC:DD:EE:FF"
     with Session(rw_engine) as s:
+        s.add(SchemaMigration(version=SCHEMA_VERSION, name="multi_user_profiles", applied_utc=100))
+        s.add(
+            User(
+                user_id=1,
+                slug="default",
+                display_name="Default",
+                timezone="UTC",
+                unit_system="metric",
+                merge_strategy="max",
+                is_default=1,
+                created_utc=100,
+                updated_utc=100,
+            )
+        )
         s.add(Device(device_mac=mac, name="HK13", first_seen_utc=100, last_seen_utc=100))
+        s.add(
+            DeviceAssignment(
+                device_mac=mac, user_id=1, priority=100, assigned_at_utc=100, is_active=1
+            )
+        )
         s.add(
             SyncRun(
                 device_mac=mac,
+                user_id=1,
                 started_utc=100,
                 finished_utc=110,
                 status="completed",
@@ -107,7 +136,8 @@ def test_sync_aware_cache_auto_invalidates_on_new_sync(tmp_path: Path) -> None:
         )
         s.add(
             HeartRate5m(
-                device_mac=mac,
+                user_id=1,
+                source_device_mac=mac,
                 local_date="2026-11-29",
                 slot_index=0,
                 bucket_ts_utc=100,
@@ -126,6 +156,7 @@ def test_sync_aware_cache_auto_invalidates_on_new_sync(tmp_path: Path) -> None:
         s.add(
             SyncRun(
                 device_mac=mac,
+                user_id=1,
                 started_utc=200,
                 finished_utc=210,
                 status="completed",
@@ -135,7 +166,8 @@ def test_sync_aware_cache_auto_invalidates_on_new_sync(tmp_path: Path) -> None:
         )
         s.add(
             HeartRate5m(
-                device_mac=mac,
+                user_id=1,
+                source_device_mac=mac,
                 local_date="2026-11-29",
                 slot_index=1,
                 bucket_ts_utc=400,
@@ -229,7 +261,26 @@ def test_version_endpoint_tracks_sync_notes_and_configs(tmp_path: Path) -> None:
     Base.metadata.create_all(rw_engine)
     mac = "AA:BB:CC:DD:EE:FF"
     with Session(rw_engine) as s:
+        s.add(SchemaMigration(version=SCHEMA_VERSION, name="multi_user_profiles", applied_utc=100))
+        s.add(
+            User(
+                user_id=1,
+                slug="default",
+                display_name="Default",
+                timezone="UTC",
+                unit_system="metric",
+                merge_strategy="max",
+                is_default=1,
+                created_utc=100,
+                updated_utc=100,
+            )
+        )
         s.add(Device(device_mac=mac, name="HK13_XXXX", first_seen_utc=100, last_seen_utc=100))
+        s.add(
+            DeviceAssignment(
+                device_mac=mac, user_id=1, priority=100, assigned_at_utc=100, is_active=1
+            )
+        )
         s.commit()
 
     client = TestClient(create_app(VizSettings(db_url=f"sqlite:///{db_file}")))

@@ -68,13 +68,9 @@ from core.protocol.system import (
     parse_primary_caps,
 )
 from core.schemas import (
-    Activity15mDTO,
     DeviceAlertDTO,
     DeviceInfoDTO,
-    HeartRate5mDTO,
     HRConfigDTO,
-    HRV30mDTO,
-    Stress30mDTO,
     WriteStats,
 )
 from core.sync.timestamps import current_local_context, date_for_day_offset
@@ -107,9 +103,39 @@ class SyncResult:
 class SyncEngine:
     """Orchestrates handshake, clock sync, per-domain BLE pulls, atomic DB commits, and verification."""
 
-    def __init__(self, repo: WatchRepository, device_mac: str) -> None:
+    def __init__(
+        self,
+        repo: WatchRepository,
+        device_mac: str,
+        user_id: int | None = None,
+        assignment_id: int | None = None,
+    ) -> None:
         self.repo = repo
         self.device_mac = device_mac
+        self.user_id = user_id
+        self.assignment_id = assignment_id
+
+    def _resolve_owner(self) -> tuple[int, int | None]:
+        """Resolve (user_id, assignment_id) from explicit args, active assignment, or default user."""
+        if self.user_id is not None:
+            if self.assignment_id is not None:
+                return self.user_id, self.assignment_id
+            active = self.repo.get_active_assignment(self.device_mac)
+            aid = active.assignment_id if (active and active.user_id == self.user_id) else None
+            return self.user_id, aid
+
+        active = self.repo.get_active_assignment(self.device_mac)
+        if active is not None:
+            return active.user_id, active.assignment_id
+
+        default_user = self.repo.get_default_user()
+        if default_user is not None:
+            return default_user.user_id, None
+
+        raise ValueError(
+            f"Watch {self.device_mac} has no active user assignment and no default user exists. "
+            "Create a profile and assign this watch first."
+        )
 
     @staticmethod
     def _hash_bytes(chunks: list[bytes]) -> str:
@@ -165,12 +191,18 @@ class SyncEngine:
         now_local: datetime.datetime | None = None,
     ) -> SyncResult:
         anchor_date, tz_offset_min, _ = current_local_context(now_local)
+        owner_user_id, owner_assignment_id = self._resolve_owner()
+        self.user_id = owner_user_id
+        self.assignment_id = owner_assignment_id
+
         await self.handshake(transport, sync_clock=True, now_local=now_local)
 
         run_id = self.repo.start_sync_run(
             device_mac=self.device_mac,
             tz_offset_min=tz_offset_min,
             lookback_days=lookback_days if lookback_days is not None else 0,
+            user_id=owner_user_id,
+            assignment_id=owner_assignment_id,
         )
         result = SyncResult(run_id=run_id, device_mac=self.device_mac, status="running")
         requested = list(dict.fromkeys(domains))
@@ -276,13 +308,13 @@ class SyncEngine:
                 anchor_iso = anchor_date.isoformat()
                 energy_dates = set(touched_dates)
                 energy_dates.update(
-                    self.repo.get_incomplete_energy_dates(self.device_mac, anchor_iso)
+                    self.repo.get_incomplete_energy_dates(owner_user_id, anchor_iso)
                 )
                 computed_utc = int(now_local.timestamp()) if now_local is not None else None
                 e_fetched = e_valid = e_skipped = e_inserted = e_updated = e_unchanged = 0
                 for d_iso in sorted(energy_dates):
                     _, day_energy = compute_energy_score_for_date(
-                        self.repo, self.device_mac, d_iso, computed_utc=computed_utc
+                        self.repo, owner_user_id, d_iso, computed_utc=computed_utc
                     )
                     e_fetched += day_energy.fetched_raw
                     e_valid += day_energy.valid_records
@@ -499,7 +531,9 @@ class SyncEngine:
                 run_id, "daily_summary", "0x48", resp.hex(), sha, day_offset=0
             )
         dto = parse_today_totals(self.device_mac, resp[1:15], anchor_date)
-        return self.repo.upsert_daily_summary(dto, run_id=run_id, payload_sha256=sha)
+        return self.repo.upsert_daily_summary(
+            dto, user_id=self.user_id, run_id=run_id, payload_sha256=sha
+        )
 
     @staticmethod
     def _should_stop_auto_walk(
@@ -543,7 +577,9 @@ class SyncEngine:
             else min(MAX_ACTIVITY_LOOKBACK_DAYS, lookback_days)
         )
         latest_db_date = (
-            self.repo.get_latest_local_date("activity_15m", self.device_mac) if auto_mode else None
+            self.repo.get_latest_local_date("activity_15m", self.device_mac, user_id=self.user_id)
+            if auto_mode
+            else None
         )
         raw_chunks: list[bytes] = []
         total_fetched = total_valid = total_skipped = 0
@@ -569,6 +605,7 @@ class SyncEngine:
                 collector.records,
                 fetched_raw=collector.fetched_raw,
                 skipped_invalid=collector.skipped_invalid,
+                user_id=self.user_id,
             )
             if touched_dates is not None and (day_stats.inserted > 0 or day_stats.updated > 0):
                 touched_dates.update(r.local_date for r in collector.records)
@@ -614,7 +651,9 @@ class SyncEngine:
             else min(MAX_ACTIVITY_LOOKBACK_DAYS, lookback_days)
         )
         latest_db_date = (
-            self.repo.get_latest_local_date("hr_5m", self.device_mac) if auto_mode else None
+            self.repo.get_latest_local_date("hr_5m", self.device_mac, user_id=self.user_id)
+            if auto_mode
+            else None
         )
         raw_chunks: list[bytes] = []
         total_fetched = total_valid = total_skipped = 0
@@ -640,7 +679,7 @@ class SyncEngine:
                 )
             valid, f_raw, skip = collector.finalize()
             day_stats = self.repo.upsert_heart_rate_5m(
-                valid, fetched_raw=f_raw, skipped_invalid=skip
+                valid, fetched_raw=f_raw, skipped_invalid=skip, user_id=self.user_id
             )
             if touched_dates is not None and (day_stats.inserted > 0 or day_stats.updated > 0):
                 touched_dates.add(target_date.isoformat())
@@ -684,6 +723,7 @@ class SyncEngine:
                         pts,
                         fetched_raw=f_raw,
                         skipped_invalid=skip,
+                        user_id=self.user_id,
                         domain="manual_hr",
                         run_id=run_id,
                         payload_sha256=sha,
@@ -715,6 +755,7 @@ class SyncEngine:
             sessions,
             fetched_raw=f_raw,
             skipped_invalid=skip,
+            user_id=self.user_id,
             domain="sleep",
             run_id=run_id,
             payload_sha256=sha,
@@ -739,6 +780,7 @@ class SyncEngine:
                     naps,
                     fetched_raw=n_raw,
                     skipped_invalid=n_skip,
+                    user_id=self.user_id,
                     domain="naps",
                     run_id=run_id,
                     payload_sha256=nap_sha,
@@ -768,7 +810,12 @@ class SyncEngine:
             self.device_mac, frame.payload, anchor_date, tz_offset_min
         )
         spo2_stats = self.repo.upsert_spo2_hourly(
-            recs, fetched_raw=f_raw, skipped_invalid=skip, run_id=run_id, payload_sha256=sha
+            recs,
+            fetched_raw=f_raw,
+            skipped_invalid=skip,
+            user_id=self.user_id,
+            run_id=run_id,
+            payload_sha256=sha,
         )
         if touched_dates is not None and (spo2_stats.inserted > 0 or spo2_stats.updated > 0):
             touched_dates.update(r.local_date for r in recs)
@@ -790,6 +837,7 @@ class SyncEngine:
                         pts,
                         fetched_raw=m_raw,
                         skipped_invalid=m_skip,
+                        user_id=self.user_id,
                         domain="manual_spo2",
                         run_id=run_id,
                         payload_sha256=m_sha,
@@ -817,7 +865,9 @@ class SyncEngine:
             else min(MAX_ACTIVITY_LOOKBACK_DAYS, lookback_days)
         )
         latest_db_date = (
-            self.repo.get_latest_local_date("stress_30m", self.device_mac) if auto_mode else None
+            self.repo.get_latest_local_date("stress_30m", self.device_mac, user_id=self.user_id)
+            if auto_mode
+            else None
         )
         raw_chunks: list[bytes] = []
         total_fetched = total_valid = total_skipped = 0
@@ -842,7 +892,9 @@ class SyncEngine:
             recs, f_raw, skip = collector.to_stress_records(
                 self.device_mac, anchor_date, tz_offset_min
             )
-            day_stats = self.repo.upsert_stress_30m(recs, fetched_raw=f_raw, skipped_invalid=skip)
+            day_stats = self.repo.upsert_stress_30m(
+                recs, fetched_raw=f_raw, skipped_invalid=skip, user_id=self.user_id
+            )
             if touched_dates is not None and (day_stats.inserted > 0 or day_stats.updated > 0):
                 touched_dates.add(target_date.isoformat())
             total_fetched += day_stats.fetched_raw
@@ -887,7 +939,9 @@ class SyncEngine:
             else min(MAX_ACTIVITY_LOOKBACK_DAYS, lookback_days)
         )
         latest_db_date = (
-            self.repo.get_latest_local_date("hrv_30m", self.device_mac) if auto_mode else None
+            self.repo.get_latest_local_date("hrv_30m", self.device_mac, user_id=self.user_id)
+            if auto_mode
+            else None
         )
         raw_chunks: list[bytes] = []
         total_fetched = total_valid = total_skipped = 0
@@ -912,7 +966,9 @@ class SyncEngine:
             recs, f_raw, skip = collector.to_hrv_records(
                 self.device_mac, anchor_date, tz_offset_min
             )
-            day_stats = self.repo.upsert_hrv_30m(recs, fetched_raw=f_raw, skipped_invalid=skip)
+            day_stats = self.repo.upsert_hrv_30m(
+                recs, fetched_raw=f_raw, skipped_invalid=skip, user_id=self.user_id
+            )
             if touched_dates is not None and (day_stats.inserted > 0 or day_stats.updated > 0):
                 touched_dates.add(target_date.isoformat())
             total_fetched += day_stats.fetched_raw

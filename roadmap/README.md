@@ -29,6 +29,7 @@ Today, the platform runs as a local-first Python & Web monorepo:
 
 | Feature | Status | Summary | Spec |
 | --- | --- | --- | --- |
+| **Multi-User Profiles & User-Owned Health Data** | Planned | Per-user profiles on one server where health data belongs to the user (not the watch); supports simultaneous multi-watch ownership with overlap-aware merging (no double-counting), watch factory reset (`0xFF`) on delete while preserving server history, and clean watch handoff across profiles | [`user_profiles_and_device_ownership.md`](./user_profiles_and_device_ownership.md) |
 | **Satellite Bluetooth Scanners (Remote BLE Proxies)** | Planned | Distributed Raspberry Pi / Linux BLE satellites (extensible to ESPHome) that extend home coverage and automatically route presence, syncs, and commands via the nearest scanner | [`satellite_ble_scanners.md`](./satellite_ble_scanners.md) |
 | **Android Mobile Companion App** | Planned | Away-from-home BLE sync, watch control, mobile health viewing, and home Wi-Fi detection for automatic BLE pause & server sync handoff | [`android_mobile_app.md`](./android_mobile_app.md) |
 | **Deeper Home Assistant Integration** | Exploratory | Expand MQTT entities (Energy Score, HRV, anomalies), HA→watch commands (`sync_now`, live measurements, haptic patterns), automation blueprints, and room-level BLE presence | [`home_assistant_integration.md`](./home_assistant_integration.md) |

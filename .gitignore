@@ -28,6 +28,8 @@ build/
 # Frontend (Node / Bun / Vite)
 web_dashboard/frontend/node_modules/
 web_dashboard/frontend/dist/
+body_3d_prototype/node_modules/
+body_3d_prototype/dist/
 
 # OS & editor junk
 .DS_Store

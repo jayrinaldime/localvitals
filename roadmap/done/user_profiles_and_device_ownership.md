@@ -1,9 +1,9 @@
 # Feature: Multi-User Profiles & User-Owned Health Data
 
-> **Status:** In Design (`feature/multi-user-profiles`)  
-> **Design Docs:** [`db_design.md`](../docs/multi_user_profiles/db_design.md) · [`ux_design.md`](../docs/multi_user_profiles/ux_design.md) · [`implementation_plan.md`](../docs/multi_user_profiles/implementation_plan.md)  
+> **Status:** Completed (`D-018`)  
+> **Design Docs:** [`db_design.md`](../../docs/multi_user_profiles/db_design.md) · [`ux_design.md`](../../docs/multi_user_profiles/ux_design.md) · [`implementation_plan.md`](../../docs/multi_user_profiles/implementation_plan.md)  
 > **Target Components:** `core/` (shared DB, `SyncEngine`, queries) + `cli/` (`watchctl`) + `sync_server/` + `web_dashboard/` + `android_app/` + `watch-health` skill  
-> **Related Roadmap:** [`satellite_ble_scanners.md`](./satellite_ble_scanners.md) · [`android_mobile_app.md`](./android_mobile_app.md) · [`home_assistant_integration.md`](./home_assistant_integration.md) · [`done/watch_health_skill_remote_api.md`](./done/watch_health_skill_remote_api.md)
+> **Related Roadmap:** [`satellite_ble_scanners.md`](../satellite_ble_scanners.md) · [`android_mobile_app.md`](../android_mobile_app.md) · [`home_assistant_integration.md`](../home_assistant_integration.md) · [`watch_health_skill_remote_api.md`](./watch_health_skill_remote_api.md)
 
 ---
 
@@ -39,7 +39,7 @@ Today, every biometric table in `core/` (`heart_rate_5m`, `activity_15m`, `daily
    - **Operational/hardware tables** (`devices`, `device_configs`, `desired_device_configs`, `battery_readings`, `device_alerts`, `sync_runs`) remain associated with `device_mac` (and active `assignment_id` / `user_id` where relevant); `devices` rows are retained/soft-archived on delete rather than hard-deleted so `device_assignments` and `sync_runs` audit history stay intact.
 3. **Watch Deletion & Add/Pair Reset (`0xFF`) + Initial Import Rule (`core/` + `sync_server/`):**
    - **When deleting a watch (`AA:BB:CC:DD:EE:FF`) from Profile A:**
-     1. Attempt a **BLE Factory Reset (`0xFF`, see [`docs/bluetooth_spec.md`](../docs/bluetooth_spec.md))** on the physical watch so all on-device rolling data and state are wiped clean (no automatic final sync—users who want a last sync can trigger Sync manually before deleting).
+     1. Attempt a **BLE Factory Reset (`0xFF`, see [`docs/bluetooth_spec.md`](../../docs/bluetooth_spec.md))** on the physical watch so all on-device rolling data and state are wiped clean (no automatic final sync—users who want a last sync can trigger Sync manually before deleting).
      2. **If the watch is unreachable over BLE** (out of range or powered off), prompt the user to confirm whether they still want to continue deleting the watch from the server without resetting the physical device.
      3. Close the active `device_assignments` row (`unassigned_at_utc = now`, `is_active = 0`) and clear any stale server-side `desired_device_configs` for that watch (so Profile A's old desired overrides are not later pushed onto a reset or reassigned watch), while keeping all `user_id = A` server health data untouched.
    - **When adding/pairing a watch to a profile (e.g., Profile B):**

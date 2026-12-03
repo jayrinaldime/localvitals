@@ -1,4 +1,4 @@
-"""Main asyncio scheduler daemon with single-flight BLE lock and maintenance jobs."""
+"""Main asyncio scheduler daemon with dynamic multi-user watch discovery & single-flight BLE lock."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import datetime
 import logging
 import sqlite3
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
@@ -22,6 +23,17 @@ from sync_server.config import SyncServerSettings
 from sync_server.mqtt_bridge import MQTTBridge, MQTTBridgeProtocol
 
 LOGGER = logging.getLogger(__name__)
+
+
+@dataclass(slots=True)
+class ActiveWatchTarget:
+    device_mac: str
+    device_name: str
+    os_address: str | None
+    user_id: int | None
+    user_slug: str | None
+    assignment_id: int | None
+    mqtt_profile_slug: str | None
 
 
 def backup_sqlite_db(db_url: str, backup_dir: Path, keep_count: int = 7) -> Path | None:
@@ -41,7 +53,6 @@ def backup_sqlite_db(db_url: str, backup_dir: Path, keep_count: int = 7) -> Path
     with sqlite3.connect(src_path) as src_conn, sqlite3.connect(dst_path) as dst_conn:
         src_conn.backup(dst_conn)
 
-    # Prune old backups
     backups = sorted(backup_dir.glob("watch_health_*.db"), reverse=True)
     for old_file in backups[keep_count:]:
         with contextlib.suppress(OSError):
@@ -50,7 +61,7 @@ def backup_sqlite_db(db_url: str, backup_dir: Path, keep_count: int = 7) -> Path
 
 
 class WatchSyncDaemon:
-    """Coordinates 10-min passive scans, 30-min syncs, MQTT commands, and DB maintenance."""
+    """Coordinates passive BLE scans, dynamic multi-user syncs, MQTT commands, and maintenance."""
 
     def __init__(
         self,
@@ -73,12 +84,56 @@ class WatchSyncDaemon:
         self._stop_event = asyncio.Event()
         self._first_presence_done = asyncio.Event()
         self._sync_wakeup = asyncio.Event()
-        self._sync_missed = False
-        self._last_presence: PresenceResult | None = None
+        self._sync_missed: dict[str, bool] = {}
+        self._last_presence_by_mac: dict[str, PresenceResult] = {}
 
     @property
     def last_presence(self) -> PresenceResult | None:
-        return self._last_presence
+        if self._settings.watch_mac in self._last_presence_by_mac:
+            return self._last_presence_by_mac[self._settings.watch_mac]
+        if self._last_presence_by_mac:
+            return next(iter(self._last_presence_by_mac.values()))
+        return None
+
+    def _load_active_targets(self) -> list[ActiveWatchTarget]:
+        """Dynamically load all actively assigned watches from DB (fallback to env WATCH_MAC)."""
+        assignments = self._repo.list_all_active_assignments()
+        if not assignments:
+            return [
+                ActiveWatchTarget(
+                    device_mac=self._settings.watch_mac,
+                    device_name=self._settings.watch_name,
+                    os_address=self._settings.watch_os_address,
+                    user_id=None,
+                    user_slug=None,
+                    assignment_id=None,
+                    mqtt_profile_slug=None,
+                )
+            ]
+
+        users_by_id = {u.user_id: u for u in self._repo.list_users()}
+        multi_user = len(users_by_id) > 1
+        targets: list[ActiveWatchTarget] = []
+        for a in assignments:
+            dev = self._repo.get_device(a.device_mac)
+            owner = users_by_id.get(a.user_id)
+            slug = owner.slug if owner else None
+            # Namespace MQTT topics per profile when >1 users exist or for non-default profiles
+            mqtt_slug = (
+                slug if (slug and (multi_user or not (owner and owner.is_default))) else None
+            )
+            targets.append(
+                ActiveWatchTarget(
+                    device_mac=a.device_mac,
+                    device_name=(dev.name if dev and dev.name else self._settings.watch_name),
+                    os_address=(dev.os_ble_address if dev else None),
+                    user_id=a.user_id,
+                    user_slug=slug,
+                    assignment_id=a.assignment_id,
+                    mqtt_profile_slug=mqtt_slug,
+                )
+            )
+        return targets
 
     def touch_heartbeat(self) -> None:
         try:
@@ -87,88 +142,172 @@ class WatchSyncDaemon:
         except OSError:
             pass
 
-    def evaluate_and_publish_snapshot(self) -> WatchStateSnapshot:
+    def _publish_presence_safe(self, presence: PresenceResult, profile_slug: str | None) -> None:
+        try:
+            self._mqtt.publish_presence(presence, profile_slug=profile_slug)
+        except TypeError:
+            self._mqtt.publish_presence(presence)
+
+    def _publish_snapshot_safe(self, snap: WatchStateSnapshot, profile_slug: str | None) -> None:
+        try:
+            self._mqtt.publish_snapshot(snap, profile_slug=profile_slug)
+        except TypeError:
+            self._mqtt.publish_snapshot(snap)
+
+    def _publish_ack_safe(self, ack: Any, profile_slug: str | None) -> None:
+        try:
+            self._mqtt.publish_command_ack(ack, profile_slug=profile_slug)
+        except TypeError:
+            self._mqtt.publish_command_ack(ack)
+
+    def evaluate_and_publish_snapshot(
+        self, target: ActiveWatchTarget | None = None
+    ) -> WatchStateSnapshot:
+        targets = [target] if target is not None else self._load_active_targets()
         now_utc = int(time.time())
-        with self._repo.session() as session:
-            snap = evaluate_watch_snapshot(
-                session=session,
-                device_mac=self._settings.watch_mac,
-                now_utc=now_utc,
-                settings=self._settings,
-            )
-        self._mqtt.publish_snapshot(snap)
-        return snap
+        last_snap = WatchStateSnapshot(evaluated_at_utc=now_utc)
+        for t in targets:
+            if t.mqtt_profile_slug and hasattr(self._mqtt, "ensure_profile_discovery"):
+                self._mqtt.ensure_profile_discovery(  # type: ignore[attr-defined]
+                    t.mqtt_profile_slug, t.device_mac, t.device_name
+                )
+            with self._repo.session() as session:
+                snap = evaluate_watch_snapshot(
+                    session=session,
+                    device_mac=t.device_mac,
+                    now_utc=now_utc,
+                    settings=self._settings,
+                    user_id=t.user_id,
+                )
+            self._publish_snapshot_safe(snap, t.mqtt_profile_slug)
+            last_snap = snap
+        return last_snap
 
     async def run_presence_check(self) -> PresenceResult:
-        """Run a single passive BLE scan under the single-flight lock and publish to MQTT."""
-        async with self._ble_lock:
+        """Passively scan every actively assigned watch under the single-flight BLE lock."""
+        targets = self._load_active_targets()
+        last_result = PresenceResult(detected=False, checked_at_utc=int(time.time()))
+        for t in targets:
+            if t.mqtt_profile_slug and hasattr(self._mqtt, "ensure_profile_discovery"):
+                self._mqtt.ensure_profile_discovery(  # type: ignore[attr-defined]
+                    t.mqtt_profile_slug, t.device_mac, t.device_name
+                )
+            async with self._ble_lock:
+                LOGGER.info(
+                    "Scanning BLE for %s (%s, profile=%s) up to %.0fs...",
+                    t.device_name,
+                    t.device_mac,
+                    t.user_slug or "default",
+                    self._settings.scan_timeout_sec,
+                )
+                try:
+                    presence = await self._ble.scan_presence(
+                        device_mac=t.device_mac, device_name=t.device_name
+                    )
+                except TypeError:
+                    presence = await self._ble.scan_presence()
+            self._last_presence_by_mac[t.device_mac] = presence
+            last_result = presence
+            if presence.detected and self._sync_missed.get(t.device_mac):
+                LOGGER.info(
+                    "Watch %s detected after missed sync; triggering immediate sync retry.",
+                    t.device_mac,
+                )
+                self._sync_wakeup.set()
+            self._publish_presence_safe(presence, t.mqtt_profile_slug)
             LOGGER.info(
-                "Scanning BLE for %s (%s) up to %.0fs...",
-                self._settings.watch_name,
-                self._settings.watch_mac,
-                self._settings.scan_timeout_sec,
+                "Presence check complete for %s: detected=%s rssi=%s",
+                t.device_mac,
+                presence.detected,
+                presence.rssi,
             )
-            presence = await self._ble.scan_presence()
-        self._last_presence = presence
+
         self._first_presence_done.set()
-        if presence.detected and self._sync_missed:
-            LOGGER.info("Watch detected after missed sync; triggering immediate sync retry.")
-            self._sync_wakeup.set()
-        self._mqtt.publish_presence(presence)
         self.touch_heartbeat()
-        LOGGER.info(
-            "Presence check complete: detected=%s rssi=%s",
-            presence.detected,
-            presence.rssi,
-        )
-        return presence
+        return last_result
 
     async def run_sync_cycle(self, force: bool = False) -> bool:
-        """Sync health data if the watch is detected (or force=True), then publish snapshot."""
-        if not force and self._last_presence is not None and not self._last_presence.detected:
-            LOGGER.info("Skipping sync cycle: watch currently undetected (away)")
-            self._sync_missed = True
-            self.evaluate_and_publish_snapshot()
-            self.touch_heartbeat()
-            return False
+        """Sync health data for each detected active watch under its owning user_id."""
+        targets = self._load_active_targets()
+        any_synced = False
 
-        async with self._ble_lock:
-            # Re-check presence inside the lock in case a presence scan just finished with False
-            if not force and self._last_presence is not None and not self._last_presence.detected:
-                LOGGER.info("Skipping sync cycle: watch undetected after latest presence scan")
-                self._sync_missed = True
-                self.evaluate_and_publish_snapshot()
-                self.touch_heartbeat()
-                return False
+        for t in targets:
+            prev_p = self._last_presence_by_mac.get(t.device_mac)
+            if not force and prev_p is not None and not prev_p.detected:
+                LOGGER.info("Skipping sync for %s: currently undetected (away)", t.device_mac)
+                self._sync_missed[t.device_mac] = True
+                self.evaluate_and_publish_snapshot(t)
+                continue
 
-            LOGGER.info("Starting scheduled watch sync...")
-            try:
-                result = await self._ble.sync_watch(self._repo)
+            async with self._ble_lock:
+                prev_p = self._last_presence_by_mac.get(t.device_mac)
+                if not force and prev_p is not None and not prev_p.detected:
+                    LOGGER.info("Skipping sync for %s: undetected after latest scan", t.device_mac)
+                    self._sync_missed[t.device_mac] = True
+                    self.evaluate_and_publish_snapshot(t)
+                    continue
+
                 LOGGER.info(
-                    "Sync run #%s finished with status=%s (errors=%s)",
-                    result.run_id,
-                    result.status,
-                    result.errors,
+                    "Starting scheduled watch sync for %s (profile=%s)...",
+                    t.device_mac,
+                    t.user_slug or "default",
                 )
-            except Exception as exc:
-                LOGGER.warning(
-                    "Scheduled sync failed (%s): %s", type(exc).__name__, exc or repr(exc)
-                )
-                self._sync_missed = True
-                self.evaluate_and_publish_snapshot()
-                self.touch_heartbeat()
-                return False
+                try:
+                    try:
+                        result = await self._ble.sync_watch(
+                            self._repo,
+                            device_mac=t.device_mac,
+                            device_name=t.device_name,
+                            os_address=t.os_address,
+                            user_id=t.user_id,
+                            assignment_id=t.assignment_id,
+                        )
+                    except TypeError:
+                        result = await self._ble.sync_watch(self._repo)
+                    LOGGER.info(
+                        "Sync run #%s (%s) finished with status=%s (errors=%s)",
+                        result.run_id,
+                        t.device_mac,
+                        result.status,
+                        result.errors,
+                    )
+                    self._sync_missed[t.device_mac] = False
+                    any_synced = True
+                except Exception as exc:
+                    LOGGER.warning(
+                        "Scheduled sync failed for %s (%s): %s",
+                        t.device_mac,
+                        type(exc).__name__,
+                        exc or repr(exc),
+                    )
+                    self._sync_missed[t.device_mac] = True
 
-        self._sync_missed = False
-        self.evaluate_and_publish_snapshot()
+            self.evaluate_and_publish_snapshot(t)
+
         self.touch_heartbeat()
-        return True
+        return any_synced
 
     async def handle_mqtt_command(self, command: str, payload: dict[str, Any]) -> None:
         """Handle on-demand Home Assistant commands ('find_device', 'vibrate')."""
+        profile_slug = payload.get("_profile_slug")
+        targets = self._load_active_targets()
+        target = next(
+            (t for t in targets if profile_slug and t.user_slug == profile_slug),
+            targets[0] if targets else None,
+        )
+        mac = target.device_mac if target else self._settings.watch_mac
+        name = target.device_name if target else self._settings.watch_name
+        os_addr = target.os_address if target else self._settings.watch_os_address
+        ack_slug = target.mqtt_profile_slug if target else None
+
         async with self._ble_lock:
             if command == "find_device":
-                ack = await self._ble.find_device()
+                try:
+                    ack = await self._ble.find_device(
+                        device_mac=mac, device_name=name, os_address=os_addr
+                    )
+                except TypeError:
+                    ack = await self._ble.find_device()
             elif command == "vibrate":
                 raw_mode = str(payload.get("mode", "")).strip().lower()
                 mode: Literal["notify", "find"] | None = None
@@ -177,15 +316,24 @@ class WatchSyncDaemon:
                 elif raw_mode == "notify":
                     mode = "notify"
                 message = payload.get("message")
-                ack = await self._ble.vibrate(
-                    message=str(message) if message is not None else None,
-                    mode=mode,
-                )
+                try:
+                    ack = await self._ble.vibrate(
+                        message=str(message) if message is not None else None,
+                        mode=mode,
+                        device_mac=mac,
+                        device_name=name,
+                        os_address=os_addr,
+                    )
+                except TypeError:
+                    ack = await self._ble.vibrate(
+                        message=str(message) if message is not None else None,
+                        mode=mode,
+                    )
             else:
                 LOGGER.warning("Ignoring unknown MQTT command: %s", command)
                 return
 
-        self._mqtt.publish_command_ack(ack)
+        self._publish_ack_safe(ack, ack_slug)
         LOGGER.info("Command '%s' completed: status=%s detail=%s", command, ack.status, ack.detail)
 
     def run_maintenance(self) -> bool:
@@ -212,7 +360,6 @@ class WatchSyncDaemon:
         return report.passed
 
     async def _sleep_or_stop(self, seconds: float) -> bool:
-        """Sleep for `seconds`; return True if stop_event was triggered."""
         try:
             await asyncio.wait_for(self._stop_event.wait(), timeout=seconds)
             return True
@@ -229,10 +376,6 @@ class WatchSyncDaemon:
                 break
 
     async def _wait_for_next_sync(self, seconds: float) -> bool:
-        """Wait up to `seconds`, waking early on `_stop_event` or `_sync_wakeup`.
-
-        Returns True if the daemon should stop, False to run the next sync cycle.
-        """
         stop_task = asyncio.create_task(self._stop_event.wait())
         wake_task = asyncio.create_task(self._sync_wakeup.wait())
         try:
@@ -250,7 +393,6 @@ class WatchSyncDaemon:
             self._sync_wakeup.clear()
 
     async def _sync_loop(self) -> None:
-        # Wait for the initial presence scan to complete before attempting the first sync
         await self._first_presence_done.wait()
         if self._stop_event.is_set():
             return
@@ -285,7 +427,6 @@ class WatchSyncDaemon:
         self._mqtt.start(loop, self.handle_mqtt_command)
         self.touch_heartbeat()
 
-        # Publish existing DB state immediately on boot so HA has values right away
         try:
             self.evaluate_and_publish_snapshot()
         except Exception:

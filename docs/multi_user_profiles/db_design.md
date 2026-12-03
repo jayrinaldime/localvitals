@@ -1,6 +1,6 @@
 # Multi-User Profiles: Database Design (`v2`) & Migration Plan
 
-This document specifies the database schema redesign for **Multi-User Profiles & User-Owned Health Data** ([`user_profiles_and_device_ownership.md`](../../roadmap/user_profiles_and_device_ownership.md)) and the step-by-step migration plan for upgrading an existing single-user `data/watch_health.db` with zero data loss.
+This document specifies the database schema redesign for **Multi-User Profiles & User-Owned Health Data** ([`user_profiles_and_device_ownership.md`](../../roadmap/done/user_profiles_and_device_ownership.md)) and the step-by-step migration plan for upgrading an existing single-user `data/watch_health.db` with zero data loss.
 
 ---
 

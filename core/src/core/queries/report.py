@@ -21,12 +21,12 @@ from core.analytics.trends import (
 from core.db.connection import get_sync_version_token
 from core.db.models import DailyNote
 from core.queries.device import (
-    get_primary_device,
     query_device_status,
     query_meta,
     query_watch_config,
 )
 from core.queries.intraday import query_today_dashboard
+from core.queries.merge import resolve_user_in_session
 from core.queries.rollups import query_daily_rollups
 from core.queries.schemas import DailyMetricRow, TrendRangePreset
 
@@ -77,20 +77,23 @@ def _serialize_daily_note(row: DailyNote) -> dict[str, Any]:
 
 
 def _query_daily_notes_map(
-    session: Session, start_date: str, end_date: str
+    session: Session, user_id: int, start_date: str, end_date: str
 ) -> dict[str, dict[str, Any]]:
     try:
         rows = (
             session.execute(
                 select(DailyNote)
-                .where(DailyNote.local_date >= start_date, DailyNote.local_date <= end_date)
+                .where(
+                    DailyNote.user_id == user_id,
+                    DailyNote.local_date >= start_date,
+                    DailyNote.local_date <= end_date,
+                )
                 .order_by(DailyNote.local_date.desc())
             )
             .scalars()
             .all()
         )
     except Exception:
-        # Older DB files before daily_notes table existed should not break reports.
         return {}
     return {row.local_date: _serialize_daily_note(row) for row in rows}
 
@@ -103,11 +106,15 @@ def build_health_report(
     step_goal: int = 8000,
     include_incomplete: bool = False,
     sync_version: str | None = None,
+    user_ref: int | str | None = None,
 ) -> dict[str, Any]:
-    """Build a compact JSON-serializable health intelligence report from a read-only session."""
-    version = sync_version if sync_version is not None else get_sync_version_token(session)
-    meta = query_meta(session, version)
-    device = get_primary_device(session)
+    """Build a compact JSON-serializable health intelligence report for a user profile."""
+    user = resolve_user_in_session(session, user_ref)
+    uid = user.user_id if user is not None else None
+    version = (
+        sync_version if sync_version is not None else get_sync_version_token(session, user_id=uid)
+    )
+    meta = query_meta(session, version, user_ref=uid)
 
     now_utc = int(time.time())
     hours_since_sync = (
@@ -116,10 +123,25 @@ def build_health_report(
         else None
     )
 
+    profile_info = (
+        {
+            "user_id": user.user_id,
+            "slug": user.slug,
+            "display_name": user.display_name,
+            "timezone": user.timezone,
+            "unit_system": user.unit_system,
+            "merge_strategy": user.merge_strategy,
+        }
+        if user is not None
+        else None
+    )
+
     report: dict[str, Any] = {
         "generated_at_local": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+        "profile": profile_info,
         "meta": {
             "device": meta.device.model_dump() if meta.device else None,
+            "devices": [d.model_dump() for d in meta.devices],
             "earliest_date": meta.earliest_date,
             "latest_date": meta.latest_date,
             "total_days": meta.total_days,
@@ -131,8 +153,14 @@ def build_health_report(
         },
     }
 
-    if device is None:
-        report["error"] = "No watch data found in database. Run a sync first."
+    if user is None:
+        report["error"] = "No user profile found in database. Create a profile first."
+        return report
+
+    if meta.total_days == 0 and not meta.devices:
+        report["error"] = (
+            f"No watch or health data found for profile '{user.slug}'. Pair a watch and sync first."
+        )
         return report
 
     anchor_str = target_date or meta.latest_date or dt.date.today().isoformat()
@@ -148,10 +176,12 @@ def build_health_report(
     prev_end_str = prev_end_dt.isoformat()
     base_30_start = (anchor_dt - dt.timedelta(days=29)).isoformat()
 
-    notes_map = _query_daily_notes_map(session, start_str, anchor_str)
+    notes_map = _query_daily_notes_map(session, user.user_id, start_str, anchor_str)
 
     # 1. Target Day (Intraday Summary)
-    today_resp = query_today_dashboard(session, anchor_str, step_goal=step_goal)
+    today_resp = query_today_dashboard(
+        session, anchor_str, step_goal=step_goal, user_id=user.user_id
+    )
     energy_drivers: dict[str, int] = {}
     for pt in today_resp.energy:
         if pt.driver:
@@ -209,7 +239,7 @@ def build_health_report(
     }
 
     # 2. Multi-day rollups, baselines, trends, anomalies, correlations
-    all_rows = query_daily_rollups(session, device.device_mac, fetch_start.isoformat(), anchor_str)
+    all_rows = query_daily_rollups(session, user.user_id, fetch_start.isoformat(), anchor_str)
 
     curr_raw = [r for r in all_rows if start_str <= r.date <= anchor_str]
     prev_raw = [r for r in all_rows if prev_start_str <= r.date <= prev_end_str]
@@ -280,9 +310,11 @@ def build_health_report(
     }
 
     # 3. Device configs (actual + desired reconciliation status) & recent alerts
-    dev_status = query_device_status(session, days=14)
+    dev_status = query_device_status(session, days=14, user_id=user.user_id)
     try:
-        watch_config_status: dict[str, Any] | None = query_watch_config(session).model_dump()
+        watch_config_status: dict[str, Any] | None = query_watch_config(
+            session, user_id=user.user_id
+        ).model_dump()
     except Exception:
         watch_config_status = None
 

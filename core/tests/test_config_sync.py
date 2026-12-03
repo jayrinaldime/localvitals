@@ -123,6 +123,8 @@ class StatefulConfigTransport:
 
 def test_sync_configs_reads_applies_pending_and_repairs_drift() -> None:
     repo = WatchRepository.from_config(db_url="sqlite:///:memory:")
+    user = repo.create_user("Default", "default")
+    repo.assign_device(MAC, user.user_id, device_name="HK13_XXXX")
     engine = SyncEngine(repo, MAC)
     transport = StatefulConfigTransport()
     now = datetime.datetime(2026, 11, 28, 12, 0, tzinfo=datetime.UTC)

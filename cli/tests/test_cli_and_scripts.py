@@ -17,6 +17,73 @@ def test_watchctl_parser_exposes_expected_subcommands() -> None:
     assert args.command == "sync"
     assert args.days == 7
 
+    mig = parser.parse_args(["db", "migrate", "--dry-run", "--default-user-name", "Alex"])
+    assert mig.command == "db" and mig.db_action == "migrate" and mig.dry_run is True
+
+    prof = parser.parse_args(["profile", "create", "Alex", "--timezone", "Asia/Tokyo"])
+    assert prof.command == "profile" and prof.profile_action == "create"
+
+    dev = parser.parse_args(["--user", "alex", "device", "add", "AA:BB:CC:DD:EE:FF", "--no-probe"])
+    assert dev.command == "device" and dev.device_action == "add" and dev.user == "alex"
+
+
+def test_watchctl_profile_and_device_lifecycle(tmp_path: Path) -> None:
+    import asyncio
+
+    from cli.main import _cmd_device, _cmd_profile
+
+    db_file = tmp_path / "cli_multi.db"
+    parser = build_parser()
+
+    assert _cmd_profile(parser.parse_args(["--db", str(db_file), "profile", "create", "Alex"])) == 0
+    assert _cmd_profile(parser.parse_args(["--db", str(db_file), "profile", "create", "Sam"])) == 0
+    assert _cmd_profile(parser.parse_args(["--db", str(db_file), "profile", "list"])) == 0
+    assert _cmd_profile(parser.parse_args(["--db", str(db_file), "profile", "use", "sam"])) == 0
+    assert (
+        asyncio.run(
+            _cmd_device(
+                parser.parse_args(
+                    [
+                        "--db",
+                        str(db_file),
+                        "--user",
+                        "alex",
+                        "device",
+                        "add",
+                        "AA:BB:CC:DD:EE:FF",
+                        "--no-probe",
+                        "--label",
+                        "Daily",
+                    ]
+                )
+            )
+        )
+        == 0
+    )
+    assert (
+        asyncio.run(
+            _cmd_device(
+                parser.parse_args(
+                    [
+                        "--db",
+                        str(db_file),
+                        "device",
+                        "remove",
+                        "AA:BB:CC:DD:EE:FF",
+                        "--force-without-reset",
+                    ]
+                )
+            )
+        )
+        == 0
+    )
+    assert (
+        _cmd_profile(
+            parser.parse_args(["--db", str(db_file), "profile", "delete", "alex", "--yes"])
+        )
+        == 0
+    )
+
 
 def test_scripts_ble_common_delegates_directly_to_core() -> None:
     repo_root = Path(__file__).resolve().parents[2]

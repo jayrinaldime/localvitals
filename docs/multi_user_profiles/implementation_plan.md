@@ -53,7 +53,7 @@ Each phase is self-contained, testable, and keeps `pytest` + `ruff` + `mypy` + `
 
 ### Phase 6 — `watch-health` Skill & Docs (`skills/watch-health/`, `decisions.md`, `roadmap/`)
 - **[`skills/watch-health/scripts/health_report.py`](../../skills/watch-health/scripts/health_report.py) & [`watch_api.py`](../../skills/watch-health/scripts/watch_api.py):** Support `WATCH_USER` from `.env` + `--user <slug>` override, pass `?user=` to the backend, and surface the echoed `profile` in reports.
-- Update [`decisions.md`](../../decisions.md), [`notes.md`](../../notes.md), and archive [`roadmap/user_profiles_and_device_ownership.md`](../../roadmap/user_profiles_and_device_ownership.md) → `roadmap/done/` once all phases are complete and verified.
+- Update [`decisions.md`](../../decisions.md), [`notes.md`](../../notes.md), and archive [`user_profiles_and_device_ownership.md`](../../roadmap/done/user_profiles_and_device_ownership.md) in `roadmap/done/` (`D-018` — completed).
 
 ---
 

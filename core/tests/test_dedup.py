@@ -20,7 +20,9 @@ MAC = "AA:BB:CC:DD:EE:FF"
 
 def _make_repo(tmp_path: Path) -> WatchRepository:
     repo = WatchRepository.from_config(db_path=tmp_path / "test_dedup.db")
+    user = repo.create_user("Default", "default")
     repo.upsert_device(DeviceInfoDTO(device_mac=MAC, name="HK13_XXXX"))
+    repo.assign_device(MAC, user.user_id, device_name="HK13_XXXX")
     return repo
 
 

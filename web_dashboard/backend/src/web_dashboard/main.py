@@ -12,16 +12,17 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from core.db.connection import (
-    build_notes_write_engine,
+    build_app_write_engine,
     build_readonly_engine,
     build_readonly_session_factory,
     build_write_session_factory,
 )
+from core.db.repository import WatchRepository
 from web_dashboard.cache import SyncAwareCache
 from web_dashboard.config import VizSettings
-from web_dashboard.routers import dashboard, device, meta, notes, report, sync, trends
+from web_dashboard.routers import dashboard, device, meta, notes, report, sync, trends, users
 from web_dashboard.routers.device import default_device_action_runner
-from web_dashboard.sync_runner import SyncJobManager
+from web_dashboard.sync_runner import BleOperationService, SyncJobManager
 
 
 def create_app(
@@ -37,13 +38,19 @@ def create_app(
         ensure_schema=ensure_schema,
     )
     session_factory = build_readonly_session_factory(engine)
-    write_engine = build_notes_write_engine(db_path=db_path, db_url=cfg.db_url)
+    write_engine = build_app_write_engine(db_path=db_path, db_url=cfg.db_url)
     write_session_factory = build_write_session_factory(write_engine)
+    repo = WatchRepository(write_engine)
     cache = SyncAwareCache(max_entries=cfg.cache_max_entries)
+
+    if db_path is not None and str(db_path) != ":memory:":
+        avatars_dir = Path(db_path).resolve().parent / "avatars"
+    else:
+        avatars_dir = Path("data/avatars").resolve()
 
     app = FastAPI(
         title="Watch Health Visualization API",
-        version="1.0.0",
+        version="2.0.0",
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
     )
@@ -52,8 +59,11 @@ def create_app(
     app.state.session_factory = session_factory
     app.state.write_engine = write_engine
     app.state.write_session_factory = write_session_factory
+    app.state.repo = repo
+    app.state.avatars_dir = avatars_dir
     app.state.cache = cache
     app.state.sync_manager = SyncJobManager(db_url=cfg.db_url)
+    app.state.ble_service = BleOperationService()
     app.state.device_action_runner = default_device_action_runner
 
     # Allow local Vite dev server during development only
@@ -97,13 +107,14 @@ def create_app(
                 "default-src 'self'; "
                 "script-src 'self'; "
                 "style-src 'self' 'unsafe-inline'; "
-                "img-src 'self' data:; "
+                "img-src 'self' data: blob:; "
                 "font-src 'self' data:; "
                 "connect-src 'self';"
             )
         return response
 
     app.include_router(meta.router)
+    app.include_router(users.router)
     app.include_router(dashboard.router)
     app.include_router(trends.router)
     app.include_router(device.router)

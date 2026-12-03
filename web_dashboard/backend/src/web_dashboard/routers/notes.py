@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from core.analytics.metrics import resolve_effective_sleep
 from core.db.models import DailyNote, SleepSession
+from core.queries.merge import resolve_user_in_session
 from core.queries.schemas import (
     DailyNoteDeleteResponse,
     DailyNoteListResponse,
@@ -60,12 +61,27 @@ def _parse_json_tags(raw: str | None) -> list[str]:
         return []
 
 
-def _load_watch_sleep_map(session: Session, dates: list[str]) -> dict[str, tuple[int, str, str]]:
+def _resolve_uid_or_404(session: Session, user_ref: str | None) -> int:
+    resolved = resolve_user_in_session(session, user_ref)
+    if resolved is None:
+        if user_ref:
+            raise HTTPException(status_code=404, detail=f"User profile '{user_ref}' not found")
+        raise HTTPException(status_code=404, detail="No user profile exists yet.")
+    return resolved.user_id
+
+
+def _load_watch_sleep_map(
+    session: Session, user_id: int, dates: list[str]
+) -> dict[str, tuple[int, str, str]]:
     if not dates:
         return {}
     rows = session.execute(
         select(SleepSession)
-        .where(SleepSession.local_date.in_(dates), SleepSession.is_nap == 0)
+        .where(
+            SleepSession.user_id == user_id,
+            SleepSession.local_date.in_(dates),
+            SleepSession.is_nap == 0,
+        )
         .order_by(SleepSession.total_min.desc())
     ).scalars()
     result: dict[str, tuple[int, str, str]] = {}
@@ -119,15 +135,25 @@ def list_notes(
     end_date: Annotated[str | None, Query(description="Filter to YYYY-MM-DD")] = None,
     q: Annotated[str | None, Query(description="Search notes and tags")] = None,
     limit: Annotated[int, Query(ge=1, le=365)] = 90,
+    user: Annotated[str | None, Query(description="User ID or slug")] = None,
 ) -> DailyNoteListResponse:
-    stmt = select(DailyNote).order_by(DailyNote.local_date.desc())
-    if start_date:
-        stmt = stmt.where(DailyNote.local_date >= _validate_iso_date(start_date))
-    if end_date:
-        stmt = stmt.where(DailyNote.local_date <= _validate_iso_date(end_date))
-
     ro_factory = request.app.state.session_factory
     with ro_factory() as session:
+        resolved = resolve_user_in_session(session, user)
+        if user is not None and resolved is None:
+            raise HTTPException(status_code=404, detail=f"User profile '{user}' not found")
+        if resolved is None:
+            return DailyNoteListResponse(items=[], total=0)
+        uid = resolved.user_id
+
+        stmt = (
+            select(DailyNote).where(DailyNote.user_id == uid).order_by(DailyNote.local_date.desc())
+        )
+        if start_date:
+            stmt = stmt.where(DailyNote.local_date >= _validate_iso_date(start_date))
+        if end_date:
+            stmt = stmt.where(DailyNote.local_date <= _validate_iso_date(end_date))
+
         rows = list(session.execute(stmt).scalars())
         if q and q.strip():
             needle = q.strip().lower()
@@ -140,29 +166,41 @@ def list_notes(
             ]
         total = len(rows)
         sliced = rows[:limit]
-        watch_map = _load_watch_sleep_map(session, [r.local_date for r in sliced])
+        watch_map = _load_watch_sleep_map(session, uid, [r.local_date for r in sliced])
         items = [_to_response(r.local_date, r, watch_map.get(r.local_date)) for r in sliced]
         return DailyNoteListResponse(items=items, total=total)
 
 
 @router.get("/{local_date}", response_model=DailyNoteResponse)
-def get_note(request: Request, local_date: str) -> DailyNoteResponse:
+def get_note(
+    request: Request,
+    local_date: str,
+    user: Annotated[str | None, Query(description="User ID or slug")] = None,
+) -> DailyNoteResponse:
     target = _validate_iso_date(local_date)
     ro_factory = request.app.state.session_factory
     with ro_factory() as session:
-        row = session.get(DailyNote, target)
-        watch_map = _load_watch_sleep_map(session, [target])
+        resolved = resolve_user_in_session(session, user)
+        if user is not None and resolved is None:
+            raise HTTPException(status_code=404, detail=f"User profile '{user}' not found")
+        if resolved is None:
+            return _to_response(target, None, None)
+        uid = resolved.user_id
+        row = session.get(DailyNote, (uid, target))
+        watch_map = _load_watch_sleep_map(session, uid, [target])
         return _to_response(target, row, watch_map.get(target))
 
 
 @router.put("/{local_date}", response_model=DailyNoteResponse)
 def upsert_note(
-    request: Request, local_date: str, body: DailyNoteUpsertRequest
+    request: Request,
+    local_date: str,
+    body: DailyNoteUpsertRequest,
+    user: Annotated[str | None, Query(description="User ID or slug")] = None,
 ) -> DailyNoteResponse:
     target = _validate_iso_date(local_date)
     now_utc = int(time.time())
 
-    # Normalize & deduplicate tags preserving order
     seen_tags: set[str] = set()
     clean_tags: list[str] = []
     for raw_tag in body.tags:
@@ -174,9 +212,11 @@ def upsert_note(
     naps_payload = [n.model_dump() for n in body.nap_windows]
     write_factory = request.app.state.write_session_factory
     with write_factory() as session:
-        existing = session.get(DailyNote, target)
+        uid = _resolve_uid_or_404(session, user)
+        existing = session.get(DailyNote, (uid, target))
         if existing is None:
             row = DailyNote(
+                user_id=uid,
                 local_date=target,
                 actual_sleep_start=body.actual_sleep_start,
                 actual_sleep_end=body.actual_sleep_end,
@@ -199,16 +239,21 @@ def upsert_note(
             row = existing
         session.commit()
         session.refresh(row)
-        watch_map = _load_watch_sleep_map(session, [target])
+        watch_map = _load_watch_sleep_map(session, uid, [target])
         return _to_response(target, row, watch_map.get(target))
 
 
 @router.delete("/{local_date}", response_model=DailyNoteDeleteResponse)
-def delete_note(request: Request, local_date: str) -> DailyNoteDeleteResponse:
+def delete_note(
+    request: Request,
+    local_date: str,
+    user: Annotated[str | None, Query(description="User ID or slug")] = None,
+) -> DailyNoteDeleteResponse:
     target = _validate_iso_date(local_date)
     write_factory = request.app.state.write_session_factory
     with write_factory() as session:
-        existing = session.get(DailyNote, target)
+        uid = _resolve_uid_or_404(session, user)
+        existing = session.get(DailyNote, (uid, target))
         if existing is None:
             return DailyNoteDeleteResponse(local_date=target, deleted=False)
         session.delete(existing)

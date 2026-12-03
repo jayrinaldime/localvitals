@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Callable, Protocol
+from collections.abc import Callable
+from typing import Any, Protocol
 
 from bleak import BleakClient
 from bleak.backends.device import BLEDevice
@@ -156,7 +157,7 @@ class WatchBLEClient:
         if frame is not None:
             self._bd_future.set_result(frame)
 
-    async def __aenter__(self) -> "WatchBLEClient":
+    async def __aenter__(self) -> WatchBLEClient:
         resolved_adapter = await resolve_ble_adapter(self._adapter)
         adapter_kwargs: dict[str, Any] = (
             {"adapter": resolved_adapter} if resolved_adapter is not None else {}
@@ -166,9 +167,7 @@ class WatchBLEClient:
 
         if self._os_address:
             self._target = self._os_address
-            self._client = BleakClient(
-                self._target, timeout=gatt_connect_timeout, **adapter_kwargs
-            )
+            self._client = BleakClient(self._target, timeout=gatt_connect_timeout, **adapter_kwargs)
             await self._client.__aenter__()
         else:
             connected = False
@@ -302,7 +301,7 @@ class WatchBLEClient:
                     return await asyncio.wait_for(fut, timeout=timeout)
                 except WatchCommandError:
                     raise
-                except (asyncio.TimeoutError, Exception) as exc:
+                except (TimeoutError, Exception) as exc:
                     last_exc = exc
                 finally:
                     self._active_16b_cmd = None
@@ -382,7 +381,7 @@ class WatchBLEClient:
                     for chunk in chunks:
                         await client.write_gatt_char(BIGDATA_WRITE_UUID, chunk, response=True)
                     return await asyncio.wait_for(self._bd_future, timeout=timeout)
-                except (asyncio.TimeoutError, ProtocolFrameError, Exception) as exc:
+                except (TimeoutError, ProtocolFrameError, Exception) as exc:
                     last_exc = exc
                 finally:
                     self._bd_reassembler = None
@@ -418,7 +417,7 @@ class WatchBLEClient:
                 if stop_early is not None:
                     try:
                         await asyncio.wait_for(stop_early.wait(), timeout=duration_sec)
-                    except asyncio.TimeoutError:
+                    except TimeoutError:
                         pass
                 else:
                     await asyncio.sleep(duration_sec)

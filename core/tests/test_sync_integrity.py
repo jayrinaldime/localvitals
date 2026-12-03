@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import datetime
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 from core.analytics.energy_score import build_daily_summary
 from core.ble.framer import BigDataFrame, build_16b_cmd, build_bigdata_cmd
@@ -167,6 +167,8 @@ class MockWatchTransport:
 
 def test_full_sync_idempotency_and_analytics(tmp_path: Path) -> None:
     repo = WatchRepository.from_config(db_path=tmp_path / "watch.db")
+    user = repo.create_user("Default", "default")
+    repo.assign_device(MAC, user.user_id, device_name="HK13_XXXX")
     engine = SyncEngine(repo, MAC)
     anchor = datetime.datetime(
         2026, 11, 28, 12, 0, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=9))
@@ -203,7 +205,7 @@ def test_full_sync_idempotency_and_analytics(tmp_path: Path) -> None:
     assert report.passed is True
     assert report.accounting_mismatches == 0
 
-    summary = build_daily_summary(repo, MAC, "2026-11-28")
+    summary = build_daily_summary(repo, user.user_id, "2026-11-28")
     assert summary["steps"] == 2500
     assert summary["sleep_total_min"] == 360
     assert summary["spo2_min"] == 96 and summary["spo2_max"] == 99
@@ -213,6 +215,8 @@ def test_full_sync_idempotency_and_analytics(tmp_path: Path) -> None:
 
 def test_partial_sync_failure_and_clean_recovery(tmp_path: Path) -> None:
     repo = WatchRepository.from_config(db_path=tmp_path / "partial.db")
+    user = repo.create_user("Default", "default")
+    repo.assign_device(MAC, user.user_id, device_name="HK13_XXXX")
     engine = SyncEngine(repo, MAC)
     anchor = datetime.datetime(
         2026, 11, 28, 12, 0, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=9))
@@ -284,6 +288,8 @@ def test_auto_lookback_bridges_unworn_gap_and_stops_at_existing_db_data(tmp_path
             return await super().send_16b_multi(cmd_id, payload, on_packet, timeout=timeout)
 
     repo = WatchRepository.from_config(db_path=tmp_path / "gap.db")
+    user = repo.create_user("Default", "default")
+    repo.assign_device(MAC, user.user_id, device_name="HK13_XXXX")
     engine = SyncEngine(repo, MAC)
     anchor = datetime.datetime(
         2026, 11, 28, 12, 0, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=9))

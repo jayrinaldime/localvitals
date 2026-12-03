@@ -22,6 +22,7 @@ import { useAutoRefresh } from "../../state/autoRefresh";
 import { type AutoRefreshInterval, usePreferences } from "../../state/preferences";
 import { useTimeframeState } from "../../state/timeframe";
 import { formatFullDate, formatRelativeTime } from "../../utils/format";
+import { ProfileSwitcher } from "../profile/ProfileSwitcher";
 
 const PRESETS: Array<{ id: TimeframePreset; label: string; keyHint: string }> = [
   { id: "1d", label: "Today", keyHint: "1" },
@@ -110,7 +111,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 { to: "/", label: "Overview", icon: Activity },
                 { to: "/trends", label: "Trends", icon: TrendingUp },
                 { to: "/notes", label: "Notes", icon: NotebookPen },
-                { to: "/device", label: "Device", icon: Cpu },
+                { to: "/device", label: "Devices", icon: Cpu },
               ].map(({ to, label, icon: Icon }) => (
                 <NavLink
                   key={to}
@@ -228,30 +229,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <RotateCw className={`w-3.5 h-3.5 ${autoRefresh.isChecking ? "animate-spin" : ""}`} />
             </button>
 
-            <Link
-              to="/device"
-              className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-lg viz-pill text-xs text-slate-300 hover:border-sky-500/30 transition-colors"
-              title="View device & sync status"
-            >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  meta?.last_sync_status === "completed" ? "bg-emerald-400" : "bg-amber-400"
-                }`}
-              />
-              <span className="tabular-nums text-slate-400">
-                {formatRelativeTime(meta?.last_sync_utc)}
-              </span>
-              {bat && (
-                <span className="flex items-center gap-1 font-semibold tabular-nums">
-                  {bat.is_charging ? (
-                    <BatteryCharging className="w-3.5 h-3.5 text-emerald-400" />
-                  ) : (
-                    <Battery className="w-3.5 h-3.5 text-slate-400" />
-                  )}
-                  {bat.level_pct}%
+            {meta?.devices && meta.devices.length > 0 ? (
+              <Link
+                to="/device"
+                className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-lg viz-pill text-xs text-slate-300 hover:border-sky-500/30 transition-colors"
+                title="View devices & sync status"
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    meta?.last_sync_status === "completed" ? "bg-emerald-400" : "bg-amber-400"
+                  }`}
+                />
+                <span className="tabular-nums text-slate-400">
+                  {formatRelativeTime(meta?.last_sync_utc)}
                 </span>
-              )}
-            </Link>
+                {bat && (
+                  <span className="flex items-center gap-1 font-semibold tabular-nums">
+                    {bat.is_charging ? (
+                      <BatteryCharging className="w-3.5 h-3.5 text-emerald-400" />
+                    ) : (
+                      <Battery className="w-3.5 h-3.5 text-slate-400" />
+                    )}
+                    {bat.level_pct}%
+                  </span>
+                )}
+              </Link>
+            ) : (
+              <Link
+                to="/device"
+                className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg viz-pill text-xs text-amber-300/90 hover:border-amber-500/40 transition-colors"
+                title="Pair a watch on the Devices page"
+              >
+                <span className="w-2 h-2 rounded-full bg-slate-500" />
+                <span>No watch</span>
+              </Link>
+            )}
 
             <button
               type="button"
@@ -261,6 +273,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <Settings className="w-4 h-4" />
             </button>
+
+            <ProfileSwitcher />
 
             {settingsOpen && (
               <div className="absolute right-0 top-12 w-72 viz-card p-4 shadow-2xl z-50 space-y-3">

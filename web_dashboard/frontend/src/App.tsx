@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/layout/AppShell";
+import { OnboardingWizard } from "./components/profile/OnboardingWizard";
 import { DevicePage } from "./pages/DevicePage";
 import { NotesPage } from "./pages/NotesPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { TrendsPage } from "./pages/TrendsPage";
 import { PreferencesContext, usePreferencesProvider } from "./state/preferences";
+import { ProfileProvider, useProfile } from "./state/profile";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -17,22 +19,36 @@ const queryClient = new QueryClient({
   },
 });
 
+function AppContent() {
+  const { users, isLoadingUsers } = useProfile();
+
+  if (!isLoadingUsers && users.length === 0) {
+    return <OnboardingWizard />;
+  }
+
+  return (
+    <AppShell>
+      <Routes>
+        <Route path="/" element={<OverviewPage />} />
+        <Route path="/trends" element={<TrendsPage />} />
+        <Route path="/notes" element={<NotesPage />} />
+        <Route path="/device" element={<DevicePage />} />
+      </Routes>
+    </AppShell>
+  );
+}
+
 export function App() {
   const prefsValue = usePreferencesProvider();
 
   return (
     <QueryClientProvider client={queryClient}>
       <PreferencesContext.Provider value={prefsValue}>
-        <BrowserRouter>
-          <AppShell>
-            <Routes>
-              <Route path="/" element={<OverviewPage />} />
-              <Route path="/trends" element={<TrendsPage />} />
-              <Route path="/notes" element={<NotesPage />} />
-              <Route path="/device" element={<DevicePage />} />
-            </Routes>
-          </AppShell>
-        </BrowserRouter>
+        <ProfileProvider>
+          <BrowserRouter>
+            <AppContent />
+          </BrowserRouter>
+        </ProfileProvider>
       </PreferencesContext.Provider>
     </QueryClientProvider>
   );

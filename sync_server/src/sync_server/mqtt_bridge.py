@@ -41,23 +41,39 @@ class MQTTBridgeProtocol(Protocol):
 
     def stop(self) -> None: ...
 
-    def publish_presence(self, presence: PresenceResult) -> None: ...
+    def publish_presence(
+        self, presence: PresenceResult, *, profile_slug: str | None = None
+    ) -> None: ...
 
-    def publish_snapshot(self, snapshot: WatchStateSnapshot) -> None: ...
+    def publish_snapshot(
+        self, snapshot: WatchStateSnapshot, *, profile_slug: str | None = None
+    ) -> None: ...
 
-    def publish_command_ack(self, ack: CommandAck) -> None: ...
+    def publish_command_ack(self, ack: CommandAck, *, profile_slug: str | None = None) -> None: ...
 
 
-def build_discovery_payloads(settings: SyncServerSettings) -> list[tuple[str, dict[str, Any]]]:
+def build_discovery_payloads(
+    settings: SyncServerSettings,
+    *,
+    profile_slug: str | None = None,
+    device_mac: str | None = None,
+    device_name: str | None = None,
+) -> list[tuple[str, dict[str, Any]]]:
     """Generate all Home Assistant MQTT Discovery `(topic, config_dict)` pairs."""
-    base = settings.mqtt_base_topic
+    base = (
+        f"{settings.mqtt_base_topic}/{profile_slug}" if profile_slug else settings.mqtt_base_topic
+    )
     prefix = settings.ha_discovery_prefix
-    slug = settings.device_slug
-    avail_topic = f"{base}/availability"
+    slug = f"{settings.device_slug}_{profile_slug}" if profile_slug else settings.device_slug
+    mac_val = (device_mac or settings.watch_mac).lower()
+    dev_name_val = device_name or settings.watch_name
+    avail_topic = f"{settings.mqtt_base_topic}/availability"
 
     device_block: dict[str, Any] = {
-        "identifiers": [f"watch_{slug}", settings.watch_mac.lower()],
-        "name": f"{settings.watch_name} Smartwatch",
+        "identifiers": [f"watch_{slug}", mac_val],
+        "name": (
+            f"{dev_name_val} ({profile_slug})" if profile_slug else f"{dev_name_val} Smartwatch"
+        ),
         "manufacturer": "QCWireless / Oudmon",
         "model": "HK13_XXXX",
         "sw_version": f"sync-server-{__version__}",
@@ -159,6 +175,7 @@ class MQTTBridge:
         self._settings = settings
         self._loop: asyncio.AbstractEventLoop | None = None
         self._on_command: CommandCallback | None = None
+        self._published_profiles: set[str] = set()
         self._client = mqtt.Client(
             callback_api_version=mqtt.CallbackAPIVersion.VERSION2,
             client_id=settings.mqtt_client_id,
@@ -206,9 +223,12 @@ class MQTTBridge:
         )
         self._publish(f"{self.base_topic}/availability", "online", retain=True)
 
-        # Subscribe to HA -> Watch command topics
+        # Subscribe to HA -> Watch command topics (both default & per-profile namespaced)
         self._client.subscribe(f"{self.base_topic}/cmd/find_device", qos=1)
         self._client.subscribe(f"{self.base_topic}/cmd/vibrate", qos=1)
+        self._client.subscribe(f"{self.base_topic}/+/cmd/find_device", qos=1)
+        self._client.subscribe(f"{self.base_topic}/+/cmd/vibrate", qos=1)
+        self._published_profiles.clear()
 
         # Re-publish HA discovery configs on every reconnect
         if self._settings.ha_discovery_enabled:
@@ -238,6 +258,13 @@ class MQTTBridge:
             return
 
         payload = parse_command_payload(msg.payload)
+        # Extract optional profile slug if topic is <base>/<profile_slug>/cmd/<cmd>
+        prefix = f"{self.base_topic}/"
+        if topic.startswith(prefix):
+            rel = topic[len(prefix) :]
+            parts = rel.split("/")
+            if len(parts) == 3 and parts[1] == "cmd":
+                payload["_profile_slug"] = parts[0]
         LOGGER.info("Received MQTT command '%s' payload=%s", cmd, payload)
         asyncio.run_coroutine_threadsafe(self._on_command(cmd, payload), self._loop)
 
@@ -255,11 +282,31 @@ class MQTTBridge:
             LOGGER.debug("Ignoring error during MQTT disconnect", exc_info=True)
         self._client.loop_stop()
 
-    def publish_presence(self, presence: PresenceResult) -> None:
+    def _topic_base(self, profile_slug: str | None) -> str:
+        return f"{self.base_topic}/{profile_slug}" if profile_slug else self.base_topic
+
+    def ensure_profile_discovery(
+        self, profile_slug: str, device_mac: str, device_name: str | None = None
+    ) -> None:
+        if not self._settings.ha_discovery_enabled or profile_slug in self._published_profiles:
+            return
+        for topic, cfg in build_discovery_payloads(
+            self._settings,
+            profile_slug=profile_slug,
+            device_mac=device_mac,
+            device_name=device_name,
+        ):
+            self._publish_json(topic, cfg, retain=True)
+        self._published_profiles.add(profile_slug)
+
+    def publish_presence(
+        self, presence: PresenceResult, *, profile_slug: str | None = None
+    ) -> None:
+        tb = self._topic_base(profile_slug)
         state = "ON" if presence.detected else "OFF"
-        self._publish(f"{self.base_topic}/presence/state", state, retain=True)
+        self._publish(f"{tb}/presence/state", state, retain=True)
         self._publish_json(
-            f"{self.base_topic}/presence/attributes",
+            f"{tb}/presence/attributes",
             {
                 "detected": presence.detected,
                 "rssi": presence.rssi,
@@ -269,16 +316,19 @@ class MQTTBridge:
             retain=True,
         )
         if presence.detected and presence.rssi is not None:
-            self._publish(f"{self.base_topic}/rssi/state", presence.rssi, retain=True)
+            self._publish(f"{tb}/rssi/state", presence.rssi, retain=True)
         else:
-            self._publish(f"{self.base_topic}/rssi/state", "None", retain=True)
+            self._publish(f"{tb}/rssi/state", "None", retain=True)
 
-    def publish_snapshot(self, snapshot: WatchStateSnapshot) -> None:
+    def publish_snapshot(
+        self, snapshot: WatchStateSnapshot, *, profile_slug: str | None = None
+    ) -> None:
+        tb = self._topic_base(profile_slug)
         # Battery, charging, alerts
         if snapshot.battery_pct is not None:
-            self._publish(f"{self.base_topic}/battery/state", snapshot.battery_pct, retain=True)
+            self._publish(f"{tb}/battery/state", snapshot.battery_pct, retain=True)
             self._publish_json(
-                f"{self.base_topic}/battery/attributes",
+                f"{tb}/battery/attributes",
                 {
                     "is_charging": snapshot.is_charging,
                     "recorded_at": _utc_iso(snapshot.battery_ts_utc),
@@ -287,17 +337,17 @@ class MQTTBridge:
             )
         if snapshot.is_charging is not None:
             self._publish(
-                f"{self.base_topic}/charging/state",
+                f"{tb}/charging/state",
                 _bool_payload(snapshot.is_charging) or "OFF",
                 retain=True,
             )
         self._publish(
-            f"{self.base_topic}/low_battery/state",
+            f"{tb}/low_battery/state",
             "ON" if snapshot.low_battery else "OFF",
             retain=True,
         )
         self._publish(
-            f"{self.base_topic}/full_charge/state",
+            f"{tb}/full_charge/state",
             "ON" if snapshot.full_charge else "OFF",
             retain=True,
         )
@@ -305,23 +355,21 @@ class MQTTBridge:
         # Worn state
         if snapshot.worn is not None:
             self._publish(
-                f"{self.base_topic}/worn/state",
+                f"{tb}/worn/state",
                 "ON" if snapshot.worn else "OFF",
                 retain=True,
             )
             self._publish_json(
-                f"{self.base_topic}/worn/attributes",
+                f"{tb}/worn/attributes",
                 snapshot.worn_attributes,
                 retain=True,
             )
 
         # Latest HR
         if snapshot.latest_hr_bpm is not None:
-            self._publish(
-                f"{self.base_topic}/heart_rate/state", snapshot.latest_hr_bpm, retain=True
-            )
+            self._publish(f"{tb}/heart_rate/state", snapshot.latest_hr_bpm, retain=True)
             self._publish_json(
-                f"{self.base_topic}/heart_rate/attributes",
+                f"{tb}/heart_rate/attributes",
                 {
                     "measured_at": _utc_iso(snapshot.latest_hr_ts_utc),
                     "source": snapshot.latest_hr_source,
@@ -331,9 +379,9 @@ class MQTTBridge:
 
         # Latest Stress
         if snapshot.latest_stress is not None:
-            self._publish(f"{self.base_topic}/stress/state", snapshot.latest_stress, retain=True)
+            self._publish(f"{tb}/stress/state", snapshot.latest_stress, retain=True)
             self._publish_json(
-                f"{self.base_topic}/stress/attributes",
+                f"{tb}/stress/attributes",
                 {
                     "zone": snapshot.latest_stress_zone,
                     "measured_at": _utc_iso(snapshot.latest_stress_ts_utc),
@@ -343,9 +391,9 @@ class MQTTBridge:
 
         # Latest SpO2
         if snapshot.latest_spo2 is not None:
-            self._publish(f"{self.base_topic}/spo2/state", snapshot.latest_spo2, retain=True)
+            self._publish(f"{tb}/spo2/state", snapshot.latest_spo2, retain=True)
             self._publish_json(
-                f"{self.base_topic}/spo2/attributes",
+                f"{tb}/spo2/attributes",
                 {
                     "min_spo2": snapshot.latest_spo2_min,
                     "max_spo2": snapshot.latest_spo2_max,
@@ -357,22 +405,22 @@ class MQTTBridge:
 
         # Sleep & Activity detection
         self._publish(
-            f"{self.base_topic}/sleep_detected/state",
+            f"{tb}/sleep_detected/state",
             "ON" if snapshot.sleep_detected else "OFF",
             retain=True,
         )
         self._publish_json(
-            f"{self.base_topic}/sleep_detected/attributes",
+            f"{tb}/sleep_detected/attributes",
             snapshot.sleep_attributes,
             retain=True,
         )
         self._publish(
-            f"{self.base_topic}/activity_detected/state",
+            f"{tb}/activity_detected/state",
             "ON" if snapshot.activity_detected else "OFF",
             retain=True,
         )
         self._publish_json(
-            f"{self.base_topic}/activity_detected/attributes",
+            f"{tb}/activity_detected/attributes",
             snapshot.activity_attributes,
             retain=True,
         )
@@ -381,9 +429,9 @@ class MQTTBridge:
         if snapshot.last_sync_ts_utc is not None:
             iso = _utc_iso(snapshot.last_sync_ts_utc)
             if iso is not None:
-                self._publish(f"{self.base_topic}/last_sync/state", iso, retain=True)
+                self._publish(f"{tb}/last_sync/state", iso, retain=True)
             self._publish_json(
-                f"{self.base_topic}/last_sync/attributes",
+                f"{tb}/last_sync/attributes",
                 {
                     "status": snapshot.last_sync_status,
                     "run_id": snapshot.last_sync_run_id,
@@ -392,9 +440,10 @@ class MQTTBridge:
                 retain=True,
             )
 
-    def publish_command_ack(self, ack: CommandAck) -> None:
+    def publish_command_ack(self, ack: CommandAck, *, profile_slug: str | None = None) -> None:
+        tb = self._topic_base(profile_slug)
         self._publish_json(
-            f"{self.base_topic}/event/command_ack",
+            f"{tb}/event/command_ack",
             ack.model_dump(),
             retain=False,
         )

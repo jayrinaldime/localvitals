@@ -2,7 +2,7 @@
 
 > **Status:** Planned (hardware already owned; BLE advertisement/GATT protocol discovery pending)  
 > **Target Components:** `core/` (BLE driver + shared DB) + `sync_server/` + `cli/` (`watchctl`) + `web_dashboard/` + `android_app/` + `watch-health` skill  
-> **Related Roadmap:** [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md) · [`body_measurement_3d_visualization.md`](./body_measurement_3d_visualization.md) · [`ble_spo2_sensor.md`](./ble_spo2_sensor.md) · [`ble_blood_pressure_monitor.md`](./ble_blood_pressure_monitor.md) · [`ble_blood_glucose_monitor.md`](./ble_blood_glucose_monitor.md) · [`user_profiles_and_device_ownership.md`](./user_profiles_and_device_ownership.md) · [`measurement_reminders.md`](./measurement_reminders.md)
+> **Related Roadmap:** [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md) · [`body_measurement_3d_visualization.md`](./body_measurement_3d_visualization.md) · [`ble_spo2_sensor.md`](./ble_spo2_sensor.md) · [`ble_blood_pressure_monitor.md`](./ble_blood_pressure_monitor.md) · [`ble_blood_glucose_monitor.md`](./ble_blood_glucose_monitor.md) · [`done/user_profiles_and_device_ownership.md`](./done/user_profiles_and_device_ownership.md) · [`measurement_reminders.md`](./measurement_reminders.md)
 
 ---
 
@@ -33,7 +33,7 @@ Add direct, local-first **BLE** support for an external **Bluetooth body weight 
    - **`android_app/` & `cli/` (`watchctl`):** Allow live weigh-in capture directly on mobile/CLI when out of range of the home server.
    - Automatically mark weight reminders in [`measurement_reminders.md`](./measurement_reminders.md) as completed when a weigh-in is recorded.
 4. **Multi-User Attribution & Downstream Integration (`web_dashboard/`, `watch-health`):**
-   - Support household multi-user recognition ([`user_profiles_and_device_ownership.md`](./user_profiles_and_device_ownership.md)): auto-assign weigh-ins to the matching user profile by expected weight range (with an "Unassigned / Confirm User" inbox when two profiles overlap or a guest steps on the scale).
+   - Support household multi-user recognition ([`done/user_profiles_and_device_ownership.md`](./done/user_profiles_and_device_ownership.md)): auto-assign weigh-ins to the matching user profile by expected weight range (with an "Unassigned / Confirm User" inbox when two profiles overlap or a guest steps on the scale).
    - Feed synced weights directly into rolling 7-day / 30-day moving averages, gym/calorie balance views, and [`body_measurement_3d_visualization.md`](./body_measurement_3d_visualization.md).
    - Expose synced weight and composition trends to the `watch-health` skill via `/api/v1/health-report`.
 

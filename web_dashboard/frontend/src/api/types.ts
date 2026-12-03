@@ -3,6 +3,122 @@ export type TrendDirection = "improving" | "stable" | "declining" | "insufficien
 export type TimeframePreset = "1d" | "7d" | "30d" | "1y";
 export type RangePreset = "7d" | "30d" | "1y";
 export type TrendRangePreset = "7d" | "30d" | "90d" | "1y";
+export type MergeStrategy = "max" | "priority" | "average";
+export type UnitSystem = "metric" | "imperial";
+
+export interface UserProfileSummary {
+  user_id: number;
+  slug: string;
+  display_name: string;
+  timezone: string;
+  unit_system: UnitSystem;
+  merge_strategy: MergeStrategy;
+  birth_year: number | null;
+  sex: string | null;
+  height_cm: number | null;
+  avatar_url: string | null;
+  avatar_updated_utc: number | null;
+  is_default: boolean;
+  device_count: number;
+  created_utc: number;
+  updated_utc: number;
+}
+
+export interface UserCreateRequest {
+  display_name: string;
+  slug?: string | null;
+  timezone?: string;
+  unit_system?: UnitSystem;
+  merge_strategy?: MergeStrategy;
+  birth_year?: number | null;
+  sex?: "male" | "female" | "other" | null;
+  height_cm?: number | null;
+  is_default?: boolean;
+}
+
+export interface UserUpdateRequest {
+  display_name?: string;
+  slug?: string;
+  timezone?: string;
+  unit_system?: UnitSystem;
+  merge_strategy?: MergeStrategy;
+  birth_year?: number | null;
+  sex?: "male" | "female" | "other" | null;
+  height_cm?: number | null;
+  is_default?: boolean;
+}
+
+export interface UserDeleteResponse {
+  user_id: number;
+  deleted: boolean;
+  next_default_user_id: number | null;
+}
+
+export interface AssignedDeviceSummary {
+  assignment_id: number;
+  device_mac: string;
+  user_id: number;
+  name: string | null;
+  label: string | null;
+  priority: number;
+  preferred_roles: string[];
+  is_active: boolean;
+  assigned_at_utc: number;
+  firmware_rev: string | null;
+  hardware_rev: string | null;
+  last_seen_utc: number | null;
+  latest_battery: BatterySnapshot | null;
+  last_sync_utc: number | null;
+  last_sync_status: string | null;
+}
+
+export interface BleScanDevice {
+  device_mac: string;
+  os_address: string | null;
+  name: string | null;
+  rssi: number | null;
+  is_likely_watch: boolean;
+  assigned_to_user_id: number | null;
+  assigned_to_display_name: string | null;
+}
+
+export interface BleScanResponse {
+  devices: BleScanDevice[];
+}
+
+export interface BleProbeResponse {
+  device_mac: string;
+  reachable: boolean;
+  has_prior_data: boolean;
+  days_detected: number;
+  earliest_date: string | null;
+  error: string | null;
+}
+
+export interface AssignDeviceRequest {
+  device_mac: string;
+  device_name?: string | null;
+  os_address?: string | null;
+  label?: string | null;
+  priority?: number;
+  preferred_roles?: string[];
+  reset_before_assign?: boolean;
+}
+
+export interface UpdateAssignmentRequest {
+  label?: string | null;
+  priority?: number;
+  preferred_roles?: string[];
+}
+
+export interface UnassignDeviceResponse {
+  device_mac: string;
+  unassigned: boolean;
+  ble_reset_attempted: boolean;
+  ble_reset_succeeded: boolean;
+  requires_force_confirm: boolean;
+  message: string;
+}
 
 export interface DeviceSummary {
   device_mac: string;
@@ -20,7 +136,10 @@ export interface BatterySnapshot {
 }
 
 export interface MetaResponse {
+  users_count: number;
+  active_user: UserProfileSummary | null;
   device: DeviceSummary | null;
+  devices: AssignedDeviceSummary[];
   earliest_date: string | null;
   latest_date: string | null;
   total_days: number;
@@ -165,6 +284,7 @@ export interface StressZoneBreakdown {
 
 export interface TodayDashboardResponse {
   date: string;
+  user_id: number | null;
   device_mac: string | null;
   wear_coverage_pct: number;
   hr_slots_count: number;

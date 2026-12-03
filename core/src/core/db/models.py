@@ -1,4 +1,4 @@
-"""SQLAlchemy 2.x ORM table classes — portable across SQLite, PostgreSQL, and other RDBMS."""
+"""SQLAlchemy 2.x ORM table classes (v2 multi-user schema) — portable across SQLite & PostgreSQL."""
 
 from __future__ import annotations
 
@@ -11,16 +11,66 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+SCHEMA_VERSION = 2
 
 
 class Base(DeclarativeBase):
     """Base class for all shared watch ORM models."""
 
 
+class SchemaMigration(Base):
+    """Tracks applied schema versions so services fail fast on unmigrated databases."""
+
+    __tablename__ = "schema_migrations"
+
+    version: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    applied_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    checksum: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class User(Base):
+    """User profile owning health telemetry, derived energy scores, and daily notes."""
+
+    __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint("unit_system IN ('metric', 'imperial')", name="ck_users_unit_system"),
+        CheckConstraint(
+            "merge_strategy IN ('max', 'priority', 'average')", name="ck_users_merge_strategy"
+        ),
+        CheckConstraint("is_default IN (0, 1)", name="ck_users_is_default"),
+        Index(
+            "uq_users_one_default",
+            "is_default",
+            unique=True,
+            sqlite_where=text("is_default = 1"),
+            postgresql_where=text("is_default = 1"),
+        ),
+    )
+
+    user_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    slug: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    display_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="UTC")
+    unit_system: Mapped[str] = mapped_column(String(16), nullable=False, default="metric")
+    merge_strategy: Mapped[str] = mapped_column(String(24), nullable=False, default="max")
+    birth_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    sex: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    height_cm: Mapped[float | None] = mapped_column(Float, nullable=True)
+    avatar_path: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    avatar_updated_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    is_default: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
 class Device(Base):
     __tablename__ = "devices"
+    __table_args__ = (CheckConstraint("is_archived IN (0, 1)", name="ck_devices_is_archived"),)
 
     device_mac: Mapped[str] = mapped_column(String(32), primary_key=True)
     name: Mapped[str | None] = mapped_column(String(128), nullable=True)
@@ -30,8 +80,45 @@ class Device(Base):
     cap_primary_hex: Mapped[str | None] = mapped_column(String(64), nullable=True)
     cap_extended_hex: Mapped[str | None] = mapped_column(String(64), nullable=True)
     capabilities_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_archived: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     first_seen_utc: Mapped[int] = mapped_column(Integer, nullable=False)
     last_seen_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class DeviceAssignment(Base):
+    """Tracks physical watch ownership over time with at most one active owner per watch."""
+
+    __tablename__ = "device_assignments"
+    __table_args__ = (
+        CheckConstraint("is_active IN (0, 1)", name="ck_device_assignments_is_active"),
+        CheckConstraint(
+            "(is_active = 1 AND unassigned_at_utc IS NULL) "
+            "OR (is_active = 0 AND unassigned_at_utc IS NOT NULL)",
+            name="ck_device_assignments_active_consistency",
+        ),
+        Index(
+            "uq_device_assignments_one_active",
+            "device_mac",
+            unique=True,
+            sqlite_where=text("is_active = 1"),
+            postgresql_where=text("is_active = 1"),
+        ),
+        Index("ix_device_assignments_user_active", "user_id", "is_active"),
+    )
+
+    assignment_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    device_mac: Mapped[str] = mapped_column(
+        String(32), ForeignKey("devices.device_mac", ondelete="RESTRICT"), nullable=False
+    )
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False
+    )
+    label: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    priority: Mapped[int] = mapped_column(Integer, nullable=False, default=100)
+    preferred_roles_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    assigned_at_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    unassigned_at_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    is_active: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
 
 class DeviceConfig(Base):
@@ -73,6 +160,14 @@ class SyncRun(Base):
     device_mac: Mapped[str] = mapped_column(
         String(32), ForeignKey("devices.device_mac", ondelete="CASCADE"), nullable=False, index=True
     )
+    user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    assignment_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("device_assignments.assignment_id", ondelete="SET NULL"),
+        nullable=True,
+    )
     started_utc: Mapped[int] = mapped_column(Integer, nullable=False)
     finished_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False)
@@ -80,7 +175,7 @@ class SyncRun(Base):
     lookback_days: Mapped[int] = mapped_column(Integer, nullable=False)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    domain_logs: Mapped[list["SyncDomainLog"]] = relationship(
+    domain_logs: Mapped[list[SyncDomainLog]] = relationship(
         back_populates="sync_run", cascade="all, delete-orphan"
     )
 
@@ -102,7 +197,7 @@ class SyncDomainLog(Base):
     status: Mapped[str] = mapped_column(String(16), nullable=False)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    sync_run: Mapped["SyncRun"] = relationship(back_populates="domain_logs")
+    sync_run: Mapped[SyncRun] = relationship(back_populates="domain_logs")
 
 
 class RawSyncPayload(Base):
@@ -124,11 +219,15 @@ class HeartRate5m(Base):
     __table_args__ = (
         CheckConstraint("slot_index BETWEEN 0 AND 287", name="ck_hr5m_slot"),
         CheckConstraint("bpm BETWEEN 30 AND 240", name="ck_hr5m_bpm"),
-        Index("ix_hr5m_device_ts", "device_mac", "bucket_ts_utc"),
+        Index("ix_hr5m_user_date_slot", "user_id", "local_date", "slot_index"),
+        Index("ix_hr5m_user_ts", "user_id", "bucket_ts_utc"),
     )
 
-    device_mac: Mapped[str] = mapped_column(
-        String(32), ForeignKey("devices.device_mac", ondelete="CASCADE"), primary_key=True
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    source_device_mac: Mapped[str] = mapped_column(
+        String(32), ForeignKey("devices.device_mac", ondelete="RESTRICT"), primary_key=True
     )
     local_date: Mapped[str] = mapped_column(String(10), primary_key=True)
     slot_index: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -146,11 +245,15 @@ class Activity15m(Base):
         CheckConstraint(
             "steps >= 0 AND calories >= 0 AND distance_m >= 0", name="ck_act15m_nonneg"
         ),
-        Index("ix_act15m_device_ts", "device_mac", "bucket_ts_utc"),
+        Index("ix_act15m_user_date_slot", "user_id", "local_date", "slot_index"),
+        Index("ix_act15m_user_ts", "user_id", "bucket_ts_utc"),
     )
 
-    device_mac: Mapped[str] = mapped_column(
-        String(32), ForeignKey("devices.device_mac", ondelete="CASCADE"), primary_key=True
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    source_device_mac: Mapped[str] = mapped_column(
+        String(32), ForeignKey("devices.device_mac", ondelete="RESTRICT"), primary_key=True
     )
     local_date: Mapped[str] = mapped_column(String(10), primary_key=True)
     slot_index: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -165,9 +268,13 @@ class Activity15m(Base):
 
 class DailyActivitySummary(Base):
     __tablename__ = "daily_activity_summary"
+    __table_args__ = (Index("ix_daily_act_user_date", "user_id", "local_date"),)
 
-    device_mac: Mapped[str] = mapped_column(
-        String(32), ForeignKey("devices.device_mac", ondelete="CASCADE"), primary_key=True
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    source_device_mac: Mapped[str] = mapped_column(
+        String(32), ForeignKey("devices.device_mac", ondelete="RESTRICT"), primary_key=True
     )
     local_date: Mapped[str] = mapped_column(String(10), primary_key=True)
     total_steps: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -185,11 +292,14 @@ class SpO2Hourly(Base):
         CheckConstraint("hour_index BETWEEN 0 AND 23", name="ck_spo2_hour"),
         CheckConstraint("min_spo2 BETWEEN 70 AND 100", name="ck_spo2_min"),
         CheckConstraint("max_spo2 BETWEEN 70 AND 100", name="ck_spo2_max"),
-        Index("ix_spo2_device_ts", "device_mac", "bucket_ts_utc"),
+        Index("ix_spo2_user_ts", "user_id", "bucket_ts_utc"),
     )
 
-    device_mac: Mapped[str] = mapped_column(
-        String(32), ForeignKey("devices.device_mac", ondelete="CASCADE"), primary_key=True
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    source_device_mac: Mapped[str] = mapped_column(
+        String(32), ForeignKey("devices.device_mac", ondelete="RESTRICT"), primary_key=True
     )
     local_date: Mapped[str] = mapped_column(String(10), primary_key=True)
     hour_index: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -206,11 +316,14 @@ class Stress30m(Base):
     __table_args__ = (
         CheckConstraint("slot_index BETWEEN 0 AND 47", name="ck_stress_slot"),
         CheckConstraint("stress_value BETWEEN 1 AND 100", name="ck_stress_val"),
-        Index("ix_stress_device_ts", "device_mac", "bucket_ts_utc"),
+        Index("ix_stress_user_ts", "user_id", "bucket_ts_utc"),
     )
 
-    device_mac: Mapped[str] = mapped_column(
-        String(32), ForeignKey("devices.device_mac", ondelete="CASCADE"), primary_key=True
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    source_device_mac: Mapped[str] = mapped_column(
+        String(32), ForeignKey("devices.device_mac", ondelete="RESTRICT"), primary_key=True
     )
     local_date: Mapped[str] = mapped_column(String(10), primary_key=True)
     slot_index: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -226,11 +339,14 @@ class HRV30m(Base):
     __table_args__ = (
         CheckConstraint("slot_index BETWEEN 0 AND 47", name="ck_hrv_slot"),
         CheckConstraint("hrv_ms BETWEEN 1 AND 255", name="ck_hrv_val"),
-        Index("ix_hrv_device_ts", "device_mac", "bucket_ts_utc"),
+        Index("ix_hrv_user_ts", "user_id", "bucket_ts_utc"),
     )
 
-    device_mac: Mapped[str] = mapped_column(
-        String(32), ForeignKey("devices.device_mac", ondelete="CASCADE"), primary_key=True
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    source_device_mac: Mapped[str] = mapped_column(
+        String(32), ForeignKey("devices.device_mac", ondelete="RESTRICT"), primary_key=True
     )
     local_date: Mapped[str] = mapped_column(String(10), primary_key=True)
     slot_index: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -244,14 +360,23 @@ class HRV30m(Base):
 class SleepSession(Base):
     __tablename__ = "sleep_sessions"
     __table_args__ = (
-        UniqueConstraint("device_mac", "is_nap", "start_ts_utc", name="uq_sleep_session_natural"),
+        UniqueConstraint(
+            "user_id",
+            "source_device_mac",
+            "is_nap",
+            "start_ts_utc",
+            name="uq_sleep_session_natural",
+        ),
         CheckConstraint("is_nap IN (0, 1)", name="ck_sleep_is_nap"),
-        Index("ix_sleep_device_date", "device_mac", "local_date"),
+        Index("ix_sleep_user_date", "user_id", "local_date"),
     )
 
     session_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    device_mac: Mapped[str] = mapped_column(
-        String(32), ForeignKey("devices.device_mac", ondelete="CASCADE"), nullable=False
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False
+    )
+    source_device_mac: Mapped[str] = mapped_column(
+        String(32), ForeignKey("devices.device_mac", ondelete="RESTRICT"), nullable=False
     )
     local_date: Mapped[str] = mapped_column(String(10), nullable=False)
     is_nap: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -268,7 +393,7 @@ class SleepSession(Base):
     first_sync_run_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     last_sync_run_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
-    segments: Mapped[list["SleepSegment"]] = relationship(
+    segments: Mapped[list[SleepSegment]] = relationship(
         back_populates="session", cascade="all, delete-orphan", order_by="SleepSegment.seq_index"
     )
 
@@ -285,7 +410,7 @@ class SleepSegment(Base):
     start_ts_utc: Mapped[int] = mapped_column(Integer, nullable=False)
     duration_min: Mapped[int] = mapped_column(Integer, nullable=False)
 
-    session: Mapped["SleepSession"] = relationship(back_populates="segments")
+    session: Mapped[SleepSession] = relationship(back_populates="segments")
 
 
 class PointMeasurement(Base):
@@ -297,10 +422,14 @@ class PointMeasurement(Base):
         CheckConstraint(
             "source IN ('manual_history', 'live_ble', 'push_alert')", name="ck_point_source"
         ),
+        Index("ix_point_user_metric_ts", "user_id", "metric_type", "measured_ts_utc"),
     )
 
-    device_mac: Mapped[str] = mapped_column(
-        String(32), ForeignKey("devices.device_mac", ondelete="CASCADE"), primary_key=True
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    source_device_mac: Mapped[str] = mapped_column(
+        String(32), ForeignKey("devices.device_mac", ondelete="RESTRICT"), primary_key=True
     )
     metric_type: Mapped[str] = mapped_column(String(16), primary_key=True)
     measured_ts_utc: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -345,8 +474,8 @@ class EnergyScore5m(Base):
         CheckConstraint("score BETWEEN 1 AND 100", name="ck_energy_score"),
     )
 
-    device_mac: Mapped[str] = mapped_column(
-        String(32), ForeignKey("devices.device_mac", ondelete="CASCADE"), primary_key=True
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True
     )
     local_date: Mapped[str] = mapped_column(String(10), primary_key=True)
     slot_index: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -367,6 +496,9 @@ class DailyNote(Base):
         ),
     )
 
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True
+    )
     local_date: Mapped[str] = mapped_column(String(10), primary_key=True)
     actual_sleep_start: Mapped[str | None] = mapped_column(String(5), nullable=True)
     actual_sleep_end: Mapped[str | None] = mapped_column(String(5), nullable=True)
@@ -379,7 +511,9 @@ class DailyNote(Base):
 
 
 EXPORTABLE_TABLES: dict[str, type[Base]] = {
+    "users": User,
     "devices": Device,
+    "device_assignments": DeviceAssignment,
     "device_configs": DeviceConfig,
     "desired_device_configs": DesiredDeviceConfig,
     "sync_runs": SyncRun,

@@ -10,8 +10,9 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from core.analytics.metrics import format_duration_min
 from core.analytics.trends import compute_baseline, compute_period_delta, compute_sma
 from core.db.connection import get_sync_version_token
-from core.queries.device import get_primary_device, query_meta
+from core.queries.device import query_meta
 from core.queries.intraday import query_today_dashboard
+from core.queries.merge import resolve_user_in_session
 from core.queries.rollups import (
     aggregate_period_rollups,
     query_daily_rollups,
@@ -38,10 +39,10 @@ def _parse_iso_date(value: str) -> dt.date:
         raise HTTPException(status_code=422, detail=f"Invalid ISO date: {value}") from exc
 
 
-def _resolve_anchor(session, anchor: str | None) -> dt.date:  # type: ignore[no-untyped-def]
+def _resolve_anchor(session, anchor: str | None, user_id: int | None) -> dt.date:  # type: ignore[no-untyped-def]
     if anchor:
         return _parse_iso_date(anchor)
-    meta = query_meta(session, "0")
+    meta = query_meta(session, "0", user_ref=user_id)
     if meta.latest_date:
         return dt.date.fromisoformat(meta.latest_date)
     return dt.date.today()
@@ -186,17 +187,22 @@ def get_today_dashboard(
     request: Request,
     date: Annotated[str | None, Query(description="Local date YYYY-MM-DD")] = None,
     step_goal: Annotated[int, Query(ge=500, le=100000)] = 8000,
+    user: Annotated[str | None, Query(description="User ID or slug")] = None,
 ) -> TodayDashboardResponse:
     session_factory = request.app.state.session_factory
     cache: SyncAwareCache = request.app.state.cache
     with session_factory() as session:
-        anchor_dt = _resolve_anchor(session, date)
+        resolved = resolve_user_in_session(session, user)
+        if user is not None and resolved is None:
+            raise HTTPException(status_code=404, detail=f"User profile '{user}' not found")
+        uid = resolved.user_id if resolved else None
+        anchor_dt = _resolve_anchor(session, date, uid)
         target = anchor_dt.isoformat()
-        version = get_sync_version_token(session)
+        version = get_sync_version_token(session, user_id=uid)
         return cache.get_or_compute(
             version,
-            f"today:{target}:{step_goal}",
-            lambda: query_today_dashboard(session, target, step_goal=step_goal),
+            f"today:{uid}:{target}:{step_goal}",
+            lambda: query_today_dashboard(session, target, step_goal=step_goal, user_id=uid),
         )
 
 
@@ -207,13 +213,18 @@ def get_range_dashboard(
     anchor: Annotated[str | None, Query(description="End date YYYY-MM-DD")] = None,
     include_incomplete: Annotated[bool, Query()] = False,
     step_goal: Annotated[int, Query(ge=500, le=100000)] = 8000,
+    user: Annotated[str | None, Query(description="User ID or slug")] = None,
 ) -> RangeDashboardResponse:
     session_factory = request.app.state.session_factory
     cache: SyncAwareCache = request.app.state.cache
     with session_factory() as session:
-        anchor_dt = _resolve_anchor(session, anchor)
+        resolved = resolve_user_in_session(session, user)
+        if user is not None and resolved is None:
+            raise HTTPException(status_code=404, detail=f"User profile '{user}' not found")
+        uid = resolved.user_id if resolved else None
+        anchor_dt = _resolve_anchor(session, anchor, uid)
         anchor_str = anchor_dt.isoformat()
-        version = get_sync_version_token(session)
+        version = get_sync_version_token(session, user_id=uid)
 
         def _compute() -> RangeDashboardResponse:
             days = RANGE_DAYS[range]
@@ -223,8 +234,7 @@ def get_range_dashboard(
             # Need at least 30 days of trailing history for personal baselines
             base_start_dt = min(prev_start_dt, anchor_dt - dt.timedelta(days=29))
 
-            device = get_primary_device(session)
-            if device is None:
+            if uid is None:
                 return RangeDashboardResponse(
                     range=range,
                     anchor_date=anchor_str,
@@ -241,7 +251,7 @@ def get_range_dashboard(
 
             all_rows = query_daily_rollups(
                 session,
-                device.device_mac,
+                uid,
                 base_start_dt.isoformat(),
                 anchor_str,
             )
@@ -306,7 +316,7 @@ def get_range_dashboard(
                 else []
             )
             heatmap = (
-                query_time_of_day_heatmap(session, device.device_mac, start_str, anchor_str)
+                query_time_of_day_heatmap(session, uid, start_str, anchor_str)
                 if range == "30d"
                 else []
             )
@@ -332,6 +342,6 @@ def get_range_dashboard(
 
         return cache.get_or_compute(
             version,
-            f"range:{range}:{anchor_str}:{include_incomplete}:{step_goal}",
+            f"range:{uid}:{range}:{anchor_str}:{include_incomplete}:{step_goal}",
             _compute,
         )

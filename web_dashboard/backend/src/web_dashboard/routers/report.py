@@ -21,6 +21,7 @@ def get_health_report(
     date: Annotated[str | None, Query(description="Anchor date YYYY-MM-DD")] = None,
     step_goal: Annotated[int, Query(ge=500, le=100000)] = 8000,
     include_incomplete: Annotated[bool, Query()] = False,
+    user: Annotated[str | None, Query(description="User ID or slug")] = None,
 ) -> dict[str, Any]:
     """Return a compact, storage-agnostic health intelligence JSON report."""
     target_date: str | None = None
@@ -32,7 +33,13 @@ def get_health_report(
 
     session_factory = request.app.state.session_factory
     with session_factory() as session:
-        version = get_sync_version_token(session)
+        from core.queries.merge import resolve_user_in_session
+
+        resolved = resolve_user_in_session(session, user)
+        if user is not None and resolved is None:
+            raise HTTPException(status_code=404, detail=f"User profile '{user}' not found")
+        uid = resolved.user_id if resolved else None
+        version = get_sync_version_token(session, user_id=uid)
         return build_health_report(
             session,
             range_preset=range,
@@ -40,4 +47,5 @@ def get_health_report(
             step_goal=step_goal,
             include_incomplete=include_incomplete,
             sync_version=version,
+            user_ref=uid,
         )

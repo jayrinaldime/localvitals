@@ -21,7 +21,9 @@ Always use the backend scripts (`health_report.py`, `watch_api.py`) — never co
 ```bash
 python3 scripts/health_report.py --range 30d
 ```
-Optional flags: `--range 7d|30d|90d|1y` (default `30d`), `--date YYYY-MM-DD`, `--step-goal 8000`, `--include-incomplete`, `--api-url URL`, `--api-token TOKEN`.
+Optional flags: `--user SLUG` (overrides `WATCH_USER` / server default), `--range 7d|30d|90d|1y` (default `30d`), `--date YYYY-MM-DD`, `--step-goal 8000`, `--include-incomplete`, `--api-url URL`, `--api-token TOKEN`.
+
+Always verify `profile.display_name` / `profile.slug` in the JSON output so you never mix data between profiles; only pass `--user <slug>` when the user explicitly asks about another profile.
 
 ### Step 2 — Check Freshness & Sync if Needed
 Check `meta.hours_since_last_sync` and `meta.latest_date`:
@@ -60,10 +62,11 @@ Ground every point in the JSON numbers, prioritizing signal over noise:
 
 ## 2. Watch Actions (`watch_api.py`)
 
-Global optional flags (before subcommand): `--api-url URL`, `--api-token TOKEN`.
+Global optional flags (before subcommand): `--user SLUG`, `--api-url URL`, `--api-token TOKEN`.
 
 | Intent | Command | Optional Flags / Notes |
 | --- | --- | --- |
+| **List profiles** | `python3 scripts/watch_api.py profiles` | Lists available user profiles and slugs. |
 | **Device metadata** | `python3 scripts/watch_api.py meta` | Date bounds, sync freshness, latest battery. |
 | **Sync watch** | `python3 scripts/watch_api.py sync --wait` | `--days N` (1–30), `--wait`, `--poll-interval SEC`, `--timeout SEC`. Check status with `sync-status`. |
 | **Find / vibrate** | `python3 scripts/watch_api.py find` | Vibrates the watch. |

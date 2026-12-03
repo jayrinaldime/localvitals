@@ -95,6 +95,8 @@ def test_upsert_update_list_and_delete_note(year_client: TestClient) -> None:
 
 
 def test_all_note_fields_are_optional(empty_client: TestClient) -> None:
+    # Create a user profile first (empty DB has 0 users until onboarding)
+    assert empty_client.post("/api/v1/users", json={"display_name": "Alex"}).status_code == 201
     # Notes-only payload (no sleep times, quality, naps, or tags)
     res1 = empty_client.put(
         "/api/v1/notes/2026-11-27",

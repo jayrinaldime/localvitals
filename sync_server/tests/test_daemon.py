@@ -186,3 +186,65 @@ def test_missed_sync_triggers_immediate_retry_on_presence(tmp_path: Path) -> Non
             await sync_task
 
     asyncio.run(_scenario())
+
+
+def test_daemon_dynamically_discovers_multi_user_assignments(tmp_path: Path) -> None:
+    """Watches added to multiple profiles are discovered and synced under their user_id."""
+    repo = WatchRepository(build_engine(db_url="sqlite:///:memory:"))
+    u1 = repo.create_user("Alex", "alex")
+    u2 = repo.create_user("Sam", "sam")
+    mac1 = "AA:BB:CC:DD:EE:01"
+    mac2 = "AA:BB:CC:DD:EE:02"
+    repo.assign_device(mac1, u1.user_id, device_name="HK13_A")
+    repo.assign_device(mac2, u2.user_id, device_name="HK13_B")
+
+    synced_pairs: list[tuple[str | None, int | None]] = []
+    published_slugs: list[str | None] = []
+
+    class MultiFakeBLE(FakeBLEOps):
+        async def scan_presence(
+            self, *, device_mac: str | None = None, device_name: str | None = None
+        ):
+            return PresenceResult(detected=True, rssi=-55, address=device_mac, checked_at_utc=100)
+
+        async def sync_watch(
+            self,
+            repo: WatchRepository,
+            *,
+            device_mac: str | None = None,
+            device_name: str | None = None,
+            os_address: str | None = None,
+            user_id: int | None = None,
+            assignment_id: int | None = None,
+        ) -> SyncResult:
+            synced_pairs.append((device_mac, user_id))
+            return SyncResult(
+                run_id=len(synced_pairs), device_mac=device_mac or MAC, status="completed"
+            )
+
+    class MultiFakeMQTT(FakeMQTTBridge):
+        def publish_presence(
+            self, presence: PresenceResult, *, profile_slug: str | None = None
+        ) -> None:
+            published_slugs.append(profile_slug)
+            super().publish_presence(presence)
+
+        def publish_snapshot(
+            self, snapshot: WatchStateSnapshot, *, profile_slug: str | None = None
+        ) -> None:
+            super().publish_snapshot(snapshot)
+
+    settings = SyncServerSettings(
+        watch_mac=MAC, db_url="sqlite:///:memory:", heartbeat_path=tmp_path / "hb"
+    )
+    daemon = WatchSyncDaemon(
+        settings=settings, repo=repo, ble_ops=MultiFakeBLE(), mqtt_bridge=MultiFakeMQTT()
+    )
+
+    async def _run() -> None:
+        await daemon.run_presence_check()
+        assert await daemon.run_sync_cycle() is True
+
+    asyncio.run(_run())
+    assert synced_pairs == [(mac1, u1.user_id), (mac2, u2.user_id)]
+    assert published_slugs == ["alex", "sam"]

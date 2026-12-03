@@ -21,6 +21,7 @@ from core.protocol.settings import (
     CONFIG_KEY_STRESS,
 )
 from core.queries.device import get_primary_device, query_device_status, query_watch_config
+from core.queries.merge import resolve_user_in_session
 from core.queries.schemas import (
     DeviceActionResponse,
     DeviceStatusResponse,
@@ -37,41 +38,61 @@ router = APIRouter(prefix="/api/v1/device", tags=["device"])
 def get_device_status(
     request: Request,
     days: Annotated[int, Query(ge=1, le=365)] = 30,
+    user: Annotated[str | None, Query(description="User ID or slug")] = None,
+    device_mac: Annotated[str | None, Query(description="Specific watch MAC")] = None,
 ) -> DeviceStatusResponse:
     session_factory = request.app.state.session_factory
     cache: SyncAwareCache = request.app.state.cache
     with session_factory() as session:
-        version = get_sync_version_token(session)
+        resolved = resolve_user_in_session(session, user)
+        if user is not None and resolved is None:
+            raise HTTPException(status_code=404, detail=f"User profile '{user}' not found")
+        uid = resolved.user_id if resolved else None
+        version = get_sync_version_token(session, user_id=uid)
         return cache.get_or_compute(
             version,
-            f"device_status:{days}",
-            lambda: query_device_status(session, days=days),
+            f"device_status:{uid}:{device_mac}:{days}",
+            lambda: query_device_status(session, days=days, user_id=uid, device_mac=device_mac),
         )
 
 
 @router.get("/config", response_model=WatchConfigResponse)
-def get_watch_config(request: Request) -> WatchConfigResponse:
+def get_watch_config(
+    request: Request,
+    user: Annotated[str | None, Query(description="User ID or slug")] = None,
+    device_mac: Annotated[str | None, Query(description="Specific watch MAC")] = None,
+) -> WatchConfigResponse:
     """Return desired vs. actual watch sensor settings and sync status."""
     session_factory = request.app.state.session_factory
     with session_factory() as session:
-        return query_watch_config(session)
+        resolved = resolve_user_in_session(session, user)
+        if user is not None and resolved is None:
+            raise HTTPException(status_code=404, detail=f"User profile '{user}' not found")
+        uid = resolved.user_id if resolved else None
+        return query_watch_config(session, user_id=uid, device_mac=device_mac)
 
 
 @router.put("/config", response_model=WatchConfigResponse)
 def update_watch_config(
     request: Request,
     body: WatchConfigUpdateRequest,
+    user: Annotated[str | None, Query(description="User ID or slug")] = None,
+    device_mac: Annotated[str | None, Query(description="Specific watch MAC")] = None,
 ) -> WatchConfigResponse:
     """Save desired watch sensor settings into the shared DB for sync_server reconciliation."""
     write_factory = request.app.state.write_session_factory
     now_utc = int(time.time())
 
     with write_factory() as session:
-        device = get_primary_device(session)
+        resolved = resolve_user_in_session(session, user)
+        if user is not None and resolved is None:
+            raise HTTPException(status_code=404, detail=f"User profile '{user}' not found")
+        uid = resolved.user_id if resolved else None
+        device = get_primary_device(session, user_id=uid, device_mac=device_mac)
         if device is None:
             raise HTTPException(
                 status_code=404,
-                detail="No watch registered in database yet. Run a sync first.",
+                detail="No watch registered for this profile yet. Add a watch first.",
             )
 
         mac = device.device_mac
@@ -103,15 +124,23 @@ def update_watch_config(
                 existing.updated_utc = now_utc
 
         session.commit()
-        return query_watch_config(session)
+        return query_watch_config(session, user_id=uid, device_mac=mac)
 
 
 @router.delete("/config", response_model=WatchConfigDeleteResponse)
-def clear_desired_watch_config(request: Request) -> WatchConfigDeleteResponse:
+def clear_desired_watch_config(
+    request: Request,
+    user: Annotated[str | None, Query(description="User ID or slug")] = None,
+    device_mac: Annotated[str | None, Query(description="Specific watch MAC")] = None,
+) -> WatchConfigDeleteResponse:
     """Clear all desired watch sensor settings so sync_server stops enforcing overrides."""
     write_factory = request.app.state.write_session_factory
     with write_factory() as session:
-        device = get_primary_device(session)
+        resolved = resolve_user_in_session(session, user)
+        if user is not None and resolved is None:
+            raise HTTPException(status_code=404, detail=f"User profile '{user}' not found")
+        uid = resolved.user_id if resolved else None
+        device = get_primary_device(session, user_id=uid, device_mac=device_mac)
         if device is None:
             return WatchConfigDeleteResponse(device_mac=None, cleared_count=0)
 
@@ -180,7 +209,11 @@ def default_device_action_runner(action: str) -> DeviceActionResponse:
 
 
 @router.post("/find", response_model=DeviceActionResponse)
-def trigger_find_device(request: Request) -> DeviceActionResponse:
+def trigger_find_device(
+    request: Request,
+    user: Annotated[str | None, Query(description="User ID or slug")] = None,
+    device_mac: Annotated[str | None, Query(description="Specific watch MAC")] = None,
+) -> DeviceActionResponse:
     """Trigger watch Find Device vibration (`0x50`) via the server's BLE adapter."""
     runner: DeviceActionRunner = request.app.state.device_action_runner
     return runner("find")

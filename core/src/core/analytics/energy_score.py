@@ -1,4 +1,4 @@
-"""Pandas-powered Energy Score (BodyBattery 1-100) & daily health summary analytics."""
+"""Pandas-powered Energy Score (BodyBattery 1-100) & daily health summary analytics (v2 multi-user)."""
 
 from __future__ import annotations
 
@@ -6,8 +6,29 @@ import datetime
 import time
 
 import pandas as pd
+from sqlalchemy import select
 
+from core.db.models import (
+    Activity15m,
+    DailyActivitySummary,
+    HeartRate5m,
+    HRV30m,
+    SleepSession,
+    SpO2Hourly,
+    Stress30m,
+    User,
+)
 from core.db.repository import WatchRepository
+from core.queries.merge import (
+    get_user_device_priorities,
+    merge_activity_15m,
+    merge_daily_activity_summary,
+    merge_hr_5m,
+    merge_hrv_30m,
+    merge_sleep_sessions,
+    merge_spo2_hourly,
+    merge_stress_30m,
+)
 from core.schemas import EnergyScore5mDTO, WriteStats
 
 
@@ -30,34 +51,100 @@ def _sleep_quality_multiplier(
 
 def compute_energy_score_for_date(
     repo: WatchRepository,
-    device_mac: str,
+    user_id: int,
     local_date: str,
     starting_score: float = 50.0,
     computed_utc: int | None = None,
 ) -> tuple[list[EnergyScore5mDTO], WriteStats]:
-    """Compute 288 x 5-min BodyBattery scores (1-100) using Pandas and persist idempotently."""
+    """Compute 288 x 5-min BodyBattery scores (1-100) from a user's merged multi-watch telemetry."""
     ts_now = computed_utc if computed_utc is not None else int(time.time())
 
-    hr_df = repo.read_table_df(
-        "heart_rate_5m", device_mac=device_mac, date_from=local_date, date_to=local_date
+    with repo.session() as sess:
+        user = sess.get(User, user_id)
+        strategy = user.merge_strategy if user else "max"
+        priorities = get_user_device_priorities(sess, user_id)
+
+        hr_merged = merge_hr_5m(
+            sess.scalars(
+                select(HeartRate5m).where(
+                    HeartRate5m.user_id == user_id, HeartRate5m.local_date == local_date
+                )
+            ).all(),
+            strategy=strategy,
+            priorities=priorities,
+        )
+        act_merged = merge_activity_15m(
+            sess.scalars(
+                select(Activity15m).where(
+                    Activity15m.user_id == user_id, Activity15m.local_date == local_date
+                )
+            ).all(),
+            strategy=strategy,
+            priorities=priorities,
+        )
+        stress_merged = merge_stress_30m(
+            sess.scalars(
+                select(Stress30m).where(
+                    Stress30m.user_id == user_id, Stress30m.local_date == local_date
+                )
+            ).all(),
+            strategy=strategy,
+            priorities=priorities,
+        )
+        hrv_merged = merge_hrv_30m(
+            sess.scalars(
+                select(HRV30m).where(HRV30m.user_id == user_id, HRV30m.local_date == local_date)
+            ).all(),
+            strategy=strategy,
+            priorities=priorities,
+        )
+        spo2_merged = merge_spo2_hourly(
+            sess.scalars(
+                select(SpO2Hourly).where(
+                    SpO2Hourly.user_id == user_id, SpO2Hourly.local_date == local_date
+                )
+            ).all(),
+            strategy=strategy,
+            priorities=priorities,
+        )
+        sleep_merged = merge_sleep_sessions(
+            sess.scalars(
+                select(SleepSession).where(
+                    SleepSession.user_id == user_id, SleepSession.local_date == local_date
+                )
+            ).all(),
+            strategy=strategy,
+            priorities=priorities,
+        )
+
+    hr_df = pd.DataFrame([{"slot_index": r.slot_index, "bpm": r.bpm} for r in hr_merged])
+    act_df = pd.DataFrame(
+        [{"slot_index": r.slot_index, "steps": r.steps, "calories": r.calories} for r in act_merged]
     )
-    act_df = repo.read_table_df(
-        "activity_15m", device_mac=device_mac, date_from=local_date, date_to=local_date
+    stress_df = pd.DataFrame(
+        [{"slot_index": r.slot_index, "stress_value": r.stress_value} for r in stress_merged]
     )
-    stress_df = repo.read_table_df(
-        "stress_30m", device_mac=device_mac, date_from=local_date, date_to=local_date
+    hrv_df = pd.DataFrame([{"slot_index": r.slot_index, "hrv_ms": r.hrv_ms} for r in hrv_merged])
+    spo2_df = pd.DataFrame(
+        [
+            {"hour_index": r.hour_index, "min_spo2": r.min_spo2, "max_spo2": r.max_spo2}
+            for r in spo2_merged
+        ]
     )
-    hrv_df = repo.read_table_df(
-        "hrv_30m", device_mac=device_mac, date_from=local_date, date_to=local_date
-    )
-    spo2_df = repo.read_table_df(
-        "spo2_hourly", device_mac=device_mac, date_from=local_date, date_to=local_date
-    )
-    sleep_df = repo.read_table_df(
-        "sleep_sessions", device_mac=device_mac, date_from=local_date, date_to=local_date
+    sleep_df = pd.DataFrame(
+        [
+            {
+                "tz_offset_min": s.tz_offset_min,
+                "start_ts_utc": s.start_ts_utc,
+                "end_ts_utc": s.end_ts_utc,
+                "total_min": s.total_min,
+                "deep_min": s.deep_min,
+                "awake_min": s.awake_min,
+            }
+            for s in sleep_merged
+        ]
     )
 
-    # Determine the latest 5-minute slot to compute (stop at current local time for today)
     target_d = datetime.date.fromisoformat(local_date)
     now_local = datetime.datetime.fromtimestamp(ts_now).astimezone()
     if target_d > now_local.date():
@@ -68,7 +155,7 @@ def compute_energy_score_for_date(
         max_slot = 287
 
     if max_slot < 0:
-        repo.prune_energy_scores_after(device_mac, local_date, -1)
+        repo.prune_energy_scores_after(user_id, local_date, -1)
         return [], WriteStats(
             domain="energy_scores_5m",
             fetched_raw=0,
@@ -79,7 +166,6 @@ def compute_energy_score_for_date(
             unchanged=0,
         )
 
-    # Build canonical 5-minute DataFrame grid up to max_slot
     grid = pd.DataFrame({"slot_index": range(max_slot + 1)})
     grid["slot_15m"] = grid["slot_index"] // 3
     grid["slot_30m"] = grid["slot_index"] // 6
@@ -126,11 +212,9 @@ def compute_energy_score_for_date(
     else:
         grid["spo2_mid"] = pd.NA
 
-    # Mark sleep slots on the 288-slot grid
     grid["is_sleeping"] = False
     sleep_recovery_per_slot = 0.0
     if not sleep_df.empty:
-        target_d = datetime.date.fromisoformat(local_date)
         for _, srow in sleep_df.iterrows():
             tz = datetime.timezone(datetime.timedelta(minutes=int(srow["tz_offset_min"])))
             day_start_ts = int(
@@ -148,7 +232,6 @@ def compute_energy_score_for_date(
         awake_min = float(sleep_df["awake_min"].sum())
         sleep_slots = max(1, int(grid["is_sleeping"].sum()))
 
-        # Optimal 7-9h duration score + deep ratio + awake penalty
         dur_factor = min(1.0, total_sleep_min / 480.0)
         deep_factor = min(1.0, deep_min / 120.0)
         awake_ratio = awake_min / max(1.0, total_sleep_min)
@@ -173,7 +256,6 @@ def compute_energy_score_for_date(
         total_recovery = base_recovery * _sleep_quality_multiplier(hr_avg, st_avg, sp_avg)
         sleep_recovery_per_slot = total_recovery / sleep_slots
 
-    # Walk 288 slots chronologically computing energy score (1..100)
     score = max(1.0, min(100.0, float(starting_score)))
     dtos: list[EnergyScore5mDTO] = []
 
@@ -181,7 +263,6 @@ def compute_energy_score_for_date(
         delta = 0.0
         driver = "baseline"
         if row.is_sleeping:
-            # Diminishing returns above 45 (per D9/C0116l.java)
             damp = 1.0 if score < 45.0 else max(0.35, 1.0 - ((score - 45.0) / 110.0))
             delta = sleep_recovery_per_slot * damp
             driver = "sleep_recovery"
@@ -210,7 +291,7 @@ def compute_energy_score_for_date(
         score = max(1.0, min(100.0, score + delta))
         dtos.append(
             EnergyScore5mDTO(
-                device_mac=device_mac,
+                user_id=user_id,
                 local_date=local_date,
                 slot_index=int(row.slot_index),
                 score=int(round(score)),
@@ -222,89 +303,152 @@ def compute_energy_score_for_date(
 
     stats = repo.upsert_energy_scores(dtos)
     if max_slot < 287:
-        repo.prune_energy_scores_after(device_mac, local_date, max_slot)
+        repo.prune_energy_scores_after(user_id, local_date, max_slot)
     return dtos, stats
 
 
 def build_daily_summary(
     repo: WatchRepository,
-    device_mac: str,
+    user_id: int,
     local_date: str,
 ) -> dict[str, object]:
-    """Aggregate a day's metrics from SQLite using Pandas DataFrames."""
-    hr_df = repo.read_table_df(
-        "heart_rate_5m", device_mac=device_mac, date_from=local_date, date_to=local_date
-    )
-    act_df = repo.read_table_df(
-        "activity_15m", device_mac=device_mac, date_from=local_date, date_to=local_date
-    )
-    daily_df = repo.read_table_df(
-        "daily_activity_summary", device_mac=device_mac, date_from=local_date, date_to=local_date
-    )
-    spo2_df = repo.read_table_df(
-        "spo2_hourly", device_mac=device_mac, date_from=local_date, date_to=local_date
-    )
-    stress_df = repo.read_table_df(
-        "stress_30m", device_mac=device_mac, date_from=local_date, date_to=local_date
-    )
-    hrv_df = repo.read_table_df(
-        "hrv_30m", device_mac=device_mac, date_from=local_date, date_to=local_date
-    )
-    sleep_df = repo.read_table_df(
-        "sleep_sessions", device_mac=device_mac, date_from=local_date, date_to=local_date
-    )
+    """Aggregate a user's merged daily metrics from SQLite."""
+    with repo.session() as sess:
+        user = sess.get(User, user_id)
+        strategy = user.merge_strategy if user else "max"
+        priorities = get_user_device_priorities(sess, user_id)
+
+        hr_merged = merge_hr_5m(
+            sess.scalars(
+                select(HeartRate5m).where(
+                    HeartRate5m.user_id == user_id, HeartRate5m.local_date == local_date
+                )
+            ).all(),
+            strategy=strategy,
+            priorities=priorities,
+        )
+        act_merged = merge_activity_15m(
+            sess.scalars(
+                select(Activity15m).where(
+                    Activity15m.user_id == user_id, Activity15m.local_date == local_date
+                )
+            ).all(),
+            strategy=strategy,
+            priorities=priorities,
+        )
+        daily_merged = merge_daily_activity_summary(
+            sess.scalars(
+                select(DailyActivitySummary).where(
+                    DailyActivitySummary.user_id == user_id,
+                    DailyActivitySummary.local_date == local_date,
+                )
+            ).all(),
+            strategy=strategy,
+            priorities=priorities,
+        )
+        spo2_merged = merge_spo2_hourly(
+            sess.scalars(
+                select(SpO2Hourly).where(
+                    SpO2Hourly.user_id == user_id, SpO2Hourly.local_date == local_date
+                )
+            ).all(),
+            strategy=strategy,
+            priorities=priorities,
+        )
+        stress_merged = merge_stress_30m(
+            sess.scalars(
+                select(Stress30m).where(
+                    Stress30m.user_id == user_id, Stress30m.local_date == local_date
+                )
+            ).all(),
+            strategy=strategy,
+            priorities=priorities,
+        )
+        hrv_merged = merge_hrv_30m(
+            sess.scalars(
+                select(HRV30m).where(HRV30m.user_id == user_id, HRV30m.local_date == local_date)
+            ).all(),
+            strategy=strategy,
+            priorities=priorities,
+        )
+        sleep_merged = merge_sleep_sessions(
+            sess.scalars(
+                select(SleepSession).where(
+                    SleepSession.user_id == user_id, SleepSession.local_date == local_date
+                )
+            ).all(),
+            strategy=strategy,
+            priorities=priorities,
+        )
+
     energy_df = repo.read_table_df(
-        "energy_scores_5m", device_mac=device_mac, date_from=local_date, date_to=local_date
+        "energy_scores_5m", user_id=user_id, date_from=local_date, date_to=local_date
     )
-    bat_df = repo.read_table_df("battery_readings", device_mac=device_mac)
+    assignments = repo.list_user_assignments(user_id, active_only=True)
+    primary_mac = assignments[0].device_mac if assignments else None
+    bat_df = (
+        repo.read_table_df("battery_readings", device_mac=primary_mac)
+        if primary_mac
+        else pd.DataFrame()
+    )
 
-    summary: dict[str, object] = {"device_mac": device_mac, "local_date": local_date}
+    summary: dict[str, object] = {
+        "user_id": user_id,
+        "device_mac": primary_mac,
+        "local_date": local_date,
+    }
 
-    if not daily_df.empty:
-        r = daily_df.iloc[-1]
-        summary["steps"] = int(r["total_steps"])
-        summary["calories"] = int(r["calories"])
-        summary["distance_m"] = int(r["distance_m"])
-    elif not act_df.empty:
-        summary["steps"] = int(act_df["steps"].sum())
-        summary["calories"] = int(act_df["calories"].sum())
-        summary["distance_m"] = int(act_df["distance_m"].sum())
+    if act_merged:
+        summary["steps"] = sum(a.steps for a in act_merged)
+        summary["calories"] = sum(a.calories for a in act_merged)
+        summary["distance_m"] = sum(a.distance_m for a in act_merged)
+        if daily_merged and daily_merged[0].total_steps > int(str(summary["steps"])):
+            summary["steps"] = daily_merged[0].total_steps
+            summary["calories"] = daily_merged[0].calories
+            summary["distance_m"] = daily_merged[0].distance_m
+    elif daily_merged:
+        summary["steps"] = daily_merged[0].total_steps
+        summary["calories"] = daily_merged[0].calories
+        summary["distance_m"] = daily_merged[0].distance_m
     else:
         summary["steps"] = None
 
-    if not hr_df.empty:
-        summary["hr_min"] = int(hr_df["bpm"].min())
-        summary["hr_avg"] = round(float(hr_df["bpm"].mean()), 1)
-        summary["hr_max"] = int(hr_df["bpm"].max())
-        summary["hr_samples"] = int(len(hr_df))
+    if hr_merged:
+        bpms = [r.bpm for r in hr_merged]
+        summary["hr_min"] = min(bpms)
+        summary["hr_avg"] = round(sum(bpms) / len(bpms), 1)
+        summary["hr_max"] = max(bpms)
+        summary["hr_samples"] = len(bpms)
     else:
         summary["hr_samples"] = 0
 
-    if not sleep_df.empty:
-        summary["sleep_total_min"] = int(sleep_df["total_min"].sum())
-        summary["sleep_deep_min"] = int(sleep_df["deep_min"].sum())
-        summary["sleep_light_min"] = int(sleep_df["light_min"].sum())
-        summary["sleep_rem_min"] = int(sleep_df["rem_min"].sum())
-        summary["sleep_awake_min"] = int(sleep_df["awake_min"].sum())
+    if sleep_merged:
+        summary["sleep_total_min"] = sum(s.total_min for s in sleep_merged)
+        summary["sleep_deep_min"] = sum(s.deep_min for s in sleep_merged)
+        summary["sleep_light_min"] = sum(s.light_min for s in sleep_merged)
+        summary["sleep_rem_min"] = sum(s.rem_min for s in sleep_merged)
+        summary["sleep_awake_min"] = sum(s.awake_min for s in sleep_merged)
     else:
         summary["sleep_total_min"] = 0
 
-    if not spo2_df.empty:
-        summary["spo2_min"] = int(spo2_df["min_spo2"].min())
-        summary["spo2_max"] = int(spo2_df["max_spo2"].max())
+    if spo2_merged:
+        summary["spo2_min"] = min(s.min_spo2 for s in spo2_merged)
+        summary["spo2_max"] = max(s.max_spo2 for s in spo2_merged)
     else:
         summary["spo2_min"] = None
 
-    if not stress_df.empty:
-        summary["stress_avg"] = round(float(stress_df["stress_value"].mean()), 1)
-        summary["stress_max"] = int(stress_df["stress_value"].max())
+    if stress_merged:
+        vals = [s.stress_value for s in stress_merged]
+        summary["stress_avg"] = round(sum(vals) / len(vals), 1)
+        summary["stress_max"] = max(vals)
     else:
         summary["stress_avg"] = None
 
-    if not hrv_df.empty:
-        summary["hrv_avg_ms"] = round(float(hrv_df["hrv_ms"].mean()), 1)
-        summary["hrv_min_ms"] = int(hrv_df["hrv_ms"].min())
-        summary["hrv_max_ms"] = int(hrv_df["hrv_ms"].max())
+    if hrv_merged:
+        vals = [h.hrv_ms for h in hrv_merged]
+        summary["hrv_avg_ms"] = round(sum(vals) / len(vals), 1)
+        summary["hrv_min_ms"] = min(vals)
+        summary["hrv_max_ms"] = max(vals)
     else:
         summary["hrv_avg_ms"] = None
 

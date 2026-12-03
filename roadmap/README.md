@@ -17,11 +17,11 @@ The goal of this project is to serve as **one single, local-first personal healt
 ## Current State (Implemented)
 
 Today, the platform runs as a local-first Python & Web monorepo:
-- **Shared Core (`core/`):** Verified BLE GATT protocol codecs, SQLAlchemy 2.x ORM with schema-enforced deduplication, `SyncEngine` (including desired-vs-actual config reconciliation), Energy Score / trend analytics, and shared LLM health report builder.
-- **Home Sync Server (`sync_server/`):** Always-on Python Docker daemon on a self-hosted Linux server performing passive BLE presence scans, automatic incremental syncs, config drift repair, and Home Assistant MQTT integration.
-- **Web Dashboard (`web_dashboard/`):** FastAPI + React/ECharts SPA visualizing the data collected by `sync_server`, daily journaling & sleep ground-truth overrides (`daily_notes`), Watch Sensor Settings UI (`/device`, `D-013`), Bearer-authenticated `/api/v1/*` endpoints (`D-014`), and active-tab change-aware auto-refresh (`D-016`).
-- **AI Health Skill (`skills/watch-health/`):** Grounded health insights and remote watch control via the `web_dashboard` HTTP API (`WATCH_API_URL` / `WATCH_API_TOKEN`) with local DB & `watchctl` BLE fallback (`D-014`).
-- **CLI (`cli/`):** `watchctl` for manual BLE sync, live measurements, sensor config, and offline queries.
+- **Shared Core (`core/`):** Verified BLE GATT protocol codecs (including `0xFF` factory reset & history probe), SQLAlchemy 2.x `v2` multi-user ORM with ORM-driven `v1 → v2` migration (`watchctl db migrate`), overlap-aware multi-watch merging, `SyncEngine` (routing to active user assignments + desired-vs-actual config reconciliation), Energy Score / trend analytics, and shared LLM health report builder (`D-018`).
+- **Home Sync Server (`sync_server/`):** Always-on Python Docker daemon on a self-hosted Linux server dynamically discovering active user-watch assignments for passive BLE presence scans, automatic incremental syncs, config drift repair, and per-profile Home Assistant MQTT integration (`D-018`).
+- **Web Dashboard (`web_dashboard/`):** FastAPI + React/ECharts SPA with multi-user profile switching, local WebP avatars, 2-step onboarding wizard, multi-watch `/device` management + Watch Sensor Settings UI (`D-013`), daily journaling & sleep ground-truth overrides (`daily_notes`), Bearer-authenticated `/api/v1/*` endpoints (`D-014`), and active-tab change-aware auto-refresh (`D-016`, `D-018`).
+- **AI Health Skill (`skills/watch-health/`):** Grounded health insights and remote watch control via the `web_dashboard` HTTP API (`WATCH_API_URL` / `WATCH_API_TOKEN` / `WATCH_USER` + `--user`, `D-014`, `D-015`, `D-018`).
+- **CLI (`cli/`):** `watchctl` for database migration (`db migrate`), profile/device management (`profile`, `device`), manual BLE sync, live measurements, sensor config, and user-scoped offline queries (`--user`).
 
 ---
 
@@ -29,7 +29,6 @@ Today, the platform runs as a local-first Python & Web monorepo:
 
 | Feature | Status | Summary | Spec |
 | --- | --- | --- | --- |
-| **Multi-User Profiles & User-Owned Health Data** | Planned | Per-user profiles on one server where health data belongs to the user (not the watch); supports simultaneous multi-watch ownership with overlap-aware merging (no double-counting), watch factory reset (`0xFF`) on delete while preserving server history, and clean watch handoff across profiles | [`user_profiles_and_device_ownership.md`](./user_profiles_and_device_ownership.md) |
 | **Satellite Bluetooth Scanners (Remote BLE Proxies)** | Planned | Distributed Raspberry Pi / Linux BLE satellites (extensible to ESPHome) that extend home coverage and automatically route presence, syncs, and commands via the nearest scanner | [`satellite_ble_scanners.md`](./satellite_ble_scanners.md) |
 | **Android Mobile Companion App** | Planned | Away-from-home BLE sync, watch control, mobile health viewing, and home Wi-Fi detection for automatic BLE pause & server sync handoff | [`android_mobile_app.md`](./android_mobile_app.md) |
 | **Deeper Home Assistant Integration** | Exploratory | Expand MQTT entities (Energy Score, HRV, anomalies), HA→watch commands (`sync_now`, live measurements, haptic patterns), automation blueprints, and room-level BLE presence | [`home_assistant_integration.md`](./home_assistant_integration.md) |
@@ -55,3 +54,4 @@ Today, the platform runs as a local-first Python & Web monorepo:
 | **Web Dashboard: Watch Config Settings UI** | `D-013` | View/edit desired watch sensor settings (`0x16`/`0x2C`/`0x36`/`0x38`) in `web_dashboard` with `sync_server` desired-vs-actual DB handoff | [`done/web_dashboard_watch_config.md`](./done/web_dashboard_watch_config.md) |
 | **Remote API Support for `watch-health` Skill** | `D-014` | Query health data and trigger actions via the backend HTTP API instead of direct DB access, keeping the skill DB-agnostic and remote-capable | [`done/watch_health_skill_remote_api.md`](./done/watch_health_skill_remote_api.md) |
 | **Web Dashboard Auto-Refresh (Active-Tab Freshness)** | `D-016` | Change-aware active-tab & focus catch-up polling (`GET /api/v1/version`, default 20m, configurable `Off`/`15m`/`20m`/`30m`), midnight rollover, and form draft protection | [`done/web_dashboard_auto_refresh.md`](./done/web_dashboard_auto_refresh.md) |
+| **Multi-User Profiles & User-Owned Health Data** | `D-018` | `v2` user-owned ORM schema + ORM copy/swap migration (`watchctl db migrate`), overlap-aware multi-watch merging, BLE `0xFF` reset & `>1d` history probe, profile/watch management UI & CLI, dynamic multi-user `sync_server` + per-profile HA MQTT, and `watch-health` `WATCH_USER` / `--user` | [`done/user_profiles_and_device_ownership.md`](./done/user_profiles_and_device_ownership.md) |

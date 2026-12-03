@@ -4,8 +4,8 @@ Fetches `GET <WATCH_API_URL>/api/v1/health-report` using Python stdlib only
 (storage-agnostic, zero `core` or database driver imports).
 
 Configuration lookup order:
-  1. Explicit CLI flags (`--api-url`, `--api-token`)
-  2. Environment variables (`WATCH_API_URL`, `WATCH_API_TOKEN`)
+  1. Explicit CLI flags (`--api-url`, `--api-token`, `--user`)
+  2. Environment variables (`WATCH_API_URL`, `WATCH_API_TOKEN`, `WATCH_USER`)
   3. Optional local skill env file (`<skill-dir>/.env`)
 """
 
@@ -26,6 +26,7 @@ from watch_api import (  # noqa: E402
     WatchApiError,
     api_request,
     load_api_config,
+    load_user_config,
 )
 
 RANGE_CHOICES = ("7d", "30d", "90d", "1y")
@@ -35,6 +36,7 @@ def build_remote_report(
     api_url: str,
     *,
     api_token: str | None = None,
+    user: str | None = None,
     range_preset: str = "30d",
     target_date: str | None = None,
     step_goal: int = 8000,
@@ -48,6 +50,8 @@ def build_remote_report(
     }
     if target_date:
         params["date"] = target_date
+    if user:
+        params["user"] = user
     report = api_request(
         api_url,
         "/api/v1/health-report",
@@ -66,8 +70,10 @@ def build_report(
     include_incomplete: bool = False,
     api_url: str | None = None,
     api_token: str | None = None,
+    user: str | None = None,
 ) -> dict[str, Any]:
     resolved_url, resolved_token = load_api_config(api_url, api_token)
+    resolved_user = load_user_config(user)
     if not resolved_url:
         raise WatchApiError(
             "WATCH_API_URL is not configured. Set WATCH_API_URL in your environment, "
@@ -76,6 +82,7 @@ def build_report(
     return build_remote_report(
         resolved_url,
         api_token=resolved_token,
+        user=resolved_user,
         range_preset=range_preset,
         target_date=target_date,
         step_goal=step_goal,
@@ -105,6 +112,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--api-token", default=None, help="Optional Bearer token (or set WATCH_API_TOKEN)"
     )
+    parser.add_argument(
+        "--user", default=None, help="Target profile slug or ID (or set WATCH_USER)"
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -115,6 +125,7 @@ def main(argv: list[str] | None = None) -> int:
             include_incomplete=args.include_incomplete,
             api_url=args.api_url,
             api_token=args.api_token,
+            user=args.user,
         )
     except WatchApiError as exc:
         err_payload = json.dumps({"error": str(exc), "status_code": exc.status_code}, indent=2)

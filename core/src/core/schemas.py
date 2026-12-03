@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
@@ -122,7 +123,7 @@ class SpO2HourlyDTO(StrictSchema):
     max_spo2: int = Field(ge=70, le=100)
 
     @model_validator(mode="after")
-    def _ensure_min_le_max(self) -> "SpO2HourlyDTO":
+    def _ensure_min_le_max(self) -> SpO2HourlyDTO:
         if self.min_spo2 > self.max_spo2:
             raise ValueError(f"min_spo2 ({self.min_spo2}) > max_spo2 ({self.max_spo2})")
         return self
@@ -171,7 +172,7 @@ class SleepSessionDTO(StrictSchema):
     segments: list[SleepSegmentDTO]
 
     @model_validator(mode="after")
-    def _ensure_order(self) -> "SleepSessionDTO":
+    def _ensure_order(self) -> SleepSessionDTO:
         if self.end_ts_utc < self.start_ts_utc:
             raise ValueError("end_ts_utc cannot be earlier than start_ts_utc")
         return self
@@ -195,7 +196,7 @@ class DeviceAlertDTO(StrictSchema):
 
 
 class EnergyScore5mDTO(StrictSchema):
-    device_mac: str
+    user_id: int
     local_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     slot_index: int = Field(ge=0, le=287)
     score: int = Field(ge=1, le=100)
@@ -225,7 +226,7 @@ class WriteStats(StrictSchema):
     payload_sha256: str | None = None
 
     @model_validator(mode="after")
-    def _verify_accounting(self) -> "WriteStats":
+    def _verify_accounting(self) -> WriteStats:
         if self.inserted + self.updated + self.unchanged != self.valid_records:
             raise ValueError(
                 f"Accounting invariant violated for {self.domain}: "

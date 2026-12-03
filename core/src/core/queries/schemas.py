@@ -11,6 +11,56 @@ TrendDirection = Literal["improving", "stable", "declining", "insufficient_data"
 RangePreset = Literal["7d", "30d", "1y"]
 TrendRangePreset = Literal["7d", "30d", "90d", "1y"]
 ConfigSyncState = Literal["synced", "pending", "drift", "unconfigured"]
+MergeStrategy = Literal["max", "priority", "average"]
+UnitSystem = Literal["metric", "imperial"]
+
+
+class UserProfileSummary(BaseModel):
+    user_id: int
+    slug: str
+    display_name: str
+    timezone: str = "UTC"
+    unit_system: UnitSystem = "metric"
+    merge_strategy: MergeStrategy = "max"
+    birth_year: int | None = None
+    sex: str | None = None
+    height_cm: float | None = None
+    avatar_url: str | None = None
+    avatar_updated_utc: int | None = None
+    is_default: bool = False
+    device_count: int = 0
+    created_utc: int
+    updated_utc: int
+
+
+class UserCreateRequest(BaseModel):
+    display_name: str = Field(min_length=1, max_length=128)
+    slug: str | None = Field(default=None, max_length=64)
+    timezone: str = Field(default="UTC", max_length=64)
+    unit_system: UnitSystem = "metric"
+    merge_strategy: MergeStrategy = "max"
+    birth_year: int | None = Field(default=None, ge=1900, le=2100)
+    sex: Literal["male", "female", "other"] | None = None
+    height_cm: float | None = Field(default=None, ge=50.0, le=280.0)
+    is_default: bool = False
+
+
+class UserUpdateRequest(BaseModel):
+    display_name: str | None = Field(default=None, min_length=1, max_length=128)
+    slug: str | None = Field(default=None, max_length=64)
+    timezone: str | None = Field(default=None, max_length=64)
+    unit_system: UnitSystem | None = None
+    merge_strategy: MergeStrategy | None = None
+    birth_year: int | None = Field(default=None, ge=1900, le=2100)
+    sex: Literal["male", "female", "other"] | None = None
+    height_cm: float | None = Field(default=None, ge=50.0, le=280.0)
+    is_default: bool | None = None
+
+
+class UserDeleteResponse(BaseModel):
+    user_id: int
+    deleted: bool
+    next_default_user_id: int | None = None
 
 
 class DeviceSummary(BaseModel):
@@ -28,8 +78,88 @@ class BatterySnapshot(BaseModel):
     source: str
 
 
+class AssignedDeviceSummary(BaseModel):
+    assignment_id: int
+    device_mac: str
+    user_id: int
+    name: str | None = None
+    label: str | None = None
+    priority: int = 100
+    preferred_roles: list[str] = Field(default_factory=list)
+    is_active: bool = True
+    assigned_at_utc: int
+    firmware_rev: str | None = None
+    hardware_rev: str | None = None
+    last_seen_utc: int | None = None
+    latest_battery: BatterySnapshot | None = None
+    last_sync_utc: int | None = None
+    last_sync_status: str | None = None
+
+
+class BleScanDevice(BaseModel):
+    device_mac: str
+    os_address: str | None = None
+    name: str | None = None
+    rssi: int | None = None
+    is_likely_watch: bool = False
+    assigned_to_user_id: int | None = None
+    assigned_to_display_name: str | None = None
+
+
+class BleScanResponse(BaseModel):
+    devices: list[BleScanDevice] = Field(default_factory=list)
+
+
+class BleProbeRequest(BaseModel):
+    device_mac: str = Field(min_length=11, max_length=32)
+    device_name: str | None = None
+    os_address: str | None = None
+
+
+class BleProbeResponse(BaseModel):
+    device_mac: str
+    reachable: bool
+    has_prior_data: bool = False
+    days_detected: int = 0
+    earliest_date: str | None = None
+    error: str | None = None
+
+
+class AssignDeviceRequest(BaseModel):
+    device_mac: str = Field(min_length=11, max_length=32)
+    device_name: str | None = None
+    os_address: str | None = None
+    label: str | None = Field(default=None, max_length=64)
+    priority: int = Field(default=100, ge=1, le=999)
+    preferred_roles: list[str] = Field(default_factory=list)
+    reset_before_assign: bool = False
+
+
+class UpdateAssignmentRequest(BaseModel):
+    label: str | None = Field(default=None, max_length=64)
+    priority: int | None = Field(default=None, ge=1, le=999)
+    preferred_roles: list[str] | None = None
+
+
+class UnassignDeviceRequest(BaseModel):
+    force_without_reset: bool = False
+    archive_device: bool = False
+
+
+class UnassignDeviceResponse(BaseModel):
+    device_mac: str
+    unassigned: bool
+    ble_reset_attempted: bool = False
+    ble_reset_succeeded: bool = False
+    requires_force_confirm: bool = False
+    message: str = ""
+
+
 class MetaResponse(BaseModel):
+    users_count: int = 0
+    active_user: UserProfileSummary | None = None
     device: DeviceSummary | None = None
+    devices: list[AssignedDeviceSummary] = Field(default_factory=list)
     earliest_date: str | None = None
     latest_date: str | None = None
     total_days: int = 0
@@ -174,6 +304,7 @@ class StressZoneBreakdown(BaseModel):
 
 class TodayDashboardResponse(BaseModel):
     date: str
+    user_id: int | None = None
     device_mac: str | None = None
     wear_coverage_pct: float
     hr_slots_count: int
@@ -382,6 +513,8 @@ class DeviceStatusResponse(BaseModel):
 
 class SyncTriggerRequest(BaseModel):
     days: int | None = None
+    device_mac: str | None = None
+    user: str | None = None
 
 
 class SyncJobStatus(BaseModel):

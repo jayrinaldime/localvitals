@@ -1,4 +1,4 @@
-"""SQLAlchemy Engine & Session factories (read-write, read-only WAL, and isolated notes write)."""
+"""SQLAlchemy Engine & Session factories (read-write, read-only WAL, and app write)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 from core.config import DEFAULT_DB_PATH
-from core.db.models import Base, DailyNote, DesiredDeviceConfig
+from core.db.migrations import ensure_schema_v2
 
 
 def resolve_db_url(db_path: Path | str | None = None, db_url: str | None = None) -> str:
@@ -29,7 +29,7 @@ def resolve_db_url(db_path: Path | str | None = None, db_url: str | None = None)
 
 
 def build_engine(db_path: Path | str | None = None, db_url: str | None = None) -> Engine:
-    """Create a read-write SQLAlchemy engine (WAL + foreign keys for SQLite) and ensure schema."""
+    """Create a read-write SQLAlchemy engine (WAL + foreign keys for SQLite) and ensure v2 schema."""
     url_str = resolve_db_url(db_path=db_path, db_url=db_url)
     url = make_url(url_str)
     engine = create_engine(url_str, future=True)
@@ -47,7 +47,7 @@ def build_engine(db_path: Path | str | None = None, db_url: str | None = None) -
             cursor.execute("PRAGMA busy_timeout = 5000;")
             cursor.close()
 
-    Base.metadata.create_all(engine)
+    ensure_schema_v2(engine, create_if_empty=True)
 
     # Restrict local SQLite file permissions to owner read/write (0600)
     if url.get_backend_name() == "sqlite" and url.database and url.database != ":memory:":
@@ -71,9 +71,11 @@ def build_readonly_engine(
     url_str = resolve_db_url(db_path=db_path, db_url=db_url)
     url = make_url(url_str)
 
-    if ensure_schema:
-        init_engine = create_engine(url_str, future=True)
-        Base.metadata.create_all(init_engine)
+    # Always run schema-version guard (fail fast on unmigrated v1 DBs)
+    init_engine = create_engine(url_str, future=True)
+    try:
+        ensure_schema_v2(init_engine, create_if_empty=ensure_schema)
+    finally:
         init_engine.dispose()
 
     connect_args: dict[str, Any] = {}
@@ -98,11 +100,11 @@ def build_readonly_engine(
     return engine
 
 
-def build_notes_write_engine(
+def build_app_write_engine(
     db_path: Path | str | None = None,
     db_url: str | None = None,
 ) -> Engine:
-    """Create a dedicated read-write SQLAlchemy engine for user notes only."""
+    """Create a dedicated read-write SQLAlchemy engine for dashboard user/device/notes mutations."""
     url_str = resolve_db_url(db_path=db_path, db_url=db_url)
     url = make_url(url_str)
 
@@ -125,16 +127,12 @@ def build_notes_write_engine(
             cursor.execute("PRAGMA foreign_keys = ON;")
             cursor.close()
 
-    # Ensure user-managed tables exist even on pre-existing databases
-    Base.metadata.create_all(
-        bind=engine,
-        tables=[
-            Base.metadata.tables[DailyNote.__tablename__],
-            Base.metadata.tables[DesiredDeviceConfig.__tablename__],
-        ],
-        checkfirst=True,
-    )
+    ensure_schema_v2(engine, create_if_empty=True)
     return engine
+
+
+# Backwards-compatible alias
+build_notes_write_engine = build_app_write_engine
 
 
 def build_session_factory(engine: Engine) -> sessionmaker[Session]:
@@ -149,17 +147,32 @@ def build_write_session_factory(engine: Engine) -> sessionmaker[Session]:
     return sessionmaker(bind=engine, expire_on_commit=False, future=True)
 
 
-def get_sync_version_token(session: Session) -> str:
-    """O(1) version token advancing on sync, energy score, daily_notes, or device config updates."""
+def get_sync_version_token(session: Session, user_id: int | None = None) -> str:
+    """O(1) version token advancing on sync, energy, notes, configs, profiles, or assignments."""
     run_row = session.execute(
         text("SELECT COALESCE(MAX(run_id), 0), COALESCE(MAX(finished_utc), 0) FROM sync_runs")
     ).first()
-    energy_row = session.execute(
-        text("SELECT COALESCE(MAX(computed_utc), 0) FROM energy_scores_5m")
-    ).first()
-    notes_row = session.execute(
-        text("SELECT COUNT(*), COALESCE(MAX(updated_utc), 0) FROM daily_notes")
-    ).first()
+    if user_id is not None:
+        energy_row = session.execute(
+            text(
+                "SELECT COALESCE(MAX(computed_utc), 0) FROM energy_scores_5m WHERE user_id = :uid"
+            ),
+            {"uid": user_id},
+        ).first()
+        notes_row = session.execute(
+            text(
+                "SELECT COUNT(*), COALESCE(MAX(updated_utc), 0) FROM daily_notes WHERE user_id = :uid"
+            ),
+            {"uid": user_id},
+        ).first()
+    else:
+        energy_row = session.execute(
+            text("SELECT COALESCE(MAX(computed_utc), 0) FROM energy_scores_5m")
+        ).first()
+        notes_row = session.execute(
+            text("SELECT COUNT(*), COALESCE(MAX(updated_utc), 0) FROM daily_notes")
+        ).first()
+
     cfg_row = session.execute(
         text("SELECT COUNT(*), COALESCE(MAX(updated_utc), 0) FROM device_configs")
     ).first()
@@ -169,20 +182,34 @@ def get_sync_version_token(session: Session) -> str:
             "FROM desired_device_configs"
         )
     ).first()
-    max_run_id = int(run_row[0]) if run_row else 0
-    max_finished = int(run_row[1]) if run_row else 0
-    max_energy = int(energy_row[0]) if energy_row else 0
-    notes_cnt = int(notes_row[0]) if notes_row else 0
-    notes_updated = int(notes_row[1]) if notes_row else 0
-    cfg_cnt = int(cfg_row[0]) if cfg_row else 0
-    cfg_updated = int(cfg_row[1]) if cfg_row else 0
-    desired_cnt = int(desired_cfg_row[0]) if desired_cfg_row else 0
-    desired_updated = int(desired_cfg_row[1]) if desired_cfg_row else 0
-    desired_applied = int(desired_cfg_row[2]) if desired_cfg_row else 0
-    return (
-        f"{max_run_id}:{max_finished}:{max_energy}:{notes_cnt}:{notes_updated}:"
-        f"{cfg_cnt}:{cfg_updated}:{desired_cnt}:{desired_updated}:{desired_applied}"
-    )
+    users_row = session.execute(
+        text("SELECT COUNT(*), COALESCE(MAX(updated_utc), 0) FROM users")
+    ).first()
+    assign_row = session.execute(
+        text(
+            "SELECT COUNT(*), COALESCE(MAX(assigned_at_utc), 0), COALESCE(MAX(unassigned_at_utc), 0) "
+            "FROM device_assignments"
+        )
+    ).first()
+
+    parts = [
+        int(run_row[0]) if run_row else 0,
+        int(run_row[1]) if run_row else 0,
+        int(energy_row[0]) if energy_row else 0,
+        int(notes_row[0]) if notes_row else 0,
+        int(notes_row[1]) if notes_row else 0,
+        int(cfg_row[0]) if cfg_row else 0,
+        int(cfg_row[1]) if cfg_row else 0,
+        int(desired_cfg_row[0]) if desired_cfg_row else 0,
+        int(desired_cfg_row[1]) if desired_cfg_row else 0,
+        int(desired_cfg_row[2]) if desired_cfg_row else 0,
+        int(users_row[0]) if users_row else 0,
+        int(users_row[1]) if users_row else 0,
+        int(assign_row[0]) if assign_row else 0,
+        int(assign_row[1]) if assign_row else 0,
+        int(assign_row[2]) if assign_row else 0,
+    ]
+    return ":".join(str(p) for p in parts)
 
 
 def session_scope(factory: sessionmaker[Session]) -> Iterator[Session]:

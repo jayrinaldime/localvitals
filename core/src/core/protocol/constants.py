@@ -36,6 +36,7 @@ CMD_LIVE_START = 0x69
 CMD_LIVE_STOP = 0x6A
 CMD_PUSH_73 = 0x73
 CMD_PUSH_78 = 0x78
+CMD_FACTORY_RESET = 0xFF
 
 # Find Device payload (x8/m.java, V6/g.java)
 FIND_DEVICE_PAYLOAD = bytes([0x55, 0xAA])

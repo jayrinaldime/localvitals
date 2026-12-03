@@ -1,6 +1,7 @@
 # Feature: Multi-User Profiles & User-Owned Health Data
 
-> **Status:** Planned  
+> **Status:** In Design (`feature/multi-user-profiles`)  
+> **Design Docs:** [`db_design.md`](../docs/multi_user_profiles/db_design.md) · [`ux_design.md`](../docs/multi_user_profiles/ux_design.md) · [`implementation_plan.md`](../docs/multi_user_profiles/implementation_plan.md)  
 > **Target Components:** `core/` (shared DB, `SyncEngine`, queries) + `cli/` (`watchctl`) + `sync_server/` + `web_dashboard/` + `android_app/` + `watch-health` skill  
 > **Related Roadmap:** [`satellite_ble_scanners.md`](./satellite_ble_scanners.md) · [`android_mobile_app.md`](./android_mobile_app.md) · [`home_assistant_integration.md`](./home_assistant_integration.md) · [`done/watch_health_skill_remote_api.md`](./done/watch_health_skill_remote_api.md)
 
@@ -29,7 +30,7 @@ Today, every biometric table in `core/` (`heart_rate_5m`, `activity_15m`, `daily
 ## Planned Capabilities
 
 1. **User Profiles & Device Assignment Model (`core/`):**
-   - Add a `users` (profile) table (`user_id`, `display_name`, `slug`, `timezone`, optional personal metadata such as height/birth year/units for analytics, `created_utc`, `updated_utc`).
+   - Add a `users` (profile) table (`user_id`, `display_name`, `slug`, `timezone`, optional personal metadata such as height/birth year/units, optional local profile picture `avatar_path` / `avatar_updated_utc`, `created_utc`, `updated_utc`).
    - Add a `device_assignments` table (`assignment_id`, `device_mac`, `user_id`, `assigned_at_utc`, `unassigned_at_utc`, `is_active`) to track watch ownership over time.
    - Enforce at most **one active owner per physical `device_mac`** at any given time (while allowing a single user to own multiple watches over time, or even concurrently).
 2. **User-Linked Health Data (No Cascade Delete from Watch):**
@@ -61,18 +62,22 @@ Today, every biometric table in `core/` (`heart_rate_5m`, `activity_15m`, `daily
    - Automatically stop scanning/syncing watches with no active assignment, and resume syncing when assigned to a profile.
    - Namespace Home Assistant MQTT discovery topics and entities per profile so multiple users on one server have independent presence, wear, battery, and health sensors.
 6. **Profile & Watch Management UI (`web_dashboard/`):**
-   - Add a lightweight profile switcher + profile creation, editing, and **deletion** UI so users on the same server can switch between profiles freely without per-profile logins or privacy restrictions.
+   - Add a lightweight profile switcher + profile creation, editing (including local profile picture upload/removal stored under `data/avatars/` with EXIF stripped and initials fallback), and **deletion** UI so users on the same server can switch between profiles freely without per-profile logins or privacy restrictions.
    - **Permanent Profile Deletion:** Deleting a profile displays a confirmation pop-up warning that **the deletion is permanent (forever) and all health data for that profile will be lost if you proceed**. If the user clicks **OK**, the server permanently deletes the profile and all of its associated health data (and unlinks any assigned watches). *(Per-user data export for backup prior to deletion will be tracked as a separate roadmap feature.)*
    - Update `/device` so each user can add/pair multiple watches (checking if the watch already holds **more than 1 day of data** and prompting to **reset (`0xFF`)** in case it is pre-owned or has another user's history), set watch priority/merge preferences, swap/upgrade a watch, or delete a watch—with clear UX confirmation that **deleting a watch attempts a factory reset (`0xFF`) on the watch itself (or asks to continue if unreachable via BLE) while preserving all historical health data on the server**.
    - Scope all dashboard views, `daily_notes`, `/api/v1/version`, and `/api/v1/health-report` to the selected `user_id`, seamlessly displaying unified merged history across past and concurrently worn watches.
 7. **CLI, Mobile & Skill Integration (`cli/`, `android_app/` & `watch-health`):**
    - Add full **profile configuration & management** to `watchctl` (`cli/`): create, list, edit, delete (with explicit permanent-deletion confirmation), and set the default profile (e.g., `watchctl profile create/list/edit/delete/use`), manage per-profile watch assignments & priority/merge preferences (including the `> 1 day` add prompt and `0xFF` delete reset flow), and accept `--user <slug|id>` on sync, query, and export commands.
    - Support selecting a target `user_id` / profile slug (reusing the existing server-level `WATCH_API_TOKEN`) so `watch-health` and `android_app` query the chosen profile's health data and send watch commands (`sync`, `find`, `config`) to that profile's currently active watch(es).
-8. **In-Place Migration for Existing Single-User Databases:**
-   - Provide an automated, reversible migration that creates a default profile (e.g., Profile A), creates an active `device_assignments` record for the existing watch, backfills `user_id` across all existing tables, and removes `ON DELETE CASCADE` from `devices.device_mac`.
+   - **AI Skill Profile Pinning (`watch-health`):** Pin the owner's profile via `WATCH_USER=<slug>` in the local skill `.env` (alongside `WATCH_API_URL` and `WATCH_API_TOKEN`), falling back to the server's `is_default = 1` profile if unset. Every `/api/v1/health-report` response echoes the active `profile` (`slug` + `display_name`) so the AI never silently mixes profiles; switching to another profile requires an explicit `--user <slug>` flag or user request.
+8. **In-Place Migration for Existing Single-User Databases (`watchctl db migrate`):**
+   - Provide an explicit, transactional CLI migration (`watchctl db migrate`) with automatic timestamped backup and `--dry-run` verification that creates a default profile (`is_default = 1`), creates an active `device_assignments` record for the existing watch, backfills `user_id` across all existing tables, and replaces `ON DELETE CASCADE` on `devices.device_mac` with `ON DELETE RESTRICT`.
+   - Containers/services check `schema_migrations` on startup and fail fast with clear instructions if an unmigrated `v1` database is detected.
 
 ---
 
-## Open Design Questions
+## Confirmed Design Decisions
 
-- **Default Multi-Watch Merge Algorithm per Metric:** When a user wears two watches simultaneously, what should the default reconciliation rule be per metric—e.g., **primary-device priority** (use Watch 1 when worn, fall back to Watch 2 when Watch 1 is off/charging) vs. **statistical merge** (`average`/`median` for HR/HRV/Stress, `max` or `average` for overlapping 15-min steps)—and should merged series be computed dynamically at query time (cached via `sync_version`) or materialized into per-user merged tables?
+- **Default Multi-Watch Merge Strategy:** Default `users.merge_strategy = 'max'` (take the highest value per data point across concurrently worn watches, computed dynamically at query time and cached via `sync_version`; `priority` and `average` remain supported per-profile options).
+- **Migration Execution Mode:** Explicit CLI migration (`watchctl db migrate`) with automatic backup + `--dry-run` verification and a fail-fast startup schema-version guard (no silent auto-migration on container boot).
+- **Profile Avatars:** Store resized, EXIF-stripped profile pictures locally under `data/avatars/` referenced by `users.avatar_path` + `users.avatar_updated_utc` (initials fallback when `NULL`, deleted automatically on permanent profile deletion).

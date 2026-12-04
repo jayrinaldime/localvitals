@@ -10,22 +10,27 @@
 
 The Android app is designed as a **native Material 3 sibling** to `web_dashboard/`, sharing the exact same dark-first color language and metric accents so switching between desktop and phone feels seamless.
 
-### 1.1 Color Palette (Synced with `web_dashboard`)
+### 1.1 Color Palette (1:1 Parity with `web_dashboard/frontend/src/index.css`)
 
-| Role | Dark Theme (Default) | Light Theme | Usage |
+Android Material You wallpaper tinting (`dynamicColor`) is intentionally **disabled** so metric colors and surfaces match `web_dashboard/` identically in both Dark and Light modes.
+
+| Token (`index.css`) | Dark Theme | Light Theme | Usage |
 | --- | --- | --- | --- |
-| **Canvas (`background`)** | `#090C12` | `#F8FAFC` | Screen background (edge-to-edge behind status & nav bars) |
-| **Surface (`surface`)** | `#111622` | `#FFFFFF` | Primary cards, bottom navigation bar |
-| **Elevated (`surfaceContainerHigh`)** | `#182032` | `#F1F5F9` | Chips, modals, bottom sheets, active pills |
-| **Border (`outlineVariant`)** | `rgba(255,255,255,0.08)` | `rgba(15,23,42,0.10)` | 1dp subtle card hairline |
-| **Text Primary** | `#F1F5F9` | `#0F172A` | Metric values, headings |
-| **Text Secondary** | `#94A3B8` | `#475569` | Card labels, timestamps, subtitles |
-| **Energy / Primary Accent** | `#38BDF8` (Sky) | `#0284C7` | Energy Score, primary CTA buttons, active tab |
-| **Heart Rate** | `#FB7185` (Rose) | `#E11D48` | Resting HR, live HR waveform |
-| **HRV / Synced OK** | `#34D399` (Emerald) | `#059669` | HRV card, "Synced" / "Home Wi-Fi" status dot |
-| **Steps / Pending Sync** | `#FBBF24` (Amber) | `#D97706` | Steps progress, "Offline / Pending push" indicator |
-| **SpO2** | `#818CF8` (Indigo) | `#4F46E5` | SpO2 readout & range |
-| **Sleep Stages** | Deep `#3B82F6` · REM `#A855F7` · Light `#60A5FA` · Awake `#F97316` · Nap `#2DD4BF` | Same | Sleep hypnogram & stage summary bar |
+| `--bg-canvas` | `#090C12` | `#F8FAFC` | Screen background (edge-to-edge behind status & nav bars) |
+| `--bg-surface` | `#111622` | `#FFFFFF` | Primary cards (`viz-card`), bottom navigation bar |
+| `--bg-elevated` | `#182032` | `#F1F5F9` | Pills (`viz-pill`), chips, modals, bottom sheets |
+| `--border-subtle` | `rgba(255,255,255,0.08)` | `rgba(15,23,42,0.10)` | 1dp subtle card hairline (+ light shadow in Light mode) |
+| `--border-focus` | `rgba(56,189,248,0.45)` | `rgba(2,132,199,0.45)` | Active inputs, selected profile/cards |
+| `--text-primary` | `#F1F5F9` | `#0F172A` | Metric values, headings |
+| `--text-secondary` | `#94A3B8` | `#475569` | Card labels, subtitles |
+| `--text-muted` | `#64748B` | `#64748B` | Timestamps, secondary hints |
+| `--metric-energy` | `#38BDF8` (Sky) | `#0284C7` | Energy Score, primary CTA buttons, active nav tab |
+| `--metric-hr` | `#FB7185` (Rose) | `#E11D48` | Resting HR, live HR waveform |
+| `--metric-hrv` | `#34D399` (Emerald) | `#059669` | HRV card, "Synced" / "Home Wi-Fi" status dot |
+| `--metric-steps` | `#FBBF24` (Amber) | `#B45309` | Steps progress, "Offline / Pending push" indicator |
+| `--metric-spo2` | `#818CF8` (Indigo) | `#4F46E5` | SpO2 readout & range (`--metric-spo2-dip`: `#F43F5E`) |
+| `--sleep-*` | Deep `#3B82F6` · REM `#A855F7` · Light `#60A5FA` · Awake `#F97316` · Nap `#2DD4BF` | Same (`#2563EB` / `#0F766E` text contrast) | Sleep hypnogram & stage summary bar |
+| `--stress-*` | Relaxed `#2DD4BF` · Normal `#60A5FA` · Medium `#FBBF24` · High `#F43F5E` | Relaxed `#0F766E` · Normal `#2563EB` · Medium `#B45309` · High `#E11D48` | Stress zone badges & bars |
 
 ### 1.2 Theme Modes (macOS-Style Auto Day/Night)
 The app supports **Light** and **Dark** themes with 4 user-selectable modes in **Settings → Appearance** (stored locally in DataStore):

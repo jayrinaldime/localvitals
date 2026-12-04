@@ -27,7 +27,17 @@ The Android app is designed as a **native Material 3 sibling** to `web_dashboard
 | **SpO2** | `#818CF8` (Indigo) | `#4F46E5` | SpO2 readout & range |
 | **Sleep Stages** | Deep `#3B82F6` · REM `#A855F7` · Light `#60A5FA` · Awake `#F97316` · Nap `#2DD4BF` | Same | Sleep hypnogram & stage summary bar |
 
-### 1.2 Layout & Android 15–17 Ergonomics
+### 1.2 Theme Modes (macOS-Style Auto Day/Night)
+The app supports **Light** and **Dark** themes with 4 user-selectable modes in **Settings → Appearance** (stored locally in DataStore):
+
+1. **Auto (Day / Night) *(Default)*:** Automatically uses **Light mode** during daytime and shifts to **Dark mode** at nighttime, just like macOS Auto appearance.
+   - **Schedule Source (100% Offline):** Supports either **Local Sunrise / Sunset** (computed offline via pure solar-position math when optional coarse location is granted) or a **Custom Day/Night Schedule** (default `06:00` Light → `18:30` Dark, editable by the user—works with zero location permissions).
+   - **Smooth Transition:** Re-evaluates on app resume and at the next scheduled boundary so the theme flips seamlessly without restarting the app.
+2. **Light:** Permanently Light mode.
+3. **Dark:** Permanently Dark mode.
+4. **System:** Follows the Android OS system-wide Dark Theme setting.
+
+### 1.3 Layout & Android 15–17 Ergonomics
 - **Edge-to-Edge by Default:** Transparent status and gesture navigation bars with Compose `WindowInsets` padding.
 - **Typography:** Clean geometric sans-serif (`Inter` / Android system `Roboto Flex`) with **tabular numerals** (`fontFeatureSettings = "tnum"`) on all KPI numbers, timestamps, and live sensor readouts so values never jitter.
 - **Card Geometry:** `16dp` outer screen padding, `12dp` vertical gap between cards, `20dp` card corner radius with `1dp` subtle border.
@@ -545,8 +555,10 @@ Uses a top Material 3 segmented switch (`Daily Notes` | `Body`). Every save writ
 │                                     │
 │  APPEARANCE & APP                   │
 │  ┌───────────────────────────────┐  │
-│  │ Theme       Dark (Default)  › │  │
-│  │ Version     v1.0.0 (Obtainium)│  │
+│  │ Theme                         │  │
+│  │ [Auto*] [Light] [Dark] [Sys]  │  │  ◀ macOS-style 4-way selector
+│  │ Schedule  06:00 ☀ → 18:30 ☾ › │  │  ◀ Shown when Auto is selected
+│  │ Version   v1.0.0 (Obtainium)  │  │    (or Sunrise → Sunset)
 │  └───────────────────────────────┘  │
 ├─────────────────────────────────────┤
 │   Today    Logs    Watch  [Settings]│

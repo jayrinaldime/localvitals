@@ -76,7 +76,7 @@ MVP v1 delivers the complete offline-first mobile foundation, bidirectional sync
    - Daily Notes & Sleep Ground-Truth editor (date picker, bedtime/wake time, sleep quality 1–5, tags, notes) — works 100% offline.
    - Body Weight & Height tracker (unit-aware `kg`/`lb`, `cm`/`ft'in"`, BMI readout, recent history list with add/edit/delete) — works 100% offline.
 3. **Watch & BLE:** Connection/ownership status (`Home Server Active` vs `Phone BLE Active`), manual "Sync Watch Now", Find Device, Live Measurement runner (`HR` / `SpO2` / `Stress` / `HRV`), and Watch Sensor Settings (`0x16`/`0x2C`/`0x36`/`0x38`).
-4. **Settings & Sync:** Local & optional Remote/VPN URLs, API token, active profile switcher, Home Wi-Fi SSID configuration, offline retention window (`1M`/`3M`/`6M`/`1Y`/`2Y`/`3Y`), manual "Sync with Server Now", and local DB diagnostics.
+4. **Settings & Sync:** Local & optional Remote/VPN URLs, API token, active profile switcher, Home Wi-Fi SSID configuration, offline retention window (`1M`/`3M`/`6M`/`1Y`/`2Y`/`3Y`), Appearance theme (`Auto (Day/Night)` with offline Sunrise/Sunset or custom schedule, permanent `Light`, permanent `Dark`, or `System`), manual "Sync with Server Now", and local DB diagnostics.
 
 ---
 

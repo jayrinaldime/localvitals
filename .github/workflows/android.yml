@@ -70,8 +70,17 @@ jobs:
           fi
 
           docker run --rm \
+            -v "watch-android-gradle-cache:/gradle-cache" \
+            watch-android-builder:sdk37 \
+            bash -lc "mkdir -p /gradle-cache/.android && chown -R $(id -u):$(id -g) /gradle-cache"
+
+          docker run --rm \
+            -u "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
+            -e GRADLE_USER_HOME=/gradle-cache \
+            -e ANDROID_USER_HOME=/gradle-cache/.android \
             -v "${GITHUB_WORKSPACE}:/workspace" \
-            -v "watch-android-gradle-cache:/root/.gradle" \
+            -v "watch-android-gradle-cache:/gradle-cache" \
             -w /workspace/android_app \
             "${SIGN_ENV[@]}" \
             watch-android-builder:sdk37 \

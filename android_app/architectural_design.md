@@ -141,6 +141,7 @@ android_app/
   2. UI updates instantaneously via Room `Flow<T>`.
   3. Schedules an opportunistic `WorkManager` sync (`ExistingWorkPolicy.REPLACE`, `NetworkType.CONNECTED`) so changes push automatically once the server is reachable.
 - **Retention Pruning:** After every successful pull, `RetentionPruner` deletes local **synced** intraday telemetry older than `today - retentionDays` (configured `30 | 90 | 180 | 365 | 730 | 1095`), while never deleting rows with `syncState = PENDING_PUSH`.
+- **Profile Avatar Storage & Sync:** Profile pictures are stored as **256×256 EXIF-stripped WebP files** in private internal storage (`context.filesDir/avatars/user_<id>.webp`, ~10–25 KB each—never as SQLite BLOBs and never in `cacheDir` so they stay available 100% offline). Room stores only `localAvatarPath`, `avatarUpdatedUtc`, and `avatarSyncState` (`SYNCED` | `PENDING_UPLOAD` | `PENDING_DELETE`). Sync compares `avatar_updated_utc` from `GET /api/v1/users` to pull newer avatars via `GET /api/v1/users/{id}/avatar`, and pushes local changes picked via Android's permissionless **Photo Picker** using `PUT`/`DELETE /api/v1/users/{id}/avatar`.
 
 ### 3.3 Home Wi-Fi & Server Reachability Handoff (`BleHandoffController`)
 

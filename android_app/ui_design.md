@@ -533,7 +533,9 @@ Uses a top Material 3 segmented switch (`Daily Notes` | `Body`). Every save writ
 ├─────────────────────────────────────┤
 │  PROFILE                            │
 │  ┌───────────────────────────────┐  │
-│  │ [AL] Alex · Metric · Tokyo  › │  │  ◀ Switch profile
+│  │ (🖼) Alex · Metric · Tokyo  › │  │  ◀ Shows 256×256 WebP avatar (or
+│  │      Tap to switch or edit    │  │    initials fallback); tap to edit
+│  │      photo & profile details  │  │    photo via Android Photo Picker
 │  └───────────────────────────────┘  │
 │                                     │
 │  SERVER & SYNC                      │
@@ -625,4 +627,5 @@ While `web_dashboard/` renders a 6-chart desktop stack with **Apache ECharts**, 
 2. **Pull-to-Refresh:** Swiping down on `Today` or `Logs` triggers an immediate `SyncCoordinator.syncNow()` (and when away from home on `Today`, optionally triggers a quick watch BLE pull if connected).
 3. **Conflict Transparency:** Because `daily_notes` uses non-destructive field-level merge and other tables use LWW by `updated_utc`, conflicts resolve silently without modal interruptions; if a server pull updates the currently viewed date, Room `Flow` smoothly refreshes the screen.
 4. **Live Measurement Safety (`0x6A`):** Navigating back, dismissing the Live Measurement bottom sheet, or backgrounding the app automatically sends `0x6A` stop to `HK13_XXXX` so the watch LED does not stay stuck on.
-5. **Room for Future Roadmap Features:** Keeping the bottom bar at 4 clean tabs (`Today`, `Logs`, `Watch`, `Settings`) ensures future modules (**Gym Workouts**, **Diet/Calories**, **Blood Pressure**, **Body Circumferences**) plug cleanly into `Logs` (as category pills/hub cards) and a quick-log `+` FAB on `Today` without crowding navigation.
+5. **Profile Picture (Offline-First Avatar):** Displayed on the Profile Picker, `Settings → Profile` card, and top bar (falling back to initials when unset). Stored as a private 256×256 EXIF-stripped WebP file in `context.filesDir/avatars/user_<id>.webp` (never as a SQLite BLOB), updated via Android's built-in **Photo Picker** (zero storage permissions needed on Android 15–17), and synced bidirectionally with `/api/v1/users/{id}/avatar` using `avatar_updated_utc`.
+6. **Room for Future Roadmap Features:** Keeping the bottom bar at 4 clean tabs (`Today`, `Logs`, `Watch`, `Settings`) ensures future modules (**Gym Workouts**, **Diet/Calories**, **Blood Pressure**, **Body Circumferences**) plug cleanly into `Logs` (as category pills/hub cards) and a quick-log `+` FAB on `Today` without crowding navigation.

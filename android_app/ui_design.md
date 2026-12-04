@@ -620,7 +620,10 @@ While `web_dashboard/` renders a 6-chart desktop stack with **Apache ECharts**, 
 ## 7. Interaction & Edge-Case Rules
 
 1. **Instant Optimistic UI:** Every note, weight, height, or sensor setting change writes to Room first and updates the UI immediately—never blocking on network requests.
-2. **Pull-to-Refresh:** Swiping down on `Today` or `Logs` triggers an immediate `SyncCoordinator.syncNow()` (and when away from home on `Today`, optionally triggers a quick watch BLE pull if connected).
+2. **Pull-to-Refresh on Home (`Today`):** Swiping down on `Today` triggers an immediate sync:
+   - **Away from Home (or Standalone):** Connects to `HK13_XXXX` over Bluetooth to pull fresh watch telemetry directly to the phone, saves to Room, and pushes/pulls with the server if reachable over VPN.
+   - **At Home (Home Wi-Fi / LAN):** Syncs with the home server (`SyncCoordinator.syncNow()` + fresh watch data via `sync_server` to avoid BLE contention), while still offering direct **Force Phone BLE Sync** on the `Watch` tab if the server is offline.
+   - The top status pill reflects live progress (`Syncing watch via BLE…` → `Syncing server…` → `Synced just now`). Swiping down on `Logs` triggers `SyncCoordinator.syncNow()`.
 3. **Conflict Transparency:** Because `daily_notes` uses non-destructive field-level merge and other tables use LWW by `updated_utc`, conflicts resolve silently without modal interruptions; if a server pull updates the currently viewed date, Room `Flow` smoothly refreshes the screen.
 4. **Live Measurement Safety (`0x6A`):** Navigating back, dismissing the Live Measurement bottom sheet, or backgrounding the app automatically sends `0x6A` stop to `HK13_XXXX` so the watch LED does not stay stuck on.
 5. **Profile Picture (Offline-First Avatar):** Displayed on the Profile Picker, `Settings → Profile` card, and top bar (falling back to initials when unset). Stored as a private 256×256 EXIF-stripped WebP file in `context.filesDir/avatars/user_<id>.webp` (never as a SQLite BLOB), updated via Android's built-in **Photo Picker** (zero storage permissions needed on Android 15–17), and synced bidirectionally with `/api/v1/users/{id}/avatar` using `avatar_updated_utc`.

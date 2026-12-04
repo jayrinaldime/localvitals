@@ -71,7 +71,7 @@ MVP v1 delivers the complete offline-first mobile foundation, bidirectional sync
   - When away from home: resume periodic/on-demand mobile BLE sync; if the optional Remote/VPN URL is reachable, still sync Phone ↔ Server, otherwise queue locally.
 
 ### 3.4 Mobile UI Screens (MVP v1)
-1. **Today Dashboard:** Daily KPIs (Energy Score, Sleep, Resting HR, Steps, SpO2, Stress, HRV), sync status badge (Home/Away, last watch sync, last server sync, pending offline changes count), and quick-action buttons.
+1. **Today Dashboard:** Daily KPIs (Energy Score, Sleep, Resting HR, Steps, SpO2, Stress, HRV), sync status badge (Home/Away, last watch sync, last server sync, pending offline changes count), **pull-to-refresh** (swipe down to trigger direct Bluetooth watch sync to the phone when away/standalone, and server sync when reachable), and quick-action buttons.
 2. **Logs (Notes & Body):**
    - Daily Notes & Sleep Ground-Truth editor (date picker, bedtime/wake time, sleep quality 1–5, tags, notes) — works 100% offline.
    - Body Weight & Height tracker (unit-aware `kg`/`lb`, `cm`/`ft'in"`, BMI readout, recent history list with add/edit/delete) — works 100% offline.

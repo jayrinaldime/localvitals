@@ -572,7 +572,54 @@ Uses a top Material 3 segmented switch (`Daily Notes` | `Body`). Every save writ
 
 ---
 
-## 6. Interaction & Edge-Case Rules
+## 6. Charting & Metric Detail Strategy (Native Compose)
+
+While `web_dashboard/` renders a 6-chart desktop stack with **Apache ECharts**, the Android app renders charts natively using **Jetpack Compose Canvas / Vico** (no WebView overhead, 60/120fps scrolling, instant offline rendering, and seamless Auto Day/Night theme transitions).
+
+### 6.1 Two-Level Mobile Pattern (Glance → Tap to Inspect)
+- **Level 1 (`Today` Dashboard):** Each KPI card shows a compact, one-thumb scannable visualization using the exact same metric colors as `web_dashboard`.
+- **Level 2 (Metric Detail Screen):** Tapping any KPI card opens a full-width detail view with `1D` / `7D` / `30D` range chips and **finger-drag scrubbing** that updates a fixed top readout pill (so the user's finger never covers a floating hover tooltip).
+
+| Metric | Web (`ECharts`) | Mobile Card (`Today`) | Mobile Detail Screen (Tap Card) |
+| --- | --- | --- | --- |
+| **Energy Score** | 5m area/line (`288` slots) | Radial arc + 24h mini sparkline | Full 24h area curve (`1D`) / daily peak & avg bars (`7D`/`30D`) |
+| **Sleep** | Custom stage hypnogram | Proportional Deep/REM/Light/Awake bar | Full hypnogram blocks (`1D`) / stacked daily stage bars (`7D`/`30D`) |
+| **Heart Rate** | 5m line + resting HR dashed line | Resting HR + min/max range | Full 24h HR line + dashed resting HR baseline (`1D`) / min-avg-max range (`7D`/`30D`) |
+| **Steps** | 15m activity bars | Daily total + goal progress bar | 15m/hourly bar chart (`1D`) / daily bars with goal dashed line (`7D`/`30D`) |
+| **Stress & HRV** | Dual-axis bars + line | Combined compact summary | Two stacked clean panels (avoids cramped dual-axis on ~390dp width) |
+| **SpO2** | Hourly range bars + dip line | Avg & min readout | Hourly min–max range bars + dip threshold dashed line |
+| **Body Weight** | Line + BMI trend | Latest weight + 30d delta + sparkline | Full weight & BMI trend line with entry markers (`30D`/`90D`/`1Y`) |
+
+### 6.2 Example Metric Detail Screen (Heart Rate — Touch Scrub)
+
+```text
+┌─────────────────────────────────────┐
+│ ←  Heart Rate          Today, Dec 5 │
+├─────────────────────────────────────┤
+│        [ 1D* ]  [ 7D ]  [ 30D ]     │
+│                                     │
+│  ┌───────────────────────────────┐  │
+│  │ 08:15 AM        118 bpm       │  │  ◀ Fixed scrub readout (updates
+│  │ Resting 56 · Min 52 · Max 134 │  │    smoothly as finger drags)
+│  │                               │  │
+│  │ 140 ┤         ╱╲              │  │
+│  │ 100 ┤        ╱  ╲             │  │  ◀ Rose (#FB7185 / #E11D48)
+│  │  60 ┤──┄┄┄┄┄╱┄┄┄┄╲┄┄┄┄┄┄┄┄┄┄  │  │  ◀ Dashed Resting HR baseline
+│  │     └───────┼───────────────  │  │
+│  │     00:00  08:15       23:55  │  │
+│  └───────────────────────────────┘  │
+│                                     │
+│  SUMMARY                            │
+│  ┌──────────────┐ ┌──────────────┐  │
+│  │ Resting HR   │ │ Average HR   │  │
+│  │   56 bpm     │ │   71 bpm     │  │
+│  └──────────────┘ └──────────────┘  │
+└─────────────────────────────────────┘
+```
+
+---
+
+## 7. Interaction & Edge-Case Rules
 
 1. **Instant Optimistic UI:** Every note, weight, height, or sensor setting change writes to Room first and updates the UI immediately—never blocking on network requests.
 2. **Pull-to-Refresh:** Swiping down on `Today` or `Logs` triggers an immediate `SyncCoordinator.syncNow()` (and when away from home on `Today`, optionally triggers a quick watch BLE pull if connected).

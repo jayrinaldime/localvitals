@@ -26,7 +26,7 @@ While `web_dashboard/` serves as the desktop analytics hub and `sync_server/` ha
 ## 2. Target Platform & Technical Stack
 
 - **Platform:** Android (`minSdk = 35` / Android 15+, `compileSdk = 37`, `targetSdk = 37` / Android 17).
-- **Stack:** Native **Kotlin** + **Jetpack Compose (Material 3)** + **Room (SQLite)** + **Kotlin Coroutines / Flow** + **WorkManager**.
+- **Stack:** Native **Kotlin** + **Jetpack Compose (Material 3)** + **Room (SQLite)** + **Kotlin Coroutines / Flow** (foreground-triggered sync only in MVP v1; see `AD-005`).
 - **Repository:** Monorepo subproject at `android_app/` with path-filtered GitHub Actions CI/CD so web/server commits never trigger Android builds and Android commits never trigger server deploys.
 - **Distribution & CI/CD:** Dockerized Android SDK + JDK 21 builder on the self-hosted Linux server, automated via GitHub Actions, publishing APKs to **GitHub Releases** for automatic OTA updates via **Obtainium** (plus GitHub Actions artifacts). Server Docker images (`web-dashboard` & `sync-server`) are also published to **GitHub Container Registry (`ghcr.io`)**.
 
@@ -40,7 +40,7 @@ MVP v1 delivers the complete offline-first mobile foundation, bidirectional sync
 - Configure:
   - **Local Home Server URL** (LAN `web_dashboard` endpoint, e.g., `http://192.0.2.10:8765`)
   - **Optional Remote / VPN Server URL** (e.g., private VPN endpoint) with automatic fallback when LAN is unreachable
-  - **Optional Bearer API Token** (`WATCH_API_TOKEN`) stored encrypted via Android Keystore / EncryptedSharedPreferences
+  - **Optional Bearer API Token** (`WATCH_API_TOKEN`) stored encrypted via Android Keystore (AES-GCM) + DataStore
   - **Home Wi-Fi SSID(s)** used to determine physical home presence for BLE handoff
 - Fetch available user profiles (`GET /api/v1/users`) and select the active profile (honoring `unit_system` `metric`/`imperial`, `timezone`, and assigned watches).
 
@@ -67,8 +67,8 @@ MVP v1 delivers the complete offline-first mobile foundation, bidirectional sync
   - Watch controls: Time Sync (`0x01`), Find Device / Vibrate (`0x50` / `0x72`), Sensor Config Read/Write (`0x16`, `0x2C`, `0x36`, `0x38`)
   - Live on-demand measurements (`0x69` / `0x6A`): Heart Rate, SpO2, Stress, HRV
 - Automatic **Home Wi-Fi BLE Handoff:**
-  - When connected to a configured **Home Wi-Fi SSID** (or when the Local LAN URL responds directly): pause background mobile BLE sync so `sync_server` has uninterrupted access to `HK13_XXXX`, and trigger Phone ↔ Server sync.
-  - When away from home: resume periodic/on-demand mobile BLE sync; if the optional Remote/VPN URL is reachable, still sync Phone ↔ Server, otherwise queue locally.
+  - When connected to a configured **Home Wi-Fi SSID** (or when the Local LAN URL responds directly): pause Phone BLE sync so `sync_server` has uninterrupted access to `HK13_XXXX`, and trigger foreground Phone ↔ Server sync (with manual `Force Phone BLE Sync` override on the `Watch` tab).
+  - When away from home: enable foreground-triggered mobile BLE sync (pull-to-refresh on `Today` or `Sync Watch Now` on `Watch`); if the optional Remote/VPN URL is reachable, push/pull Phone ↔ Server in the foreground, otherwise queue locally in Room. No background BLE or server sync daemons run in MVP v1 (`AD-005`).
 
 ### 3.4 Mobile UI Screens (MVP v1)
 1. **Today Dashboard:** Daily KPIs (Energy Score, Sleep, Resting HR, Steps, SpO2, Stress, HRV), sync status badge (Home/Away, last watch sync, last server sync, pending offline changes count), **pull-to-refresh** (swipe down to trigger direct Bluetooth watch sync to the phone when away/standalone, and server sync when reachable), and quick-action buttons.

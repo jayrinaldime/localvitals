@@ -49,13 +49,27 @@ from core.queries.schemas import (
 
 
 def serialize_user_profile(session: Session, user: User) -> UserProfileSummary:
-    device_count = int(
-        session.scalar(
-            select(func.count())
-            .select_from(DeviceAssignment)
-            .where(DeviceAssignment.user_id == user.user_id, DeviceAssignment.is_active == 1)
+    active_devices = session.execute(
+        select(DeviceAssignment, Device)
+        .join(Device, Device.device_mac == DeviceAssignment.device_mac)
+        .where(
+            DeviceAssignment.user_id == user.user_id,
+            DeviceAssignment.is_active == 1,
+            Device.is_archived == 0,
         )
-        or 0
+        .order_by(DeviceAssignment.priority.asc(), DeviceAssignment.assigned_at_utc.asc())
+    ).all()
+    device_count = len(active_devices)
+    primary_watch_name: str | None = None
+    if active_devices:
+        first_assign, first_dev = active_devices[0]
+        primary_watch_name = first_assign.label or first_dev.name or first_dev.device_mac
+
+    last_sync_utc = session.scalar(
+        select(func.max(SyncRun.finished_utc)).where(
+            SyncRun.user_id == user.user_id,
+            SyncRun.finished_utc.is_not(None),
+        )
     )
     avatar_url = (
         f"/api/v1/users/{user.user_id}/avatar?v={user.avatar_updated_utc or user.updated_utc}"
@@ -76,6 +90,8 @@ def serialize_user_profile(session: Session, user: User) -> UserProfileSummary:
         avatar_updated_utc=user.avatar_updated_utc,
         is_default=bool(user.is_default),
         device_count=device_count,
+        primary_watch_name=primary_watch_name,
+        last_sync_utc=int(last_sync_utc) if last_sync_utc is not None else None,
         created_utc=user.created_utc,
         updated_utc=user.updated_utc,
     )

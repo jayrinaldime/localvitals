@@ -29,6 +29,8 @@ class UserProfileSummary(BaseModel):
     avatar_updated_utc: int | None = None
     is_default: bool = False
     device_count: int = 0
+    primary_watch_name: str | None = None
+    last_sync_utc: int | None = None
     created_utc: int
     updated_utc: int
 

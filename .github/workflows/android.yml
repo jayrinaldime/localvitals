@@ -74,11 +74,20 @@ jobs:
             watch-android-builder:sdk37 \
             bash -lc "mkdir -p /gradle-cache/.android && chown -R $(id -u):$(id -g) /gradle-cache"
 
+          APP_VERSION_CODE="${{ github.run_number }}"
+          if [[ "${{ github.ref }}" == refs/tags/android-v* ]]; then
+            APP_VERSION_NAME="${GITHUB_REF_NAME#android-v}"
+          else
+            APP_VERSION_NAME="1.0.0-dev+${GITHUB_SHA:0:7}"
+          fi
+
           docker run --rm \
             -u "$(id -u):$(id -g)" \
             -e HOME=/tmp \
             -e GRADLE_USER_HOME=/gradle-cache \
             -e ANDROID_USER_HOME=/gradle-cache/.android \
+            -e "APP_VERSION_CODE=${APP_VERSION_CODE}" \
+            -e "APP_VERSION_NAME=${APP_VERSION_NAME}" \
             -v "${GITHUB_WORKSPACE}:/workspace" \
             -v "watch-android-gradle-cache:/gradle-cache" \
             -w /workspace/android_app \

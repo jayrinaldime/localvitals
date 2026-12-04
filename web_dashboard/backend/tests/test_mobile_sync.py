@@ -245,12 +245,21 @@ def test_mobile_telemetry_push_recomputes_energy_score(tmp_path: Path) -> None:
                         "source": "poll",
                     },
                 ],
+                "device_configs": [
+                    {
+                        "device_mac": "AA:BB:CC:DD:EE:FF",
+                        "config_key": "hr_continuous",
+                        "config_json": '{"enabled": true, "interval_min": 5}',
+                        "raw_hex": "16020105",
+                        "updated_utc": now,
+                    }
+                ],
             },
         },
     )
     assert push.status_code == 200
     res = push.json()
-    assert res["accepted_counts"]["telemetry_rows"] >= 3
+    assert res["accepted_counts"]["telemetry_rows"] >= 4
     assert today in res["energy_dates_recomputed"]
 
     pull = client.get(
@@ -259,4 +268,42 @@ def test_mobile_telemetry_push_recomputes_energy_score(tmp_path: Path) -> None:
     ).json()
     assert len(pull["heart_rate_5m"]) == 2
     assert len(pull["battery_readings"]) == 1
+    assert len(pull["device_configs"]) == 1
+    assert pull["device_configs"][0]["config_key"] == "hr_continuous"
     assert len(pull["energy_scores_5m"]) > 0
+    assert pull["has_more"] is False
+    assert pull["next_cursor"] is None
+
+
+def test_mobile_pull_pagination_and_user_summary_fields(tmp_path: Path) -> None:
+    client, _ = _make_client(tmp_path)
+
+    # /api/v1/users includes primary_watch_name for onboarding cards
+    users_resp = client.get("/api/v1/users")
+    assert users_resp.status_code == 200
+    users = users_resp.json()
+    assert len(users) == 1
+    assert users[0]["primary_watch_name"] == "Main Watch"
+    assert "last_sync_utc" in users[0]
+
+    # Paginated pull over 60 days with page_days=30 returns 2 pages
+    page1 = client.get(
+        "/api/v1/sync/mobile/pull",
+        params={"user": "alice", "since_utc": 0, "retention_days": 60, "page_days": 30},
+    ).json()
+    assert page1["has_more"] is True
+    assert page1["next_cursor"] is not None
+    assert "avatar_updated_utc" in page1["profile"]
+
+    page2 = client.get(
+        "/api/v1/sync/mobile/pull",
+        params={
+            "user": "alice",
+            "since_utc": 0,
+            "retention_days": 60,
+            "page_days": 30,
+            "cursor": page1["next_cursor"],
+        },
+    ).json()
+    assert page2["has_more"] is False
+    assert page2["next_cursor"] is None

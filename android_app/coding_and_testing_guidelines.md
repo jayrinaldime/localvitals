@@ -42,15 +42,15 @@ Every Kotlin file (`.kt` and `.kts`) in `android_app/` is enforced by **three co
 ### 2.2 Offline-First & Room Persistence Rules
 - **Write to Room First, Never Block UI on Network:** Every user mutation (`daily_notes`, `body_weight_logs`, `body_height_logs`, `desired_device_configs`) must:
   1. Write immediately to Room with `syncState = "PENDING_PUSH"` and `updatedUtc = clock.nowEpochSeconds()`.
-  2. Schedule an opportunistic `WorkManager` sync (`ExistingWorkPolicy.REPLACE`).
+  2. Trigger a non-blocking foreground sync (`SyncCoordinator.triggerForegroundSync()`) when the app is open and reachable (no background `WorkManager` jobs in MVP v1 per `AD-005`).
 - **Soft-Delete Tombstones:** Never hard-delete synced user-editable rows locally; set `deletedUtc = clock.nowEpochSeconds()` and `syncState = "PENDING_PUSH"` so deletes propagate to the server. All normal UI `SELECT` queries **must** filter `WHERE deleted_utc IS NULL`.
 - **Natural Keys & `client_uuid`:** Generate `UUID.randomUUID().toString()` on creation for `body_weight_logs` and `body_height_logs` so offline creates never collide with server integer IDs.
 - **Keep SQL Strictly Inside `@Dao`:** Use `@Upsert`/`@Insert`/`@Update`/`@Delete` for writes and compile-time checked `@Query` methods inside `data/local/dao/*Dao.kt`. Export Room schemas (`exportSchema = true`) into `app/schemas/` and write explicit `Migration` objects for every schema version bump.
 - **No BLOBs in SQLite:** Store profile avatars only as `256×256` EXIF-stripped WebP files under `context.filesDir/avatars/`, storing only the relative path and `avatarUpdatedUtc` in Room.
 
 ### 2.3 Coroutines, Concurrency & Time
-- **Inject `CoroutineDispatcher` and `Clock`:** Never hardcode `Dispatchers.IO`, `System.currentTimeMillis()`, or `Instant.now()` inside testable logic (sync merge, retention pruning, sunrise/sunset math, BLE timeouts). Inject a `Clock` / time provider and dispatchers so tests are 100% deterministic.
-- **No `GlobalScope` or `runBlocking` in Production Code:** Use `viewModelScope`, `applicationScope` (with `SupervisorJob`), or `WorkManager` `CoroutineWorker`.
+- **Inject `CoroutineDispatcher` and `Clock`:** Never hardcode `Dispatchers.IO`, `System.currentTimeMillis()`, or `Instant.now()` inside testable logic (sync merge, retention pruning, BLE timeouts). Inject a `Clock` / time provider and dispatchers so tests are 100% deterministic.
+- **No `GlobalScope` or `runBlocking` in Production Code:** Use `viewModelScope` or `applicationScope` (with `SupervisorJob`).
 - **Structured Cancellation:** Always rethrow `CancellationException` when catching `Exception` inside `suspend` functions.
 
 ### 2.4 Jetpack Compose & UI Conventions
@@ -61,12 +61,12 @@ Every Kotlin file (`.kt` and `.kts`) in `android_app/` is enforced by **three co
 
 ### 2.5 BLE & Hardware Safety (`HK13_XXXX`)
 - **Strict Layer Split:** Keep `ble/protocol/` **100% pure Kotlin** (zero `android.*` imports) so packet framing, CRC-16/MODBUS, `0xBC` BigData reassembly, and parsers run as fast JVM unit tests.
-- **Serialized GATT Queue:** Route every `BluetoothGatt` read/write/descriptor call through a single `Mutex`-guarded `CompletableDeferred` queue — never fire concurrent GATT operations.
+- **Serialized GATT Queue & Android BLE Hygiene:** Route every `BluetoothGatt` operation (`discoverServices`, `requestMtu`, `readCharacteristic`, `writeCharacteristic`, `writeDescriptor`) through a single `Mutex`-guarded `CompletableDeferred` queue. Always pass `BluetoothDevice.TRANSPORT_LE` to `connectGatt(...)` (avoids `status = 133` on dual-mode watches), and wait for `STATE_DISCONNECTED` (with a short fallback timeout) before calling `gatt.close()` to avoid leaking system GATT client slots.
 - **Always Stop Live Measurements (`0x6A`):** When leaving the Live Measurement sheet, backgrounding the app, or disconnecting, always send `0x6A` in a `finally` / `DisposableEffect.onDispose` cleanup path.
-- **Respect Home Wi-Fi Handoff:** Background BLE sync must check `BleHandoffController` and pause when on Home Wi-Fi / LAN so `sync_server` owns `HK13_XXXX` cleanly.
+- **Respect Home Wi-Fi Handoff:** Foreground BLE sync (e.g., `Today` pull-to-refresh) must check `BleHandoffController` and skip Phone BLE when on Home Wi-Fi / LAN so `sync_server` owns `HK13_XXXX` cleanly (unless the user taps `Force Phone BLE Sync`).
 
 ### 2.6 Security & Public-Repo Privacy (`AGENTS.md` Rule 7)
-- **Encrypted Secrets Only:** Store `WATCH_API_TOKEN` exclusively via the Android Keystore AES-GCM wrapper — never in plaintext `DataStore`, `SharedPreferences`, or logcat (`HttpLoggingInterceptor` must redact `Authorization` headers).
+- **Encrypted Secrets & Backup Safety:** Store `WATCH_API_TOKEN` exclusively via the Android Keystore AES-GCM wrapper — never in plaintext `DataStore`, `SharedPreferences`, or logcat (`HttpLoggingInterceptor` must redact `Authorization` headers). Exclude the token DataStore from Android Auto Backup (`data_extraction_rules.xml` / `backup_rules.xml`) and catch `GeneralSecurityException` on decrypt to clear unreadable ciphertext gracefully after a device restore.
 - **No Real Private Data in Code or Tests:** Use dummy placeholders (`AA:BB:CC:DD:EE:FF`, `HK13_XXXX`, `http://192.0.2.10:8765`, `https://watch.vpn.example`) in all tracked files, tests, and fixtures.
 
 ---
@@ -77,9 +77,9 @@ Every Kotlin file (`.kt` and `.kts`) in `android_app/` is enforced by **three co
 
 | Layer | Framework / Library | Runs On | Purpose |
 | --- | --- | --- | --- |
-| **Pure Unit Tests** | **JUnit 5** (`junit-jupiter`) + **`kotlinx-coroutines-test`** | Host JVM (fast, `< 5s`) | BLE protocol framing/CRC/parsers, LWW + `daily_notes` field merge, `RetentionPruner`, `BleHandoffController`, offline solar math, ViewModels. |
+| **Pure Unit Tests** | **JUnit 5** (`junit-jupiter`) + **`kotlinx-coroutines-test`** | Host JVM (fast, `< 5s`) | BLE protocol framing/CRC/parsers, LWW + `daily_notes` field merge, `RetentionPruner`, `BleHandoffController`, body/unit math, ViewModels. |
 | **HTTP Contract Tests** | **OkHttp `MockWebServer`** | Host JVM | `/api/v1/sync/mobile/{push,pull}` JSON serialization, Bearer token header, pagination (`cursor`/`has_more`), and LAN → VPN fallback. |
-| **Database / DAO Tests** | **`room-testing`** + **Robolectric** | Host JVM | Real SQLite execution of Room DAOs, composite key upserts, `deleted_utc IS NULL` filtering, `PENDING_PUSH` queries, and schema migrations. |
+| **Database / DAO Tests** | **`room-testing`** + **Robolectric** | Host JVM | Real SQLite execution of Room DAOs, composite key upserts, `deleted_utc IS NULL` filtering, `PENDING_PUSH` queries, and schema migrations. Include `junit-vintage-engine` alongside JUnit 5 and pin `sdk=35` in `app/src/test/resources/robolectric.properties`. |
 | **Compose UI Tests** | **`compose-ui-test-junit4`** + **Robolectric** (JVM) / Instrumented (optional) | Host JVM (CI) | Critical screen states: empty state (no fake zeros), offline pending badge, Daily Notes / Body form validation, and error/retry states. |
 
 ### 3.2 What Must Be Tested (Coverage Expectations)
@@ -99,7 +99,7 @@ Every new feature or bug fix **must** include tests covering the relevant layers
    - Soft-deleted rows are hidden from UI `Flow` queries but still returned by `getPendingPush()`.
 4. **Handoff & Utilities:**
    - `BleHandoffController` state table (Home Wi-Fi / LAN reachable → Paused; Away + VPN → Phone BLE + Sync; Away + Offline → Phone BLE + Queue; Location permission denied → LAN probe fallback).
-   - Unit conversions (`kg`/`lb`, `cm`/`ft'in"`), BMI calculation, and offline sunrise/sunset theme boundary transitions.
+   - Unit conversions (`kg`/`lb`, `cm`/`ft'in"`), BMI calculation, and `ThemeMode` (`SYSTEM`/`LIGHT`/`DARK`) resolution.
 
 ### 3.3 Testing Rules (What to Do & Avoid)
 - **No Real Network, Real BLE, or Wall-Clock Sleeps in Unit Tests:** Never hit a live server, real Bluetooth adapter, or `Thread.sleep(...)`. Use `MockWebServer`, fake `GattTransport`, and `runTest` with `StandardTestDispatcher` / `advanceTimeBy(...)`.

@@ -371,7 +371,7 @@ When away from home without internet/VPN, everything remains browsable from Room
 
 ### 5.3 `Logs` Tab — Daily Notes & Body Tracking (100% Offline)
 
-Uses a top Material 3 segmented switch (`Daily Notes` | `Body`). Every save writes immediately to Room (`syncState = PENDING_PUSH`) and triggers a background sync when online.
+Uses a top Material 3 segmented switch (`Daily Notes` | `Body`). Every save writes immediately to Room (`syncState = PENDING_PUSH`) and triggers a non-blocking foreground sync when online.
 
 #### A. `Logs → Daily Notes`
 
@@ -435,7 +435,7 @@ Uses a top Material 3 segmented switch (`Daily Notes` | `Body`). Every save writ
 │  │  [ + Log Weight ] [ + Height ]│  │
 │  └───────────────────────────────┘  │
 │                                     │
-│  RECENT ENTRIES                     │
+│  RECENT ENTRIES   [ Weight* | Height ]│
 │  ┌───────────────────────────────┐  │
 │  │ Dec 5   72.4 kg · 16.2% BF  ● │  │  ◀ Amber dot = Pending Push
 │  │         "Morning fasted"      │  │

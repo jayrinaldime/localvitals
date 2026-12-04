@@ -1,0 +1,52 @@
+# Android Companion App Working Notes (`android_app/notes.md`)
+
+> **Parent Context:** [`../notes.md`](../notes.md) · [`../decisions.md`](../decisions.md)  
+> **Android Rules & Decisions:** [`./AGENTS.md`](./AGENTS.md) · [`./decisions.md`](./decisions.md)  
+> **Implementation Backlog:** [`../epics/README.md`](../epics/README.md)
+
+---
+
+## 1. Specification Index
+- **PRD:** [`prd.md`](./prd.md)
+- **Architecture:** [`architectural_design.md`](./architectural_design.md)
+- **Library & Tech Stack:** [`tech_stack.md`](./tech_stack.md)
+- **Visual & UI Design:** [`ui_design.md`](./ui_design.md)
+- **Coding, Linting & Testing Guidelines:** [`coding_and_testing_guidelines.md`](./coding_and_testing_guidelines.md)
+- **Docker SDK Builder:** [`Dockerfile.builder`](./Dockerfile.builder)
+- **CI/CD Workflow:** [`.github/workflows/android.yml`](../.github/workflows/android.yml)
+
+---
+
+## 2. Current Implementation Status
+- **Phase 1 (Backend Sync API & CI/CD Foundation):** **Completed** on `feature/android-companion-app` (`core/src/core/sync/mobile.py`, `web_dashboard/backend/src/web_dashboard/routers/mobile_sync.py`, `Dockerfile.builder`, `.github/workflows/android.yml`, `.github/workflows/docker-publish.yml`, path-filtered `.github/workflows/deploy.yml`).
+- **Phase 2–4 (Android App Epics 1–6):** Ready to start at **Epic 1 / Story 1.1** ([`epics/README.md`](../epics/README.md)).
+
+---
+
+## 3. Key Technical Reference
+
+### Platform & Build
+- **SDK:** `minSdk = 35` (Android 15+), `compileSdk = 37`, `targetSdk = 37` (Android 17), **JDK 21**.
+- **Package:** `com.watchcompanion.app`
+- **Build Environment:** Dockerized builder image `watch-android-builder:sdk37` built from [`Dockerfile.builder`](./Dockerfile.builder) with persistent named volume `watch-android-gradle-cache`.
+- **Versioning:** CI injects `APP_VERSION_CODE` and `APP_VERSION_NAME` into `BuildConfig`; `AboutLibraries` generates offline open-source licenses at build time.
+- **Distribution:** GitHub Releases (`android-v*` stable + `android-latest` rolling pre-release) for zero-account OTA updates via **Obtainium**. Configure the 4 release signing GitHub Secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) before installing Epic 1's APK so every rolling `android-latest` build through `v1.0.0` shares the same signature and upgrades in place without wiping Room data.
+
+### Backend Mobile Sync Contract (`web_dashboard`)
+- `GET /api/v1/version` — lightweight reachability & LAN probe (`1.5s` timeout) + `sync_version`.
+- `GET /api/v1/users` — profile list (including `avatar_updated_utc`, `unit_system`, `timezone`, `primary_watch_name`, `last_sync_utc`, `device_count`); `POST /api/v1/users` & `PUT /api/v1/users/{id}` for profile creation/updates.
+- `GET / PUT / DELETE /api/v1/users/{id}/avatar` — `256×256` EXIF-stripped WebP profile avatar sync.
+- `POST /api/v1/sync/mobile/push` — pushes `daily_notes`, `body_weight_logs`, `body_height_logs`, `desired_device_configs` (keyed by `(device_mac, config_key)`), and away-from-home watch telemetry (including `device_configs`); server resolves `daily_notes` via field-level merge and recomputes `energy_scores_5m`.
+- `GET /api/v1/sync/mobile/pull` — pulls profile (including `avatar_updated_utc`), deltas (including `deleted_utc` tombstones), daily rollups, `energy_scores_5m`, and intraday telemetry bounded by `retention_days` (`30 | 90 | 180 | 365 | 730 | 1095`) with optional `page_days`/`cursor` (`has_more`, `next_cursor`) pagination.
+
+### BLE Protocol & Mock Simulator (`HK13_XXXX`)
+- **Primary 16-Byte Service:** `6e40fff0-b5a3-f393-e0a9-e50e24dcca9e` (Write `6e400002`, Notify `6e400003`); checksum `sum(bytes[0..14]) & 0xFF`, error flag `cmd & 0x80`.
+- **BigData `0xBC` Service:** `de5bf728-d711-4e47-af26-65e3012a5dc7` (Notify `de5bf729`, Write `de5bf72a`); CRC-16/MODBUS (`0xFFFF` if empty) across MTU chunks.
+- **DIS:** `0000180A-0000-1000-8000-00805F9B34FB` (`0x2A26` FW, `0x2A27` HW, `0x2A28` SW).
+- **Mock Test Harness:** `FakeWatchSimulator` + `FakeGattTransport` in `app/src/test/` generate valid synthetic 16-byte & `0xBC` packets + fault injection for automated JVM regression testing across Epics 5 & 6.
+
+### Verification Commands (Inside `Dockerfile.builder`)
+```bash
+./gradlew ktlintFormat
+./gradlew ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug
+```

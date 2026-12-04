@@ -1,0 +1,42 @@
+# Android Companion App Decisions Log (`android_app/decisions.md`)
+
+A chronological record of Android-specific architectural, library, UI, BLE, and testing decisions (`AD-XXX`) and **why** we made each choice. Cross-repository / platform-wide decisions remain in [`../decisions.md`](../decisions.md).
+
+---
+
+## Summary Table
+
+| ID | Date | Decision | Status |
+| --- | --- | --- | --- |
+| AD-001 | 2026-12-04 | Build offline-first Native Kotlin + Jetpack Compose + Room Android companion (`minSdk 35`, `compileSdk/targetSdk 37`) with bidirectional sync, 1M–3Y retention, Home Wi-Fi BLE handoff, and Obtainium GitHub Releases (mirrors `D-020`) | Accepted |
+| AD-002 | 2026-12-05 | Standardize Android library stack: Room KSP, DataStore + Android Keystore AES-GCM, Retrofit + OkHttp + `kotlinx-serialization-json`, Native `BluetoothGatt` coroutine queue, Vico + Compose `Canvas`, Coil 3, Haze, Manual `AppContainer` DI (`WorkManager` deferred post-MVP per `AD-005`) (mirrors `D-021`) | Accepted |
+| AD-003 | 2026-12-05 | Enforce 1:1 visual parity with `web_dashboard/frontend/src/index.css` (`dynamicColor = false`), `System`/`Light`/`Dark` theme modes, zero fabricated metrics, and 2-level mobile charting (glanceable cards → touch-scrub detail with fixed top readout pill) | Accepted |
+| AD-004 | 2026-12-05 | Enforce `ktlint` (+ Compose rules) + `detekt` + `lintDebug`, dual Epic gates (Automated JVM Unit Test Gate + On-Device APK Testing Gate), and a reusable `FakeWatchSimulator` + `FakeGattTransport` mock BLE packet generator | Accepted |
+| AD-005 | 2026-12-05 | Foreground-triggered sync only in MVP v1 (no periodic background BLE or server `WorkManager` sync); sync runs on app open/resume, pull-to-refresh, explicit button tap, and in-process after local writes when online | Accepted |
+
+---
+
+### AD-001: Offline-First Android Companion Architecture & Distribution (`D-020`)
+- **Date:** 2026-12-04
+- **Decision:** Implement `android_app/` as a native Kotlin + Jetpack Compose + Room companion targeting `minSdk = 35` (Android 15+) and `compileSdk/targetSdk = 37` (Android 17), syncing bidirectionally with `web_dashboard` via `/api/v1/sync/mobile/{push,pull}` (`client_uuid`, `deleted_utc` tombstones, LWW + `daily_notes` field-level merge), configurable `1M`–`3Y` local retention, Home Wi-Fi / LAN BLE handoff, and Dockerized CI/CD publishing APKs to GitHub Releases for Obtainium OTA updates.
+- **Rationale:** Guarantees every current and future daily logging flow works offline away from home, eliminates third-party cloud lock-in and telemetry, and keeps Android CI isolated from server deploys via path filters.
+
+### AD-002: Finalized Android Library & DI Stack (`D-021`)
+- **Date:** 2026-12-05
+- **Decision:** Standardize dependencies in [`tech_stack.md`](./tech_stack.md): Room + DAO (KSP, `exportSchema = true`), Jetpack DataStore + Android Keystore AES-GCM (replacing deprecated `EncryptedSharedPreferences`), Retrofit + OkHttp + `kotlinx-serialization-json`, Native `BluetoothGatt` behind a serialized `Mutex`/`CompletableDeferred` queue, Vico (`vico-compose-m3`) + Compose `Canvas`, Coil 3 + Android Photo Picker (`256×256` WebP in `filesDir/avatars/`), Haze, `AboutLibraries`, and Manual `AppContainer` DI (`WorkManager` background sync deferred post-MVP per `AD-005`).
+- **Rationale:** Targeting `minSdk = 35` allows modern non-deprecated Android APIs with zero legacy wrappers, while Manual `AppContainer` DI and KSP keep Dockerized CI builds fast and transparent.
+
+### AD-003: Visual Parity, Theme Modes & Touch-Scrub Charting
+- **Date:** 2026-12-05
+- **Decision:** Disable Android Material You wallpaper tinting (`dynamicColor = false`) so Dark (`#090C12`) and Light (`#F8FAFC`) palettes match `web_dashboard/frontend/src/index.css` 1:1 across `System` (default), `Light`, and `Dark` theme modes. Enforce `tnum` tabular numerals, zero fabricated metrics (`—` or explicit empty state), and a 2-level charting pattern where tapping any `Today` KPI card opens a full-width detail chart with finger-drag scrubbing into a fixed top readout pill.
+- **Rationale:** Delivers visual continuity between desktop and mobile, prevents finger occlusion on touch screens, and maintains strict data honesty when telemetry is absent.
+
+### AD-004: Automated Quality Toolchain, Dual Epic Gates & Mock BLE Simulator
+- **Date:** 2026-12-05
+- **Decision:** Enforce `ktlint` (`io.nlopez.compose.rules:ktlint`) + `detekt` + `lintDebug` + JUnit 5 / `MockWebServer` / `room-testing` + Robolectric in CI (`coding_and_testing_guidelines.md`), structure implementation into 6 Epics in [`../epics/README.md`](../epics/README.md) with both an **Automated Unit Test Gate** and an **On-Device APK Testing Gate** per epic, and build a reusable `FakeWatchSimulator` + `FakeGattTransport` test harness that generates synthetic `HK13_XXXX` 16-byte and `0xBC` BigData BLE packets with fault injection.
+- **Rationale:** Ensures regressions are caught automatically on the JVM without requiring physical BLE hardware while giving the user an installable APK and structured test checklist after every epic for fast feedback.
+
+### AD-005: Foreground-Triggered Sync Only (No Background Syncing in MVP v1)
+- **Date:** 2026-12-05
+- **Decision:** Keep all watch BLE sync and server HTTP sync strictly **foreground-triggered** in MVP v1 — no periodic background `WorkManager` jobs, no `connectedDevice` Foreground Service, and no `CompanionDeviceManager` background presence daemon. Server sync (`SyncCoordinator.syncNow()`) runs in-process via `applicationScope` on app open/resume (when reachable), on pull-to-refresh (`Today` / `Logs`), on explicit `Sync with Server` tap, and opportunistically after local writes while the app is open (staying safely queued in Room as `PENDING_PUSH` if offline). Watch BLE sync runs only on explicit foreground triggers (pull-to-refresh on `Today` when away, `Sync Watch Now`, or `Force Phone BLE Sync`).
+- **Rationale:** Eliminates Android 15–17 Doze/Foreground-Service/persistent-notification complexity and background battery drain while preserving 100% offline-first reliability. Background `WorkManager` / `CompanionDeviceManager` sync can be added cleanly post-MVP if ever desired.

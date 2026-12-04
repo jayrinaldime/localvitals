@@ -17,7 +17,7 @@ import time
 from typing import Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from core.analytics.energy_score import compute_energy_score_for_date
@@ -41,6 +41,7 @@ from core.db.models import (
     SleepSession,
     SpO2Hourly,
     Stress30m,
+    SyncRun,
     User,
 )
 from core.db.repository import WatchRepository
@@ -137,6 +138,7 @@ class MobileTelemetryPush(_SyncModel):
     sleep_sessions: list[SleepSessionDTO] = Field(default_factory=list)
     point_measurements: list[PointMeasurementDTO] = Field(default_factory=list)
     battery_readings: list[BatteryReadingDTO] = Field(default_factory=list)
+    device_configs: list[MobileDeviceConfigItem] = Field(default_factory=list)
 
 
 class MobileSyncPushRequest(_SyncModel):
@@ -167,6 +169,7 @@ class MobileAssignedWatch(_SyncModel):
     firmware_rev: str | None = None
     hardware_rev: str | None = None
     priority: int = 100
+    last_sync_utc: int | None = None
 
 
 class MobileProfileSnapshot(_SyncModel):
@@ -178,6 +181,7 @@ class MobileProfileSnapshot(_SyncModel):
     birth_year: int | None = None
     sex: str | None = None
     height_cm: float | None = None
+    avatar_updated_utc: int | None = None
     assigned_watches: list[MobileAssignedWatch] = Field(default_factory=list)
 
 
@@ -275,6 +279,8 @@ class MobileSyncPullResponse(_SyncModel):
     sync_version: str
     retention_days: int
     since_utc: int
+    has_more: bool = False
+    next_cursor: str | None = None
     profile: MobileProfileSnapshot
     daily_notes: list[MobileDailyNoteItem] = Field(default_factory=list)
     body_weight_logs: list[MobileBodyWeightItem] = Field(default_factory=list)
@@ -676,6 +682,29 @@ def apply_mobile_push(
         if tel.battery_readings:
             st = repo.upsert_battery_readings(tel.battery_readings)
             accepted["telemetry_rows"] += st.inserted + st.updated
+        if tel.device_configs:
+            with repo.session() as sess, sess.begin():
+                for dc in tel.device_configs:
+                    dc_mac = normalize_mac(dc.device_mac)
+                    if dc_mac != mac:
+                        continue
+                    existing_dc = sess.get(DeviceConfig, (dc_mac, dc.config_key))
+                    if existing_dc is None:
+                        sess.add(
+                            DeviceConfig(
+                                device_mac=dc_mac,
+                                config_key=dc.config_key,
+                                config_json=dc.config_json,
+                                raw_hex=dc.raw_hex,
+                                updated_utc=dc.updated_utc,
+                            )
+                        )
+                        accepted["telemetry_rows"] += 1
+                    elif dc.updated_utc >= existing_dc.updated_utc:
+                        existing_dc.config_json = dc.config_json
+                        existing_dc.raw_hex = dc.raw_hex
+                        existing_dc.updated_utc = dc.updated_utc
+                        accepted["telemetry_rows"] += 1
 
     recomputed_dates: list[str] = []
     for d in sorted(affected_dates):
@@ -701,6 +730,8 @@ def build_mobile_pull(
     since_utc: int = 0,
     retention_days: int = 30,
     include_intraday: bool = True,
+    cursor: str | None = None,
+    page_days: int | None = None,
     now_utc: int | None = None,
     write_repo: WatchRepository | None = None,
     client_id: str | None = None,
@@ -714,8 +745,27 @@ def build_mobile_pull(
         raise ValueError(f"User {user_id} not found")
 
     today = dt.datetime.now(dt.UTC).date()
-    start_date = (today - dt.timedelta(days=max(1, retention_days) - 1)).isoformat()
+    retention_start_dt = today - dt.timedelta(days=max(1, retention_days) - 1)
+    start_date = retention_start_dt.isoformat()
     end_date = today.isoformat()
+
+    is_continuation_page = cursor is not None
+    if page_days is not None or cursor is not None:
+        chunk_span = max(1, page_days or 30)
+        chunk_end_dt = dt.date.fromisoformat(cursor) if cursor is not None else today
+        if chunk_end_dt > today:
+            chunk_end_dt = today
+        chunk_start_dt = max(retention_start_dt, chunk_end_dt - dt.timedelta(days=chunk_span - 1))
+        has_more = chunk_start_dt > retention_start_dt
+        next_cursor = (chunk_start_dt - dt.timedelta(days=1)).isoformat() if has_more else None
+    else:
+        chunk_start_dt = retention_start_dt
+        chunk_end_dt = today
+        has_more = False
+        next_cursor = None
+
+    chunk_start_date = chunk_start_dt.isoformat()
+    chunk_end_date = chunk_end_dt.isoformat()
 
     # Profile + assigned watches
     assign_rows = session.execute(
@@ -728,6 +778,19 @@ def build_mobile_pull(
         )
         .order_by(DeviceAssignment.priority.asc(), DeviceAssignment.assigned_at_utc.asc())
     ).all()
+    active_macs = [dev.device_mac for _, dev in assign_rows]
+    last_sync_by_mac: dict[str, int | None] = {}
+    if active_macs:
+        sync_rows = session.execute(
+            select(SyncRun.device_mac, func.max(SyncRun.finished_utc))
+            .where(
+                SyncRun.device_mac.in_(active_macs),
+                SyncRun.status.in_(("completed", "partial")),
+            )
+            .group_by(SyncRun.device_mac)
+        ).all()
+        last_sync_by_mac = {mac: ts for mac, ts in sync_rows}
+
     assigned_watches = [
         MobileAssignedWatch(
             device_mac=dev.device_mac,
@@ -736,10 +799,10 @@ def build_mobile_pull(
             firmware_rev=dev.firmware_rev,
             hardware_rev=dev.hardware_rev,
             priority=assign.priority,
+            last_sync_utc=last_sync_by_mac.get(dev.device_mac),
         )
         for assign, dev in assign_rows
     ]
-    active_macs = [w.device_mac for w in assigned_watches]
 
     profile = MobileProfileSnapshot(
         user_id=user.user_id,
@@ -750,123 +813,131 @@ def build_mobile_pull(
         birth_year=user.birth_year,
         sex=user.sex,
         height_cm=user.height_cm,
+        avatar_updated_utc=user.avatar_updated_utc,
         assigned_watches=assigned_watches,
     )
 
-    # Delta user-editable records (including tombstones so mobile deletes locally)
-    notes_rows = session.scalars(
-        select(DailyNote).where(
-            DailyNote.user_id == user_id,
-            DailyNote.updated_utc > since_utc,
-        )
-    ).all()
-    daily_notes = [
-        MobileDailyNoteItem(
-            local_date=r.local_date,
-            actual_sleep_start=r.actual_sleep_start,
-            actual_sleep_end=r.actual_sleep_end,
-            actual_sleep_quality=r.actual_sleep_quality,
-            nap_windows_json=r.nap_windows_json,
-            tags_json=r.tags_json,
-            notes=r.notes,
-            created_utc=r.created_utc,
-            updated_utc=r.updated_utc,
-            deleted_utc=r.deleted_utc,
-        )
-        for r in notes_rows
-    ]
-
-    weight_rows = session.scalars(
-        select(BodyWeightLog).where(
-            BodyWeightLog.user_id == user_id,
-            BodyWeightLog.updated_utc > since_utc,
-            BodyWeightLog.client_uuid.is_not(None),
-        )
-    ).all()
-    body_weight_logs = [
-        MobileBodyWeightItem(
-            client_uuid=r.client_uuid or "",
-            local_date=r.local_date,
-            measured_ts_utc=r.measured_ts_utc,
-            weight_kg=r.weight_kg,
-            body_fat_pct=r.body_fat_pct,
-            source=r.source,  # type: ignore[arg-type]
-            notes=r.notes,
-            created_utc=r.created_utc,
-            updated_utc=r.updated_utc,
-            deleted_utc=r.deleted_utc,
-        )
-        for r in weight_rows
-    ]
-
-    height_rows = session.scalars(
-        select(BodyHeightLog).where(
-            BodyHeightLog.user_id == user_id,
-            BodyHeightLog.updated_utc > since_utc,
-            BodyHeightLog.client_uuid.is_not(None),
-        )
-    ).all()
-    body_height_logs = [
-        MobileBodyHeightItem(
-            client_uuid=r.client_uuid or "",
-            local_date=r.local_date,
-            measured_ts_utc=r.measured_ts_utc,
-            height_cm=r.height_cm,
-            source=r.source,  # type: ignore[arg-type]
-            notes=r.notes,
-            created_utc=r.created_utc,
-            updated_utc=r.updated_utc,
-            deleted_utc=r.deleted_utc,
-        )
-        for r in height_rows
-    ]
-
+    # Delta user-editable records & daily rollups are sent on page 1 (skipped on continuation pages)
+    daily_notes: list[MobileDailyNoteItem] = []
+    body_weight_logs: list[MobileBodyWeightItem] = []
+    body_height_logs: list[MobileBodyHeightItem] = []
     desired_configs: list[MobileDesiredConfigItem] = []
     actual_configs: list[MobileDeviceConfigItem] = []
-    if active_macs:
-        desired_rows = session.scalars(
-            select(DesiredDeviceConfig).where(
-                DesiredDeviceConfig.device_mac.in_(active_macs),
-                DesiredDeviceConfig.updated_utc > since_utc,
+    daily_rollups: list[DailyMetricRow] = []
+
+    if not is_continuation_page:
+        notes_rows = session.scalars(
+            select(DailyNote).where(
+                DailyNote.user_id == user_id,
+                DailyNote.updated_utc > since_utc,
             )
         ).all()
-        desired_configs = [
-            MobileDesiredConfigItem(
-                device_mac=r.device_mac,
-                config_key=r.config_key,
-                config_json=r.config_json,
+        daily_notes = [
+            MobileDailyNoteItem(
+                local_date=r.local_date,
+                actual_sleep_start=r.actual_sleep_start,
+                actual_sleep_end=r.actual_sleep_end,
+                actual_sleep_quality=r.actual_sleep_quality,
+                nap_windows_json=r.nap_windows_json,
+                tags_json=r.tags_json,
+                notes=r.notes,
+                created_utc=r.created_utc,
                 updated_utc=r.updated_utc,
-                applied_utc=r.applied_utc,
                 deleted_utc=r.deleted_utc,
             )
-            for r in desired_rows
-        ]
-        cfg_rows = session.scalars(
-            select(DeviceConfig).where(
-                DeviceConfig.device_mac.in_(active_macs),
-                DeviceConfig.updated_utc > since_utc,
-            )
-        ).all()
-        actual_configs = [
-            MobileDeviceConfigItem(
-                device_mac=r.device_mac,
-                config_key=r.config_key,
-                config_json=r.config_json,
-                raw_hex=r.raw_hex,
-                updated_utc=r.updated_utc,
-            )
-            for r in cfg_rows
+            for r in notes_rows
         ]
 
-    # Daily rollups across the configured retention window
-    daily_rollups = query_daily_rollups(
-        session, user_id=user_id, start_date=start_date, end_date=end_date
-    )
+        weight_rows = session.scalars(
+            select(BodyWeightLog).where(
+                BodyWeightLog.user_id == user_id,
+                BodyWeightLog.updated_utc > since_utc,
+                BodyWeightLog.client_uuid.is_not(None),
+            )
+        ).all()
+        body_weight_logs = [
+            MobileBodyWeightItem(
+                client_uuid=r.client_uuid or "",
+                local_date=r.local_date,
+                measured_ts_utc=r.measured_ts_utc,
+                weight_kg=r.weight_kg,
+                body_fat_pct=r.body_fat_pct,
+                source=r.source,  # type: ignore[arg-type]
+                notes=r.notes,
+                created_utc=r.created_utc,
+                updated_utc=r.updated_utc,
+                deleted_utc=r.deleted_utc,
+            )
+            for r in weight_rows
+        ]
+
+        height_rows = session.scalars(
+            select(BodyHeightLog).where(
+                BodyHeightLog.user_id == user_id,
+                BodyHeightLog.updated_utc > since_utc,
+                BodyHeightLog.client_uuid.is_not(None),
+            )
+        ).all()
+        body_height_logs = [
+            MobileBodyHeightItem(
+                client_uuid=r.client_uuid or "",
+                local_date=r.local_date,
+                measured_ts_utc=r.measured_ts_utc,
+                height_cm=r.height_cm,
+                source=r.source,  # type: ignore[arg-type]
+                notes=r.notes,
+                created_utc=r.created_utc,
+                updated_utc=r.updated_utc,
+                deleted_utc=r.deleted_utc,
+            )
+            for r in height_rows
+        ]
+
+        if active_macs:
+            desired_rows = session.scalars(
+                select(DesiredDeviceConfig).where(
+                    DesiredDeviceConfig.device_mac.in_(active_macs),
+                    DesiredDeviceConfig.updated_utc > since_utc,
+                )
+            ).all()
+            desired_configs = [
+                MobileDesiredConfigItem(
+                    device_mac=r.device_mac,
+                    config_key=r.config_key,
+                    config_json=r.config_json,
+                    updated_utc=r.updated_utc,
+                    applied_utc=r.applied_utc,
+                    deleted_utc=r.deleted_utc,
+                )
+                for r in desired_rows
+            ]
+            cfg_rows = session.scalars(
+                select(DeviceConfig).where(
+                    DeviceConfig.device_mac.in_(active_macs),
+                    DeviceConfig.updated_utc > since_utc,
+                )
+            ).all()
+            actual_configs = [
+                MobileDeviceConfigItem(
+                    device_mac=r.device_mac,
+                    config_key=r.config_key,
+                    config_json=r.config_json,
+                    raw_hex=r.raw_hex,
+                    updated_utc=r.updated_utc,
+                )
+                for r in cfg_rows
+            ]
+
+        # Daily rollups across the configured retention window
+        daily_rollups = query_daily_rollups(
+            session, user_id=user_id, start_date=start_date, end_date=end_date
+        )
 
     energy_rows = session.scalars(
         select(EnergyScore5m).where(
             EnergyScore5m.user_id == user_id,
-            EnergyScore5m.local_date >= start_date,
+            EnergyScore5m.local_date >= chunk_start_date,
+            EnergyScore5m.local_date <= chunk_end_date,
             EnergyScore5m.computed_utc > since_utc,
         )
     ).all()
@@ -897,7 +968,8 @@ def build_mobile_pull(
         hr_rows = session.scalars(
             select(HeartRate5m).where(
                 HeartRate5m.user_id == user_id,
-                HeartRate5m.local_date >= start_date,
+                HeartRate5m.local_date >= chunk_start_date,
+                HeartRate5m.local_date <= chunk_end_date,
                 HeartRate5m.bucket_ts_utc >= intraday_min_ts,
             )
         ).all()
@@ -916,7 +988,8 @@ def build_mobile_pull(
         act_rows = session.scalars(
             select(Activity15m).where(
                 Activity15m.user_id == user_id,
-                Activity15m.local_date >= start_date,
+                Activity15m.local_date >= chunk_start_date,
+                Activity15m.local_date <= chunk_end_date,
                 Activity15m.bucket_ts_utc >= intraday_min_ts,
             )
         ).all()
@@ -937,7 +1010,8 @@ def build_mobile_pull(
         spo2_rows = session.scalars(
             select(SpO2Hourly).where(
                 SpO2Hourly.user_id == user_id,
-                SpO2Hourly.local_date >= start_date,
+                SpO2Hourly.local_date >= chunk_start_date,
+                SpO2Hourly.local_date <= chunk_end_date,
                 SpO2Hourly.bucket_ts_utc >= intraday_min_ts,
             )
         ).all()
@@ -957,7 +1031,8 @@ def build_mobile_pull(
         stress_rows = session.scalars(
             select(Stress30m).where(
                 Stress30m.user_id == user_id,
-                Stress30m.local_date >= start_date,
+                Stress30m.local_date >= chunk_start_date,
+                Stress30m.local_date <= chunk_end_date,
                 Stress30m.bucket_ts_utc >= intraday_min_ts,
             )
         ).all()
@@ -976,7 +1051,8 @@ def build_mobile_pull(
         hrv_rows = session.scalars(
             select(HRV30m).where(
                 HRV30m.user_id == user_id,
-                HRV30m.local_date >= start_date,
+                HRV30m.local_date >= chunk_start_date,
+                HRV30m.local_date <= chunk_end_date,
                 HRV30m.bucket_ts_utc >= intraday_min_ts,
             )
         ).all()
@@ -995,7 +1071,8 @@ def build_mobile_pull(
         sleep_rows = session.scalars(
             select(SleepSession).where(
                 SleepSession.user_id == user_id,
-                SleepSession.local_date >= start_date,
+                SleepSession.local_date >= chunk_start_date,
+                SleepSession.local_date <= chunk_end_date,
                 SleepSession.end_ts_utc >= intraday_min_ts,
             )
         ).all()
@@ -1035,7 +1112,7 @@ def build_mobile_pull(
                 for s in sleep_rows
             ]
 
-        if active_macs:
+        if active_macs and not is_continuation_page:
             min_batt_ts = max(
                 intraday_min_ts,
                 int(
@@ -1081,6 +1158,8 @@ def build_mobile_pull(
         sync_version=sync_version,
         retention_days=retention_days,
         since_utc=since_utc,
+        has_more=has_more,
+        next_cursor=next_cursor,
         profile=profile,
         daily_notes=daily_notes,
         body_weight_logs=body_weight_logs,

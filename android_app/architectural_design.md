@@ -4,6 +4,7 @@
 > **Date:** 2026-12-04  
 > **PRD:** [`android_app/prd.md`](./prd.md)  
 > **Tech Stack:** [`android_app/tech_stack.md`](./tech_stack.md)  
+> **Coding & Testing Guidelines:** [`android_app/coding_and_testing_guidelines.md`](./coding_and_testing_guidelines.md)  
 > **Decision:** `D-020`, `D-021` ([`decisions.md`](../decisions.md))  
 
 ---
@@ -105,6 +106,7 @@ android_app/
 ├── prd.md
 ├── architectural_design.md
 ├── tech_stack.md
+├── coding_and_testing_guidelines.md
 ├── ui_design.md
 └── app/
     ├── build.gradle.kts            # minSdk 35, compileSdk 37, targetSdk 37, Room KSP, Compose, JUnit5/Robolectric

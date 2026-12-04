@@ -2,7 +2,7 @@
 
 > **Status:** Approved Stack (Ready for Phase 2 Implementation)  
 > **Date:** 2026-12-05  
-> **Companion Docs:** [`prd.md`](./prd.md) · [`architectural_design.md`](./architectural_design.md) · [`ui_design.md`](./ui_design.md) · [`Dockerfile.builder`](./Dockerfile.builder)  
+> **Companion Docs:** [`prd.md`](./prd.md) · [`architectural_design.md`](./architectural_design.md) · [`coding_and_testing_guidelines.md`](./coding_and_testing_guidelines.md) · [`ui_design.md`](./ui_design.md) · [`Dockerfile.builder`](./Dockerfile.builder)  
 > **Decisions Reference:** [`../decisions.md`](../decisions.md) (`D-020`, `D-021`)
 
 ---
@@ -56,7 +56,7 @@ Every library choice in `android_app/` follows five project constraints:
 | **Unit Tests (JVM)** | **JUnit 5** + **`kotlinx-coroutines-test`** | Pure JVM tests for `ble/protocol/` (16B framing, CRC-16, `0xBC` BigData parsers against `core/tests/` golden hex vectors), LWW + `daily_notes` field-level merge, `RetentionPruner`, offline sunrise/sunset math, and `BleHandoffController`. |
 | **HTTP Contract Tests** | **OkHttp `MockWebServer`** | Verifies `/api/v1/sync/mobile/{push,pull}`, Bearer auth headers, and LAN → VPN fallback behavior without a live server. |
 | **Room DAO Tests** | **`room-testing`** + **Robolectric** | In-memory SQLite verification of Room schemas, DAOs, tombstone filtering (`deleted_utc IS NULL`), and migrations on the JVM. |
-| **Formatting & Linting** | **`ktlint`** + **Android Lint (`lintDebug`)** | Enforces deterministic Kotlin formatting and catches Android API/resource/security issues in CI ([`.github/workflows/android.yml`](../.github/workflows/android.yml)). |
+| **Formatting & Linting** | **`ktlint`** (`org.jlleitschuh.gradle.ktlint` + `io.nlopez.compose.rules:ktlint`) + **Detekt** + **Android Lint (`lintDebug`)** | Auto-formats Kotlin & Compose code (`./gradlew ktlintFormat`), enforces style/Compose rules (`ktlintCheck`), catches static code smells (`detekt`), and checks Android SDK/BLE/a11y issues (`lintDebug`) in CI ([`.github/workflows/android.yml`](../.github/workflows/android.yml)). See [`coding_and_testing_guidelines.md`](./coding_and_testing_guidelines.md). |
 
 ---
 
@@ -65,7 +65,9 @@ Every library choice in `android_app/` follows five project constraints:
 Run inside `android_app/` (or via [`Dockerfile.builder`](./Dockerfile.builder) in CI):
 
 ```bash
-./gradlew ktlintCheck         # Kotlin formatting & style check
+./gradlew ktlintFormat        # Auto-format Kotlin & Compose code in place
+./gradlew ktlintCheck         # Verify Kotlin & Compose style rules
+./gradlew detekt              # Static code-smell & bug analysis
 ./gradlew testDebugUnitTest   # Pure JVM unit tests (protocol, sync merge, DAO, HTTP)
 ./gradlew lintDebug           # Android static analysis
 ./gradlew assembleDebug       # Debug APK build (or assembleRelease when signing secrets are set)

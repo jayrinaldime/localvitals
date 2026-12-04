@@ -84,7 +84,7 @@ jobs:
             -w /workspace/android_app \
             "${SIGN_ENV[@]}" \
             watch-android-builder:sdk37 \
-            bash -lc "chmod +x ./gradlew && ./gradlew testDebugUnitTest lintDebug ${TASK} --no-daemon"
+            bash -lc "chmod +x ./gradlew && ./gradlew ktlintCheck detekt testDebugUnitTest lintDebug ${TASK} --no-daemon"
 
           rm -f "${RUNNER_TEMP}/release.keystore"
           BUILT_APK="$(ls android_app/${APK_GLOB} | head -n 1)"

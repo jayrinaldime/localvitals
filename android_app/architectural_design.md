@@ -180,6 +180,7 @@ android_app/
      1. `./gradlew testDebugUnitTest lintDebug`
      2. Build **Signed Release APK** (`assembleRelease`) when signing secrets are present, else **Debug APK** (`assembleDebug`).
      3. Publish `watch-companion.apk` to **GitHub Releases** — full release on `android-v*` tags and rolling `android-latest` pre-release on `main` pushes — for zero-account automatic OTA updates via **Obtainium** (plus GitHub Actions artifact).
+   - **Versioning & Open-Source Attribution:** `app/build.gradle.kts` accepts CI-injected `APP_VERSION_CODE` (monotonic integer for Android/Obtainium upgrades) and `APP_VERSION_NAME` (e.g., `1.0.0` on `android-v1.0.0` tags, `1.0.0-dev+<shortsha>` on rolling `android-latest` builds), exposed via `BuildConfig` in `Settings → Theme & About` and Android App Info. The **`AboutLibraries`** Gradle plugin automatically collects all third-party dependency licenses at build time into an offline **Open-Source Licenses** screen.
    - **Secrets hygiene (`AGENTS.md` Rule 7):** `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` live exclusively in GitHub Secrets.
 
 ### 4.3 Release, Obtainium & Future iOS Compatibility

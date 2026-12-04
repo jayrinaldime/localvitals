@@ -557,11 +557,12 @@ Uses a top Material 3 segmented switch (`Daily Notes` | `Body`). Every save writ
 │  │ Local DB: 4.2 MB (30 days)    │  │
 │  └───────────────────────────────┘  │
 │                                     │
-│  THEME & APP                        │
+│  THEME & ABOUT                      │
 │  ┌───────────────────────────────┐  │
 │  │ Theme                         │  │
 │  │  [ System* ] [ Light ] [ Dark]│  │  ◀ 3-way selector
-│  │ Version   v1.0.0 (Obtainium)  │  │
+│  │ Version     v1.0.0 (12)       │  │  ◀ BuildConfig.VERSION_NAME/CODE
+│  │ Open-Source Licenses        › │  │  ◀ Auto-generated via AboutLibraries
 │  └───────────────────────────────┘  │
 ├─────────────────────────────────────┤
 │   Today    Logs    Watch  [Settings]│
@@ -627,4 +628,5 @@ While `web_dashboard/` renders a 6-chart desktop stack with **Apache ECharts**, 
 3. **Conflict Transparency:** Because `daily_notes` uses non-destructive field-level merge and other tables use LWW by `updated_utc`, conflicts resolve silently without modal interruptions; if a server pull updates the currently viewed date, Room `Flow` smoothly refreshes the screen.
 4. **Live Measurement Safety (`0x6A`):** Navigating back, dismissing the Live Measurement bottom sheet, or backgrounding the app automatically sends `0x6A` stop to `HK13_XXXX` so the watch LED does not stay stuck on.
 5. **Profile Picture (Offline-First Avatar):** Displayed on the Profile Picker, `Settings → Profile` card, and top bar (falling back to initials when unset). Stored as a private 256×256 EXIF-stripped WebP file in `context.filesDir/avatars/user_<id>.webp` (never as a SQLite BLOB), updated via Android's built-in **Photo Picker** (zero storage permissions needed on Android 15–17), and synced bidirectionally with `/api/v1/users/{id}/avatar` using `avatar_updated_utc`.
-6. **Room for Future Roadmap Features:** Keeping the bottom bar at 4 clean tabs (`Today`, `Logs`, `Watch`, `Settings`) ensures future modules (**Gym Workouts**, **Diet/Calories**, **Blood Pressure**, **Body Circumferences**) plug cleanly into `Logs` (as category pills/hub cards) and a quick-log `+` FAB on `Today` without crowding navigation.
+6. **App Version & Open-Source Licenses:** `Settings → Theme & About` displays `BuildConfig.VERSION_NAME` + `VERSION_CODE` (also exposed in Android OS App Info) and includes an **Open-Source Licenses** screen auto-generated at build time via `AboutLibraries` (100% offline, tap any library to view its full license text).
+7. **Room for Future Roadmap Features:** Keeping the bottom bar at 4 clean tabs (`Today`, `Logs`, `Watch`, `Settings`) ensures future modules (**Gym Workouts**, **Diet/Calories**, **Blood Pressure**, **Body Circumferences**) plug cleanly into `Logs` (as category pills/hub cards) and a quick-log `+` FAB on `Today` without crowding navigation.

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Never back up Android Keystore-encrypted API token DataStore (unreadable after restore) -->
+    <exclude domain="file" path="datastore/secure_token.preferences_pb" />
+</full-backup-content>

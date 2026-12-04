@@ -1,6 +1,6 @@
 # Epic 1: Project Scaffold, Quality Toolchain & Design System
 
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Goal
 Establish the Gradle Kotlin DSL project inside `android_app/`, wire the automated formatting/linting/testing toolchain (`ktlint`, Compose rules, `detekt`, `lintDebug`, JUnit 5) inside `Dockerfile.builder`, configure manual `AppContainer` DI, and build the Material 3 `WatchTheme` (1:1 visual parity with `web_dashboard/frontend/src/index.css`) plus the 4-tab frosted floating pill navigation shell and persistent top status pill.
@@ -24,16 +24,16 @@ flowchart LR
 
 | Story | Title | Status |
 | --- | --- | --- |
-| [Story 1.1](./story-1.1-gradle-scaffold-and-ci-toolchain.md) | Gradle Project Scaffold, CI Toolchain & AppContainer | `[ ]` Todo |
-| [Story 1.2](./story-1.2-design-system-and-theme.md) | Material 3 WatchTheme, Color Tokens & Theme Modes | `[ ]` Todo |
-| [Story 1.3](./story-1.3-navigation-shell-and-status-pill.md) | Navigation Shell, Frosted Pill Bar & Persistent Status Pill | `[ ]` Todo |
+| [Story 1.1](./story-1.1-gradle-scaffold-and-ci-toolchain.md) | Gradle Project Scaffold, CI Toolchain & AppContainer | `[x]` Completed |
+| [Story 1.2](./story-1.2-design-system-and-theme.md) | Material 3 WatchTheme, Color Tokens & Theme Modes | `[x]` Completed |
+| [Story 1.3](./story-1.3-navigation-shell-and-status-pill.md) | Navigation Shell, Frosted Pill Bar & Persistent Status Pill | `[x]` Completed |
 
 ## Automated Unit Test Criteria (CI Regression Gate)
 
 Run via `./gradlew ktlintCheck detekt testDebugUnitTest lintDebug`:
-- [ ] **Build & Toolchain:** Gradle project compiles cleanly with `minSdk = 35`, `compileSdk = 37`, `targetSdk = 37`; `ktlintCheck` (with Compose rules), `detekt`, and `lintDebug` report 0 errors.
-- [ ] **Theme & Token Parity:** JUnit 5 tests verify `WatchTheme` Dark and Light color palettes match exact `web_dashboard/frontend/src/index.css` hex tokens, `dynamicColor` is disabled, and `ThemeMode` (`SYSTEM`/`LIGHT`/`DARK`) resolves deterministically.
-- [ ] **Navigation & Status Pill UI Tests:** Robolectric + `compose-ui-test-junit4` tests verify all 4 tabs (`Today`, `Logs`, `Watch`, `Settings`) render & switch cleanly, all 4 `StatusPill` states (`Home`, `Away/VPN`, `Offline + pending count`, `Local Only`) display correct labels/badges, and tapping the pill opens `SyncStatusBottomSheet`.
+- [x] **Build & Toolchain:** Gradle project compiles cleanly with `minSdk = 35`, `compileSdk = 37`, `targetSdk = 37`; `ktlintCheck` (with Compose rules), `detekt`, and `lintDebug` report 0 errors.
+- [x] **Theme & Token Parity:** JUnit 5 tests verify `WatchTheme` Dark and Light color palettes match exact `web_dashboard/frontend/src/index.css` hex tokens, `dynamicColor` is disabled, and `ThemeMode` (`SYSTEM`/`LIGHT`/`DARK`) resolves deterministically.
+- [x] **Navigation & Status Pill UI Tests:** Robolectric + `compose-ui-test-junit4` tests verify all 4 tabs (`Today`, `Logs`, `Watch`, `Settings`) render & switch cleanly, all 4 `StatusPill` states (`Home`, `Away/VPN`, `Offline + pending count`, `Local Only`) display correct labels/badges, and tapping the pill opens `SyncStatusBottomSheet`.
 
 ## User Acceptance Criteria (On-Device APK Testing)
 

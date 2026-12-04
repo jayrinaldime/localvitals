@@ -1,0 +1,49 @@
+package com.watchcompanion.app.ui.navigation
+
+import kotlinx.serialization.Serializable
+
+/**
+ * Type-safe Navigation Compose routes covering onboarding, the 4 top-level tabs,
+ * and Level-2 metric detail screens.
+ */
+sealed interface WatchRoute {
+    // Onboarding flow (wired in Epic 3)
+    @Serializable
+    data object Welcome : WatchRoute
+
+    @Serializable
+    data object ServerSetup : WatchRoute
+
+    @Serializable
+    data object ProfileAndWifi : WatchRoute
+
+    @Serializable
+    data object LocalProfile : WatchRoute
+
+    @Serializable
+    data object InitialSync : WatchRoute
+
+    // 4 Top-Level Tabs
+    @Serializable
+    data object Today : WatchRoute
+
+    @Serializable
+    data object Logs : WatchRoute
+
+    @Serializable
+    data object Watch : WatchRoute
+
+    @Serializable
+    data object Settings : WatchRoute
+
+    // Level-2 Metric Detail Screen (wired in Epic 6)
+    @Serializable
+    data class MetricDetail(val metricType: String, val initialDate: String? = null) : WatchRoute
+}
+
+enum class TopLevelTab(val route: WatchRoute, val label: String) {
+    TODAY(WatchRoute.Today, "Today"),
+    LOGS(WatchRoute.Logs, "Logs"),
+    WATCH(WatchRoute.Watch, "Watch"),
+    SETTINGS(WatchRoute.Settings, "Settings")
+}

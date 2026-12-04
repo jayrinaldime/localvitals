@@ -19,7 +19,7 @@
 
 ## 2. Current Implementation Status
 - **Phase 1 (Backend Sync API & CI/CD Foundation):** **Completed** on `feature/android-companion-app` (`core/src/core/sync/mobile.py`, `web_dashboard/backend/src/web_dashboard/routers/mobile_sync.py`, `Dockerfile.builder`, `.github/workflows/android.yml`, `.github/workflows/docker-publish.yml`, path-filtered `.github/workflows/deploy.yml`).
-- **Phase 2–4 (Android App Epics 1–6):** Ready to start at **Epic 1 / Story 1.1** ([`epics/README.md`](../epics/README.md)).
+- **Epic 1 (Project Scaffold, Quality Toolchain & Design System):** **Completed** (`gradlew` 9.9.3, AGP 9.5.3, Kotlin 2.4.21, KSP 2.3.15, Compose BOM `2026.06.01`, Haze 2.2.0 `haze` + `haze-blur`, `WatchTheme` Dark/Light parity, `FloatingNavPill`, `StatusPill` + `SyncStatusBottomSheet`; 10/10 JVM tests passing locally and inside `watch-android-builder:sdk37`). Ready for on-device Epic 1 UAT before starting **Epic 2 / Story 2.1**.
 
 ---
 

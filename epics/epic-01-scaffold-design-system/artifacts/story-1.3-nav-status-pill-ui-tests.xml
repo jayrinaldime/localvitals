@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchcompanion.app.ui.navigation.WatchAppShellTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-04T17:10:38.641Z" hostname="build-host" time="11.38">
+  <properties/>
+  <testcase name="floatingNavPill_switchesAcrossAllFourTabs" classname="com.watchcompanion.app.ui.navigation.WatchAppShellTest" time="5.432"/>
+  <testcase name="statusPill_rendersHomeSyncedState_andOpensBottomSheet" classname="com.watchcompanion.app.ui.navigation.WatchAppShellTest" time="0.299"/>
+  <testcase name="statusPill_rendersLocalOnlyState" classname="com.watchcompanion.app.ui.navigation.WatchAppShellTest" time="0.067"/>
+  <testcase name="statusPill_rendersOfflinePendingState" classname="com.watchcompanion.app.ui.navigation.WatchAppShellTest" time="0.085"/>
+  <testcase name="statusPill_rendersAwayVpnState" classname="com.watchcompanion.app.ui.navigation.WatchAppShellTest" time="0.066"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -13,6 +13,7 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 | AD-003 | 2026-12-05 | Enforce 1:1 visual parity with `web_dashboard/frontend/src/index.css` (`dynamicColor = false`), `System`/`Light`/`Dark` theme modes, zero fabricated metrics, and 2-level mobile charting (glanceable cards → touch-scrub detail with fixed top readout pill) | Accepted |
 | AD-004 | 2026-12-05 | Enforce `ktlint` (+ Compose rules) + `detekt` + `lintDebug`, dual Epic gates (Automated JVM Unit Test Gate + On-Device APK Testing Gate), and a reusable `FakeWatchSimulator` + `FakeGattTransport` mock BLE packet generator | Accepted |
 | AD-005 | 2026-12-05 | Foreground-triggered sync only in MVP v1 (no periodic background BLE or server `WorkManager` sync); sync runs on app open/resume, pull-to-refresh, explicit button tap, and in-process after local writes when online | Accepted |
+| AD-006 | 2026-12-05 | Pin Android toolchain to Gradle `9.9.3`, AGP `9.5.3` (built-in Kotlin), Kotlin `2.4.21`, KSP `2.3.15`, Compose BOM `2026.06.01`, and Haze `2.2.0` (`haze` + `haze-blur`) targeting `compileSdk = 37.0` / `jvmTarget = JVM_21` | Accepted |
 
 ---
 
@@ -40,3 +41,8 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 - **Date:** 2026-12-05
 - **Decision:** Keep all watch BLE sync and server HTTP sync strictly **foreground-triggered** in MVP v1 — no periodic background `WorkManager` jobs, no `connectedDevice` Foreground Service, and no `CompanionDeviceManager` background presence daemon. Server sync (`SyncCoordinator.syncNow()`) runs in-process via `applicationScope` on app open/resume (when reachable), on pull-to-refresh (`Today` / `Logs`), on explicit `Sync with Server` tap, and opportunistically after local writes while the app is open (staying safely queued in Room as `PENDING_PUSH` if offline). Watch BLE sync runs only on explicit foreground triggers (pull-to-refresh on `Today` when away, `Sync Watch Now`, or `Force Phone BLE Sync`).
 - **Rationale:** Eliminates Android 15–17 Doze/Foreground-Service/persistent-notification complexity and background battery drain while preserving 100% offline-first reliability. Background `WorkManager` / `CompanionDeviceManager` sync can be added cleanly post-MVP if ever desired.
+
+### AD-006: Pinned Gradle 9 / AGP 9 / Kotlin 2.4 / Compose BOM `2026.06.01` Toolchain Alignment
+- **Date:** 2026-12-05
+- **Decision:** Pin `android_app/` to Gradle `9.9.3`, AGP `9.5.3` (built-in Kotlin without `org.jetbrains.kotlin.android`), Kotlin `2.4.21`, KSP `2.3.15` (AGP 9 source-set compatible), Compose BOM `2026.06.01` (compatible with `compileSdk = 37.0` without requiring `37.1`), Haze `2.2.0` (`haze` + `haze-blur` using `hazeBlur` + `HazeBlurStyle`), and `jvmTarget = JVM_21` (instead of strict `jvmToolchain(21)` download coupling).
+- **Rationale:** Verified green across both local JDK 21 + SDK 37 and the `watch-android-builder:sdk37` Docker CI image (`ktlintCheck`, `detekt`, `testDebugUnitTest`, `lintDebug`, `assembleDebug`), ensuring zero metadata or SDK minor-version mismatches.

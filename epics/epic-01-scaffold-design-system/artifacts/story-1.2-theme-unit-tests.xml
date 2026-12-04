@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchcompanion.app.ui.theme.WatchThemeTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-04T17:10:50.046Z" hostname="build-host" time="0.02">
+  <properties/>
+  <testcase name="resolveWatchColors_selectsPaletteForDarkFlag()" classname="com.watchcompanion.app.ui.theme.WatchThemeTest" time="0.013"/>
+  <testcase name="darkColors_matchWebDashboardIndexCssHexTokens()" classname="com.watchcompanion.app.ui.theme.WatchThemeTest" time="0.001"/>
+  <testcase name="lightColors_matchWebDashboardIndexCssHexTokens()" classname="com.watchcompanion.app.ui.theme.WatchThemeTest" time="0.001"/>
+  <testcase name="dynamicColor_isIntentionallyDisabled()" classname="com.watchcompanion.app.ui.theme.WatchThemeTest" time="0.0"/>
+  <testcase name="resolveDarkTheme_resolvesSystemLightAndDarkDeterministically()" classname="com.watchcompanion.app.ui.theme.WatchThemeTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

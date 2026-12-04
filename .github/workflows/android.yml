@@ -41,7 +41,7 @@ jobs:
 
       - name: Build Android SDK Docker builder image
         run: |
-          docker build -t watch-android-builder:sdk35 -f android_app/Dockerfile.builder android_app
+          docker build -t watch-android-builder:sdk37 -f android_app/Dockerfile.builder android_app
 
       - name: Run unit tests, lint, and assemble APK
         if: steps.scaffold.outputs.ready == 'true'
@@ -74,7 +74,7 @@ jobs:
             -v "watch-android-gradle-cache:/root/.gradle" \
             -w /workspace/android_app \
             "${SIGN_ENV[@]}" \
-            watch-android-builder:sdk35 \
+            watch-android-builder:sdk37 \
             bash -lc "chmod +x ./gradlew && ./gradlew testDebugUnitTest lintDebug ${TASK} --no-daemon"
 
           rm -f "${RUNNER_TEMP}/release.keystore"

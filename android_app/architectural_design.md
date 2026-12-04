@@ -96,7 +96,7 @@ Authenticated via the existing `WATCH_API_TOKEN` Bearer middleware (`D-014`). Al
 
 ```text
 android_app/
-├── Dockerfile.builder              # Reproducible JDK 21 + Android SDK 35 + Build Tools image
+├── Dockerfile.builder              # Reproducible JDK 21 + Android SDK 37 + Build Tools image
 ├── gradlew / gradlew.bat
 ├── gradle/libs.versions.toml       # Version catalog (Kotlin, Compose BOM, Room, Ktor/OkHttp, WorkManager)
 ├── settings.gradle.kts
@@ -104,7 +104,7 @@ android_app/
 ├── prd.md
 ├── architectural_design.md
 └── app/
-    ├── build.gradle.kts            # minSdk 26, targetSdk 35, Room KSP, Compose, JUnit5/Robolectric
+    ├── build.gradle.kts            # minSdk 35, compileSdk 37, targetSdk 37, Room KSP, Compose, JUnit5/Robolectric
     └── src/
         ├── main/java/com/watchcompanion/app/
         │   ├── MainActivity.kt
@@ -164,7 +164,7 @@ android_app/
 ## 4. Home Server Android Build Environment & CI/CD
 
 ### 4.1 Dockerized Android Builder (`android_app/Dockerfile.builder`)
-- Base image: Eclipse Temurin **JDK 21** (Debian Bookworm) + Android SDK Command-Line Tools (`platforms;android-35`, `build-tools;35.0.0`, `platform-tools`).
+- Base image: Eclipse Temurin **JDK 21** (Debian Bookworm) + Android SDK Command-Line Tools (`platforms;android-37`, `build-tools;37.0.0`, `platform-tools`).
 - Runs on the self-hosted Linux server with persistent Docker named volumes (`android-gradle-cache`, `android-sdk-cache`) mounted into the build container—keeping the Linux host OS clean (`AGENTS.md` Rule 5) while making incremental Gradle builds fast.
 
 ### 4.2 Path-Filtered GitHub Actions Workflows

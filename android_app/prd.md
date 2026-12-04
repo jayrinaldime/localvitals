@@ -24,7 +24,7 @@ While `web_dashboard/` serves as the desktop analytics hub and `sync_server/` ha
 
 ## 2. Target Platform & Technical Stack
 
-- **Platform:** Android (`minSdk = 26` / Android 8.0+, `targetSdk = 35`).
+- **Platform:** Android (`minSdk = 35` / Android 15+, `compileSdk = 37`, `targetSdk = 37` / Android 17).
 - **Stack:** Native **Kotlin** + **Jetpack Compose (Material 3)** + **Room (SQLite)** + **Kotlin Coroutines / Flow** + **WorkManager**.
 - **Repository:** Monorepo subproject at `android_app/` with path-filtered GitHub Actions CI/CD so web/server commits never trigger Android builds and Android commits never trigger server deploys.
 - **Distribution & CI/CD:** Dockerized Android SDK + JDK 21 builder on the self-hosted Linux server, automated via GitHub Actions, publishing APKs to **GitHub Releases** for automatic OTA updates via **Obtainium** (plus GitHub Actions artifacts). Server Docker images (`web-dashboard` & `sync-server`) are also published to **GitHub Container Registry (`ghcr.io`)**.

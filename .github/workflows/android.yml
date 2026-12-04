@@ -14,19 +14,16 @@ on:
       - "android_app/**"
       - ".github/workflows/android.yml"
   workflow_dispatch:
-    inputs:
-      upload_deploygate:
-        description: "Upload built APK to DeployGate (requires secrets)"
-        required: false
-        default: "true"
-        type: string
+
+permissions:
+  contents: write
 
 concurrency:
   group: android-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build-and-distribute:
+  build-and-release:
     runs-on: [self-hosted, linux, x64]
     steps:
       - name: Checkout repository
@@ -55,16 +52,11 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          IS_TAG=false
-          if [[ "${GITHUB_REF:-}" == refs/tags/android-v* ]]; then
-            IS_TAG=true
-          fi
-
           SIGN_ENV=()
           TASK="assembleDebug"
           APK_GLOB="app/build/outputs/apk/debug/*.apk"
 
-          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && { [ "$IS_TAG" = true ] || [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; }; then
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
             echo "${ANDROID_KEYSTORE_BASE64}" | base64 -d > "${RUNNER_TEMP}/release.keystore"
             SIGN_ENV+=(
               -e "ANDROID_KEYSTORE_FILE=/keystore/release.keystore"
@@ -86,9 +78,10 @@ jobs:
             bash -lc "chmod +x ./gradlew && ./gradlew testDebugUnitTest lintDebug ${TASK} --no-daemon"
 
           rm -f "${RUNNER_TEMP}/release.keystore"
-          APK_PATH="$(ls android_app/${APK_GLOB} | head -n 1)"
-          echo "APK_PATH=${APK_PATH}" >> "$GITHUB_ENV"
-          echo "Built APK: ${APK_PATH}"
+          BUILT_APK="$(ls android_app/${APK_GLOB} | head -n 1)"
+          cp "${BUILT_APK}" "${RUNNER_TEMP}/watch-companion.apk"
+          echo "APK_PATH=${RUNNER_TEMP}/watch-companion.apk" >> "$GITHUB_ENV"
+          echo "Built APK: ${BUILT_APK}"
 
       - name: Upload APK artifact
         if: steps.scaffold.outputs.ready == 'true' && env.APK_PATH != ''
@@ -98,35 +91,29 @@ jobs:
           path: ${{ env.APK_PATH }}
           retention-days: 14
 
-      - name: Upload APK to DeployGate
+      - name: Publish tagged GitHub Release (Obtainium stable track)
+        if: >-
+          steps.scaffold.outputs.ready == 'true' &&
+          env.APK_PATH != '' &&
+          startsWith(github.ref, 'refs/tags/android-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.APK_PATH }}
+          generate_release_notes: true
+
+      - name: Publish rolling pre-release (Obtainium latest track)
         if: >-
           steps.scaffold.outputs.ready == 'true' &&
           env.APK_PATH != '' &&
           github.event_name != 'pull_request' &&
-          (github.event_name != 'workflow_dispatch' || inputs.upload_deploygate == 'true')
-        env:
-          DEPLOYGATE_API_KEY: ${{ secrets.DEPLOYGATE_API_KEY }}
-          DEPLOYGATE_OWNER: ${{ secrets.DEPLOYGATE_OWNER }}
-          DEPLOYGATE_DISTRIBUTION_KEY: ${{ secrets.DEPLOYGATE_DISTRIBUTION_KEY }}
-        run: |
-          set -euo pipefail
-          if [ -z "${DEPLOYGATE_API_KEY:-}" ] || [ -z "${DEPLOYGATE_OWNER:-}" ]; then
-            echo "DEPLOYGATE_API_KEY or DEPLOYGATE_OWNER not configured; skipping DeployGate upload."
-            exit 0
-          fi
-          COMMIT_MSG="$(git log -1 --pretty=%s)"
-          CURL_ARGS=(
-            -fsSL
-            -X POST
-            -H "Authorization: Bearer ${DEPLOYGATE_API_KEY}"
-            -F "file=@${APK_PATH}"
-            --form-string "message=${COMMIT_MSG} (${GITHUB_SHA::7})"
-          )
-          if [ -n "${DEPLOYGATE_DISTRIBUTION_KEY:-}" ]; then
-            CURL_ARGS+=(
-              --form-string "distribution_key=${DEPLOYGATE_DISTRIBUTION_KEY}"
-              --form-string "release_note=${COMMIT_MSG} (${GITHUB_SHA::7})"
-            )
-          fi
-          curl "${CURL_ARGS[@]}" "https://deploygate.com/api/users/${DEPLOYGATE_OWNER}/apps" > /dev/null
-          echo "Uploaded ${APK_PATH} to DeployGate."
+          !startsWith(github.ref, 'refs/tags/android-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: "Android Companion (Latest — ${{ github.sha }})"
+          prerelease: true
+          make_latest: false
+          files: ${{ env.APK_PATH }}
+          body: |
+            Automated build from `${{ github.ref_name }}` (`${{ github.sha }}`).
+            Install or auto-update via **Obtainium** by adding this repository and enabling pre-releases.

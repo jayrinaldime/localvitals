@@ -170,17 +170,15 @@ android_app/
 ### 4.2 Path-Filtered GitHub Actions Workflows
 1. **Update `.github/workflows/deploy.yml`:**
    - Add `paths:` filter (`core/**`, `cli/**`, `web_dashboard/**`, `sync_server/**`, `docker-compose.yml`, `pyproject.toml`, `uv.lock`) so `android_app/**` commits never rebuild or restart the home server containers.
-2. **Add `.github/workflows/android.yml`:**
-   - Triggers on:
-     - `push` to `main` with `paths: ['android_app/**']`
-     - `push` tags `android-v*`
-     - `workflow_dispatch`
+2. **Add `.github/workflows/docker-publish.yml`:**
+   - Triggers on `push` to `main` (server/web paths) and `v*` tags; builds and pushes `web-dashboard` and `sync-server` images to **GitHub Container Registry (`ghcr.io/<owner>/<repo>-{web-dashboard,sync-server}`)** tagged with `latest`, `sha-<shortsha>`, and `v*` using built-in `GITHUB_TOKEN`.
+3. **Add `.github/workflows/android.yml`:**
+   - Triggers on `push` to `main` (`android_app/**`), `android-v*` tags, PRs, and `workflow_dispatch`.
    - Runs on `[self-hosted, linux, x64]` inside `Dockerfile.builder`:
      1. `./gradlew testDebugUnitTest lintDebug`
-     2. Build **Debug APK** (`assembleDebug`) on normal pushes; build **Signed Release APK** (`assembleRelease`) when signing secrets are present / on `android-v*` tags.
-     3. Upload APK to **DeployGate** (`POST https://deploygate.com/api/users/${DEPLOYGATE_OWNER}/apps`) when `DEPLOYGATE_API_KEY` and `DEPLOYGATE_OWNER` secrets are configured (optionally attaching `DEPLOYGATE_DISTRIBUTION_KEY` + commit summary as `message`), enabling 1-tap OTA updates for the owner and friends.
-     4. Upload APK as a GitHub Actions artifact (and attach to a GitHub Release on `android-v*` tags).
-   - **Secrets hygiene (`AGENTS.md` Rule 7):** `DEPLOYGATE_API_KEY`, `DEPLOYGATE_OWNER`, `DEPLOYGATE_DISTRIBUTION_KEY`, `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` live exclusively in GitHub Secrets.
+     2. Build **Signed Release APK** (`assembleRelease`) when signing secrets are present, else **Debug APK** (`assembleDebug`).
+     3. Publish `watch-companion.apk` to **GitHub Releases** — full release on `android-v*` tags and rolling `android-latest` pre-release on `main` pushes — for zero-account automatic OTA updates via **Obtainium** (plus GitHub Actions artifact).
+   - **Secrets hygiene (`AGENTS.md` Rule 7):** `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` live exclusively in GitHub Secrets.
 
 ---
 

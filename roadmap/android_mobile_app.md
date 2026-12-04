@@ -46,3 +46,9 @@ Build a **privacy-first, zero-telemetry Android companion app** that extends the
 - **Phone ↔ Home Server Sync:** REST sync API (e.g., on `web_dashboard` or a dedicated endpoint) over LAN / private VPN, including conflict handling and idempotent batch upserts.
 - **Android Wi-Fi Identification Permissions:** Android requires runtime permissions (`ACCESS_FINE_LOCATION` / `ACCESS_WIFI_STATE` via `ConnectivityManager`) to read the connected Wi-Fi SSID/BSSID—also consider fallback server-reachability detection (e.g., local LAN health-check ping) if SSID is hidden or permissions are restricted.
 - **Energy Score Parity:** Computing Energy Score locally on Android vs. relying on server-computed values.
+
+---
+
+## Planned Post-MVP UX Enhancements
+
+- **One-Tap Current Wi-Fi SSID Picker (Home Wi-Fi Setup & Settings):** Add a Home Assistant Companion-style button in Onboarding and `Settings → Manage Home Wi-Fi` that lets the user tap **"Use Current Wi-Fi"** to select/add the phone's currently connected Wi-Fi SSID without typing it manually—automatically prompting for the optional `ACCESS_FINE_LOCATION` runtime permission on demand (with graceful fallback to manual SSID entry and LAN server probing if declined).

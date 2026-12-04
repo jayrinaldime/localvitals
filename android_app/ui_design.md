@@ -44,13 +44,13 @@ The app supports **Light** and **Dark** themes with 4 user-selectable modes in *
 
 ### 1.3 Layout & Android 15–17 Ergonomics
 - **Edge-to-Edge by Default:** Transparent status and gesture navigation bars with Compose `WindowInsets` padding.
-- **Typography:** Clean geometric sans-serif (`Inter` / Android system `Roboto Flex`) with **tabular numerals** (`fontFeatureSettings = "tnum"`) on all KPI numbers, timestamps, and live sensor readouts so values never jitter.
-- **Card Geometry:** `16dp` outer screen padding, `12dp` vertical gap between cards, `20dp` card corner radius with `1dp` subtle border.
-- **Bottom Navigation Bar (4 Destinations):**
+- **Typography:** Clean geometric sans-serif (`Inter` / Android system `Roboto Flex`) with strong display hierarchy (`40–48sp` hero metrics, `24–28sp` card values, `12sp` quiet labels) and **tabular numerals** (`fontFeatureSettings = "tnum"`) so values never jitter.
+- **Sleek Tonal Surfaces (No Heavy Box Borders):** `16dp` outer screen padding, `12–14dp` vertical spacing, generous `24–28dp` corner radii, soft tonal surface separation (`#090C12` → `#111622` in Dark; `#F8FAFC` → `#FFFFFF` with soft ambient elevation in Light), and an un-boxed **Energy Score** hero featuring a subtle sky-blue radial glow.
+- **Floating Pill Bottom Navigation (4 Destinations):** Translucent frosted pill bar floating above the Android gesture bar (no hard flat top divider):
   1. **Today** — Daily overview, Energy Score, sleep, vitals, body snapshot, today's note.
   2. **Logs** — Offline-first Daily Notes (sleep ground-truth, tags, notes) & Body Weight / Height tracker.
   3. **Watch** — Home/Away BLE ownership status, Sync Now, Find Watch, Live Measurements, Sensor Settings.
-  4. **Settings** — Server URLs, Profile Switcher, Home Wi-Fi Handoff, Offline Retention, Diagnostics.
+  4. **Settings** — Server URLs, Profile Switcher + Avatar, Home Wi-Fi Handoff, Offline Retention, Theme, Diagnostics.
 - **Persistent Top Status Pill:** Every top-level screen shows a compact tappable status pill in the top app bar:
   - `● Home · Synced 2m ago` (Emerald) — on Home Wi-Fi / LAN, all data synced.
   - `● Away · VPN Synced` (Sky) — away from home, Phone BLE active, synced over VPN.

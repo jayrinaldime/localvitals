@@ -103,6 +103,7 @@ android_app/
 ├── build.gradle.kts
 ├── prd.md
 ├── architectural_design.md
+├── ui_design.md
 └── app/
     ├── build.gradle.kts            # minSdk 35, compileSdk 37, targetSdk 37, Room KSP, Compose, JUnit5/Robolectric
     └── src/

@@ -5,6 +5,7 @@
 > **Decision:** `D-020` ([`decisions.md`](../decisions.md))  
 > **Protocol Spec:** [`docs/bluetooth_spec.md`](../docs/bluetooth_spec.md)  
 > **Platform Architecture:** [`architectural_design.md`](../architectural_design.md)  
+> **Visual & UI Design:** [`ui_design.md`](./ui_design.md)  
 
 ---
 

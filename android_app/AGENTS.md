@@ -30,6 +30,7 @@ Before writing any code or making design choices for an Android epic or story, r
   - Keep Material You `dynamicColor = false` so Dark (`#090C12`) and Light (`#F8FAFC`) palettes match `web_dashboard/frontend/src/index.css` 1:1 via `WatchTheme.colors.*` (no raw hex colors in feature screens).
   - Apply `fontFeatureSettings = "tnum"` to all changing numeric readouts.
   - **Zero Fabricated Metrics:** Never display `0 bpm`, `0%`, or fake placeholders when telemetry is missing; render explicit empty states or `—`.
+  - **Localization-Ready String Resources (`AD-007`):** Put all user-facing UI strings and plurals in `app/src/main/res/values/strings.xml` and reference them via `stringResource(R.string.*)` / `pluralStringResource(R.plurals.*)` — never hardcode user-visible prose in Kotlin/Compose files.
 - **BLE Hardware Safety (`HK13_XXXX`):**
   - Keep `ble/protocol/` **100% pure Kotlin** (zero `android.*` imports) and cross-check against `core/tests/` golden hex vectors.
   - Serialize all `BluetoothGatt` calls through a single `Mutex` + `CompletableDeferred` queue with `20s` connect timeout + 1 retry (`D-012`).

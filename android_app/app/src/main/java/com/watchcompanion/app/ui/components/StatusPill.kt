@@ -32,9 +32,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.watchcompanion.app.R
 import com.watchcompanion.app.ui.theme.WatchTheme
 import com.watchcompanion.app.ui.theme.tabularNumerals
 
@@ -57,19 +60,20 @@ sealed interface SyncStatusState {
 
 data class SyncStatusDetails(
     val statusState: SyncStatusState = SyncStatusState.LocalOnly,
-    val connectionModeLabel: String = "Local Only (No server configured)",
-    val lastWatchSyncLabel: String = "Never",
-    val lastServerSyncLabel: String = "Never",
+    val connectionModeLabel: String? = null,
+    val lastWatchSyncLabel: String? = null,
+    val lastServerSyncLabel: String? = null,
     val pendingCount: Int = 0
 )
 
+@Composable
 fun SyncStatusState.displayLabel(): String = when (this) {
-    is SyncStatusState.Home -> "Home · Synced $lastSyncedRelative"
-    is SyncStatusState.AwayVpn -> "Away · VPN Synced"
-    is SyncStatusState.Offline -> "Offline · $pendingCount pending"
-    SyncStatusState.LocalOnly -> "Local Only"
-    SyncStatusState.SyncingWatch -> "Syncing watch via BLE…"
-    SyncStatusState.SyncingServer -> "Syncing server…"
+    is SyncStatusState.Home -> stringResource(R.string.status_pill_home_synced, lastSyncedRelative)
+    is SyncStatusState.AwayVpn -> stringResource(R.string.status_pill_away_vpn)
+    is SyncStatusState.Offline -> stringResource(R.string.status_pill_offline_pending, pendingCount)
+    SyncStatusState.LocalOnly -> stringResource(R.string.status_pill_local_only)
+    SyncStatusState.SyncingWatch -> stringResource(R.string.status_pill_syncing_watch)
+    SyncStatusState.SyncingServer -> stringResource(R.string.status_pill_syncing_server)
 }
 
 @Composable
@@ -237,6 +241,13 @@ fun SyncStatusBottomSheet(
 ) {
     val colors = WatchTheme.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val connectionMode = details.connectionModeLabel ?: stringResource(R.string.sync_mode_local_only_default)
+    val neverLabel = stringResource(R.string.sync_time_never)
+    val pendingLabel = if (details.pendingCount == 0) {
+        stringResource(R.string.sync_sheet_pending_zero)
+    } else {
+        pluralStringResource(R.plurals.sync_sheet_pending_count, details.pendingCount, details.pendingCount)
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -254,7 +265,7 @@ fun SyncStatusBottomSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Sync Status",
+                text = stringResource(R.string.sync_sheet_title),
                 style = MaterialTheme.typography.titleLarge,
                 color = colors.textPrimary
             )
@@ -264,16 +275,21 @@ fun SyncStatusBottomSheet(
                 color = colors.textSecondary
             )
             HorizontalDivider(color = colors.borderSubtle)
-            StatusDetailRow(label = "Connection Mode", value = details.connectionModeLabel)
-            StatusDetailRow(label = "Last Watch Sync", value = details.lastWatchSyncLabel)
-            StatusDetailRow(label = "Last Server Sync", value = details.lastServerSyncLabel)
             StatusDetailRow(
-                label = "Pending Queue",
-                value = if (details.pendingCount == 0) {
-                    "0 local changes"
-                } else {
-                    "${details.pendingCount} pending"
-                }
+                label = stringResource(R.string.sync_sheet_connection_mode),
+                value = connectionMode
+            )
+            StatusDetailRow(
+                label = stringResource(R.string.sync_sheet_last_watch_sync),
+                value = details.lastWatchSyncLabel ?: neverLabel
+            )
+            StatusDetailRow(
+                label = stringResource(R.string.sync_sheet_last_server_sync),
+                value = details.lastServerSyncLabel ?: neverLabel
+            )
+            StatusDetailRow(
+                label = stringResource(R.string.sync_sheet_pending_queue),
+                value = pendingLabel
             )
             Spacer(modifier = Modifier.height(4.dp))
             Button(
@@ -289,7 +305,7 @@ fun SyncStatusBottomSheet(
                 )
             ) {
                 Text(
-                    text = "Sync Now",
+                    text = stringResource(R.string.sync_sheet_action_sync_now),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
                 )
             }

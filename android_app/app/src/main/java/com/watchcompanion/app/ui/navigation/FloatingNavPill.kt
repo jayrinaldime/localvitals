@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -121,6 +122,7 @@ private fun NavPillItem(tab: TopLevelTab, selected: Boolean, onClick: () -> Unit
     val colors = WatchTheme.colors
     val tint = if (selected) colors.metricEnergy else colors.textSecondary
     val interactionSource = remember { MutableInteractionSource() }
+    val label = stringResource(tab.labelRes)
 
     Column(
         modifier = modifier
@@ -139,12 +141,12 @@ private fun NavPillItem(tab: TopLevelTab, selected: Boolean, onClick: () -> Unit
     ) {
         Icon(
             imageVector = tab.icon(selected = selected),
-            contentDescription = tab.label,
+            contentDescription = label,
             tint = tint,
             modifier = Modifier.size(22.dp)
         )
         Text(
-            text = tab.label,
+            text = label,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
             ),

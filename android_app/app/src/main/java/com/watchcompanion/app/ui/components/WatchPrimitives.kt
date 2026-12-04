@@ -23,10 +23,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.watchcompanion.app.R
 import com.watchcompanion.app.ui.theme.WatchTheme
 import com.watchcompanion.app.ui.theme.tabularNumerals
 
@@ -182,7 +184,7 @@ fun EmptyMetricValue(
         verticalAlignment = Alignment.Bottom
     ) {
         Text(
-            text = "—",
+            text = stringResource(R.string.empty_metric_placeholder),
             style = style.tabularNumerals(),
             color = colors.textMuted
         )

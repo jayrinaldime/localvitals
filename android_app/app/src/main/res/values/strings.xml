@@ -1,4 +1,75 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Watch Companion</string>
+
+    <!-- Bottom Navigation & Top Bar Titles -->
+    <string name="nav_today">Today</string>
+    <string name="nav_logs">Logs</string>
+    <string name="nav_watch">Watch</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Persistent Status Pill -->
+    <string name="status_pill_home_synced">Home · Synced %1$s</string>
+    <string name="status_pill_away_vpn">Away · VPN Synced</string>
+    <string name="status_pill_offline_pending">Offline · %1$d pending</string>
+    <string name="status_pill_local_only">Local Only</string>
+    <string name="status_pill_syncing_watch">Syncing watch via BLE…</string>
+    <string name="status_pill_syncing_server">Syncing server…</string>
+
+    <!-- Sync Status Bottom Sheet -->
+    <string name="sync_sheet_title">Sync Status</string>
+    <string name="sync_sheet_connection_mode">Connection Mode</string>
+    <string name="sync_sheet_last_watch_sync">Last Watch Sync</string>
+    <string name="sync_sheet_last_server_sync">Last Server Sync</string>
+    <string name="sync_sheet_pending_queue">Pending Queue</string>
+    <string name="sync_sheet_pending_zero">0 local changes</string>
+    <plurals name="sync_sheet_pending_count">
+        <item quantity="one">%1$d pending change</item>
+        <item quantity="other">%1$d pending changes</item>
+    </plurals>
+    <string name="sync_sheet_action_sync_now">Sync Now</string>
+    <string name="sync_mode_local_only_default">Local Only (No server configured)</string>
+    <string name="sync_time_never">Never</string>
+
+    <!-- Common Metric Labels & Units -->
+    <string name="empty_metric_placeholder" translatable="false">—</string>
+    <string name="metric_energy">Energy</string>
+    <string name="metric_resting_hr">Resting HR</string>
+    <string name="metric_spo2">SpO2</string>
+    <string name="metric_hrv">HRV</string>
+    <string name="unit_bpm">bpm</string>
+    <string name="unit_percent" translatable="false">%</string>
+    <string name="unit_ms">ms</string>
+
+    <!-- Today Placeholder (Epic 1) -->
+    <string name="today_empty_title">Ready when you are</string>
+    <string name="today_empty_body">No watch telemetry or logs recorded for today yet. Connect a home server or pair your watch to populate live health metrics.</string>
+    <string name="today_section_vitals">Vitals Overview</string>
+
+    <!-- Logs Placeholder (Epic 1) -->
+    <string name="logs_section_offline">Offline Logs</string>
+    <string name="logs_placeholder_title">Daily Notes &amp; Sleep Ground-Truth</string>
+    <string name="logs_placeholder_body">Offline daily journaling, bedtime/wake overrides, and body weight/height tracking will be enabled in Epic 4.</string>
+
+    <!-- Watch Placeholder (Epic 1) -->
+    <string name="watch_section_handoff">Watch &amp; BLE Handoff</string>
+    <string name="watch_empty_title">No Watch Connected</string>
+    <string name="watch_placeholder_body">Direct BLE pairing, incremental sync, Find Watch, live measurements, and Home Wi-Fi handoff will be wired in Epic 5.</string>
+
+    <!-- Settings -->
+    <string name="settings_section_theme_about">Theme &amp; About</string>
+    <string name="settings_theme_label">Theme</string>
+    <string name="theme_mode_system">System</string>
+    <string name="theme_mode_light">Light</string>
+    <string name="theme_mode_dark">Dark</string>
+    <string name="settings_version_format">Version %1$s (%2$d)</string>
+    <string name="settings_placeholder_body">Server setup, profile switching, retention, and open-source licenses will be wired in Epic 3.</string>
+
+    <!-- Reserved Route Placeholders (Epics 3 & 6) -->
+    <string name="route_welcome">Welcome</string>
+    <string name="route_server_setup">Server Setup</string>
+    <string name="route_profile_wifi">Profile &amp; Home Wi-Fi</string>
+    <string name="route_local_profile">Local Profile</string>
+    <string name="route_initial_sync">Initial Sync</string>
+    <string name="route_metric_detail">Metric Detail</string>
 </resources>

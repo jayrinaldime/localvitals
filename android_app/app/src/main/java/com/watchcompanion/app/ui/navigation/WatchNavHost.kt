@@ -12,12 +12,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.watchcompanion.app.R
 import com.watchcompanion.app.ui.components.SyncStatusBottomSheet
 import com.watchcompanion.app.ui.components.SyncStatusDetails
 import com.watchcompanion.app.ui.components.WatchTopBar
@@ -78,7 +80,7 @@ fun WatchAppShell(
         ) {
             if (showChrome) {
                 WatchTopBar(
-                    title = activeTab.label,
+                    title = stringResource(activeTab.labelRes),
                     statusState = syncStatusDetails.statusState,
                     onStatusPillClick = { showSyncSheet = true },
                     profileInitials = profileInitials
@@ -107,22 +109,22 @@ fun WatchAppShell(
                 }
                 // Onboarding & Level-2 routes reserved for Epics 3 & 6
                 composable<WatchRoute.Welcome> {
-                    Text(text = "Welcome")
+                    Text(text = stringResource(R.string.route_welcome))
                 }
                 composable<WatchRoute.ServerSetup> {
-                    Text(text = "Server Setup")
+                    Text(text = stringResource(R.string.route_server_setup))
                 }
                 composable<WatchRoute.ProfileAndWifi> {
-                    Text(text = "Profile & Home Wi-Fi")
+                    Text(text = stringResource(R.string.route_profile_wifi))
                 }
                 composable<WatchRoute.LocalProfile> {
-                    Text(text = "Local Profile")
+                    Text(text = stringResource(R.string.route_local_profile))
                 }
                 composable<WatchRoute.InitialSync> {
-                    Text(text = "Initial Sync")
+                    Text(text = stringResource(R.string.route_initial_sync))
                 }
                 composable<WatchRoute.MetricDetail> {
-                    Text(text = "Metric Detail")
+                    Text(text = stringResource(R.string.route_metric_detail))
                 }
             }
         }

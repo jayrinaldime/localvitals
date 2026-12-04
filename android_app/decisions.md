@@ -14,6 +14,7 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 | AD-004 | 2026-12-05 | Enforce `ktlint` (+ Compose rules) + `detekt` + `lintDebug`, dual Epic gates (Automated JVM Unit Test Gate + On-Device APK Testing Gate), and a reusable `FakeWatchSimulator` + `FakeGattTransport` mock BLE packet generator | Accepted |
 | AD-005 | 2026-12-05 | Foreground-triggered sync only in MVP v1 (no periodic background BLE or server `WorkManager` sync); sync runs on app open/resume, pull-to-refresh, explicit button tap, and in-process after local writes when online | Accepted |
 | AD-006 | 2026-12-05 | Pin Android toolchain to Gradle `9.9.3`, AGP `9.5.3` (built-in Kotlin), Kotlin `2.4.21`, KSP `2.3.15`, Compose BOM `2026.06.01`, and Haze `2.2.0` (`haze` + `haze-blur`) targeting `compileSdk = 37.0` / `jvmTarget = JVM_21` | Accepted |
+| AD-007 | 2026-12-05 | Externalize all user-facing UI strings and plurals into `app/src/main/res/values/strings.xml` (`stringResource` / `pluralStringResource`) for clean multi-language localization (`values-xx/strings.xml`) | Accepted |
 
 ---
 
@@ -46,3 +47,8 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 - **Date:** 2026-12-05
 - **Decision:** Pin `android_app/` to Gradle `9.9.3`, AGP `9.5.3` (built-in Kotlin without `org.jetbrains.kotlin.android`), Kotlin `2.4.21`, KSP `2.3.15` (AGP 9 source-set compatible), Compose BOM `2026.06.01` (compatible with `compileSdk = 37.0` without requiring `37.1`), Haze `2.2.0` (`haze` + `haze-blur` using `hazeBlur` + `HazeBlurStyle`), and `jvmTarget = JVM_21` (instead of strict `jvmToolchain(21)` download coupling).
 - **Rationale:** Verified green across both local JDK 21 + SDK 37 and the `watch-android-builder:sdk37` Docker CI image (`ktlintCheck`, `detekt`, `testDebugUnitTest`, `lintDebug`, `assembleDebug`), ensuring zero metadata or SDK minor-version mismatches.
+
+### AD-007: Externalized Android String Resources for Multi-Language Localization
+- **Date:** 2026-12-05
+- **Decision:** Store all user-facing labels, titles, messages, format templates, and plural forms in `app/src/main/res/values/strings.xml` (using `stringResource(R.string.*)` and `pluralStringResource(R.plurals.*)` in Compose, and `translatable="false"` for universal symbols like `—` and `%`).
+- **Rationale:** Enables adding future languages (e.g., `values-ja/strings.xml`, `values-es/strings.xml`) with zero Kotlin code refactoring and lets Android Lint catch missing translations or format-arg mismatches automatically.

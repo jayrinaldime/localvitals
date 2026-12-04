@@ -18,8 +18,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.watchcompanion.app.BuildConfig
+import com.watchcompanion.app.R
 import com.watchcompanion.app.ui.components.EmptyMetricValue
 import com.watchcompanion.app.ui.components.MetricPill
 import com.watchcompanion.app.ui.components.SectionHeader
@@ -42,21 +44,20 @@ fun TodayPlaceholderScreen(modifier: Modifier = Modifier) {
         item {
             WatchCard {
                 Text(
-                    text = "Ready when you are",
+                    text = stringResource(R.string.today_empty_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.textPrimary
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "No watch telemetry or logs recorded for today yet. Connect a home server or pair your " +
-                        "watch to populate live health metrics.",
+                    text = stringResource(R.string.today_empty_body),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textSecondary
                 )
             }
         }
         item {
-            SectionHeader(title = "Vitals Overview")
+            SectionHeader(title = stringResource(R.string.today_section_vitals))
         }
         item {
             Row(
@@ -64,14 +65,20 @@ fun TodayPlaceholderScreen(modifier: Modifier = Modifier) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 WatchCard(modifier = Modifier.weight(1f)) {
-                    MetricPill(label = "Energy", accentColor = colors.metricEnergy)
+                    MetricPill(
+                        label = stringResource(R.string.metric_energy),
+                        accentColor = colors.metricEnergy
+                    )
                     Spacer(modifier = Modifier.height(10.dp))
                     EmptyMetricValue()
                 }
                 WatchCard(modifier = Modifier.weight(1f)) {
-                    MetricPill(label = "Resting HR", accentColor = colors.metricHr)
+                    MetricPill(
+                        label = stringResource(R.string.metric_resting_hr),
+                        accentColor = colors.metricHr
+                    )
                     Spacer(modifier = Modifier.height(10.dp))
-                    EmptyMetricValue(unit = "bpm")
+                    EmptyMetricValue(unit = stringResource(R.string.unit_bpm))
                 }
             }
         }
@@ -81,14 +88,20 @@ fun TodayPlaceholderScreen(modifier: Modifier = Modifier) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 WatchCard(modifier = Modifier.weight(1f)) {
-                    MetricPill(label = "SpO2", accentColor = colors.metricSpo2)
+                    MetricPill(
+                        label = stringResource(R.string.metric_spo2),
+                        accentColor = colors.metricSpo2
+                    )
                     Spacer(modifier = Modifier.height(10.dp))
-                    EmptyMetricValue(unit = "%")
+                    EmptyMetricValue(unit = stringResource(R.string.unit_percent))
                 }
                 WatchCard(modifier = Modifier.weight(1f)) {
-                    MetricPill(label = "HRV", accentColor = colors.metricHrv)
+                    MetricPill(
+                        label = stringResource(R.string.metric_hrv),
+                        accentColor = colors.metricHrv
+                    )
                     Spacer(modifier = Modifier.height(10.dp))
-                    EmptyMetricValue(unit = "ms")
+                    EmptyMetricValue(unit = stringResource(R.string.unit_ms))
                 }
             }
         }
@@ -106,19 +119,18 @@ fun LogsPlaceholderScreen(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            SectionHeader(title = "Offline Logs")
+            SectionHeader(title = stringResource(R.string.logs_section_offline))
         }
         item {
             WatchCard {
                 Text(
-                    text = "Daily Notes & Sleep Ground-Truth",
+                    text = stringResource(R.string.logs_placeholder_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.textPrimary
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Offline daily journaling, bedtime/wake overrides, and body weight/height tracking " +
-                        "will be enabled in Epic 4.",
+                    text = stringResource(R.string.logs_placeholder_body),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textSecondary
                 )
@@ -138,19 +150,18 @@ fun WatchPlaceholderScreen(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            SectionHeader(title = "Watch & BLE Handoff")
+            SectionHeader(title = stringResource(R.string.watch_section_handoff))
         }
         item {
             WatchCard {
                 Text(
-                    text = "No Watch Connected",
+                    text = stringResource(R.string.watch_empty_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.textPrimary
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Direct BLE pairing, incremental sync, Find Watch, live measurements, and Home Wi-Fi " +
-                        "handoff will be wired in Epic 5.",
+                    text = stringResource(R.string.watch_placeholder_body),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textSecondary
                 )
@@ -175,42 +186,45 @@ fun SettingsPlaceholderScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            SectionHeader(title = "Theme & About")
+            SectionHeader(title = stringResource(R.string.settings_section_theme_about))
         }
         item {
             WatchCard {
                 Text(
-                    text = "Theme",
+                    text = stringResource(R.string.settings_theme_label),
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.textPrimary
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     val modes = listOf(
-                        ThemeMode.SYSTEM to "System",
-                        ThemeMode.LIGHT to "Light",
-                        ThemeMode.DARK to "Dark"
+                        ThemeMode.SYSTEM to R.string.theme_mode_system,
+                        ThemeMode.LIGHT to R.string.theme_mode_light,
+                        ThemeMode.DARK to R.string.theme_mode_dark
                     )
-                    modes.forEachIndexed { index, (mode, label) ->
+                    modes.forEachIndexed { index, (mode, labelRes) ->
                         SegmentedButton(
                             selected = themeMode == mode,
                             onClick = { onThemeModeChange(mode) },
                             shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size)
                         ) {
-                            Text(text = label)
+                            Text(text = stringResource(labelRes))
                         }
                     }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                        text = stringResource(
+                            R.string.settings_version_format,
+                            BuildConfig.VERSION_NAME,
+                            BuildConfig.VERSION_CODE
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.textSecondary
                     )
                     Text(
-                        text = "Server setup, profile switching, retention, and open-source licenses will be wired " +
-                            "in Epic 3.",
+                        text = stringResource(R.string.settings_placeholder_body),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.textMuted
                     )

@@ -1,5 +1,7 @@
 package com.watchcompanion.app.ui.navigation
 
+import androidx.annotation.StringRes
+import com.watchcompanion.app.R
 import kotlinx.serialization.Serializable
 
 /**
@@ -41,9 +43,9 @@ sealed interface WatchRoute {
     data class MetricDetail(val metricType: String, val initialDate: String? = null) : WatchRoute
 }
 
-enum class TopLevelTab(val route: WatchRoute, val label: String) {
-    TODAY(WatchRoute.Today, "Today"),
-    LOGS(WatchRoute.Logs, "Logs"),
-    WATCH(WatchRoute.Watch, "Watch"),
-    SETTINGS(WatchRoute.Settings, "Settings")
+enum class TopLevelTab(val route: WatchRoute, @StringRes val labelRes: Int) {
+    TODAY(WatchRoute.Today, R.string.nav_today),
+    LOGS(WatchRoute.Logs, R.string.nav_logs),
+    WATCH(WatchRoute.Watch, R.string.nav_watch),
+    SETTINGS(WatchRoute.Settings, R.string.nav_settings)
 }

@@ -1,6 +1,6 @@
 # Visual & UI Design Specification: Android Companion App (`android_app/`)
 
-> **Status:** Visual Concept & UX Blueprint (MVP v1)  
+> **Status:** Approved Design (Ready for Implementation — MVP v1)  
 > **Target Platform:** Android 15–17 (`minSdk = 35`, `compileSdk = 37`, `targetSdk = 37`) · Jetpack Compose + Material 3  
 > **Related Docs:** [`prd.md`](./prd.md) · [`architectural_design.md`](./architectural_design.md) · [`decisions.md`](../decisions.md) (`D-020`)
 
@@ -572,7 +572,7 @@ Uses a top Material 3 segmented switch (`Daily Notes` | `Body`). Every save writ
 
 ## 6. Charting & Metric Detail Strategy (Native Compose)
 
-While `web_dashboard/` renders a 6-chart desktop stack with **Apache ECharts**, the Android app renders charts natively using **Jetpack Compose Canvas / Vico** (no WebView overhead, 60/120fps scrolling, instant offline rendering, and seamless Auto Day/Night theme transitions).
+While `web_dashboard/` renders a 6-chart desktop stack with **Apache ECharts**, the Android app renders charts natively using **Jetpack Compose Canvas / Vico** (no WebView overhead, 60/120fps scrolling, instant offline rendering, and seamless System/Light/Dark theme transitions).
 
 ### 6.1 Two-Level Mobile Pattern (Glance → Tap to Inspect)
 - **Level 1 (`Today` Dashboard):** Each KPI card shows a compact, one-thumb scannable visualization using the exact same metric colors as `web_dashboard`.

@@ -1,7 +1,7 @@
 # Feature: Android Mobile Companion App (`android_app/`)
 
 > **Status:** In Progress — PRD & Architectural Design approved (`D-020`)  
-> **Target Location:** [`android_app/prd.md`](../android_app/prd.md) · [`android_app/architectural_design.md`](../android_app/architectural_design.md)
+> **Target Location:** [`android_app/prd.md`](../android_app/prd.md) · [`android_app/architectural_design.md`](../android_app/architectural_design.md) · [`android_app/ui_design.md`](../android_app/ui_design.md)
 
 ---
 

@@ -32,15 +32,12 @@ Android Material You wallpaper tinting (`dynamicColor`) is intentionally **disab
 | `--sleep-*` | Deep `#3B82F6` · REM `#A855F7` · Light `#60A5FA` · Awake `#F97316` · Nap `#2DD4BF` | Same (`#2563EB` / `#0F766E` text contrast) | Sleep hypnogram & stage summary bar |
 | `--stress-*` | Relaxed `#2DD4BF` · Normal `#60A5FA` · Medium `#FBBF24` · High `#F43F5E` | Relaxed `#0F766E` · Normal `#2563EB` · Medium `#B45309` · High `#E11D48` | Stress zone badges & bars |
 
-### 1.2 Theme Modes (macOS-Style Auto Day/Night)
-The app supports **Light** and **Dark** themes with 4 user-selectable modes in **Settings → Appearance** (stored locally in DataStore):
+### 1.2 Theme Modes (`System` · `Light` · `Dark`)
+The app supports **Light** and **Dark** themes with 3 clean user-selectable options in **Settings → Theme** (stored locally in DataStore):
 
-1. **Auto (Day / Night) *(Default)*:** Automatically uses **Light mode** during daytime and shifts to **Dark mode** at nighttime, just like macOS Auto appearance.
-   - **Schedule Source (100% Offline):** Supports either **Local Sunrise / Sunset** (computed offline via pure solar-position math when optional coarse location is granted) or a **Custom Day/Night Schedule** (default `06:00` Light → `18:30` Dark, editable by the user—works with zero location permissions).
-   - **Smooth Transition:** Re-evaluates on app resume and at the next scheduled boundary so the theme flips seamlessly without restarting the app.
+1. **System *(Default)*:** Follows Android's built-in system Dark Theme setting (including Android's native Sunset-to-Sunrise / Bedtime automatic day-to-night schedule).
 2. **Light:** Permanently Light mode.
 3. **Dark:** Permanently Dark mode.
-4. **System:** Follows the Android OS system-wide Dark Theme setting.
 
 ### 1.3 Layout & Android 15–17 Ergonomics
 - **Edge-to-Edge by Default:** Transparent status and gesture navigation bars with Compose `WindowInsets` padding.
@@ -560,12 +557,11 @@ Uses a top Material 3 segmented switch (`Daily Notes` | `Body`). Every save writ
 │  │ Local DB: 4.2 MB (30 days)    │  │
 │  └───────────────────────────────┘  │
 │                                     │
-│  APPEARANCE & APP                   │
+│  THEME & APP                        │
 │  ┌───────────────────────────────┐  │
 │  │ Theme                         │  │
-│  │ [Auto*] [Light] [Dark] [Sys]  │  │  ◀ macOS-style 4-way selector
-│  │ Schedule  06:00 ☀ → 18:30 ☾ › │  │  ◀ Shown when Auto is selected
-│  │ Version   v1.0.0 (Obtainium)  │  │    (or Sunrise → Sunset)
+│  │  [ System* ] [ Light ] [ Dark]│  │  ◀ 3-way selector
+│  │ Version   v1.0.0 (Obtainium)  │  │
 │  └───────────────────────────────┘  │
 ├─────────────────────────────────────┤
 │   Today    Logs    Watch  [Settings]│

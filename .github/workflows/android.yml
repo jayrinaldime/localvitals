@@ -117,12 +117,16 @@ jobs:
           COMMIT_MSG="$(git log -1 --pretty=%s)"
           CURL_ARGS=(
             -fsSL
-            -H "Authorization: token ${DEPLOYGATE_API_KEY}"
+            -X POST
+            -H "Authorization: Bearer ${DEPLOYGATE_API_KEY}"
             -F "file=@${APK_PATH}"
-            -F "message=${COMMIT_MSG} (${GITHUB_SHA::7})"
+            --form-string "message=${COMMIT_MSG} (${GITHUB_SHA::7})"
           )
           if [ -n "${DEPLOYGATE_DISTRIBUTION_KEY:-}" ]; then
-            CURL_ARGS+=(-F "distribution_key=${DEPLOYGATE_DISTRIBUTION_KEY}")
+            CURL_ARGS+=(
+              --form-string "distribution_key=${DEPLOYGATE_DISTRIBUTION_KEY}"
+              --form-string "release_note=${COMMIT_MSG} (${GITHUB_SHA::7})"
+            )
           fi
           curl "${CURL_ARGS[@]}" "https://deploygate.com/api/users/${DEPLOYGATE_OWNER}/apps" > /dev/null
           echo "Uploaded ${APK_PATH} to DeployGate."

@@ -38,11 +38,11 @@ Run via `./gradlew ktlintCheck detekt testDebugUnitTest lintDebug`:
 ## User Acceptance Criteria (On-Device APK Testing)
 
 Install the Epic 1 APK (via Obtainium `android-latest` or GitHub Actions artifact) on an Android 15–17 phone and verify:
-- [ ] **Clean Launch & Edge-to-Edge:** App installs and opens with zero crashes; canvas extends cleanly behind the status bar and gesture navigation bar with readable system icons.
-- [ ] **Floating Frosted Pill Navigation:** All 4 tabs (`Today`, `Logs`, `Watch`, `Settings`) switch smoothly via the floating frosted pill bar with no overlap or clipping behind the gesture bar.
-- [ ] **Persistent Top Status Pill:** The status pill is visible in the top bar on every tab; tapping it opens the Sync Status bottom sheet cleanly and dismissing it returns to the tab.
-- [ ] **1:1 Dark & Light Theme Parity:** Toggling Android's system Dark/Light mode switches between Dark (`#090C12` canvas / `#111622` cards) and Light (`#F8FAFC` canvas / `#FFFFFF` cards) matching `web_dashboard/` with **no** Material You wallpaper color tinting.
-- [ ] **Feedback Check:** Confirm typography spacing, corner radii (`24–28dp`), frosted pill readability, and overall feel before starting Epic 2.
+- [x] **Clean Launch & Edge-to-Edge:** App installs and opens with zero crashes; canvas extends cleanly behind the status bar and gesture navigation bar with readable system icons.
+- [x] **Floating Frosted Pill Navigation:** All 4 tabs (`Today`, `Logs`, `Watch`, `Settings`) switch smoothly via the floating frosted pill bar with no overlap or clipping behind the gesture bar.
+- [x] **Persistent Top Status Pill:** The status pill is visible in the top bar on every tab; tapping it opens the Sync Status bottom sheet cleanly and dismissing it returns to the tab.
+- [x] **1:1 Dark & Light Theme Parity:** Toggling Android's system Dark/Light mode switches between Dark (`#090C12` canvas / `#111622` cards) and Light (`#F8FAFC` canvas / `#FFFFFF` cards) matching `web_dashboard/` with **no** Material You wallpaper color tinting.
+- [x] **Feedback Check:** Confirm typography spacing, corner radii (`24–28dp`), frosted pill readability, and overall feel before starting Epic 2.
 
 ## Out of Scope
 - Room database tables/DAOs (Epic 2).

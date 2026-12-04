@@ -90,7 +90,7 @@ The Room database, sync envelope, and Compose navigation are intentionally struc
 
 ## 5. Non-Goals (MVP v1)
 
-- No iOS client (Android-first).
+- No iOS client in MVP v1 (Android-first; however, the `/api/v1/sync/mobile/{push,pull}` API and `devices.os_ble_address` are platform-agnostic so a future `ios_app/` using Swift/SwiftUI + CoreBluetooth can plug in with zero backend rework).
 - No third-party cloud backend or Google Fit / Health Connect sync (can be considered separately later).
 - No fabricated One-Key Measurement SpO2/Fatigue or watch-estimated BP values.
 - No on-device Energy Score re-implementation in v1 (server remains authoritative for `energy_scores_5m`, synced down to Android).

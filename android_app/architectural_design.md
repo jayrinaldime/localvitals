@@ -180,13 +180,18 @@ android_app/
      3. Publish `watch-companion.apk` to **GitHub Releases** — full release on `android-v*` tags and rolling `android-latest` pre-release on `main` pushes — for zero-account automatic OTA updates via **Obtainium** (plus GitHub Actions artifact).
    - **Secrets hygiene (`AGENTS.md` Rule 7):** `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` live exclusively in GitHub Secrets.
 
+### 4.3 Release, Obtainium & Future iOS Compatibility
+- **Android OTA via Obtainium:** Obtainium watches GitHub Releases for `watch-companion.apk`. Keeping GitHub Releases strictly for Android (`android-v*` / `android-latest`) avoids any "no APK in latest release" noise; if server `v*` GitHub Releases are ever added later, configure Obtainium's release regex filter to `^android-` (or enable fallback to older releases).
+- **Server Docker Images (`ghcr.io`):** Server `v*` tags and `main` server/web pushes publish directly to **GitHub Packages** (`ghcr.io/<owner>/<repo>-web-dashboard` and `ghcr.io/<owner>/<repo>-sync-server`) using `GITHUB_TOKEN`. On first publish, flip package visibility to Public in GitHub Package Settings if friends/other hosts should `docker pull` without authentication.
+- **Future iOS Companion (`ios_app/`):** Because `/api/v1/sync/mobile/{push,pull}` is platform-agnostic JSON with per-device `client_id`, `client_uuid`, and tombstones—and `devices.os_ble_address` already supports CoreBluetooth UUIDs—a future Swift/SwiftUI iOS app can sync the same user profile alongside Android and `web_dashboard` with zero backend rework. It would add a path-filtered `.github/workflows/ios.yml` (`ios_app/**`, `ios-v*` tags, `macos-latest` runner) distributing via **TestFlight** or **AltStore / SideStore**.
+
 ---
 
 ## 5. Phased Implementation Plan
 
-| Phase | Scope | Verification Gate |
-| --- | --- | --- |
-| **Phase 1: Backend Sync API & CI/CD Foundation** | Additive `client_uuid` / `deleted_utc` columns in `core/`, `POST /api/v1/sync/mobile/push` & `GET /api/v1/sync/mobile/pull` in `web_dashboard/`, path-filter `deploy.yml`, create `android_app/Dockerfile.builder` + `.github/workflows/android.yml` (with DeployGate upload) | `uv run pytest`, `ruff`, `black`, `mypy`; builder Docker image builds & runs `./gradlew` |
-| **Phase 2: Android App Shell, Room DB & Offline Sync** | Gradle project scaffold, Compose navigation (Today / Logs / Watch / Settings), Room entities & DAOs, Settings & Encrypted token storage, `SyncCoordinator` + `WorkManager` + `RetentionPruner`, full offline Notes & Body Weight/Height CRUD | JVM unit tests (sync merge, LWW, retention pruning) + live sync test against `web_dashboard` + DeployGate APK upload |
-| **Phase 3: Android BLE Stack (`HK13_XXXX`) & Home Wi-Fi Handoff** | Kotlin port of 16B/`0xBC` protocol + golden hex tests, `BluetoothGatt` transport, incremental watch sync → Room → Server push, Find Device, Live `0x69`/`0x6A`, Watch Sensor Settings, `BleHandoffController` | Protocol unit tests matching `core/tests/` vectors + live `HK13_XXXX` phone test (home & away handoff) |
-| **Phase 4: Polish & Release v1.0** | Today dashboard charts/KPIs, offline error/retry UX, signed `android-v1.0.0` release on DeployGate & GitHub Releases, update `roadmap/` & `notes.md` | End-to-end offline → edit on web & phone → reconnect sync verification |
+| Phase | Status | Scope | Verification Gate |
+| --- | --- | --- | --- |
+| **Phase 1: Backend Sync API & CI/CD Foundation** | **Done** (`feature/android-companion-app`) | Additive `client_uuid` / `deleted_utc` columns in `core/`, `POST /api/v1/sync/mobile/push` & `GET /api/v1/sync/mobile/pull` in `web_dashboard/`, path-filter `deploy.yml`, `docker-publish.yml` (GHCR), `android_app/Dockerfile.builder`, and `android.yml` (Obtainium GitHub Releases) | `uv run pytest` (79 passed), `ruff`, `black`, `mypy` |
+| **Phase 2: Android App Shell, Room DB & Offline Sync** | Next | Gradle project scaffold, Compose navigation (Today / Logs / Watch / Settings), Room entities & DAOs, Settings & Encrypted token storage, `SyncCoordinator` + `WorkManager` + `RetentionPruner`, full offline Notes & Body Weight/Height CRUD | JVM unit tests (sync merge, LWW, retention pruning) + live sync test against `web_dashboard` + Obtainium APK release |
+| **Phase 3: Android BLE Stack (`HK13_XXXX`) & Home Wi-Fi Handoff** | Pending | Kotlin port of 16B/`0xBC` protocol + golden hex tests, `BluetoothGatt` transport, incremental watch sync → Room → Server push, Find Device, Live `0x69`/`0x6A`, Watch Sensor Settings, `BleHandoffController` | Protocol unit tests matching `core/tests/` vectors + live `HK13_XXXX` phone test (home & away handoff) |
+| **Phase 4: Polish & Release v1.0** | Pending | Today dashboard charts/KPIs, offline error/retry UX, signed `android-v1.0.0` release on GitHub Releases (Obtainium), update `roadmap/` & `notes.md` | End-to-end offline → edit on web & phone → reconnect sync verification |

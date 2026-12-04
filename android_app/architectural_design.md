@@ -3,7 +3,8 @@
 > **Status:** Approved Design (Ready for Implementation)  
 > **Date:** 2026-12-04  
 > **PRD:** [`android_app/prd.md`](./prd.md)  
-> **Decision:** `D-020` ([`decisions.md`](../decisions.md))  
+> **Tech Stack:** [`android_app/tech_stack.md`](./tech_stack.md)  
+> **Decision:** `D-020`, `D-021` ([`decisions.md`](../decisions.md))  
 
 ---
 
@@ -103,6 +104,7 @@ android_app/
 ├── build.gradle.kts
 ├── prd.md
 ├── architectural_design.md
+├── tech_stack.md
 ├── ui_design.md
 └── app/
     ├── build.gradle.kts            # minSdk 35, compileSdk 37, targetSdk 37, Room KSP, Compose, JUnit5/Robolectric

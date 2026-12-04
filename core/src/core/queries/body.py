@@ -80,8 +80,12 @@ def query_body_weight_logs(
     to_date: str | None = None,
     limit: int = 365,
 ) -> tuple[list[BodyWeightLogEntry], int]:
-    stmt = select(BodyWeightLog).where(BodyWeightLog.user_id == user_id)
-    count_stmt = select(func.count(BodyWeightLog.log_id)).where(BodyWeightLog.user_id == user_id)
+    stmt = select(BodyWeightLog).where(
+        BodyWeightLog.user_id == user_id, BodyWeightLog.deleted_utc.is_(None)
+    )
+    count_stmt = select(func.count(BodyWeightLog.log_id)).where(
+        BodyWeightLog.user_id == user_id, BodyWeightLog.deleted_utc.is_(None)
+    )
     if from_date:
         stmt = stmt.where(BodyWeightLog.local_date >= from_date)
         count_stmt = count_stmt.where(BodyWeightLog.local_date >= from_date)
@@ -111,8 +115,12 @@ def query_body_height_logs(
     to_date: str | None = None,
     limit: int = 365,
 ) -> tuple[list[BodyHeightLogEntry], int]:
-    stmt = select(BodyHeightLog).where(BodyHeightLog.user_id == user_id)
-    count_stmt = select(func.count(BodyHeightLog.log_id)).where(BodyHeightLog.user_id == user_id)
+    stmt = select(BodyHeightLog).where(
+        BodyHeightLog.user_id == user_id, BodyHeightLog.deleted_utc.is_(None)
+    )
+    count_stmt = select(func.count(BodyHeightLog.log_id)).where(
+        BodyHeightLog.user_id == user_id, BodyHeightLog.deleted_utc.is_(None)
+    )
     if from_date:
         stmt = stmt.where(BodyHeightLog.local_date >= from_date)
         count_stmt = count_stmt.where(BodyHeightLog.local_date >= from_date)
@@ -201,7 +209,7 @@ def query_body_metrics_summary(
     # Always resolve true latest overall weight & height for KPIs / BMI
     latest_weight_row = session.execute(
         select(BodyWeightLog)
-        .where(BodyWeightLog.user_id == user_id)
+        .where(BodyWeightLog.user_id == user_id, BodyWeightLog.deleted_utc.is_(None))
         .order_by(
             BodyWeightLog.local_date.desc(),
             BodyWeightLog.measured_ts_utc.desc(),
@@ -211,7 +219,7 @@ def query_body_metrics_summary(
     ).scalar_one_or_none()
     latest_height_row = session.execute(
         select(BodyHeightLog)
-        .where(BodyHeightLog.user_id == user_id)
+        .where(BodyHeightLog.user_id == user_id, BodyHeightLog.deleted_utc.is_(None))
         .order_by(
             BodyHeightLog.local_date.desc(),
             BodyHeightLog.measured_ts_utc.desc(),
@@ -243,6 +251,7 @@ def query_body_metrics_summary(
             select(BodyWeightLog)
             .where(
                 BodyWeightLog.user_id == user_id,
+                BodyWeightLog.deleted_utc.is_(None),
                 BodyWeightLog.local_date <= cutoff_30d,
             )
             .order_by(
@@ -257,6 +266,7 @@ def query_body_metrics_summary(
                 select(BodyWeightLog)
                 .where(
                     BodyWeightLog.user_id == user_id,
+                    BodyWeightLog.deleted_utc.is_(None),
                     BodyWeightLog.log_id != latest_weight.log_id,
                 )
                 .order_by(
@@ -276,6 +286,7 @@ def query_body_metrics_summary(
             select(BodyHeightLog)
             .where(
                 BodyHeightLog.user_id == user_id,
+                BodyHeightLog.deleted_utc.is_(None),
                 BodyHeightLog.log_id != latest_height.log_id,
             )
             .order_by(

@@ -256,6 +256,8 @@ def query_today_dashboard(
     )
 
     daily_note = session.get(DailyNote, (uid, target_date))
+    if daily_note is not None and daily_note.deleted_utc is not None:
+        daily_note = None
     main_sleep = next(
         (s for s in sleep_rows if s.local_date == target_date and s.is_nap == 0), None
     )

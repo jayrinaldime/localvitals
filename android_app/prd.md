@@ -1,0 +1,96 @@
+# Product Requirements Document: Android Mobile Companion App (`android_app/`)
+
+> **Status:** Approved Design (Ready for Implementation)  
+> **Date:** 2026-12-04  
+> **Decision:** `D-020` ([`decisions.md`](../decisions.md))  
+> **Protocol Spec:** [`docs/bluetooth_spec.md`](../docs/bluetooth_spec.md)  
+> **Platform Architecture:** [`architectural_design.md`](../architectural_design.md)  
+
+---
+
+## 1. Purpose & Product Vision
+
+The **Android Mobile Companion App (`android_app/`)** is the primary daily-driver mobile client for the local-first `HK13_XXXX` personal health platform.
+
+While `web_dashboard/` serves as the desktop analytics hub and `sync_server/` handles always-on home BLE syncing, a user carries their phone everywhere—at the gym, at meals, traveling, and away from their home network. Building the **offline-first Android app + bidirectional server sync foundation first** guarantees that every future domain (Gym Workouts, Diet/Calories, Blood Pressure, Body Circumferences, Reminders) can be logged anywhere with zero connectivity and seamlessly synchronized with the home server.
+
+### Core Principles
+1. **Offline-First:** Every daily logging flow (notes, sleep ground-truth, body weight/height, and future workouts/diet/BP) and recent health history browsing must work with zero network connectivity.
+2. **Bidirectional Server Sync:** Users edit data on both Android (on the go) and `web_dashboard` (on desktop/Mac). Changes must sync reliably in both directions without integer ID collisions or silent data loss.
+3. **Zero Cloud Lock-In & Zero Telemetry:** No third-party analytics, no external cloud accounts, no fabricated metrics (same strict privacy principles as [`prd.md`](../prd.md)).
+4. **Seamless Home/Away BLE Handoff:** At home, `sync_server` owns `HK13_XXXX` BLE; away from home, the Android app owns `HK13_XXXX` BLE.
+
+---
+
+## 2. Target Platform & Technical Stack
+
+- **Platform:** Android (`minSdk = 26` / Android 8.0+, `targetSdk = 35`).
+- **Stack:** Native **Kotlin** + **Jetpack Compose (Material 3)** + **Room (SQLite)** + **Kotlin Coroutines / Flow** + **WorkManager**.
+- **Repository:** Monorepo subproject at `android_app/` with path-filtered GitHub Actions CI/CD so web/server commits never trigger Android builds and Android commits never trigger server deploys.
+- **Distribution & CI/CD:** Dockerized Android SDK + JDK 21 builder on the self-hosted Linux server, automated via GitHub Actions, uploading builds to **DeployGate** (for instant OTA distribution to the owner and friends) plus GitHub Actions artifacts and tagged signed GitHub Releases.
+
+---
+
+## 3. MVP v1 Scope
+
+MVP v1 delivers the complete offline-first mobile foundation, bidirectional sync for all currently implemented server domains, and direct away-from-home `HK13_XXXX` BLE support.
+
+### 3.1 Server Connection & Multi-User Profiles
+- Configure:
+  - **Local Home Server URL** (LAN `web_dashboard` endpoint, e.g., `http://192.0.2.10:8765`)
+  - **Optional Remote / VPN Server URL** (e.g., private VPN endpoint) with automatic fallback when LAN is unreachable
+  - **Optional Bearer API Token** (`WATCH_API_TOKEN`) stored encrypted via Android Keystore / EncryptedSharedPreferences
+  - **Home Wi-Fi SSID(s)** used to determine physical home presence for BLE handoff
+- Fetch available user profiles (`GET /api/v1/users`) and select the active profile (honoring `unit_system` `metric`/`imperial`, `timezone`, and assigned watches).
+
+### 3.2 Offline-First Bidirectional Sync (Phone ↔ Server)
+- **User-Editable Domains (Two-Way Sync):**
+  - `daily_notes` (bedtime/wake ground-truth, sleep quality, naps, tags, notes)
+  - `body_weight_logs` (dated weight, optional body fat %, notes)
+  - `body_height_logs` (dated height, notes)
+  - `desired_device_configs` (desired watch sensor settings)
+- **Watch Telemetry (Two-Way Sync):**
+  - **Phone → Server:** Upload away-from-home watch syncs (`heart_rate_5m`, `activity_15m`, `daily_activity_summary`, `spo2_hourly`, `stress_30m`, `hrv_30m`, `sleep_sessions`, `sleep_segments`, `point_measurements`, `battery_readings`, `device_configs`). Server merges idempotently via natural composite keys and recomputes `energy_scores_5m`.
+  - **Server → Phone:** Pull recent watch telemetry, `energy_scores_5m`, and daily summary rollups for offline viewing.
+- **Conflict Resolution:**
+  - Every mutable record carries a **client-generated UUID (`client_uuid`)**, `updated_utc`, and nullable `deleted_utc` tombstone so offline creates/deletes never collide.
+  - **Last-Write-Wins (LWW)** by `updated_utc`, with **non-destructive field-level merge** for `daily_notes` (e.g., sleep timestamps edited on web + tags/notes edited on phone merge cleanly).
+- **Configurable Offline Retention Window:**
+  - User-configurable in App Settings: **1 month (default)**, **3 months**, **6 months**, **1 year**, **2 years**, or **3 years**.
+  - High-resolution intraday telemetry older than the chosen window is pruned locally after sync; unsynced local mutations are **never** pruned.
+
+### 3.3 Direct Android BLE (`HK13_XXXX`, Away from Home)
+- Implement verified GATT protocol ([`docs/bluetooth_spec.md`](../docs/bluetooth_spec.md)):
+  - Primary 16-byte command service (`6e40fff0...`) and `0xBC` BigData service (`de5bf728...`)
+  - Incremental history sync: HR (`0x15`), Sleep & Naps (`0x27` / `0x44`), 15-min Activity (`0x43`) & Daily Totals (`0x48`), Hourly/Manual SpO2 (`0x2A` / `0x49`), 30-min Stress (`0x37`), 30-min HRV (`0x39`), Battery (`0x03`), Device Info (`0x180A`, `0x3C`)
+  - Watch controls: Time Sync (`0x01`), Find Device / Vibrate (`0x50` / `0x72`), Sensor Config Read/Write (`0x16`, `0x2C`, `0x36`, `0x38`)
+  - Live on-demand measurements (`0x69` / `0x6A`): Heart Rate, SpO2, Stress, HRV
+- Automatic **Home Wi-Fi BLE Handoff:**
+  - When connected to a configured **Home Wi-Fi SSID** (or when the Local LAN URL responds directly): pause background mobile BLE sync so `sync_server` has uninterrupted access to `HK13_XXXX`, and trigger Phone ↔ Server sync.
+  - When away from home: resume periodic/on-demand mobile BLE sync; if the optional Remote/VPN URL is reachable, still sync Phone ↔ Server, otherwise queue locally.
+
+### 3.4 Mobile UI Screens (MVP v1)
+1. **Today Dashboard:** Daily KPIs (Energy Score, Sleep, Resting HR, Steps, SpO2, Stress, HRV), sync status badge (Home/Away, last watch sync, last server sync, pending offline changes count), and quick-action buttons.
+2. **Logs (Notes & Body):**
+   - Daily Notes & Sleep Ground-Truth editor (date picker, bedtime/wake time, sleep quality 1–5, tags, notes) — works 100% offline.
+   - Body Weight & Height tracker (unit-aware `kg`/`lb`, `cm`/`ft'in"`, BMI readout, recent history list with add/edit/delete) — works 100% offline.
+3. **Watch & BLE:** Connection/ownership status (`Home Server Active` vs `Phone BLE Active`), manual "Sync Watch Now", Find Device, Live Measurement runner (`HR` / `SpO2` / `Stress` / `HRV`), and Watch Sensor Settings (`0x16`/`0x2C`/`0x36`/`0x38`).
+4. **Settings & Sync:** Local & optional Remote/VPN URLs, API token, active profile switcher, Home Wi-Fi SSID configuration, offline retention window (`1M`/`3M`/`6M`/`1Y`/`2Y`/`3Y`), manual "Sync with Server Now", and local DB diagnostics.
+
+---
+
+## 4. Extensibility for Future Roadmap Phases (Post-MVP)
+
+The Room database, sync envelope, and Compose navigation are intentionally structured so upcoming features plug in cleanly across both `android_app/` and `web_dashboard/`:
+- **Phase 2 — Gym & Workout Tracking:** Offline gym logger, live `0x69(type=1)` HR overlay, per-machine PRs, and bidirectional sync of `workout_plans` / `workout_sessions` / `workout_sets`.
+- **Phase 3 — Body Circumferences & Blood Pressure:** Offline manual entry + future direct BLE cuff/scale/tape ingestion.
+- **Phase 4 — Diet & Calorie Tracking, Blood Glucose/CGM, and Local/Watch Reminders.**
+
+---
+
+## 5. Non-Goals (MVP v1)
+
+- No iOS client (Android-first).
+- No third-party cloud backend or Google Fit / Health Connect sync (can be considered separately later).
+- No fabricated One-Key Measurement SpO2/Fatigue or watch-estimated BP values.
+- No on-device Energy Score re-implementation in v1 (server remains authoritative for `energy_scores_5m`, synced down to Android).

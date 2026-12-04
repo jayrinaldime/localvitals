@@ -1,0 +1,194 @@
+# Architectural Design: Android Mobile Companion App (`android_app/`)
+
+> **Status:** Approved Design (Ready for Implementation)  
+> **Date:** 2026-12-04  
+> **PRD:** [`android_app/prd.md`](./prd.md)  
+> **Decision:** `D-020` ([`decisions.md`](../decisions.md))  
+
+---
+
+## 1. High-Level System Topology
+
+```mermaid
+flowchart TD
+    WATCH(("HK13_XXXX Watch<br/>BLE GATT"))
+
+    subgraph PHONE["Android App (android_app/)"]
+        UI["Jetpack Compose UI<br/>Today · Logs · Watch · Settings"]
+        BLE["Android BLE Engine<br/>16B + 0xBC BigData · Live 0x69"]
+        HANDOFF["Network & Home-WiFi Monitor<br/>ConnectivityManager + LAN Probe"]
+        SYNC_M["Mobile Sync Coordinator<br/>WorkManager + Outbox/Cursor"]
+        ROOM[("Room SQLite DB<br/>Offline-First Cache + Pending Queue")]
+    end
+
+    subgraph HOME["Self-Hosted Linux Server"]
+        SYNC_S["sync_server<br/>Home BlueZ BLE + HA MQTT"]
+        WEB["web_dashboard (FastAPI)<br/>/api/v1/sync/mobile/{push,pull}"]
+        DB[("Shared SQLite / RDBMS<br/>core/ v2+ Schema")]
+    end
+
+    UI <--> ROOM
+    BLE <--> ROOM
+    SYNC_M <--> ROOM
+    HANDOFF -->|"Away: Enable Phone BLE"| BLE
+    HANDOFF -->|"Home: Pause Phone BLE"| BLE
+    HANDOFF -->|"LAN or VPN Reachable"| SYNC_M
+
+    BLE <-. "Away from Home" .-> WATCH
+    SYNC_S <-. "At Home" .-> WATCH
+    SYNC_M <-->|"HTTPS/HTTP + Bearer Token"| WEB
+    WEB <--> DB
+    SYNC_S <--> DB
+```
+
+---
+
+## 2. Backend Changes (`core/` + `web_dashboard/`)
+
+To support conflict-safe bidirectional sync without breaking existing web/CLI/skill clients, we add minimal, backward-compatible sync metadata to `core/` and two mobile sync endpoints to `web_dashboard/`.
+
+### 2.1 Additive Schema Extensions (`core/src/core/db/models.py`)
+Additive columns auto-applied on existing `v2` databases (keeping `ensure_schema_v2` idempotent and non-destructive):
+- **`body_weight_logs` & `body_height_logs`:**
+  - `client_uuid: String(36)` (unique per user, backfilled with UUIDv4 for existing rows)
+  - `deleted_utc: Integer | None` (nullable soft-delete tombstone; normal read queries filter `deleted_utc IS NULL`)
+- **`daily_notes`:**
+  - `deleted_utc: Integer | None` (nullable tombstone; natural key remains `(user_id, local_date)`)
+- **`desired_device_configs`:**
+  - `deleted_utc: Integer | None` (nullable tombstone; natural key remains `(device_mac, domain)`)
+- **`mobile_sync_clients` (new lightweight table):**
+  - Tracks registered mobile clients (`client_id`, `user_id`, `device_label`, `last_push_utc`, `last_pull_utc`, `app_version`) for observability in `/device` or sync diagnostics.
+
+### 2.2 Bidirectional Mobile Sync API (`web_dashboard/backend/src/web_dashboard/routers/mobile_sync.py`)
+
+Authenticated via the existing `WATCH_API_TOKEN` Bearer middleware (`D-014`). All endpoints are user-scoped (`user` query param / slug or `user_id`).
+
+1. **`POST /api/v1/sync/mobile/push`**
+   - Accepts a versioned batch payload (`schema_version: 1`, `client_id`, `user_slug`):
+     - `daily_notes[]`: upsert with LWW + **field-level merge**:
+       - If server row is newer on the exact same field, server wins; if a field is non-null on only one side (e.g., web set `actual_sleep_start`/`actual_sleep_end` and phone set `tags_json`/`notes`), both are preserved.
+       - If `deleted_utc` is newer than the other side's `updated_utc`, tombstone wins.
+     - `body_weight_logs[]`, `body_height_logs[]`: upsert keyed by `(user_id, client_uuid)` using `updated_utc` LWW + `deleted_utc` tombstone; re-syncs `users.height_cm` when height logs change.
+     - `desired_device_configs[]`: upsert keyed by `(device_mac, domain)` using `updated_utc` LWW.
+     - `telemetry` (optional, from away-from-home Android BLE syncs): `heart_rate_5m`, `activity_15m`, `daily_activity_summary`, `spo2_hourly`, `stress_30m`, `hrv_30m`, `sleep_sessions`, `sleep_segments`, `point_measurements`, `battery_readings`, `device_configs`.
+       - Written via existing `WatchRepository` idempotent natural-key upserts.
+       - Automatically triggers `core.analytics.energy_score` recomputation for affected `local_date` values.
+   - Returns `{ server_utc, accepted_counts, conflicts_resolved, sync_version }`.
+
+2. **`GET /api/v1/sync/mobile/pull`**
+   - Query params: `user` (slug), `since_utc` (integer cursor, `0` for initial full sync), `retention_days` (default `30`, allowed `30 | 90 | 180 | 365 | 730 | 1095`).
+   - Returns:
+     - `server_utc`, `sync_version`
+     - `profile` (`User` metadata + active `device_assignments` + `devices`)
+     - Delta changes since `since_utc` (including tombstones `deleted_utc IS NOT NULL`):
+       - `daily_notes[]`, `body_weight_logs[]`, `body_height_logs[]`, `desired_device_configs[]`, `device_configs[]`
+     - Telemetry & summaries within `retention_days` (and modified/added since `since_utc` where applicable, or bounded date-range sync for initial pull):
+       - Daily rollup summaries (`query_daily_rollups`)
+       - `energy_scores_5m`
+       - Intraday watch telemetry (`heart_rate_5m`, `activity_15m`, `sleep_sessions`, `spo2_hourly`, `stress_30m`, `hrv_30m`, `battery_readings`)
+   - Supports pagination (`cursor` / `has_more`) for large multi-year initial pulls (`1Y`–`3Y`) so mobile memory stays bounded.
+
+---
+
+## 3. Android Application Architecture (`android_app/`)
+
+### 3.1 Gradle & Module Layout
+
+```text
+android_app/
+├── Dockerfile.builder              # Reproducible JDK 21 + Android SDK 35 + Build Tools image
+├── gradlew / gradlew.bat
+├── gradle/libs.versions.toml       # Version catalog (Kotlin, Compose BOM, Room, Ktor/OkHttp, WorkManager)
+├── settings.gradle.kts
+├── build.gradle.kts
+├── prd.md
+├── architectural_design.md
+└── app/
+    ├── build.gradle.kts            # minSdk 26, targetSdk 35, Room KSP, Compose, JUnit5/Robolectric
+    └── src/
+        ├── main/java/com/watchcompanion/app/
+        │   ├── MainActivity.kt
+        │   ├── WatchCompanionApp.kt
+        │   ├── data/
+        │   │   ├── local/          # Room Database, DAOs, Entities (mirroring core/ + sync flags)
+        │   │   ├── prefs/          # DataStore (URLs, SSID, retention, profile) + EncryptedPrefs (token)
+        │   │   ├── remote/         # Retrofit/OkHttp + Kotlinx Serialization API client
+        │   │   └── sync/           # Bidirectional SyncCoordinator, LWW merger, RetentionPruner, SyncWorker
+        │   ├── ble/
+        │   │   ├── protocol/       # Kotlin port of core/protocol (16B framing, CRC-16, 0xBC BigData, parsers)
+        │   │   ├── transport/      # Android BluetoothGatt coroutine state machine (connect, MTU, CCCD, chunking)
+        │   │   ├── WatchBleManager.kt  # Incremental sync, Find Device, Configs, Live 0x69/0x6A
+        │   │   └── BleHandoffController.kt  # Home Wi-Fi / LAN reachability -> Home vs Away BLE ownership
+        │   ├── domain/             # Clean use-cases & UI models
+        │   └── ui/
+        │       ├── navigation/     # Bottom bar (Today, Logs, Watch, Settings)
+        │       ├── today/          # Daily KPIs, sync banner, offline status
+        │       ├── logs/           # Daily Notes + Body Weight/Height screens
+        │       ├── watch/          # BLE status, Sync Now, Find Device, Live Measurement, Sensor Settings
+        │       └── settings/       # Server URLs, Token, Profile, Home Wi-Fi, Retention, Diagnostics
+        └── test/                   # Pure JVM unit tests (BLE protocol parsers, CRC-16, sync merge, handoff)
+```
+
+### 3.2 Local Room Database & Sync State Machine
+- Every user-editable Room entity (`DailyNoteEntity`, `BodyWeightEntity`, `BodyHeightEntity`, `DesiredConfigEntity`) stores:
+  - `clientUuid: String` (for log tables) / natural key (for singleton tables)
+  - `updatedUtc: Long`
+  - `deletedUtc: Long?`
+  - `syncState: String` (`PENDING_PUSH` | `SYNCED`)
+- Every write from the Android UI:
+  1. Writes immediately to Room with `syncState = PENDING_PUSH` and `updatedUtc = nowUtc()`.
+  2. UI updates instantaneously via Room `Flow<T>`.
+  3. Schedules an opportunistic `WorkManager` sync (`ExistingWorkPolicy.REPLACE`, `NetworkType.CONNECTED`) so changes push automatically once the server is reachable.
+- **Retention Pruning:** After every successful pull, `RetentionPruner` deletes local **synced** intraday telemetry older than `today - retentionDays` (configured `30 | 90 | 180 | 365 | 730 | 1095`), while never deleting rows with `syncState = PENDING_PUSH`.
+
+### 3.3 Home Wi-Fi & Server Reachability Handoff (`BleHandoffController`)
+
+| Condition | Home Presence | Phone BLE Ownership | Server Sync |
+| --- | --- | --- | --- |
+| Connected to configured Home Wi-Fi SSID **or** Local LAN URL responds to `/api/v1/version` | **At Home** | **Paused** (`sync_server` owns `HK13_XXXX`) | Active via Local LAN URL |
+| Not on Home Wi-Fi + Optional Remote/VPN URL responds | **Away (Online)** | **Active** (phone syncs `HK13_XXXX`) | Active via Remote/VPN URL |
+| Not on Home Wi-Fi + No server URL responds | **Away (Offline)** | **Active** (phone syncs `HK13_XXXX`) | Queued locally in Room |
+
+- *Permission Fallback:* Reading Wi-Fi SSID on Android requires `ACCESS_FINE_LOCATION` (or `NEARBY_WIFI_DEVICES` on Android 13+). If the user declines location permission, `BleHandoffController` falls back gracefully to probing the **Local LAN URL** (with a short `1.5s` timeout) to detect home presence.
+- *Manual Override:* The Watch screen includes an explicit "Force Phone BLE Sync" action for edge cases (e.g., home server powered off).
+
+### 3.4 Direct Android BLE Protocol Implementation
+- Clean Kotlin port of `core/src/core/protocol/` verified directly against `docs/bluetooth_spec.md` and shared golden hex test vectors from `core/tests/`:
+  - 16-byte fixed frame checksum (`sum(bytes[0..14]) & 0xFF`) + error bit (`cmd | 0x80`).
+  - `0xBC` BigData framing with CRC-16/MODBUS reassembly across GATT MTU chunks.
+  - Serialized GATT operation queue (Android `BluetoothGatt` only permits one in-flight GATT operation at a time; wrapping callbacks in a `Mutex`-guarded `CompletableDeferred` queue eliminates silent drops).
+  - Hardened connection timeout (`20s` + 1 retry, matching `D-012`) and clean `0x6A` stop on live-measurement screen exit or disconnect.
+
+---
+
+## 4. Home Server Android Build Environment & CI/CD
+
+### 4.1 Dockerized Android Builder (`android_app/Dockerfile.builder`)
+- Base image: Eclipse Temurin **JDK 21** (Debian Bookworm) + Android SDK Command-Line Tools (`platforms;android-35`, `build-tools;35.0.0`, `platform-tools`).
+- Runs on the self-hosted Linux server with persistent Docker named volumes (`android-gradle-cache`, `android-sdk-cache`) mounted into the build container—keeping the Linux host OS clean (`AGENTS.md` Rule 5) while making incremental Gradle builds fast.
+
+### 4.2 Path-Filtered GitHub Actions Workflows
+1. **Update `.github/workflows/deploy.yml`:**
+   - Add `paths:` filter (`core/**`, `cli/**`, `web_dashboard/**`, `sync_server/**`, `docker-compose.yml`, `pyproject.toml`, `uv.lock`) so `android_app/**` commits never rebuild or restart the home server containers.
+2. **Add `.github/workflows/android.yml`:**
+   - Triggers on:
+     - `push` to `main` with `paths: ['android_app/**']`
+     - `push` tags `android-v*`
+     - `workflow_dispatch`
+   - Runs on `[self-hosted, linux, x64]` inside `Dockerfile.builder`:
+     1. `./gradlew testDebugUnitTest lintDebug`
+     2. Build **Debug APK** (`assembleDebug`) on normal pushes; build **Signed Release APK** (`assembleRelease`) when signing secrets are present / on `android-v*` tags.
+     3. Upload APK to **DeployGate** (`POST https://deploygate.com/api/users/${DEPLOYGATE_OWNER}/apps`) when `DEPLOYGATE_API_KEY` and `DEPLOYGATE_OWNER` secrets are configured (optionally attaching `DEPLOYGATE_DISTRIBUTION_KEY` + commit summary as `message`), enabling 1-tap OTA updates for the owner and friends.
+     4. Upload APK as a GitHub Actions artifact (and attach to a GitHub Release on `android-v*` tags).
+   - **Secrets hygiene (`AGENTS.md` Rule 7):** `DEPLOYGATE_API_KEY`, `DEPLOYGATE_OWNER`, `DEPLOYGATE_DISTRIBUTION_KEY`, `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` live exclusively in GitHub Secrets.
+
+---
+
+## 5. Phased Implementation Plan
+
+| Phase | Scope | Verification Gate |
+| --- | --- | --- |
+| **Phase 1: Backend Sync API & CI/CD Foundation** | Additive `client_uuid` / `deleted_utc` columns in `core/`, `POST /api/v1/sync/mobile/push` & `GET /api/v1/sync/mobile/pull` in `web_dashboard/`, path-filter `deploy.yml`, create `android_app/Dockerfile.builder` + `.github/workflows/android.yml` (with DeployGate upload) | `uv run pytest`, `ruff`, `black`, `mypy`; builder Docker image builds & runs `./gradlew` |
+| **Phase 2: Android App Shell, Room DB & Offline Sync** | Gradle project scaffold, Compose navigation (Today / Logs / Watch / Settings), Room entities & DAOs, Settings & Encrypted token storage, `SyncCoordinator` + `WorkManager` + `RetentionPruner`, full offline Notes & Body Weight/Height CRUD | JVM unit tests (sync merge, LWW, retention pruning) + live sync test against `web_dashboard` + DeployGate APK upload |
+| **Phase 3: Android BLE Stack (`HK13_XXXX`) & Home Wi-Fi Handoff** | Kotlin port of 16B/`0xBC` protocol + golden hex tests, `BluetoothGatt` transport, incremental watch sync → Room → Server push, Find Device, Live `0x69`/`0x6A`, Watch Sensor Settings, `BleHandoffController` | Protocol unit tests matching `core/tests/` vectors + live `HK13_XXXX` phone test (home & away handoff) |
+| **Phase 4: Polish & Release v1.0** | Today dashboard charts/KPIs, offline error/retry UX, signed `android-v1.0.0` release on DeployGate & GitHub Releases, update `roadmap/` & `notes.md` | End-to-end offline → edit on web & phone → reconnect sync verification |

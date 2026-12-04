@@ -10,7 +10,7 @@ from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from sqlalchemy import delete
+from sqlalchemy import select
 
 from core.db.connection import get_sync_version_token
 from core.db.models import DesiredDeviceConfig
@@ -122,6 +122,7 @@ def update_watch_config(
             else:
                 existing.config_json = payload_json
                 existing.updated_utc = now_utc
+                existing.deleted_utc = None
 
         session.commit()
         return query_watch_config(session, user_id=uid, device_mac=mac)
@@ -145,11 +146,20 @@ def clear_desired_watch_config(
             return WatchConfigDeleteResponse(device_mac=None, cleared_count=0)
 
         mac = device.device_mac
-        res = session.execute(
-            delete(DesiredDeviceConfig).where(DesiredDeviceConfig.device_mac == mac)
+        now_utc = int(time.time())
+        rows = list(
+            session.execute(
+                select(DesiredDeviceConfig).where(
+                    DesiredDeviceConfig.device_mac == mac,
+                    DesiredDeviceConfig.deleted_utc.is_(None),
+                )
+            ).scalars()
         )
+        for r in rows:
+            r.deleted_utc = now_utc
+            r.updated_utc = now_utc
         session.commit()
-        return WatchConfigDeleteResponse(device_mac=mac, cleared_count=int(res.rowcount or 0))
+        return WatchConfigDeleteResponse(device_mac=mac, cleared_count=len(rows))
 
 
 DeviceActionRunner = Callable[[str], DeviceActionResponse]

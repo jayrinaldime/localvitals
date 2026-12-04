@@ -86,6 +86,7 @@ def _query_daily_notes_map(
                 select(DailyNote)
                 .where(
                     DailyNote.user_id == user_id,
+                    DailyNote.deleted_utc.is_(None),
                     DailyNote.local_date >= start_date,
                     DailyNote.local_date <= end_date,
                 )

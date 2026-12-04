@@ -6,6 +6,7 @@ import datetime
 import json
 import re
 import time
+import uuid
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -587,7 +588,10 @@ class WatchRepository:
         with self.session() as sess:
             rows = (
                 sess.execute(
-                    select(DesiredDeviceConfig).where(DesiredDeviceConfig.device_mac == mac)
+                    select(DesiredDeviceConfig).where(
+                        DesiredDeviceConfig.device_mac == mac,
+                        DesiredDeviceConfig.deleted_utc.is_(None),
+                    )
                 )
                 .scalars()
                 .all()
@@ -613,11 +617,13 @@ class WatchRepository:
                     config_json=payload_json,
                     updated_utc=ts,
                     applied_utc=None,
+                    deleted_utc=None,
                 )
                 sess.add(row)
             else:
                 row.config_json = payload_json
                 row.updated_utc = ts
+                row.deleted_utc = None
             return row
 
     def mark_desired_config_applied(
@@ -1406,7 +1412,7 @@ class WatchRepository:
             return
         latest = sess.execute(
             select(BodyHeightLog)
-            .where(BodyHeightLog.user_id == user_id)
+            .where(BodyHeightLog.user_id == user_id, BodyHeightLog.deleted_utc.is_(None))
             .order_by(
                 BodyHeightLog.local_date.desc(),
                 BodyHeightLog.measured_ts_utc.desc(),
@@ -1429,6 +1435,7 @@ class WatchRepository:
         body_fat_pct: float | None = None,
         source: str = "manual",
         notes: str = "",
+        client_uuid: str | None = None,
         now_utc: int | None = None,
     ) -> BodyWeightLog:
         ts = now_utc if now_utc is not None else int(time.time())
@@ -1439,6 +1446,7 @@ class WatchRepository:
         )
         row = BodyWeightLog(
             user_id=user_id,
+            client_uuid=client_uuid or str(uuid.uuid4()),
             local_date=local_date,
             measured_ts_utc=measured,
             weight_kg=round(float(weight_kg), 3),
@@ -1447,6 +1455,7 @@ class WatchRepository:
             notes=notes.strip(),
             created_utc=ts,
             updated_utc=ts,
+            deleted_utc=None,
         )
         with self.session() as sess, sess.begin():
             sess.add(row)
@@ -1469,7 +1478,7 @@ class WatchRepository:
         ts = now_utc if now_utc is not None else int(time.time())
         with self.session() as sess, sess.begin():
             row = sess.get(BodyWeightLog, log_id)
-            if row is None:
+            if row is None or row.deleted_utc is not None:
                 return None
             if user_id is not None and row.user_id != user_id:
                 return None
@@ -1495,13 +1504,15 @@ class WatchRepository:
             return row
 
     def delete_body_weight_log(self, log_id: int, *, user_id: int | None = None) -> bool:
+        ts = int(time.time())
         with self.session() as sess, sess.begin():
             row = sess.get(BodyWeightLog, log_id)
-            if row is None:
+            if row is None or row.deleted_utc is not None:
                 return False
             if user_id is not None and row.user_id != user_id:
                 return False
-            sess.delete(row)
+            row.deleted_utc = ts
+            row.updated_utc = ts
             return True
 
     def list_body_weight_logs(
@@ -1512,7 +1523,9 @@ class WatchRepository:
         to_date: str | None = None,
         limit: int = 365,
     ) -> list[BodyWeightLog]:
-        stmt = select(BodyWeightLog).where(BodyWeightLog.user_id == user_id)
+        stmt = select(BodyWeightLog).where(
+            BodyWeightLog.user_id == user_id, BodyWeightLog.deleted_utc.is_(None)
+        )
         if from_date:
             stmt = stmt.where(BodyWeightLog.local_date >= from_date)
         if to_date:
@@ -1534,6 +1547,7 @@ class WatchRepository:
         measured_ts_utc: int | None = None,
         source: str = "manual",
         notes: str = "",
+        client_uuid: str | None = None,
         now_utc: int | None = None,
     ) -> BodyHeightLog:
         ts = now_utc if now_utc is not None else int(time.time())
@@ -1544,6 +1558,7 @@ class WatchRepository:
         )
         row = BodyHeightLog(
             user_id=user_id,
+            client_uuid=client_uuid or str(uuid.uuid4()),
             local_date=local_date,
             measured_ts_utc=measured,
             height_cm=round(float(height_cm), 2),
@@ -1551,6 +1566,7 @@ class WatchRepository:
             notes=notes.strip(),
             created_utc=ts,
             updated_utc=ts,
+            deleted_utc=None,
         )
         with self.session() as sess, sess.begin():
             sess.add(row)
@@ -1573,7 +1589,7 @@ class WatchRepository:
         ts = now_utc if now_utc is not None else int(time.time())
         with self.session() as sess, sess.begin():
             row = sess.get(BodyHeightLog, log_id)
-            if row is None:
+            if row is None or row.deleted_utc is not None:
                 return None
             if user_id is not None and row.user_id != user_id:
                 return None
@@ -1597,12 +1613,13 @@ class WatchRepository:
         ts = int(time.time())
         with self.session() as sess, sess.begin():
             row = sess.get(BodyHeightLog, log_id)
-            if row is None:
+            if row is None or row.deleted_utc is not None:
                 return False
             if user_id is not None and row.user_id != user_id:
                 return False
             uid = row.user_id
-            sess.delete(row)
+            row.deleted_utc = ts
+            row.updated_utc = ts
             sess.flush()
             self._sync_user_latest_height(sess, uid, ts)
             return True
@@ -1615,7 +1632,9 @@ class WatchRepository:
         to_date: str | None = None,
         limit: int = 365,
     ) -> list[BodyHeightLog]:
-        stmt = select(BodyHeightLog).where(BodyHeightLog.user_id == user_id)
+        stmt = select(BodyHeightLog).where(
+            BodyHeightLog.user_id == user_id, BodyHeightLog.deleted_utc.is_(None)
+        )
         if from_date:
             stmt = stmt.where(BodyHeightLog.local_date >= from_date)
         if to_date:

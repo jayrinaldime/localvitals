@@ -145,6 +145,7 @@ class DesiredDeviceConfig(Base):
     config_json: Mapped[str] = mapped_column(Text, nullable=False)
     updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
     applied_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class SyncRun(Base):
@@ -508,6 +509,7 @@ class DailyNote(Base):
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
     created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
     updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class BodyWeightLog(Base):
@@ -524,12 +526,21 @@ class BodyWeightLog(Base):
             "source IN ('manual', 'ble_scale', 'import')", name="ck_body_weight_source"
         ),
         Index("ix_body_weight_user_date", "user_id", "local_date", "measured_ts_utc"),
+        Index(
+            "uq_body_weight_user_client_uuid",
+            "user_id",
+            "client_uuid",
+            unique=True,
+            sqlite_where=text("client_uuid IS NOT NULL"),
+            postgresql_where=text("client_uuid IS NOT NULL"),
+        ),
     )
 
     log_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
     )
+    client_uuid: Mapped[str | None] = mapped_column(String(36), nullable=True)
     local_date: Mapped[str] = mapped_column(String(10), nullable=False)
     measured_ts_utc: Mapped[int] = mapped_column(Integer, nullable=False)
     weight_kg: Mapped[float] = mapped_column(Float, nullable=False)
@@ -538,6 +549,7 @@ class BodyWeightLog(Base):
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
     created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
     updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class BodyHeightLog(Base):
@@ -548,17 +560,44 @@ class BodyHeightLog(Base):
         CheckConstraint("height_cm > 0 AND height_cm <= 300", name="ck_body_height_cm"),
         CheckConstraint("source IN ('manual', 'import')", name="ck_body_height_source"),
         Index("ix_body_height_user_date", "user_id", "local_date", "measured_ts_utc"),
+        Index(
+            "uq_body_height_user_client_uuid",
+            "user_id",
+            "client_uuid",
+            unique=True,
+            sqlite_where=text("client_uuid IS NOT NULL"),
+            postgresql_where=text("client_uuid IS NOT NULL"),
+        ),
     )
 
     log_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
     )
+    client_uuid: Mapped[str | None] = mapped_column(String(36), nullable=True)
     local_date: Mapped[str] = mapped_column(String(10), nullable=False)
     measured_ts_utc: Mapped[int] = mapped_column(Integer, nullable=False)
     height_cm: Mapped[float] = mapped_column(Float, nullable=False)
     source: Mapped[str] = mapped_column(String(24), nullable=False, default="manual")
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class MobileSyncClient(Base):
+    """Registered mobile companion clients and their latest push/pull watermarks."""
+
+    __tablename__ = "mobile_sync_clients"
+
+    client_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    device_label: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    app_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    last_push_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_pull_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
     updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
 
@@ -586,4 +625,5 @@ EXPORTABLE_TABLES: dict[str, type[Base]] = {
     "daily_notes": DailyNote,
     "body_weight_logs": BodyWeightLog,
     "body_height_logs": BodyHeightLog,
+    "mobile_sync_clients": MobileSyncClient,
 }

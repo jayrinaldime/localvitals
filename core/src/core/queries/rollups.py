@@ -406,6 +406,7 @@ def query_daily_rollups(
     note_rows = session.scalars(
         select(DailyNote).where(
             DailyNote.user_id == user_id,
+            DailyNote.deleted_utc.is_(None),
             DailyNote.local_date >= start_date,
             DailyNote.local_date <= end_date,
         )

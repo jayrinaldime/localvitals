@@ -20,7 +20,18 @@ from core.db.connection import (
 from core.db.repository import WatchRepository
 from web_dashboard.cache import SyncAwareCache
 from web_dashboard.config import VizSettings
-from web_dashboard.routers import body, dashboard, device, meta, notes, report, sync, trends, users
+from web_dashboard.routers import (
+    body,
+    dashboard,
+    device,
+    meta,
+    mobile_sync,
+    notes,
+    report,
+    sync,
+    trends,
+    users,
+)
 from web_dashboard.routers.device import default_device_action_runner
 from web_dashboard.sync_runner import BleOperationService, SyncJobManager
 
@@ -119,6 +130,7 @@ def create_app(
     app.include_router(trends.router)
     app.include_router(device.router)
     app.include_router(sync.router)
+    app.include_router(mobile_sync.router)
     app.include_router(notes.router)
     app.include_router(body.router)
     app.include_router(report.router)

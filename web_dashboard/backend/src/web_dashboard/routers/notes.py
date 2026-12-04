@@ -147,7 +147,9 @@ def list_notes(
         uid = resolved.user_id
 
         stmt = (
-            select(DailyNote).where(DailyNote.user_id == uid).order_by(DailyNote.local_date.desc())
+            select(DailyNote)
+            .where(DailyNote.user_id == uid, DailyNote.deleted_utc.is_(None))
+            .order_by(DailyNote.local_date.desc())
         )
         if start_date:
             stmt = stmt.where(DailyNote.local_date >= _validate_iso_date(start_date))
@@ -187,6 +189,8 @@ def get_note(
             return _to_response(target, None, None)
         uid = resolved.user_id
         row = session.get(DailyNote, (uid, target))
+        if row is not None and row.deleted_utc is not None:
+            row = None
         watch_map = _load_watch_sleep_map(session, uid, [target])
         return _to_response(target, row, watch_map.get(target))
 
@@ -236,6 +240,7 @@ def upsert_note(
             existing.tags_json = json.dumps(clean_tags) if clean_tags else None
             existing.notes = body.notes.strip()
             existing.updated_utc = now_utc
+            existing.deleted_utc = None
             row = existing
         session.commit()
         session.refresh(row)
@@ -254,8 +259,10 @@ def delete_note(
     with write_factory() as session:
         uid = _resolve_uid_or_404(session, user)
         existing = session.get(DailyNote, (uid, target))
-        if existing is None:
+        if existing is None or existing.deleted_utc is not None:
             return DailyNoteDeleteResponse(local_date=target, deleted=False)
-        session.delete(existing)
+        now_utc = int(time.time())
+        existing.deleted_utc = now_utc
+        existing.updated_utc = now_utc
         session.commit()
         return DailyNoteDeleteResponse(local_date=target, deleted=True)

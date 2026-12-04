@@ -453,7 +453,10 @@ def query_watch_config(
     desired_rows = {
         r.config_key: r
         for r in session.execute(
-            select(DesiredDeviceConfig).where(DesiredDeviceConfig.device_mac == mac)
+            select(DesiredDeviceConfig).where(
+                DesiredDeviceConfig.device_mac == mac,
+                DesiredDeviceConfig.deleted_utc.is_(None),
+            )
         ).scalars()
     }
 

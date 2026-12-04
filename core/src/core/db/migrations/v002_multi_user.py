@@ -14,6 +14,7 @@ import shutil
 import sqlite3
 import tempfile
 import time
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
@@ -148,12 +149,56 @@ def get_schema_version(engine: Engine) -> int:
     return 0
 
 
+def _ensure_additive_sync_columns(engine: Engine) -> None:
+    """Idempotently add mobile-sync columns (`client_uuid`, `deleted_utc`) on existing v2 DBs."""
+    inspector = inspect(engine)
+    tables = set(inspector.get_table_names())
+    alter_specs: list[tuple[str, str, str]] = [
+        ("body_weight_logs", "client_uuid", "VARCHAR(36)"),
+        ("body_weight_logs", "deleted_utc", "INTEGER"),
+        ("body_height_logs", "client_uuid", "VARCHAR(36)"),
+        ("body_height_logs", "deleted_utc", "INTEGER"),
+        ("daily_notes", "deleted_utc", "INTEGER"),
+        ("desired_device_configs", "deleted_utc", "INTEGER"),
+    ]
+    with engine.begin() as conn:
+        for table_name, col_name, col_type in alter_specs:
+            if table_name not in tables:
+                continue
+            existing_cols = {c["name"] for c in inspector.get_columns(table_name)}
+            if col_name not in existing_cols:
+                conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {col_name} {col_type}"))
+
+        for table_name, idx_name in (
+            ("body_weight_logs", "uq_body_weight_user_client_uuid"),
+            ("body_height_logs", "uq_body_height_user_client_uuid"),
+        ):
+            if table_name not in tables:
+                continue
+            null_ids = conn.execute(
+                text(f"SELECT log_id FROM {table_name} WHERE client_uuid IS NULL")
+            ).scalars().all()
+            for log_id in null_ids:
+                conn.execute(
+                    text(f"UPDATE {table_name} SET client_uuid = :u WHERE log_id = :lid"),
+                    {"u": str(uuid.uuid4()), "lid": log_id},
+                )
+            conn.execute(
+                text(
+                    f"CREATE UNIQUE INDEX IF NOT EXISTS {idx_name} "
+                    f"ON {table_name} (user_id, client_uuid) "
+                    "WHERE client_uuid IS NOT NULL"
+                )
+            )
+
+
 def ensure_schema_v2(engine: Engine, *, create_if_empty: bool = True) -> None:
     """Fail fast on legacy v1 databases; initialize/sync additive tables on v2 databases."""
     version = get_schema_version(engine)
     if version >= SCHEMA_VERSION:
         if create_if_empty:
             Base.metadata.create_all(engine, checkfirst=True)
+            _ensure_additive_sync_columns(engine)
         return
     if version == 1:
         raise SchemaVersionError(

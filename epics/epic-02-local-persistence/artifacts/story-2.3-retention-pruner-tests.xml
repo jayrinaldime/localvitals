@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchcompanion.app.data.sync.RetentionPrunerTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-04T17:57:55.254Z" hostname="ccb220eb66b1" time="0.359">
+  <properties/>
+  <testcase name="getLocalDatabaseSizeBytes_sumsMainWalAndShmFiles" classname="com.watchcompanion.app.data.sync.RetentionPrunerTest" time="0.049"/>
+  <testcase name="prune_deletesOldSyncedRowsAcrossAll6RetentionWindows_andNeverDeletesPendingPush" classname="com.watchcompanion.app.data.sync.RetentionPrunerTest" time="0.303"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

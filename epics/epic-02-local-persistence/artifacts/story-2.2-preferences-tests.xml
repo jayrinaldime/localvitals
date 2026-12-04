@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchcompanion.app.data.prefs.PreferencesRepositoryTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-04T17:58:00.156Z" hostname="ccb220eb66b1" time="0.203">
+  <properties/>
+  <testcase name="setRetentionDays_rejectsUnsupportedWindow()" classname="com.watchcompanion.app.data.prefs.PreferencesRepositoryTest" time="0.08"/>
+  <testcase name="updatesAndClears_persistUrlsSsidsRetentionProfileAndTheme()" classname="com.watchcompanion.app.data.prefs.PreferencesRepositoryTest" time="0.098"/>
+  <testcase name="defaults_matchSpecValues()" classname="com.watchcompanion.app.data.prefs.PreferencesRepositoryTest" time="0.004"/>
+  <testcase name="getOrCreateClientId_isStableAcrossCalls()" classname="com.watchcompanion.app.data.prefs.PreferencesRepositoryTest" time="0.009"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

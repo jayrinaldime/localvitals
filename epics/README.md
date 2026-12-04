@@ -43,7 +43,7 @@ Every epic enforces two complementary verification gates before moving on:
 | Epic | Phase | Stories | Status | Link |
 | --- | --- | --- | --- | --- |
 | **Epic 1:** Project Scaffold, Quality Toolchain & Design System | Phase 2 | 3 | `[x]` Completed | [`epic-01-scaffold-design-system/README.md`](./epic-01-scaffold-design-system/README.md) |
-| **Epic 2:** Local Persistence, Preferences & Offline Data Layer | Phase 2 | 3 | `[ ]` Todo | [`epic-02-local-persistence/README.md`](./epic-02-local-persistence/README.md) |
+| **Epic 2:** Local Persistence, Preferences & Offline Data Layer | Phase 2 | 3 | `[x]` Completed | [`epic-02-local-persistence/README.md`](./epic-02-local-persistence/README.md) |
 | **Epic 3:** Bidirectional Server Sync, Onboarding & Settings | Phase 2 | 4 | `[ ]` Todo | [`epic-03-sync-and-onboarding/README.md`](./epic-03-sync-and-onboarding/README.md) |
 | **Epic 4:** Offline-First Logs (Daily Notes & Body Tracking) | Phase 2 | 2 | `[ ]` Todo | [`epic-04-offline-logs/README.md`](./epic-04-offline-logs/README.md) |
 | **Epic 5:** Direct Android BLE (`HK13_XXXX`) & Home Wi-Fi Handoff | Phase 3 | 4 | `[ ]` Todo | [`epic-05-ble-and-handoff/README.md`](./epic-05-ble-and-handoff/README.md) |
@@ -59,9 +59,9 @@ Every epic enforces two complementary verification gates before moving on:
 - `[x]` **Story 1.3:** [Navigation Shell, Frosted Pill Bar & Persistent Status Pill](./epic-01-scaffold-design-system/story-1.3-navigation-shell-and-status-pill.md)
 
 ### Epic 2 — Local Persistence, Preferences & Offline Data Layer
-- `[ ]` **Story 2.1:** [Room Database, Entities, DAOs & Schema Tests](./epic-02-local-persistence/story-2.1-room-database-entities-and-daos.md)
-- `[ ]` **Story 2.2:** [DataStore Preferences & Android Keystore AES-GCM Token Storage](./epic-02-local-persistence/story-2.2-datastore-preferences-and-keystore-token.md)
-- `[ ]` **Story 2.3:** [Offline WebP Avatar Storage & RetentionPruner](./epic-02-local-persistence/story-2.3-offline-avatar-storage-and-retention-pruner.md)
+- `[x]` **Story 2.1:** [Room Database, Entities, DAOs & Schema Tests](./epic-02-local-persistence/story-2.1-room-database-entities-and-daos.md)
+- `[x]` **Story 2.2:** [DataStore Preferences & Android Keystore AES-GCM Token Storage](./epic-02-local-persistence/story-2.2-datastore-preferences-and-keystore-token.md)
+- `[x]` **Story 2.3:** [Offline WebP Avatar Storage & RetentionPruner](./epic-02-local-persistence/story-2.3-offline-avatar-storage-and-retention-pruner.md)
 
 ### Epic 3 — Bidirectional Server Sync, Onboarding & Settings
 - `[ ]` **Story 3.1:** [Retrofit API Client, Bearer Auth & LAN/VPN Routing](./epic-03-sync-and-onboarding/story-3.1-retrofit-api-client-and-lan-vpn-routing.md)

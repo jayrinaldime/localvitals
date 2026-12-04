@@ -15,6 +15,7 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 | AD-005 | 2026-12-05 | Foreground-triggered sync only in MVP v1 (no periodic background BLE or server `WorkManager` sync); sync runs on app open/resume, pull-to-refresh, explicit button tap, and in-process after local writes when online | Accepted |
 | AD-006 | 2026-12-05 | Pin Android toolchain to Gradle `9.9.3`, AGP `9.5.3` (built-in Kotlin), Kotlin `2.4.21`, KSP `2.3.15`, Compose BOM `2026.06.01`, and Haze `2.2.0` (`haze` + `haze-blur`) targeting `compileSdk = 37.0` / `jvmTarget = JVM_21` | Accepted |
 | AD-007 | 2026-12-05 | Externalize all user-facing UI strings and plurals into `app/src/main/res/values/strings.xml` (`stringResource` / `pluralStringResource`) for clean multi-language localization (`values-xx/strings.xml`) | Accepted |
+| AD-008 | 2026-12-05 | Use deterministic natural `session_key` (`userId|mac|isNap|startTsUtc`) with `ON UPDATE/DELETE CASCADE` for Room sleep sessions/segments, `OFFLINE_USER_ID = -1L` atomic remapping (`UserMigrationDao`), and an injectable `CipherProvider` for `SecureTokenStore` JVM testing | Accepted |
 
 ---
 
@@ -52,3 +53,8 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 - **Date:** 2026-12-05
 - **Decision:** Store all user-facing labels, titles, messages, format templates, and plural forms in `app/src/main/res/values/strings.xml` (using `stringResource(R.string.*)` and `pluralStringResource(R.plurals.*)` in Compose, and `translatable="false"` for universal symbols like `—` and `%`).
 - **Rationale:** Enables adding future languages (e.g., `values-ja/strings.xml`, `values-es/strings.xml`) with zero Kotlin code refactoring and lets Android Lint catch missing translations or format-arg mismatches automatically.
+
+### AD-008: Deterministic Sleep Session Keys, Offline Profile Remapping & Injectable AES-GCM CipherProvider
+- **Date:** 2026-12-05
+- **Decision:** Key `SleepSessionEntity` by deterministic natural `session_key = "$userId|$sourceDeviceMac|${if (isNap) 1 else 0}|$startTsUtc"` with `ForeignKey(onDelete = CASCADE, onUpdate = CASCADE)` on `SleepSegmentEntity` and in-place `@Upsert` in `TelemetryDao.upsertSleepSessionWithSegments`. Provide `UserMigrationDao.remapLocalUserId(fromUserId, toUserId)` to atomically migrate offline sentinel profiles (`OFFLINE_USER_ID = -1L`) across all user-owned Room tables when linking to a server. Abstract `AndroidKeyStore` AES-256-GCM behind a `CipherProvider` interface in `SecureTokenStore` so pure JVM unit tests verify real AES-GCM encryption, ciphertext persistence, and `GeneralSecurityException` corruption recovery without hardware Keystore.
+- **Rationale:** Prevents Room autoincrement `REPLACE` from cascading deletes over `sleep_segments` during re-sync, makes `RetentionPruner` and offline-to-server profile linking atomic via SQLite foreign-key cascades, and keeps cryptographic token storage 100% unit-testable on the JVM.

@@ -19,7 +19,8 @@
 
 ## 2. Current Implementation Status
 - **Phase 1 (Backend Sync API & CI/CD Foundation):** **Completed** on `feature/android-companion-app` (`core/src/core/sync/mobile.py`, `web_dashboard/backend/src/web_dashboard/routers/mobile_sync.py`, `Dockerfile.builder`, `.github/workflows/android.yml`, `.github/workflows/docker-publish.yml`, path-filtered `.github/workflows/deploy.yml`).
-- **Epic 1 (Project Scaffold, Quality Toolchain & Design System):** **Completed** (`gradlew` 9.9.3, AGP 9.5.3, Kotlin 2.4.21, KSP 2.3.15, Compose BOM `2026.06.01`, Haze 2.2.0 `haze` + `haze-blur`, `WatchTheme` Dark/Light parity, `FloatingNavPill`, `StatusPill` + `SyncStatusBottomSheet`; 10/10 JVM tests passing locally and inside `watch-android-builder:sdk37`). Ready for on-device Epic 1 UAT before starting **Epic 2 / Story 2.1**.
+- **Epic 1 (Project Scaffold, Quality Toolchain & Design System):** **Completed** (`gradlew` 9.9.3, AGP 9.5.3, Kotlin 2.4.21, KSP 2.3.15, Compose BOM `2026.06.01`, Haze 2.2.0 `haze` + `haze-blur`, `WatchTheme` Dark/Light parity, `FloatingNavPill`, `StatusPill` + `SyncStatusBottomSheet`; 10/10 JVM tests passing).
+- **Epic 2 (Local Persistence, Preferences & Offline Data Layer):** **Completed** (`WatchDatabase` v1 with 21 entities + exported `app/schemas/.../1.json`, 9 DAOs including reactive `getPendingCount()` & atomic `UserMigrationDao.remapLocalUserId`, `PreferencesRepository` DataStore wired into `MainActivity`/`WatchTheme`, `SecureTokenStore` with Android Keystore AES-GCM + injectable `CipherProvider`, `AvatarStorage` 256×256 WebP + Coil 3 `SingletonImageLoader.Factory`, `RetentionPruner` across `30..1095` days; 26/26 JVM & Robolectric tests passing inside `watch-android-builder:sdk37`). Ready for on-device Epic 2 UAT before starting **Epic 3 / Story 3.1**.
 
 ---
 

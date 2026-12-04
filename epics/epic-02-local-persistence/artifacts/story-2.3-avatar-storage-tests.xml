@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchcompanion.app.data.local.AvatarStorageTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-04T17:57:30.266Z" hostname="ccb220eb66b1" time="23.727">
+  <properties/>
+  <testcase name="centerCropAndScale_producesSquare256x256BitmapAndSavesWebpFile" classname="com.watchcompanion.app.data.local.AvatarStorageTest" time="4.619"/>
+  <testcase name="saveReadRenameDelete_managesAvatarFilesUnderAvatarsDir" classname="com.watchcompanion.app.data.local.AvatarStorageTest" time="0.067"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

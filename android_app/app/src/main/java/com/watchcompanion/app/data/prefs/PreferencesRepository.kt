@@ -1,0 +1,185 @@
+package com.watchcompanion.app.data.prefs
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.watchcompanion.app.ui.theme.ThemeMode
+import java.util.UUID
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.appPreferencesDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "app_preferences"
+)
+
+data class AppPreferences(
+    val localServerUrl: String = "",
+    val remoteServerUrl: String = "",
+    val homeWifiSsids: Set<String> = emptySet(),
+    val activeUserId: Long? = null,
+    val activeUserSlug: String? = null,
+    val retentionDays: Int = DEFAULT_RETENTION_DAYS,
+    val dailyStepsGoal: Int = DEFAULT_DAILY_STEPS_GOAL,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val onboardingCompleted: Boolean = false,
+    val clientId: String = "",
+    val lastWatchSyncUtc: Long? = null
+) {
+    companion object {
+        const val DEFAULT_RETENTION_DAYS = 30
+        const val DEFAULT_DAILY_STEPS_GOAL = 10_000
+        val ALLOWED_RETENTION_DAYS: Set<Int> = setOf(30, 90, 180, 365, 730, 1095)
+    }
+}
+
+class PreferencesRepository(
+    private val dataStore: DataStore<Preferences>,
+    private val uuidGenerator: () -> String = { UUID.randomUUID().toString() }
+) {
+    constructor(context: Context) : this(context.applicationContext.appPreferencesDataStore)
+
+    val preferencesFlow: Flow<AppPreferences> = dataStore.data.map { prefs ->
+        AppPreferences(
+            localServerUrl = prefs[Keys.LOCAL_SERVER_URL].orEmpty(),
+            remoteServerUrl = prefs[Keys.REMOTE_SERVER_URL].orEmpty(),
+            homeWifiSsids = prefs[Keys.HOME_WIFI_SSIDS].orEmpty(),
+            activeUserId = prefs[Keys.ACTIVE_USER_ID],
+            activeUserSlug = prefs[Keys.ACTIVE_USER_SLUG],
+            retentionDays = prefs[Keys.RETENTION_DAYS]
+                ?.takeIf { it in AppPreferences.ALLOWED_RETENTION_DAYS }
+                ?: AppPreferences.DEFAULT_RETENTION_DAYS,
+            dailyStepsGoal = prefs[Keys.DAILY_STEPS_GOAL]
+                ?.takeIf { it > 0 }
+                ?: AppPreferences.DEFAULT_DAILY_STEPS_GOAL,
+            themeMode = prefs[Keys.THEME_MODE]
+                ?.let { raw -> ThemeMode.entries.firstOrNull { it.name == raw } }
+                ?: ThemeMode.SYSTEM,
+            onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
+            clientId = prefs[Keys.CLIENT_ID].orEmpty(),
+            lastWatchSyncUtc = prefs[Keys.LAST_WATCH_SYNC_UTC]
+        )
+    }
+
+    val themeModeFlow: Flow<ThemeMode> = preferencesFlow.map { it.themeMode }
+
+    suspend fun getOrCreateClientId(): String {
+        val existing = dataStore.data.map { it[Keys.CLIENT_ID] }.first()
+        if (!existing.isNullOrBlank()) return existing
+        var created = ""
+        dataStore.edit { prefs ->
+            val current = prefs[Keys.CLIENT_ID]
+            if (current.isNullOrBlank()) {
+                created = uuidGenerator()
+                prefs[Keys.CLIENT_ID] = created
+            } else {
+                created = current
+            }
+        }
+        return created
+    }
+
+    suspend fun setServerUrls(localServerUrl: String, remoteServerUrl: String) {
+        dataStore.edit { prefs ->
+            val normalizedLocal = localServerUrl.trim().trimEnd('/')
+            val normalizedRemote = remoteServerUrl.trim().trimEnd('/')
+            if (normalizedLocal.isEmpty()) {
+                prefs.remove(Keys.LOCAL_SERVER_URL)
+            } else {
+                prefs[Keys.LOCAL_SERVER_URL] = normalizedLocal
+            }
+            if (normalizedRemote.isEmpty()) {
+                prefs.remove(Keys.REMOTE_SERVER_URL)
+            } else {
+                prefs[Keys.REMOTE_SERVER_URL] = normalizedRemote
+            }
+        }
+    }
+
+    suspend fun setHomeWifiSsids(ssids: Set<String>) {
+        val cleaned = ssids.map { it.trim().removeSurrounding("\"") }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        dataStore.edit { prefs ->
+            if (cleaned.isEmpty()) {
+                prefs.remove(Keys.HOME_WIFI_SSIDS)
+            } else {
+                prefs[Keys.HOME_WIFI_SSIDS] = cleaned
+            }
+        }
+    }
+
+    suspend fun setActiveProfile(userId: Long?, slug: String?) {
+        dataStore.edit { prefs ->
+            if (userId == null) {
+                prefs.remove(Keys.ACTIVE_USER_ID)
+            } else {
+                prefs[Keys.ACTIVE_USER_ID] = userId
+            }
+            if (slug.isNullOrBlank()) {
+                prefs.remove(Keys.ACTIVE_USER_SLUG)
+            } else {
+                prefs[Keys.ACTIVE_USER_SLUG] = slug.trim()
+            }
+        }
+    }
+
+    suspend fun setRetentionDays(days: Int) {
+        require(days in AppPreferences.ALLOWED_RETENTION_DAYS) {
+            "Unsupported retentionDays=$days; allowed=${AppPreferences.ALLOWED_RETENTION_DAYS}"
+        }
+        dataStore.edit { prefs ->
+            prefs[Keys.RETENTION_DAYS] = days
+        }
+    }
+
+    suspend fun setDailyStepsGoal(steps: Int) {
+        require(steps > 0) { "dailyStepsGoal must be positive" }
+        dataStore.edit { prefs ->
+            prefs[Keys.DAILY_STEPS_GOAL] = steps
+        }
+    }
+
+    suspend fun setThemeMode(mode: ThemeMode) {
+        dataStore.edit { prefs ->
+            prefs[Keys.THEME_MODE] = mode.name
+        }
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[Keys.ONBOARDING_COMPLETED] = completed
+        }
+    }
+
+    suspend fun setLastWatchSyncUtc(epochSeconds: Long?) {
+        dataStore.edit { prefs ->
+            if (epochSeconds == null) {
+                prefs.remove(Keys.LAST_WATCH_SYNC_UTC)
+            } else {
+                prefs[Keys.LAST_WATCH_SYNC_UTC] = epochSeconds
+            }
+        }
+    }
+
+    private object Keys {
+        val LOCAL_SERVER_URL = stringPreferencesKey("local_server_url")
+        val REMOTE_SERVER_URL = stringPreferencesKey("remote_server_url")
+        val HOME_WIFI_SSIDS = stringSetPreferencesKey("home_wifi_ssids")
+        val ACTIVE_USER_ID = longPreferencesKey("active_user_id")
+        val ACTIVE_USER_SLUG = stringPreferencesKey("active_user_slug")
+        val RETENTION_DAYS = intPreferencesKey("retention_days")
+        val DAILY_STEPS_GOAL = intPreferencesKey("daily_steps_goal")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val CLIENT_ID = stringPreferencesKey("client_id")
+        val LAST_WATCH_SYNC_UTC = longPreferencesKey("last_watch_sync_utc")
+    }
+}

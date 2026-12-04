@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchcompanion.app.data.local.WatchDatabaseDaoTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-04T17:57:53.996Z" hostname="ccb220eb66b1" time="1.256">
+  <properties/>
+  <testcase name="remapLocalUserId_migratesOfflineSentinelProfileAndChildDataAtomically" classname="com.watchcompanion.app.data.local.WatchDatabaseDaoTest" time="0.615"/>
+  <testcase name="heartRateAndSleepUpserts_deduplicateByNaturalCompositeKeysWithoutSegmentLoss" classname="com.watchcompanion.app.data.local.WatchDatabaseDaoTest" time="0.129"/>
+  <testcase name="softDeleteTombstones_hiddenFromUiFlows_butReturnedByPendingPush" classname="com.watchcompanion.app.data.local.WatchDatabaseDaoTest" time="0.156"/>
+  <testcase name="observeSleepSessionsForWindow_includesNextDayEveningSpillover" classname="com.watchcompanion.app.data.local.WatchDatabaseDaoTest" time="0.076"/>
+  <testcase name="getPendingCount_updatesReactivelyAcrossMutableTablesAndTelemetry" classname="com.watchcompanion.app.data.local.WatchDatabaseDaoTest" time="0.269"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchcompanion.app.data.prefs.SecureTokenStoreTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-04T17:58:00.362Z" hostname="ccb220eb66b1" time="0.036">
+  <properties/>
+  <testcase name="saveAndGetToken_roundTripsEncryptedAndNeverPersistsPlaintext()" classname="com.watchcompanion.app.data.prefs.SecureTokenStoreTest" time="0.019"/>
+  <testcase name="getToken_handlesThrowingCipherProviderGracefully()" classname="com.watchcompanion.app.data.prefs.SecureTokenStoreTest" time="0.008"/>
+  <testcase name="getToken_clearsCorruptedCiphertextAndReturnsNullOnSecurityException()" classname="com.watchcompanion.app.data.prefs.SecureTokenStoreTest" time="0.008"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

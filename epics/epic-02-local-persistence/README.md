@@ -1,6 +1,6 @@
 # Epic 2: Local Persistence, Preferences & Offline Data Layer
 
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Goal
 Build the offline-first local storage engine in `android_app/` using Room (KSP) mirroring `core/`'s `v2+` schema with sync flags and soft-delete tombstones, Jetpack DataStore for user/server settings, Android Keystore AES-GCM for encrypted `WATCH_API_TOKEN` storage, private internal WebP avatar storage (`context.filesDir/avatars/`), and `RetentionPruner` for configurable `1M`–`3Y` local history pruning.
@@ -24,17 +24,17 @@ flowchart TD
 
 | Story | Title | Status |
 | --- | --- | --- |
-| [Story 2.1](./story-2.1-room-database-entities-and-daos.md) | Room Database, Entities, DAOs & Schema Tests | `[ ]` Todo |
-| [Story 2.2](./story-2.2-datastore-preferences-and-keystore-token.md) | DataStore Preferences & Android Keystore AES-GCM Token Storage | `[ ]` Todo |
-| [Story 2.3](./story-2.3-offline-avatar-storage-and-retention-pruner.md) | Offline WebP Avatar Storage & RetentionPruner | `[ ]` Todo |
+| [Story 2.1](./story-2.1-room-database-entities-and-daos.md) | Room Database, Entities, DAOs & Schema Tests | `[x]` Completed |
+| [Story 2.2](./story-2.2-datastore-preferences-and-keystore-token.md) | DataStore Preferences & Android Keystore AES-GCM Token Storage | `[x]` Completed |
+| [Story 2.3](./story-2.3-offline-avatar-storage-and-retention-pruner.md) | Offline WebP Avatar Storage & RetentionPruner | `[x]` Completed |
 
 ## Automated Unit Test Criteria (CI Regression Gate)
 
 Run via `./gradlew testDebugUnitTest` (`room-testing` + Robolectric + JUnit 5):
-- [ ] **Room Schema & Deduplication:** In-memory Room tests verify every entity/DAO compiles with exported schema JSON, natural composite keys deduplicate overlapping watch telemetry inserts with 0 duplicates, and `getPendingCount()` updates reactively across all mutable tables.
-- [ ] **Soft-Delete Tombstones:** DAO tests verify rows with `deletedUtc != null` are excluded from all UI `Flow<T>` queries (`WHERE deleted_utc IS NULL`) while still returned by `getPendingPush()`.
-- [ ] **DataStore & Encrypted Token Store:** Unit tests verify default preferences (`retentionDays = 30`, `themeMode = SYSTEM`), round-trip persistence of URLs/SSIDs/profile, and AES-GCM encrypt/decrypt/clear round-trip in `SecureTokenStore` (asserting plaintext token is never stored).
-- [ ] **Avatar Storage & `RetentionPruner`:** Deterministic `Clock`-injected tests verify `AvatarStorage` write/read/delete under `filesDir/avatars/` and verify `RetentionPruner` deletes `SYNCED` intraday rows older than `30|90|180|365|730|1095` days while **never** pruning `PENDING_PUSH` rows of any age.
+- [x] **Room Schema & Deduplication:** In-memory Room tests verify every entity/DAO compiles with exported schema JSON, natural composite keys deduplicate overlapping watch telemetry inserts with 0 duplicates, and `getPendingCount()` updates reactively across all mutable tables.
+- [x] **Soft-Delete Tombstones:** DAO tests verify rows with `deletedUtc != null` are excluded from all UI `Flow<T>` queries (`WHERE deleted_utc IS NULL`) while still returned by `getPendingPush()`.
+- [x] **DataStore & Encrypted Token Store:** Unit tests verify default preferences (`retentionDays = 30`, `themeMode = SYSTEM`), round-trip persistence of URLs/SSIDs/profile, and AES-GCM encrypt/decrypt/clear round-trip in `SecureTokenStore` (asserting plaintext token is never stored).
+- [x] **Avatar Storage & `RetentionPruner`:** Deterministic `Clock`-injected tests verify `AvatarStorage` write/read/delete under `filesDir/avatars/` and verify `RetentionPruner` deletes `SYNCED` intraday rows older than `30|90|180|365|730|1095` days while **never** pruning `PENDING_PUSH` rows of any age.
 
 ## User Acceptance Criteria (On-Device APK Testing)
 

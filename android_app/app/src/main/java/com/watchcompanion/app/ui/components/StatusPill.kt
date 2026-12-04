@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -31,15 +32,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.watchcompanion.app.R
 import com.watchcompanion.app.ui.theme.WatchTheme
 import com.watchcompanion.app.ui.theme.tabularNumerals
+import java.io.File
 
 /**
  * Visual states for the persistent Top Status Pill defined in `ui_design.md`.
@@ -159,6 +163,7 @@ fun WatchTopBar(
     onStatusPillClick: () -> Unit,
     modifier: Modifier = Modifier,
     profileInitials: String? = null,
+    profileAvatarFile: File? = null,
     onProfileClick: (() -> Unit)? = null
 ) {
     val colors = WatchTheme.colors
@@ -174,9 +179,10 @@ fun WatchTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (!profileInitials.isNullOrBlank()) {
+            if (!profileInitials.isNullOrBlank() || (profileAvatarFile != null && profileAvatarFile.exists())) {
                 ProfileAvatarBadge(
-                    initials = profileInitials,
+                    initials = profileInitials.orEmpty(),
+                    avatarFile = profileAvatarFile,
                     onClick = onProfileClick
                 )
             }
@@ -195,18 +201,27 @@ fun WatchTopBar(
 }
 
 @Composable
-private fun ProfileAvatarBadge(initials: String, onClick: (() -> Unit)?) {
+private fun ProfileAvatarBadge(initials: String, avatarFile: File?, onClick: (() -> Unit)?) {
     val colors = WatchTheme.colors
     val content: @Composable () -> Unit = {
         Box(
             modifier = Modifier.size(32.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = initials.take(2).uppercase(),
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = colors.metricEnergy
-            )
+            if (avatarFile != null && avatarFile.exists()) {
+                AsyncImage(
+                    model = avatarFile,
+                    contentDescription = initials,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Text(
+                    text = initials.take(2).uppercase(),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = colors.metricEnergy
+                )
+            }
         }
     }
 

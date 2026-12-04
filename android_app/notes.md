@@ -20,7 +20,8 @@
 ## 2. Current Implementation Status
 - **Phase 1 (Backend Sync API & CI/CD Foundation):** **Completed** on `feature/android-companion-app` (`core/src/core/sync/mobile.py`, `web_dashboard/backend/src/web_dashboard/routers/mobile_sync.py`, `Dockerfile.builder`, `.github/workflows/android.yml`, `.github/workflows/docker-publish.yml`, path-filtered `.github/workflows/deploy.yml`).
 - **Epic 1 (Project Scaffold, Quality Toolchain & Design System):** **Completed** (`gradlew` 9.9.3, AGP 9.5.3, Kotlin 2.4.21, KSP 2.3.15, Compose BOM `2026.06.01`, Haze 2.2.0 `haze` + `haze-blur`, `WatchTheme` Dark/Light parity, `FloatingNavPill`, `StatusPill` + `SyncStatusBottomSheet`; 10/10 JVM tests passing).
-- **Epic 2 (Local Persistence, Preferences & Offline Data Layer):** **Completed** (`WatchDatabase` v1 with 21 entities + exported `app/schemas/.../1.json`, 9 DAOs including reactive `getPendingCount()` & atomic `UserMigrationDao.remapLocalUserId`, `PreferencesRepository` DataStore wired into `MainActivity`/`WatchTheme`, `SecureTokenStore` with Android Keystore AES-GCM + injectable `CipherProvider`, `AvatarStorage` 256×256 WebP + Coil 3 `SingletonImageLoader.Factory`, `RetentionPruner` across `30..1095` days; 26/26 JVM & Robolectric tests passing inside `watch-android-builder:sdk37`). Ready for on-device Epic 2 UAT before starting **Epic 3 / Story 3.1**.
+- **Epic 2 (Local Persistence, Preferences & Offline Data Layer):** **Completed** (`WatchDatabase` v1 with 21 entities + exported `app/schemas/.../1.json`, 9 DAOs including reactive `getPendingCount()` & atomic `UserMigrationDao.remapLocalUserId`, `PreferencesRepository` DataStore wired into `MainActivity`/`WatchTheme`, `SecureTokenStore` with Android Keystore AES-GCM + injectable `CipherProvider`, `AvatarStorage` 256×256 WebP + Coil 3 `SingletonImageLoader.Factory`, `RetentionPruner` across `30..1095` days; 26/26 JVM & Robolectric tests passing).
+- **Epic 3 (Bidirectional Server Sync, Onboarding & Settings):** **Completed** (`WatchApiService` + `WatchApiClientFactory` with redacted `Authorization` logging, `ServerEndpointResolver` 1.5s LAN → VPN fallback, `BleHandoffController` with API 35 `FLAG_INCLUDE_LOCATION_INFO` Wi-Fi callback + LAN fallback, `ConflictMerger` with `daily_notes` field merge + tombstones, `SyncCoordinator` foreground-only `ON_RESUME`/manual/post-save push-pull + avatar sync + `RetentionPruner`, Flow A Onboarding Wizard + `InitialSyncOverlay` + offline sentinel profile path, 5-section `SettingsScreen` + Photo Picker avatar editor + offline `AboutLibraries` `OpenSourceLicensesScreen`; 47/47 JVM & Robolectric tests passing, `ktlintCheck`/`detekt`/`lintDebug`/`assembleDebug` green). Ready for on-device Epic 3 UAT before starting **Epic 4 / Story 4.1**.
 
 ---
 
@@ -46,7 +47,7 @@
 - **DIS:** `0000180A-0000-1000-8000-00805F9B34FB` (`0x2A26` FW, `0x2A27` HW, `0x2A28` SW).
 - **Mock Test Harness:** `FakeWatchSimulator` + `FakeGattTransport` in `app/src/test/` generate valid synthetic 16-byte & `0xBC` packets + fault injection for automated JVM regression testing across Epics 5 & 6.
 
-### Verification Commands (Inside `Dockerfile.builder`)
+### Verification Commands (Local Android SDK & JDK 21)
 ```bash
 ./gradlew ktlintFormat
 ./gradlew ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug

@@ -7,11 +7,19 @@
     <string name="nav_logs">Logs</string>
     <string name="nav_watch">Watch</string>
     <string name="nav_settings">Settings</string>
+    <string name="action_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="action_done">Done</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_continue">Continue</string>
 
     <!-- Persistent Status Pill -->
     <string name="status_pill_home_synced">Home · Synced %1$s</string>
+    <string name="status_pill_home_ready">Home · Ready</string>
     <string name="status_pill_away_vpn">Away · VPN Synced</string>
     <string name="status_pill_offline_pending">Offline · %1$d pending</string>
+    <string name="status_pill_offline">Offline</string>
     <string name="status_pill_local_only">Local Only</string>
     <string name="status_pill_syncing_watch">Syncing watch via BLE…</string>
     <string name="status_pill_syncing_server">Syncing server…</string>
@@ -29,7 +37,14 @@
     </plurals>
     <string name="sync_sheet_action_sync_now">Sync Now</string>
     <string name="sync_mode_local_only_default">Local Only (No server configured)</string>
+    <string name="sync_mode_home_lan">Home LAN (Phone BLE Paused)</string>
+    <string name="sync_mode_away_vpn">Away · Remote / VPN</string>
+    <string name="sync_mode_away_offline">Away · Offline</string>
     <string name="sync_time_never">Never</string>
+    <string name="sync_time_just_now">just now</string>
+    <string name="sync_time_minutes_ago">%1$dm ago</string>
+    <string name="sync_time_hours_ago">%1$dh ago</string>
+    <string name="sync_time_days_ago">%1$dd ago</string>
 
     <!-- Common Metric Labels & Units -->
     <string name="empty_metric_placeholder" translatable="false">—</string>
@@ -40,6 +55,81 @@
     <string name="unit_bpm">bpm</string>
     <string name="unit_percent" translatable="false">%</string>
     <string name="unit_ms">ms</string>
+    <string name="unit_system_metric">Metric</string>
+    <string name="unit_system_imperial">Imperial</string>
+
+    <!-- Retention Labels -->
+    <string name="retention_1m">1M</string>
+    <string name="retention_3m">3M</string>
+    <string name="retention_6m">6M</string>
+    <string name="retention_1y">1Y</string>
+    <string name="retention_2y">2Y</string>
+    <string name="retention_3y">3Y</string>
+
+    <!-- Onboarding: Welcome -->
+    <string name="onboarding_welcome_title">Watch Companion</string>
+    <string name="onboarding_welcome_subtitle">Private, local-first health tracking for your smartwatch.</string>
+    <string name="onboarding_bullet_offline">Works 100% offline</string>
+    <string name="onboarding_bullet_server">Syncs with your home server</string>
+    <string name="onboarding_bullet_privacy">Zero cloud accounts</string>
+    <string name="onboarding_cta_connect_server">Connect to Home Server</string>
+    <string name="onboarding_cta_start_offline">Start Offline on This Phone</string>
+
+    <!-- Onboarding: Server Setup (Step 1/3) -->
+    <string name="onboarding_server_title">Connect to Home Server</string>
+    <string name="onboarding_step_1_of_3">1 / 3</string>
+    <string name="onboarding_step_2_of_3">2 / 3</string>
+    <string name="onboarding_step_3_of_3">3 / 3</string>
+    <string name="server_local_url_label">Local Home Server URL</string>
+    <string name="server_local_url_placeholder">http://192.0.2.10:8765</string>
+    <string name="server_remote_url_label">Remote / VPN URL (Optional)</string>
+    <string name="server_remote_url_placeholder">https://watch.vpn.example</string>
+    <string name="server_api_token_label">API Token (Optional)</string>
+    <string name="server_api_token_helper">Stored encrypted in Android Keystore.</string>
+    <string name="server_toggle_token_visibility">Toggle token visibility</string>
+    <string name="server_test_connection">Test Connection</string>
+    <string name="server_testing_connection">Testing connection…</string>
+    <string name="server_connected_lan">Connected (LAN · v2 schema)</string>
+    <string name="server_connected_vpn">Connected (VPN · v2 schema)</string>
+    <plurals name="server_profiles_found">
+        <item quantity="one">Found %1$d profile on server</item>
+        <item quantity="other">Found %1$d profiles on server</item>
+    </plurals>
+    <string name="server_profiles_none">Connected · No profiles on server yet</string>
+
+    <!-- Onboarding: Profile & Home Wi-Fi (Steps 2-3/3) -->
+    <string name="onboarding_profile_title">Select Your Profile</string>
+    <string name="onboarding_profile_prompt">Who is using this phone?</string>
+    <string name="onboarding_profile_watch_label">Watch: %1$s</string>
+    <string name="onboarding_profile_no_watch">No watch assigned</string>
+    <string name="onboarding_profile_last_data">Last data: %1$s</string>
+    <string name="onboarding_create_server_profile_title">Create Profile on Server</string>
+    <string name="onboarding_create_server_profile_cta">Create Profile</string>
+    <string name="onboarding_home_wifi_title">Home Wi-Fi (BLE Handoff)</string>
+    <string name="onboarding_current_wifi_format">Current Wi-Fi: %1$s</string>
+    <string name="onboarding_current_wifi_unavailable">Wi-Fi name unavailable (location permission optional — LAN probe will still detect Home automatically).</string>
+    <string name="onboarding_use_current_wifi">Use as Home Wi-Fi</string>
+    <string name="onboarding_home_wifi_added">Added as Home Wi-Fi</string>
+    <string name="onboarding_home_wifi_helper">Phone pauses watch BLE at home so your server syncs without conflict.</string>
+    <string name="onboarding_retention_title">Offline History Stored on Phone</string>
+    <string name="onboarding_sync_and_open">Sync &amp; Open Dashboard</string>
+
+    <!-- Onboarding: Local Offline Profile -->
+    <string name="onboarding_local_profile_title">Create Local Profile</string>
+    <string name="onboarding_local_profile_subtitle">Start logging offline right away. You can link a home server later in Settings.</string>
+    <string name="profile_display_name_label">Display Name</string>
+    <string name="profile_display_name_placeholder">Alex</string>
+    <string name="profile_unit_system_label">Unit System</string>
+    <string name="profile_timezone_label">Timezone</string>
+    <string name="onboarding_local_profile_cta">Start Offline</string>
+
+    <!-- Onboarding: Initial Sync Overlay -->
+    <string name="initial_sync_title">Syncing %1$s\'s History</string>
+    <string name="initial_sync_subtitle">Pulling last %1$d days…</string>
+    <string name="initial_sync_step_summaries">Daily summaries &amp; Energy</string>
+    <string name="initial_sync_step_notes">Daily notes &amp; body logs</string>
+    <string name="initial_sync_step_intraday">Intraday vitals &amp; sleep</string>
+    <string name="initial_sync_continue_offline">Continue Offline</string>
 
     <!-- Today Placeholder (Epic 1) -->
     <string name="today_empty_title">Ready when you are</string>
@@ -57,12 +147,52 @@
     <string name="watch_placeholder_body">Direct BLE pairing, incremental sync, Find Watch, live measurements, and Home Wi-Fi handoff will be wired in Epic 5.</string>
 
     <!-- Settings -->
+    <string name="settings_section_profile">Profile</string>
+    <string name="settings_profile_subtitle">Tap to switch or edit photo &amp; profile details</string>
+    <string name="settings_profile_none">No active profile</string>
+    <string name="settings_profile_modal_title">Profile &amp; Avatar</string>
+    <string name="settings_profile_pick_photo">Choose Photo</string>
+    <string name="settings_profile_remove_photo">Remove Photo</string>
+    <string name="settings_profile_switch_title">Switch Profile</string>
+    <string name="settings_profile_avatar_pending">Photo queued for upload</string>
+
+    <string name="settings_section_server">Server &amp; Sync</string>
+    <string name="settings_local_lan_label">Local LAN</string>
+    <string name="settings_remote_vpn_label">Remote VPN</string>
+    <string name="settings_not_configured">Not set</string>
+    <string name="settings_api_token_label">API Token</string>
+    <string name="settings_token_configured">Configured ✓</string>
+    <string name="settings_token_not_set">Not set</string>
+    <string name="settings_pending_label">Pending</string>
+    <string name="settings_edit_server">Server Settings</string>
+    <string name="settings_sync_with_server">Sync</string>
+    <string name="settings_syncing">Syncing…</string>
+    <string name="settings_clear_token">Clear Token</string>
+
+    <string name="settings_section_wifi">Home Wi-Fi BLE Handoff</string>
+    <string name="settings_home_ssids_label">Home SSIDs</string>
+    <string name="settings_home_ssids_empty">None configured</string>
+    <string name="settings_handoff_status_label">Status</string>
+    <string name="settings_handoff_at_home">At Home (BLE Paused)</string>
+    <string name="settings_handoff_away_online">Away (VPN · Phone BLE Active)</string>
+    <string name="settings_handoff_away_offline">Away (Offline · Phone BLE Active)</string>
+    <string name="settings_handoff_local_only">Local Only (Phone BLE Active)</string>
+    <string name="settings_wifi_manage_title">Manage Home Wi-Fi</string>
+    <string name="settings_wifi_add_manual_label">Add Wi-Fi SSID</string>
+    <string name="settings_wifi_add_button">Add</string>
+    <string name="settings_wifi_remove_cd">Remove SSID</string>
+
+    <string name="settings_section_storage">Offline Storage</string>
+    <string name="settings_keep_history_label">Keep Local History</string>
+    <string name="settings_local_db_size">Local DB: %1$s (%2$d days)</string>
+
     <string name="settings_section_theme_about">Theme &amp; About</string>
     <string name="settings_theme_label">Theme</string>
     <string name="theme_mode_system">System</string>
     <string name="theme_mode_light">Light</string>
     <string name="theme_mode_dark">Dark</string>
     <string name="settings_version_format">Version %1$s (%2$d)</string>
+    <string name="settings_open_source_licenses">Open-Source Licenses</string>
     <string name="settings_placeholder_body">Server setup, profile switching, retention, and open-source licenses will be wired in Epic 3.</string>
 
     <!-- Reserved Route Placeholders (Epics 3 & 6) -->

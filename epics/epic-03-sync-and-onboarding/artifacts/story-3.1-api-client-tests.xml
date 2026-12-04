@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchcompanion.app.data.remote.WatchApiClientAndResolverTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-04T18:53:37.379Z" hostname="Jays-MacBook-Air.local" time="0.047">
+  <properties/>
+  <testcase name="push and pull serialize contract fields and redact Authorization header in logs()" classname="com.watchcompanion.app.data.remote.WatchApiClientAndResolverTest" time="0.026"/>
+  <testcase name="resolver falls back from unreachable LAN to Remote VPN()" classname="com.watchcompanion.app.data.remote.WatchApiClientAndResolverTest" time="0.008"/>
+  <testcase name="HTTP 500 propagates cleanly as HttpException()" classname="com.watchcompanion.app.data.remote.WatchApiClientAndResolverTest" time="0.006"/>
+  <testcase name="resolver returns AuthFailed on 401 and testConnection surfaces AuthError()" classname="com.watchcompanion.app.data.remote.WatchApiClientAndResolverTest" time="0.006"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

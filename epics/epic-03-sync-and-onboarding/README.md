@@ -1,6 +1,6 @@
 # Epic 3: Bidirectional Server Sync, Onboarding & Settings
 
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Goal
 Implement the HTTP sync client (Retrofit + OkHttp + `kotlinx-serialization-json`) with Local LAN → Remote/VPN automatic fallback and `BleHandoffController`, the foreground-triggered bidirectional `SyncCoordinator` (LWW + `daily_notes` field-level merge, tombstones, avatar sync, and `RetentionPruner` hook — no background `WorkManager` per `AD-005`), the complete Flow A First-Launch Onboarding Wizard, and the Settings tab (including Profile/Avatar editing, Server/Token config, Home Wi-Fi, Retention, Theme, Version, and `AboutLibraries` Open-Source Licenses).
@@ -26,18 +26,18 @@ flowchart TD
 
 | Story | Title | Status |
 | --- | --- | --- |
-| [Story 3.1](./story-3.1-retrofit-api-client-and-lan-vpn-routing.md) | Retrofit API Client, Bearer Auth & LAN/VPN Routing | `[ ]` Todo |
-| [Story 3.2](./story-3.2-sync-coordinator-conflict-merge-and-lifecycle.md) | SyncCoordinator, Conflict Merger & Foreground Sync Lifecycle | `[ ]` Todo |
-| [Story 3.3](./story-3.3-onboarding-wizard-and-initial-sync-ui.md) | First-Launch Onboarding Wizard & Initial Sync Overlay | `[ ]` Todo |
-| [Story 3.4](./story-3.4-settings-screen-profiles-and-diagnostics.md) | Settings Tab, Profile/Avatar Editor & Open-Source Licenses | `[ ]` Todo |
+| [Story 3.1](./story-3.1-retrofit-api-client-and-lan-vpn-routing.md) | Retrofit API Client, Bearer Auth & LAN/VPN Routing | `[x]` Completed |
+| [Story 3.2](./story-3.2-sync-coordinator-conflict-merge-and-lifecycle.md) | SyncCoordinator, Conflict Merger & Foreground Sync Lifecycle | `[x]` Completed |
+| [Story 3.3](./story-3.3-onboarding-wizard-and-initial-sync-ui.md) | First-Launch Onboarding Wizard & Initial Sync Overlay | `[x]` Completed |
+| [Story 3.4](./story-3.4-settings-screen-profiles-and-diagnostics.md) | Settings Tab, Profile/Avatar Editor & Open-Source Licenses | `[x]` Completed |
 
 ## Automated Unit Test Criteria (CI Regression Gate)
 
 Run via `./gradlew testDebugUnitTest` (JUnit 5 + `kotlinx-coroutines-test` + OkHttp `MockWebServer` + Robolectric):
-- [ ] **HTTP Contract & LAN → VPN Fallback:** `MockWebServer` tests verify push/pull JSON serialization, Bearer `Authorization` header injection (and log redaction), `401`/`500` error handling without corrupting Room, paginated pull (`cursor`/`has_more`), and automatic LAN timeout → Remote/VPN fallback.
-- [ ] **Conflict Merge & Tombstones:** Pure JUnit 5 tests verify `daily_notes` non-destructive field-level merge (phone tags + server sleep timestamps both preserved), `updated_utc` LWW on same-field collisions, and `deleted_utc` tombstone precedence.
-- [ ] **Sync Lifecycle & Avatar Sync:** `SyncCoordinator` tests verify `PENDING_PUSH` → push → `SYNCED` → pull → `RetentionPruner` ordering, offline queuing on network failure, and bidirectional avatar upload/download/delete based on `avatar_updated_utc`.
-- [ ] **Onboarding & Settings UI Tests:** ViewModel & Robolectric Compose UI tests verify invalid URL/token error state, valid LAN server profile listing, offline-only local profile path, Theme/Retention updates, and `PENDING_UPLOAD` avatar state.
+- [x] **HTTP Contract & LAN → VPN Fallback:** `MockWebServer` tests verify push/pull JSON serialization, Bearer `Authorization` header injection (and log redaction), `401`/`500` error handling without corrupting Room, paginated pull (`cursor`/`has_more`), and automatic LAN timeout → Remote/VPN fallback.
+- [x] **Conflict Merge & Tombstones:** Pure JUnit 5 tests verify `daily_notes` non-destructive field-level merge (phone tags + server sleep timestamps both preserved), `updated_utc` LWW on same-field collisions, and `deleted_utc` tombstone precedence.
+- [x] **Sync Lifecycle & Avatar Sync:** `SyncCoordinator` tests verify `PENDING_PUSH` → push → `SYNCED` → pull → `RetentionPruner` ordering, offline queuing on network failure, and bidirectional avatar upload/download/delete based on `avatar_updated_utc`.
+- [x] **Onboarding & Settings UI Tests:** ViewModel & Robolectric Compose UI tests verify invalid URL/token error state, valid LAN server profile listing, offline-only local profile path, Theme/Retention updates, and `PENDING_UPLOAD` avatar state.
 
 ## User Acceptance Criteria (On-Device APK Testing)
 

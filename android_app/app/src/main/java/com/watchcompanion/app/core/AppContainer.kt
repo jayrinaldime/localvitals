@@ -1,11 +1,21 @@
 package com.watchcompanion.app.core
 
 import android.content.Context
+import android.os.Build
+import com.watchcompanion.app.ble.AndroidWifiSsidProvider
+import com.watchcompanion.app.ble.BleHandoffController
+import com.watchcompanion.app.ble.WifiSsidProvider
 import com.watchcompanion.app.data.local.AvatarStorage
 import com.watchcompanion.app.data.local.WatchDatabase
 import com.watchcompanion.app.data.prefs.PreferencesRepository
 import com.watchcompanion.app.data.prefs.SecureTokenStore
+import com.watchcompanion.app.data.remote.BearerTokenProvider
+import com.watchcompanion.app.data.remote.SecureTokenProvider
+import com.watchcompanion.app.data.remote.ServerEndpointResolver
+import com.watchcompanion.app.data.remote.WatchApiClientFactory
 import com.watchcompanion.app.data.sync.RetentionPruner
+import com.watchcompanion.app.data.sync.SyncCoordinator
+import com.watchcompanion.app.data.sync.SyncCoordinatorDependencies
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 
@@ -22,8 +32,14 @@ interface AppContainer {
     val database: WatchDatabase
     val preferencesRepository: PreferencesRepository
     val secureTokenStore: SecureTokenStore
+    val tokenProvider: BearerTokenProvider
     val avatarStorage: AvatarStorage
     val retentionPruner: RetentionPruner
+    val apiClientFactory: WatchApiClientFactory
+    val endpointResolver: ServerEndpointResolver
+    val wifiSsidProvider: WifiSsidProvider
+    val bleHandoffController: BleHandoffController
+    val syncCoordinator: SyncCoordinator
 }
 
 class DefaultAppContainer(
@@ -46,6 +62,10 @@ class DefaultAppContainer(
         SecureTokenStore(appContext)
     }
 
+    override val tokenProvider: BearerTokenProvider by lazy {
+        SecureTokenProvider(secureTokenStore)
+    }
+
     override val avatarStorage: AvatarStorage by lazy {
         AvatarStorage(appContext, dispatchers)
     }
@@ -56,6 +76,49 @@ class DefaultAppContainer(
             retentionDao = database.retentionDao(),
             clock = clock,
             dispatchers = dispatchers
+        )
+    }
+
+    override val apiClientFactory: WatchApiClientFactory by lazy {
+        WatchApiClientFactory(tokenProvider = tokenProvider)
+    }
+
+    override val endpointResolver: ServerEndpointResolver by lazy {
+        ServerEndpointResolver(
+            preferencesRepository = preferencesRepository,
+            tokenProvider = tokenProvider,
+            apiClientFactory = apiClientFactory,
+            dispatchers = dispatchers
+        )
+    }
+
+    override val wifiSsidProvider: WifiSsidProvider by lazy {
+        AndroidWifiSsidProvider(appContext)
+    }
+
+    override val bleHandoffController: BleHandoffController by lazy {
+        BleHandoffController(
+            preferencesRepository = preferencesRepository,
+            endpointResolver = endpointResolver,
+            wifiSsidProvider = wifiSsidProvider
+        )
+    }
+
+    override val syncCoordinator: SyncCoordinator by lazy {
+        SyncCoordinator(
+            SyncCoordinatorDependencies(
+                database = database,
+                preferencesRepository = preferencesRepository,
+                endpointResolver = endpointResolver,
+                apiClientFactory = apiClientFactory,
+                avatarStorage = avatarStorage,
+                retentionPruner = retentionPruner,
+                bleHandoffController = bleHandoffController,
+                applicationScope = applicationScope,
+                clock = clock,
+                dispatchers = dispatchers,
+                deviceLabelProvider = { "${Build.MANUFACTURER} ${Build.MODEL}".trim() }
+            )
         )
     }
 }

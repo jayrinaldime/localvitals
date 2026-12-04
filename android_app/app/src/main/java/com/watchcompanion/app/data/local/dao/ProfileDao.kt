@@ -43,6 +43,9 @@ interface ProfileDao {
     )
     suspend fun markAvatarSynced(userId: Long, avatarUpdatedUtc: Long?)
 
+    @Query("SELECT * FROM devices WHERE device_mac = :deviceMac LIMIT 1")
+    suspend fun getDevice(deviceMac: String): DeviceEntity?
+
     @Upsert
     suspend fun upsertDevice(device: DeviceEntity)
 
@@ -78,4 +81,7 @@ interface ProfileDao {
 
     @Upsert
     suspend fun upsertSyncCursor(cursor: SyncCursorEntity)
+
+    @Query("UPDATE sync_cursors SET since_utc = 0, last_pull_cursor = NULL WHERE user_id = :userId")
+    suspend fun resetSyncCursor(userId: Long)
 }

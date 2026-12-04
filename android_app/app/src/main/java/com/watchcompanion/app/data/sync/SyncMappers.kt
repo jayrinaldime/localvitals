@@ -1,0 +1,183 @@
+package com.watchcompanion.app.data.sync
+
+import com.watchcompanion.app.data.local.entity.BodyHeightEntity
+import com.watchcompanion.app.data.local.entity.BodyWeightEntity
+import com.watchcompanion.app.data.local.entity.DailyNoteEntity
+import com.watchcompanion.app.data.local.entity.DailyRollupEntity
+import com.watchcompanion.app.data.local.entity.DesiredDeviceConfigEntity
+import com.watchcompanion.app.data.local.entity.DeviceConfigEntity
+import com.watchcompanion.app.data.local.entity.EnergyScore5mEntity
+import com.watchcompanion.app.data.local.entity.SyncState
+import com.watchcompanion.app.data.remote.dto.DailyMetricRowDto
+import com.watchcompanion.app.data.remote.dto.MobileBodyHeightDto
+import com.watchcompanion.app.data.remote.dto.MobileBodyWeightDto
+import com.watchcompanion.app.data.remote.dto.MobileDailyNoteDto
+import com.watchcompanion.app.data.remote.dto.MobileDesiredConfigDto
+import com.watchcompanion.app.data.remote.dto.MobileDeviceConfigDto
+import com.watchcompanion.app.data.remote.dto.MobileEnergyScoreDto
+
+internal fun MobileDailyNoteDto.toSyncedEntity(userId: Long): DailyNoteEntity = DailyNoteEntity(
+    userId = userId,
+    localDate = localDate,
+    actualSleepStart = actualSleepStart,
+    actualSleepEnd = actualSleepEnd,
+    actualSleepQuality = actualSleepQuality,
+    napWindowsJson = napWindowsJson,
+    tagsJson = tagsJson,
+    notes = notes.trim(),
+    createdUtc = createdUtc,
+    updatedUtc = updatedUtc,
+    deletedUtc = deletedUtc,
+    syncState = SyncState.SYNCED
+)
+
+internal fun DailyNoteEntity.toPushDto(): MobileDailyNoteDto = MobileDailyNoteDto(
+    localDate = localDate,
+    actualSleepStart = actualSleepStart,
+    actualSleepEnd = actualSleepEnd,
+    actualSleepQuality = actualSleepQuality,
+    napWindowsJson = napWindowsJson,
+    tagsJson = tagsJson,
+    notes = notes,
+    createdUtc = createdUtc,
+    updatedUtc = updatedUtc,
+    deletedUtc = deletedUtc
+)
+
+internal fun MobileBodyWeightDto.toSyncedEntity(userId: Long): BodyWeightEntity = BodyWeightEntity(
+    clientUuid = clientUuid,
+    userId = userId,
+    localDate = localDate,
+    measuredTsUtc = measuredTsUtc,
+    weightKg = weightKg,
+    bodyFatPct = bodyFatPct,
+    source = source,
+    notes = notes,
+    createdUtc = createdUtc,
+    updatedUtc = updatedUtc,
+    deletedUtc = deletedUtc,
+    syncState = SyncState.SYNCED
+)
+
+internal fun BodyWeightEntity.toPushDto(): MobileBodyWeightDto = MobileBodyWeightDto(
+    clientUuid = clientUuid,
+    localDate = localDate,
+    measuredTsUtc = measuredTsUtc,
+    weightKg = weightKg,
+    bodyFatPct = bodyFatPct,
+    source = source,
+    notes = notes,
+    createdUtc = createdUtc,
+    updatedUtc = updatedUtc,
+    deletedUtc = deletedUtc
+)
+
+internal fun MobileBodyHeightDto.toSyncedEntity(userId: Long): BodyHeightEntity = BodyHeightEntity(
+    clientUuid = clientUuid,
+    userId = userId,
+    localDate = localDate,
+    measuredTsUtc = measuredTsUtc,
+    heightCm = heightCm,
+    source = source,
+    notes = notes,
+    createdUtc = createdUtc,
+    updatedUtc = updatedUtc,
+    deletedUtc = deletedUtc,
+    syncState = SyncState.SYNCED
+)
+
+internal fun BodyHeightEntity.toPushDto(): MobileBodyHeightDto = MobileBodyHeightDto(
+    clientUuid = clientUuid,
+    localDate = localDate,
+    measuredTsUtc = measuredTsUtc,
+    heightCm = heightCm,
+    source = source,
+    notes = notes,
+    createdUtc = createdUtc,
+    updatedUtc = updatedUtc,
+    deletedUtc = deletedUtc
+)
+
+internal fun MobileDesiredConfigDto.toSyncedEntity(): DesiredDeviceConfigEntity = DesiredDeviceConfigEntity(
+    deviceMac = deviceMac,
+    configKey = configKey,
+    configJson = configJson,
+    appliedUtc = appliedUtc,
+    updatedUtc = updatedUtc,
+    deletedUtc = deletedUtc,
+    syncState = SyncState.SYNCED
+)
+
+internal fun DesiredDeviceConfigEntity.toPushDto(): MobileDesiredConfigDto = MobileDesiredConfigDto(
+    deviceMac = deviceMac,
+    configKey = configKey,
+    configJson = configJson,
+    updatedUtc = updatedUtc,
+    appliedUtc = appliedUtc,
+    deletedUtc = deletedUtc
+)
+
+internal fun MobileDeviceConfigDto.toSyncedEntity(): DeviceConfigEntity = DeviceConfigEntity(
+    deviceMac = deviceMac,
+    configKey = configKey,
+    configJson = configJson,
+    rawHex = rawHex,
+    updatedUtc = updatedUtc,
+    syncState = SyncState.SYNCED
+)
+
+internal fun DeviceConfigEntity.toPushDto(): MobileDeviceConfigDto = MobileDeviceConfigDto(
+    deviceMac = deviceMac,
+    configKey = configKey,
+    configJson = configJson,
+    rawHex = rawHex,
+    updatedUtc = updatedUtc
+)
+
+internal fun DailyMetricRowDto.toEntity(userId: Long): DailyRollupEntity = DailyRollupEntity(
+    userId = userId,
+    localDate = date,
+    wearCoveragePct = wearCoveragePct,
+    isComplete = isComplete,
+    steps = steps,
+    runningSteps = runningSteps,
+    calories = calories,
+    distanceM = distanceM,
+    activeSeconds = activeSeconds,
+    hrMin = hrMin,
+    hrAvg = hrAvg,
+    hrMax = hrMax,
+    restingHr = restingHr,
+    hrvAvg = hrvAvg,
+    overnightHrv = overnightHrv,
+    stressAvg = stressAvg,
+    stressRelaxedPct = stressRelaxedPct,
+    stressNormalPct = stressNormalPct,
+    stressMediumPct = stressMediumPct,
+    stressHighPct = stressHighPct,
+    spo2Min = spo2Min,
+    spo2Max = spo2Max,
+    sleepTotalMin = sleepTotalMin,
+    sleepDeepMin = sleepDeepMin,
+    sleepLightMin = sleepLightMin,
+    sleepRemMin = sleepRemMin,
+    sleepAwakeMin = sleepAwakeMin,
+    sleepEfficiencyPct = sleepEfficiencyPct,
+    sleepSource = sleepSource,
+    watchSleepTotalMin = watchSleepTotalMin,
+    bedtimeHour = bedtimeHour,
+    waketimeHour = waketimeHour,
+    energyPeak = energyPeak,
+    energyMin = energyMin,
+    energyEnd = energyEnd
+)
+
+internal fun MobileEnergyScoreDto.toEntity(userId: Long): EnergyScore5mEntity = EnergyScore5mEntity(
+    userId = userId,
+    localDate = localDate,
+    slotIndex = slotIndex,
+    score = score,
+    delta = delta,
+    driver = driver,
+    computedUtc = computedUtc
+)

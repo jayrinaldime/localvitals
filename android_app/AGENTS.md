@@ -43,8 +43,10 @@ Before writing any code or making design choices for an Android epic or story, r
 
 ---
 
-## 3. Docker-Only Build & Pre-Commit Verification Gate
-Per root `AGENTS.md` Rule 5, **never install Android SDK, JDK, or Gradle packages on host macOS**. Run all Gradle tasks inside `android_app/Dockerfile.builder`:
+## 3. Local-First Build & Pre-Commit Verification Gate
+- **Prefer Local Android SDK & JDK 21:** Run Gradle build, lint, and unit-test tasks **directly on the local host** using the already-installed Android SDK (`ANDROID_HOME` / `local.properties`) and JDK 21 (`JAVA_HOME`).
+- **Do Not Remote-SSH / Remote-Docker Directly:** Never SSH into a remote machine or run remote Docker builds during local development; `android_app/Dockerfile.builder` is reserved for CI/CD (`.github/workflows/android.yml`) or explicit local Docker requests.
+- Per root `AGENTS.md` Rule 5, never install new host packages (`brew install`, etc.) — use only already-installed local SDK/JDK tools.
 
 ```bash
 # Auto-format Kotlin & Compose files in place

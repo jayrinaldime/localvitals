@@ -38,6 +38,10 @@ sealed interface WatchRoute {
     @Serializable
     data object Settings : WatchRoute
 
+    // Settings detail routes (wired in Epic 3)
+    @Serializable
+    data object OpenSourceLicenses : WatchRoute
+
     // Level-2 Metric Detail Screen (wired in Epic 6)
     @Serializable
     data class MetricDetail(val metricType: String, val initialDate: String? = null) : WatchRoute

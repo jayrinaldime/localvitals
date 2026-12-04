@@ -24,6 +24,12 @@ interface BodyLogDao {
     )
     fun observeLatestWeight(userId: Long): Flow<BodyWeightEntity?>
 
+    @Query(
+        "SELECT * FROM body_weight_logs " +
+            "WHERE user_id = :userId AND client_uuid = :clientUuid LIMIT 1"
+    )
+    suspend fun getWeightIncludingDeleted(userId: Long, clientUuid: String): BodyWeightEntity?
+
     @Upsert
     suspend fun upsertWeight(entry: BodyWeightEntity)
 
@@ -63,6 +69,12 @@ interface BodyLogDao {
             "ORDER BY local_date DESC, measured_ts_utc DESC LIMIT 1"
     )
     fun observeLatestHeight(userId: Long): Flow<BodyHeightEntity?>
+
+    @Query(
+        "SELECT * FROM body_height_logs " +
+            "WHERE user_id = :userId AND client_uuid = :clientUuid LIMIT 1"
+    )
+    suspend fun getHeightIncludingDeleted(userId: Long, clientUuid: String): BodyHeightEntity?
 
     @Upsert
     suspend fun upsertHeight(entry: BodyHeightEntity)

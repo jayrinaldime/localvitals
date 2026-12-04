@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchcompanion.app.data.sync.ConflictMergerTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-04T18:53:37.427Z" hostname="Jays-MacBook-Air.local" time="0.004">
+  <properties/>
+  <testcase name="mergeDailyNote_localEditSurvivesOlderServerTombstone()" classname="com.watchcompanion.app.data.sync.ConflictMergerTest" time="0.002"/>
+  <testcase name="mergeDailyNote_tombstoneWinsWhenNewerThanEdit()" classname="com.watchcompanion.app.data.sync.ConflictMergerTest" time="0.0"/>
+  <testcase name="mergeDailyNote_lwwResolvesSameFieldCollision()" classname="com.watchcompanion.app.data.sync.ConflictMergerTest" time="0.001"/>
+  <testcase name="mergeBodyWeight_usesUpdatedUtcAndTombstoneLww()" classname="com.watchcompanion.app.data.sync.ConflictMergerTest" time="0.001"/>
+  <testcase name="mergeDailyNote_preservesPhoneTagsWhenServerUpdatesSleepTimes()" classname="com.watchcompanion.app.data.sync.ConflictMergerTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

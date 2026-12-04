@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchcompanion.app.ui.onboarding.OnboardingScreensUiTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-04T18:53:36.368Z" hostname="Jays-MacBook-Air.local" time="0.525">
+  <properties/>
+  <testcase name="welcomeScreen_rendersCtasAndInvokesConnectCallback" classname="com.watchcompanion.app.ui.onboarding.OnboardingScreensUiTest" time="0.08"/>
+  <testcase name="serverSetupScreen_blocksContinueOnAuthError" classname="com.watchcompanion.app.ui.onboarding.OnboardingScreensUiTest" time="0.306"/>
+  <testcase name="serverSetupScreen_enablesContinueWhenConnectionSucceeds" classname="com.watchcompanion.app.ui.onboarding.OnboardingScreensUiTest" time="0.132"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

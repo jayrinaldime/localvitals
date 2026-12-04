@@ -1,0 +1,278 @@
+package com.watchcompanion.app.ui.settings
+
+import android.content.ContentResolver
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.watchcompanion.app.ble.BleHandoffController
+import com.watchcompanion.app.ble.BleHandoffState
+import com.watchcompanion.app.core.AppContainer
+import com.watchcompanion.app.core.Clock
+import com.watchcompanion.app.data.local.AvatarStorage
+import com.watchcompanion.app.data.local.WatchDatabase
+import com.watchcompanion.app.data.local.entity.AvatarSyncState
+import com.watchcompanion.app.data.local.entity.SyncState
+import com.watchcompanion.app.data.local.entity.UserProfileEntity
+import com.watchcompanion.app.data.prefs.AppPreferences
+import com.watchcompanion.app.data.prefs.PreferencesRepository
+import com.watchcompanion.app.data.prefs.SecureTokenStore
+import com.watchcompanion.app.data.remote.BearerTokenProvider
+import com.watchcompanion.app.data.remote.ConnectionTestResult
+import com.watchcompanion.app.data.remote.ServerEndpointResolver
+import com.watchcompanion.app.data.sync.RetentionPruner
+import com.watchcompanion.app.data.sync.SyncCoordinator
+import com.watchcompanion.app.data.sync.SyncProgress
+import com.watchcompanion.app.ui.theme.ThemeMode
+import java.io.File
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class SettingsDependencies(
+    val database: WatchDatabase,
+    val preferencesRepository: PreferencesRepository,
+    val secureTokenStore: SecureTokenStore,
+    val tokenProvider: BearerTokenProvider,
+    val endpointResolver: ServerEndpointResolver,
+    val avatarStorage: AvatarStorage,
+    val retentionPruner: RetentionPruner,
+    val syncCoordinator: SyncCoordinator,
+    val bleHandoffController: BleHandoffController,
+    val clock: Clock
+) {
+    constructor(container: AppContainer) : this(
+        database = container.database,
+        preferencesRepository = container.preferencesRepository,
+        secureTokenStore = container.secureTokenStore,
+        tokenProvider = container.tokenProvider,
+        endpointResolver = container.endpointResolver,
+        avatarStorage = container.avatarStorage,
+        retentionPruner = container.retentionPruner,
+        syncCoordinator = container.syncCoordinator,
+        bleHandoffController = container.bleHandoffController,
+        clock = container.clock
+    )
+}
+
+data class SettingsUiState(
+    val activeProfile: UserProfileEntity? = null,
+    val profiles: List<UserProfileEntity> = emptyList(),
+    val avatarFile: File? = null,
+    val localServerUrl: String = "",
+    val remoteServerUrl: String = "",
+    val hasApiToken: Boolean = false,
+    val pendingCount: Int = 0,
+    val homeWifiSsids: Set<String> = emptySet(),
+    val currentWifiSsid: String? = null,
+    val handoffState: BleHandoffState = BleHandoffState.LocalOnly,
+    val retentionDays: Int = AppPreferences.DEFAULT_RETENTION_DAYS,
+    val localDbSizeBytes: Long = 0L,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val syncProgress: SyncProgress = SyncProgress.Idle,
+    val isTestingServer: Boolean = false,
+    val serverTestResult: ConnectionTestResult? = null
+)
+
+class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
+    constructor(container: AppContainer) : this(SettingsDependencies(container))
+
+    private val _uiState = MutableStateFlow(SettingsUiState())
+    val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+
+    init {
+        observeState()
+        refreshDiagnostics()
+    }
+
+    private fun observeState() {
+        viewModelScope.launch {
+            combine(
+                deps.preferencesRepository.preferencesFlow,
+                deps.database.profileDao().observeProfiles(),
+                deps.secureTokenStore.hasTokenFlow,
+                deps.database.dashboardDao().getPendingCount(),
+                deps.bleHandoffController.handoffState
+            ) { prefs, profiles, hasToken, pendingCount, handoff ->
+                val active = profiles.firstOrNull { it.userId == prefs.activeUserId }
+                    ?: profiles.firstOrNull { it.isDefault }
+                    ?: profiles.firstOrNull()
+                val avatarFile = active?.let { deps.avatarStorage.getAvatarFile(it.userId) }
+                _uiState.value.copy(
+                    activeProfile = active,
+                    profiles = profiles,
+                    avatarFile = avatarFile,
+                    localServerUrl = prefs.localServerUrl,
+                    remoteServerUrl = prefs.remoteServerUrl,
+                    hasApiToken = hasToken,
+                    pendingCount = pendingCount,
+                    homeWifiSsids = prefs.homeWifiSsids,
+                    handoffState = handoff,
+                    retentionDays = prefs.retentionDays,
+                    themeMode = prefs.themeMode
+                )
+            }.collect { next ->
+                _uiState.value = next
+            }
+        }
+        viewModelScope.launch {
+            deps.bleHandoffController.currentWifiSsid.collect { ssid ->
+                _uiState.update { it.copy(currentWifiSsid = ssid) }
+            }
+        }
+        viewModelScope.launch {
+            deps.syncCoordinator.syncProgress.collect { progress ->
+                _uiState.update { it.copy(syncProgress = progress) }
+                if (progress is SyncProgress.Synced) {
+                    refreshDiagnostics()
+                }
+            }
+        }
+    }
+
+    fun refreshDiagnostics() {
+        viewModelScope.launch {
+            val sizeBytes = deps.retentionPruner.getLocalDatabaseSizeBytes()
+            _uiState.update { it.copy(localDbSizeBytes = sizeBytes) }
+        }
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch {
+            deps.preferencesRepository.setThemeMode(mode)
+        }
+    }
+
+    fun setRetentionDays(newDays: Int) {
+        val oldDays = _uiState.value.retentionDays
+        if (newDays == oldDays || newDays !in AppPreferences.ALLOWED_RETENTION_DAYS) return
+        viewModelScope.launch {
+            deps.syncCoordinator.onRetentionDaysChanged(oldDays, newDays)
+            refreshDiagnostics()
+        }
+    }
+
+    fun switchProfile(profile: UserProfileEntity) {
+        viewModelScope.launch {
+            deps.preferencesRepository.setActiveProfile(profile.userId, profile.slug)
+            deps.syncCoordinator.triggerForegroundSync()
+        }
+    }
+
+    fun updateActiveProfileDetails(displayName: String, unitSystem: String, timezone: String) {
+        val current = _uiState.value.activeProfile ?: return
+        val trimmedName = displayName.trim()
+        if (trimmedName.isEmpty()) return
+        viewModelScope.launch {
+            val updated = current.copy(
+                displayName = trimmedName,
+                unitSystem = unitSystem,
+                timezone = timezone.trim().ifEmpty { current.timezone },
+                updatedUtc = deps.clock.nowEpochSeconds(),
+                profileSyncState = SyncState.PENDING_PUSH
+            )
+            deps.database.profileDao().upsertProfile(updated)
+            deps.syncCoordinator.triggerForegroundSync()
+        }
+    }
+
+    fun updateAvatarFromPickedUri(contentResolver: ContentResolver, uri: Uri) {
+        val current = _uiState.value.activeProfile ?: return
+        viewModelScope.launch {
+            val savedFile = deps.avatarStorage.savePickedAvatar(contentResolver, uri, current.userId)
+            val now = deps.clock.nowEpochSeconds()
+            deps.database.profileDao().upsertProfile(
+                current.copy(
+                    localAvatarPath = deps.avatarStorage.relativePathFor(current.userId),
+                    avatarUpdatedUtc = now,
+                    avatarSyncState = AvatarSyncState.PENDING_UPLOAD,
+                    updatedUtc = now
+                )
+            )
+            _uiState.update { it.copy(avatarFile = savedFile) }
+            deps.syncCoordinator.triggerForegroundSync()
+        }
+    }
+
+    fun removeAvatar() {
+        val current = _uiState.value.activeProfile ?: return
+        viewModelScope.launch {
+            deps.avatarStorage.deleteAvatar(current.userId)
+            val now = deps.clock.nowEpochSeconds()
+            deps.database.profileDao().upsertProfile(
+                current.copy(
+                    localAvatarPath = null,
+                    avatarSyncState = AvatarSyncState.PENDING_DELETE,
+                    updatedUtc = now
+                )
+            )
+            _uiState.update { it.copy(avatarFile = null) }
+            deps.syncCoordinator.triggerForegroundSync()
+        }
+    }
+
+    fun testServerConnection(localUrl: String, remoteUrl: String, tokenInput: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isTestingServer = true, serverTestResult = null) }
+            val effectiveToken = tokenInput.trim().takeIf { it.isNotEmpty() }
+                ?: deps.secureTokenStore.getToken()
+            val result = deps.endpointResolver.testConnection(
+                localUrl = localUrl,
+                remoteUrl = remoteUrl,
+                token = effectiveToken
+            )
+            _uiState.update { it.copy(isTestingServer = false, serverTestResult = result) }
+        }
+    }
+
+    fun clearServerTestResult() {
+        _uiState.update { it.copy(serverTestResult = null) }
+    }
+
+    fun saveServerConfig(localUrl: String, remoteUrl: String, newTokenInput: String, clearToken: Boolean) {
+        viewModelScope.launch {
+            deps.preferencesRepository.setServerUrls(localUrl, remoteUrl)
+            when {
+                clearToken -> {
+                    deps.secureTokenStore.clearToken()
+                    deps.tokenProvider.updateCachedToken(null)
+                }
+                newTokenInput.isNotBlank() -> {
+                    val trimmed = newTokenInput.trim()
+                    deps.secureTokenStore.saveToken(trimmed)
+                    deps.tokenProvider.updateCachedToken(trimmed)
+                }
+            }
+            deps.bleHandoffController.evaluateHandoff()
+            deps.syncCoordinator.triggerForegroundSync()
+        }
+    }
+
+    fun addHomeWifiSsid(ssid: String) {
+        val cleaned = ssid.trim().removeSurrounding("\"")
+        if (cleaned.isEmpty()) return
+        viewModelScope.launch {
+            val current = deps.preferencesRepository.preferencesFlow.first().homeWifiSsids
+            deps.preferencesRepository.setHomeWifiSsids(current + cleaned)
+            deps.bleHandoffController.evaluateHandoff()
+        }
+    }
+
+    fun removeHomeWifiSsid(ssid: String) {
+        viewModelScope.launch {
+            val current = deps.preferencesRepository.preferencesFlow.first().homeWifiSsids
+            deps.preferencesRepository.setHomeWifiSsids(current - ssid)
+            deps.bleHandoffController.evaluateHandoff()
+        }
+    }
+
+    fun syncNow() {
+        viewModelScope.launch {
+            deps.syncCoordinator.syncNow()
+            refreshDiagnostics()
+        }
+    }
+}

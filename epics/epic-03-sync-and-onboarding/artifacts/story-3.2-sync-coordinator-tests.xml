@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchcompanion.app.data.sync.SyncCoordinatorTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-04T18:53:32.392Z" hostname="Jays-MacBook-Air.local" time="0.297">
+  <properties/>
+  <testcase name="syncCoordinator_queuesOfflineAndPushesOnReconnect" classname="com.watchcompanion.app.data.sync.SyncCoordinatorTest" time="0.225"/>
+  <testcase name="syncCoordinator_prunesOldSyncedTelemetryButKeepsPending" classname="com.watchcompanion.app.data.sync.SyncCoordinatorTest" time="0.066"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -16,6 +16,12 @@ interface DeviceConfigDao {
     )
     fun observeDesiredConfigs(deviceMac: String): Flow<List<DesiredDeviceConfigEntity>>
 
+    @Query(
+        "SELECT * FROM desired_device_configs " +
+            "WHERE device_mac = :deviceMac AND config_key = :configKey LIMIT 1"
+    )
+    suspend fun getDesiredConfigIncludingDeleted(deviceMac: String, configKey: String): DesiredDeviceConfigEntity?
+
     @Upsert
     suspend fun upsertDesiredConfig(config: DesiredDeviceConfigEntity)
 
@@ -51,6 +57,9 @@ interface DeviceConfigDao {
 
     @Upsert
     suspend fun upsertActualConfigs(configs: List<DeviceConfigEntity>)
+
+    @Query("SELECT * FROM device_configs WHERE sync_state = '${SyncState.PENDING_PUSH}'")
+    suspend fun getAllPendingActualPush(): List<DeviceConfigEntity>
 
     @Query(
         "SELECT * FROM device_configs " +

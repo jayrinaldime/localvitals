@@ -45,6 +45,8 @@ Today, the platform runs as a local-first Python & Web monorepo:
 | **Diet & Calorie Counting Tracking** | Planned | Fast 1-tap repeat item picker (with recency/weekly suggestions), manual entry, and camera scanning (barcode/Open Food Facts, photo recognition, Nutrition Facts OCR), plus calorie balance & post-meal glucose correlations | [`diet_and_calorie_tracking.md`](./diet_and_calorie_tracking.md) |
 | **Recurring Measurement Reminders** | Planned | Configurable daily/weekly/custom reminders for blood pressure, weight, body measurements, glucose, and notes with completion awareness | [`measurement_reminders.md`](./measurement_reminders.md) |
 | **Medication & Supplement Reminders & Scheduling** | Planned | Schedule fixed, interval/rolling, cyclic, or PRN medication doses, track next-dose countdowns & intake adherence, and deliver local/HA/watch reminders | [`medication_reminders.md`](./medication_reminders.md) |
+| **Android: Date Header, Vital Detail Date Switching & Vitals Grid** | Planned | Pin & unify the date stepper in Today and Logs, add date switching inside vital detail views (`MetricDetailScreen`), and enforce uniform width/height on the 4 Today vitals cards | [`android_date_header_consistency.md`](./android_date_header_consistency.md) |
+| **Android: Always-Available Watch Actions & In-Metric Live Measurements** | Planned | Keep `Find Watch`, `Live Measurements`, and sensor settings always available on `WatchScreen` regardless of Home/Away state, allow live measurements inside Heart Rate/SpO2/HRV detail views, unify Today/Logs pull-to-refresh (Watch BLE → Server), and remove redundant manual sync buttons in Watch & Settings | [`android_watch_actions_always_available.md`](./android_watch_actions_always_available.md) |
 
 ---
 

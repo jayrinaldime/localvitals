@@ -25,9 +25,13 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.watchcompanion.app.R
 import com.watchcompanion.app.core.AppContainer
+import com.watchcompanion.app.data.sync.SyncProgress
 import com.watchcompanion.app.ui.components.SyncStatusBottomSheet
 import com.watchcompanion.app.ui.components.SyncStatusDetails
 import com.watchcompanion.app.ui.components.WatchTopBar
+import com.watchcompanion.app.ui.logs.BodyLogsViewModel
+import com.watchcompanion.app.ui.logs.DailyNotesViewModel
+import com.watchcompanion.app.ui.logs.LogsScreen
 import com.watchcompanion.app.ui.onboarding.InitialSyncOverlay
 import com.watchcompanion.app.ui.onboarding.LocalProfileSetupScreen
 import com.watchcompanion.app.ui.onboarding.OnboardingViewModel
@@ -68,13 +72,8 @@ fun WatchAppShell(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
-    val activeTab = TopLevelTab.entries.firstOrNull { tab ->
-        currentDestination?.hasRoute(tab.route::class) == true
-    } ?: TopLevelTab.TODAY
-    val showChrome = TopLevelTab.entries.any { tab ->
-        currentDestination?.hasRoute(tab.route::class) == true
-    } ||
-        (currentDestination == null && isSetupComplete)
+    val activeTab = resolveActiveTab(currentDestination)
+    val showChrome = shouldShowChrome(currentDestination, isSetupComplete)
 
     var showSyncSheet by remember { mutableStateOf(false) }
     val hazeState = remember { HazeState() }
@@ -84,12 +83,7 @@ fun WatchAppShell(
         if (isSetupComplete) WatchRoute.Today else WatchRoute.Welcome
     }
 
-    val onboardingViewModel: OnboardingViewModel? = container?.let { deps ->
-        viewModel { OnboardingViewModel(deps) }
-    }
-    val settingsViewModel: SettingsViewModel? = container?.let { deps ->
-        viewModel { SettingsViewModel(deps) }
-    }
+    val viewModels = rememberShellViewModels(container)
 
     fun navigateToDashboardClearingOnboarding() {
         navController.navigate(WatchRoute.Today) {
@@ -127,36 +121,22 @@ fun WatchAppShell(
                     TodayPlaceholderScreen()
                 }
                 composable<WatchRoute.Logs> {
-                    LogsPlaceholderScreen()
+                    LogsTabDestination(
+                        container = container,
+                        dailyNotesViewModel = viewModels.dailyNotes,
+                        bodyLogsViewModel = viewModels.bodyLogs
+                    )
                 }
                 composable<WatchRoute.Watch> {
                     WatchPlaceholderScreen()
                 }
                 composable<WatchRoute.Settings> {
-                    if (settingsViewModel != null) {
-                        val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
-                        SettingsScreen(
-                            uiState = settingsState,
-                            onSelectThemeMode = settingsViewModel::setThemeMode,
-                            onSelectRetentionDays = settingsViewModel::setRetentionDays,
-                            onSwitchProfile = settingsViewModel::switchProfile,
-                            onUpdateProfileDetails = settingsViewModel::updateActiveProfileDetails,
-                            onPickAvatar = settingsViewModel::updateAvatarFromPickedUri,
-                            onRemoveAvatar = settingsViewModel::removeAvatar,
-                            onTestServerConnection = settingsViewModel::testServerConnection,
-                            onClearServerTestResult = settingsViewModel::clearServerTestResult,
-                            onSaveServerConfig = settingsViewModel::saveServerConfig,
-                            onAddHomeWifiSsid = settingsViewModel::addHomeWifiSsid,
-                            onRemoveHomeWifiSsid = settingsViewModel::removeHomeWifiSsid,
-                            onSyncWithServer = settingsViewModel::syncNow,
-                            onOpenLicensesClick = { navController.navigate(WatchRoute.OpenSourceLicenses) }
-                        )
-                    } else {
-                        SettingsPlaceholderScreen(
-                            themeMode = themeMode,
-                            onThemeModeChange = onThemeModeChange
-                        )
-                    }
+                    SettingsTabDestination(
+                        settingsViewModel = viewModels.settings,
+                        themeMode = themeMode,
+                        onThemeModeChange = onThemeModeChange,
+                        onOpenLicensesClick = { navController.navigate(WatchRoute.OpenSourceLicenses) }
+                    )
                 }
                 composable<WatchRoute.OpenSourceLicenses> {
                     OpenSourceLicensesScreen(
@@ -165,7 +145,7 @@ fun WatchAppShell(
                 }
                 onboardingRoutes(
                     navController = navController,
-                    onboardingViewModel = onboardingViewModel,
+                    onboardingViewModel = viewModels.onboarding,
                     onCompleteOnboarding = ::navigateToDashboardClearingOnboarding
                 )
                 composable<WatchRoute.MetricDetail> {
@@ -202,6 +182,114 @@ fun WatchAppShell(
             }
         )
     }
+}
+
+private data class ShellViewModels(
+    val onboarding: OnboardingViewModel? = null,
+    val settings: SettingsViewModel? = null,
+    val dailyNotes: DailyNotesViewModel? = null,
+    val bodyLogs: BodyLogsViewModel? = null
+)
+
+@Composable
+private fun rememberShellViewModels(container: AppContainer?): ShellViewModels {
+    if (container == null) return ShellViewModels()
+    return ShellViewModels(
+        onboarding = viewModel { OnboardingViewModel(container) },
+        settings = viewModel { SettingsViewModel(container) },
+        dailyNotes = viewModel { DailyNotesViewModel(container) },
+        bodyLogs = viewModel { BodyLogsViewModel(container) }
+    )
+}
+
+private fun resolveActiveTab(destination: androidx.navigation.NavDestination?): TopLevelTab =
+    TopLevelTab.entries.firstOrNull { tab ->
+        destination?.hasRoute(tab.route::class) == true
+    } ?: TopLevelTab.TODAY
+
+private fun shouldShowChrome(destination: androidx.navigation.NavDestination?, isSetupComplete: Boolean): Boolean =
+    TopLevelTab.entries.any { tab ->
+        destination?.hasRoute(tab.route::class) == true
+    } ||
+        (destination == null && isSetupComplete)
+
+@Composable
+private fun SettingsTabDestination(
+    settingsViewModel: SettingsViewModel?,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    onOpenLicensesClick: () -> Unit
+) {
+    if (settingsViewModel == null) {
+        SettingsPlaceholderScreen(
+            themeMode = themeMode,
+            onThemeModeChange = onThemeModeChange
+        )
+        return
+    }
+    val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
+    SettingsScreen(
+        uiState = settingsState,
+        onSelectThemeMode = settingsViewModel::setThemeMode,
+        onSelectRetentionDays = settingsViewModel::setRetentionDays,
+        onSwitchProfile = settingsViewModel::switchProfile,
+        onUpdateProfileDetails = settingsViewModel::updateActiveProfileDetails,
+        onPickAvatar = settingsViewModel::updateAvatarFromPickedUri,
+        onRemoveAvatar = settingsViewModel::removeAvatar,
+        onTestServerConnection = settingsViewModel::testServerConnection,
+        onClearServerTestResult = settingsViewModel::clearServerTestResult,
+        onSaveServerConfig = settingsViewModel::saveServerConfig,
+        onAddHomeWifiSsid = settingsViewModel::addHomeWifiSsid,
+        onRemoveHomeWifiSsid = settingsViewModel::removeHomeWifiSsid,
+        onSyncWithServer = settingsViewModel::syncNow,
+        onOpenLicensesClick = onOpenLicensesClick
+    )
+}
+
+@Composable
+private fun LogsTabDestination(
+    container: AppContainer?,
+    dailyNotesViewModel: DailyNotesViewModel?,
+    bodyLogsViewModel: BodyLogsViewModel?
+) {
+    if (container == null || dailyNotesViewModel == null || bodyLogsViewModel == null) {
+        LogsPlaceholderScreen()
+        return
+    }
+    val notesState by dailyNotesViewModel.uiState.collectAsStateWithLifecycle()
+    val bodyState by bodyLogsViewModel.uiState.collectAsStateWithLifecycle()
+    val syncProgress by container.syncCoordinator.syncProgress.collectAsStateWithLifecycle()
+    val isRefreshing = syncProgress is SyncProgress.Pushing || syncProgress is SyncProgress.Pulling
+    LogsScreen(
+        notesState = notesState,
+        bodyState = bodyState,
+        isRefreshing = isRefreshing,
+        onRefresh = { container.syncCoordinator.triggerForegroundSync() },
+        onStepNoteDate = dailyNotesViewModel::stepDate,
+        onSelectNoteDate = dailyNotesViewModel::selectDate,
+        onSetBedtime = dailyNotesViewModel::setBedtime,
+        onSetWakeTime = dailyNotesViewModel::setWakeTime,
+        onClearSleepTimes = dailyNotesViewModel::clearSleepTimes,
+        onToggleSleepQuality = dailyNotesViewModel::toggleSleepQuality,
+        onSetHadNap = dailyNotesViewModel::setHadNap,
+        onAddNapWindow = { dailyNotesViewModel.addNapWindow() },
+        onUpdateNapWindow = { idx, start, end ->
+            dailyNotesViewModel.updateNapWindow(idx, start, end)
+        },
+        onRemoveNapWindow = dailyNotesViewModel::removeNapWindow,
+        onToggleTag = dailyNotesViewModel::toggleTag,
+        onAddCustomTag = dailyNotesViewModel::addCustomTag,
+        onNotesTextChange = dailyNotesViewModel::updateNotesText,
+        onReloadRemoteNote = dailyNotesViewModel::reloadFromPersisted,
+        onSaveNote = dailyNotesViewModel::saveNote,
+        onDeleteNote = dailyNotesViewModel::deleteNote,
+        onSelectBodyFilter = bodyLogsViewModel::setFilter,
+        onSaveWeight = bodyLogsViewModel::saveWeight,
+        onDeleteWeight = bodyLogsViewModel::deleteWeight,
+        onSaveHeightMetric = bodyLogsViewModel::saveHeightMetric,
+        onSaveHeightImperial = bodyLogsViewModel::saveHeightImperial,
+        onDeleteHeight = bodyLogsViewModel::deleteHeight
+    )
 }
 
 private fun NavGraphBuilder.onboardingRoutes(

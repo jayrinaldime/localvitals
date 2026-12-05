@@ -1,0 +1,151 @@
+@file:Suppress("MatchingDeclarationName")
+
+package com.watchcompanion.app.ui.logs
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.watchcompanion.app.R
+import java.time.LocalDate
+
+enum class LogsSubTab {
+    DAILY_NOTES,
+    BODY
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LogsScreen(
+    notesState: DailyNotesUiState,
+    bodyState: BodyLogsUiState,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
+    onStepNoteDate: (Long) -> Unit,
+    onSelectNoteDate: (LocalDate) -> Unit,
+    onSetBedtime: (String?) -> Unit,
+    onSetWakeTime: (String?) -> Unit,
+    onClearSleepTimes: () -> Unit,
+    onToggleSleepQuality: (Int) -> Unit,
+    onSetHadNap: (Boolean) -> Unit,
+    onAddNapWindow: () -> Unit,
+    onUpdateNapWindow: (Int, String, String) -> Unit,
+    onRemoveNapWindow: (Int) -> Unit,
+    onToggleTag: (String) -> Unit,
+    onAddCustomTag: (String) -> Unit,
+    onNotesTextChange: (String) -> Unit,
+    onReloadRemoteNote: () -> Unit,
+    onSaveNote: () -> Unit,
+    onDeleteNote: () -> Unit,
+    onSelectBodyFilter: (BodyHistoryFilter) -> Unit,
+    onSaveWeight: (
+        existingClientUuid: String?,
+        localDate: String,
+        weightInputInUnit: Double?,
+        bodyFatPct: Double?,
+        notes: String
+    ) -> BodyValidationError?,
+    onDeleteWeight: (String) -> Unit,
+    onSaveHeightMetric: (
+        existingClientUuid: String?,
+        localDate: String,
+        heightCmInput: Double?,
+        notes: String
+    ) -> BodyValidationError?,
+    onSaveHeightImperial: (
+        existingClientUuid: String?,
+        localDate: String,
+        feet: Int?,
+        inches: Double?,
+        notes: String
+    ) -> BodyValidationError?,
+    onDeleteHeight: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    initialSubTab: LogsSubTab = LogsSubTab.DAILY_NOTES
+) {
+    var activeSubTab by rememberSaveable { mutableStateOf(initialSubTab) }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("screen_logs")
+    ) {
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+        ) {
+            SegmentedButton(
+                selected = activeSubTab == LogsSubTab.DAILY_NOTES,
+                onClick = { activeSubTab = LogsSubTab.DAILY_NOTES },
+                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                modifier = Modifier.testTag("logs_tab_daily_notes")
+            ) {
+                Text(text = stringResource(R.string.logs_segment_daily_notes))
+            }
+            SegmentedButton(
+                selected = activeSubTab == LogsSubTab.BODY,
+                onClick = { activeSubTab = LogsSubTab.BODY },
+                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                modifier = Modifier.testTag("logs_tab_body")
+            ) {
+                Text(text = stringResource(R.string.logs_segment_body))
+            }
+        }
+
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
+            when (activeSubTab) {
+                LogsSubTab.DAILY_NOTES -> DailyNotesContent(
+                    uiState = notesState,
+                    onStepDate = onStepNoteDate,
+                    onSelectDate = onSelectNoteDate,
+                    onSetBedtime = onSetBedtime,
+                    onSetWakeTime = onSetWakeTime,
+                    onClearSleepTimes = onClearSleepTimes,
+                    onToggleSleepQuality = onToggleSleepQuality,
+                    onSetHadNap = onSetHadNap,
+                    onAddNapWindow = onAddNapWindow,
+                    onUpdateNapWindow = onUpdateNapWindow,
+                    onRemoveNapWindow = onRemoveNapWindow,
+                    onToggleTag = onToggleTag,
+                    onAddCustomTag = onAddCustomTag,
+                    onNotesTextChange = onNotesTextChange,
+                    onReloadRemote = onReloadRemoteNote,
+                    onSaveNote = onSaveNote,
+                    onDeleteNote = onDeleteNote
+                )
+
+                LogsSubTab.BODY -> BodyLogsContent(
+                    uiState = bodyState,
+                    onSelectFilter = onSelectBodyFilter,
+                    onSaveWeight = onSaveWeight,
+                    onDeleteWeight = onDeleteWeight,
+                    onSaveHeightMetric = onSaveHeightMetric,
+                    onSaveHeightImperial = onSaveHeightImperial,
+                    onDeleteHeight = onDeleteHeight
+                )
+            }
+        }
+    }
+}

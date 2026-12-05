@@ -140,6 +140,7 @@ private fun resolveSyncStatusState(
 ): SyncStatusState = when {
     syncProgress is SyncProgress.Pushing || syncProgress is SyncProgress.Pulling -> SyncStatusState.SyncingServer
     !hasServer -> SyncStatusState.LocalOnly
+    pendingCount > 0 && syncProgress is SyncProgress.Error -> SyncStatusState.Offline(pendingCount = pendingCount)
     handoffState is BleHandoffState.AtHome -> SyncStatusState.Home(
         lastSyncedRelative = relativeServerSync ?: stringResource(R.string.sync_time_just_now)
     )

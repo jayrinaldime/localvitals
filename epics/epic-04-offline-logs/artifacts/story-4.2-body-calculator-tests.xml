@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchcompanion.app.domain.BodyMetricsCalculatorTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-05T01:29:47.592Z" hostname="localhost" time="0.005">
+  <properties/>
+  <testcase name="unitFormatter_cmAndFeetInchesHandlesCarryOverCleanly()" classname="com.watchcompanion.app.domain.BodyMetricsCalculatorTest" time="0.001"/>
+  <testcase name="buildWeightTrend_collapsesSameDayAndComputes7DayRollingAverage()" classname="com.watchcompanion.app.domain.BodyMetricsCalculatorTest" time="0.001"/>
+  <testcase name="dailyNoteCodec_roundTripsNapsAndTagsAndSurvivesMalformedJson()" classname="com.watchcompanion.app.domain.BodyMetricsCalculatorTest" time="0.002"/>
+  <testcase name="bmiCalculator_respectsWhoBoundariesAndInvalidInputs()" classname="com.watchcompanion.app.domain.BodyMetricsCalculatorTest" time="0.0"/>
+  <testcase name="unitFormatter_kgAndLbRoundTripWithinTolerance()" classname="com.watchcompanion.app.domain.BodyMetricsCalculatorTest" time="0.0"/>
+  <testcase name="weightDelta30d_computesWithOlderAnchorAndSparseFallback()" classname="com.watchcompanion.app.domain.BodyMetricsCalculatorTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

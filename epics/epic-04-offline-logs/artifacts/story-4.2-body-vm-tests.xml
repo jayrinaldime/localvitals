@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchcompanion.app.ui.logs.BodyLogsViewModelTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-05T01:29:35.460Z" hostname="localhost" time="6.676">
+  <properties/>
+  <testcase name="validation_rejectsOutOfRangeWeightBodyFatAndHeight" classname="com.watchcompanion.app.ui.logs.BodyLogsViewModelTest" time="6.125"/>
+  <testcase name="saveHeight_updatesUserProfileHeightAndRecomputesBmi" classname="com.watchcompanion.app.ui.logs.BodyLogsViewModelTest" time="0.091"/>
+  <testcase name="saveWeightInImperial_storesCanonicalMetricWithGeneratedUuid" classname="com.watchcompanion.app.ui.logs.BodyLogsViewModelTest" time="0.038"/>
+  <testcase name="softDeleteWeightAndHeight_setsDeletedUtcAndHidesFromUiQueries" classname="com.watchcompanion.app.ui.logs.BodyLogsViewModelTest" time="0.05"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -136,10 +136,91 @@
     <string name="today_empty_body">No watch telemetry or logs recorded for today yet. Connect a home server or pair your watch to populate live health metrics.</string>
     <string name="today_section_vitals">Vitals Overview</string>
 
-    <!-- Logs Placeholder (Epic 1) -->
+    <!-- Logs Placeholder (Epic 1, kept for container-null shell preview/tests) -->
     <string name="logs_section_offline">Offline Logs</string>
     <string name="logs_placeholder_title">Daily Notes &amp; Sleep Ground-Truth</string>
     <string name="logs_placeholder_body">Offline daily journaling, bedtime/wake overrides, and body weight/height tracking will be enabled in Epic 4.</string>
+
+    <!-- Logs Tab (Epic 4) -->
+    <string name="logs_segment_daily_notes">Daily Notes</string>
+    <string name="logs_segment_body">Body</string>
+
+    <!-- Daily Notes (Story 4.1) -->
+    <string name="notes_prev_day_cd">Previous day</string>
+    <string name="notes_next_day_cd">Next day</string>
+    <string name="notes_pick_date_cd">Pick date</string>
+    <string name="notes_date_today_format">Today, %1$s</string>
+    <string name="notes_date_yesterday_format">Yesterday, %1$s</string>
+    <string name="notes_section_sleep">Sleep Ground-Truth</string>
+    <string name="notes_bedtime_label">Bedtime</string>
+    <string name="notes_wake_time_label">Wake Time</string>
+    <string name="notes_clear_sleep_times">Clear</string>
+    <string name="notes_sleep_quality_label">Sleep Quality</string>
+    <string name="notes_had_nap_label">Had a Nap?</string>
+    <string name="notes_nap_start">Start</string>
+    <string name="notes_nap_end">End</string>
+    <string name="notes_nap_arrow" translatable="false">→</string>
+    <string name="notes_add_nap">+ Add Nap</string>
+    <string name="notes_remove_nap_cd">Remove nap</string>
+    <string name="notes_time_picker_title">Select Time</string>
+    <string name="notes_section_tags_notes">Tags &amp; Notes</string>
+    <string name="notes_add_custom_tag">+ Custom</string>
+    <string name="notes_custom_tag_dialog_title">Add Custom Tag</string>
+    <string name="notes_custom_tag_placeholder">e.g. creatine, sauna</string>
+    <string name="notes_field_placeholder">How did you sleep or feel today?</string>
+    <string name="notes_save_button">Save Note</string>
+    <string name="notes_delete_button">Delete Note</string>
+    <string name="notes_delete_confirm_title">Delete Daily Note?</string>
+    <string name="notes_delete_confirm_body">This marks the note for %1$s as deleted and syncs the removal to your server.</string>
+    <string name="notes_status_synced">Saved locally · Synced ✓</string>
+    <string name="notes_status_pending">Saved locally · Pending push</string>
+    <string name="notes_status_unsaved">Unsaved changes</string>
+    <string name="notes_status_empty">No note saved for this date</string>
+    <string name="notes_status_remote_updated">Updated from server while you were editing</string>
+    <string name="notes_action_reload">Reload</string>
+    <string name="notes_error_invalid_nap_time">Enter valid HH:mm nap times.</string>
+    <string name="notes_error_max_naps">Up to 8 naps per day.</string>
+
+    <!-- Body Tracking (Story 4.2) -->
+    <string name="body_section_weight">Weight</string>
+    <string name="body_empty_title">No weight logged yet</string>
+    <string name="body_empty_body">Log your weight and height anytime — everything saves offline first and syncs automatically when online.</string>
+    <string name="body_bmi_format">BMI %1$.1f (%2$s)</string>
+    <string name="body_delta_30d_format">%1$s (30d)</string>
+    <string name="body_height_summary_format">Height %1$s</string>
+    <string name="body_log_weight_cta">+ Log Weight</string>
+    <string name="body_log_height_cta">+ Height</string>
+    <string name="body_sparkline_min_max_hint">30-day trend</string>
+    <string name="bmi_underweight">Underweight</string>
+    <string name="bmi_normal">Normal</string>
+    <string name="bmi_overweight">Overweight</string>
+    <string name="bmi_obese">Obese</string>
+    <string name="body_section_recent">Recent Entries</string>
+    <string name="body_filter_weight">Weight</string>
+    <string name="body_filter_height">Height</string>
+    <string name="body_entries_hint">Tap any entry to edit or delete.</string>
+    <string name="body_empty_weight_entries">No weight entries logged yet.</string>
+    <string name="body_empty_height_entries">No height entries logged yet.</string>
+    <string name="body_entry_body_fat_format">%1$s BF</string>
+    <string name="body_badge_pending_cd">Pending push</string>
+    <string name="body_badge_synced_cd">Synced</string>
+    <string name="body_sheet_add_weight">Log Weight</string>
+    <string name="body_sheet_edit_weight">Edit Weight</string>
+    <string name="body_sheet_add_height">Log Height</string>
+    <string name="body_sheet_edit_height">Edit Height</string>
+    <string name="body_field_date">Date</string>
+    <string name="body_field_weight_kg">Weight (kg)</string>
+    <string name="body_field_weight_lb">Weight (lb)</string>
+    <string name="body_field_body_fat">Body Fat % (Optional)</string>
+    <string name="body_field_height_cm">Height (cm)</string>
+    <string name="body_field_height_ft">Feet</string>
+    <string name="body_field_height_in">Inches</string>
+    <string name="body_field_notes">Notes (Optional)</string>
+    <string name="body_action_delete">Delete Entry</string>
+    <string name="body_error_invalid_weight">Enter a weight between 0.1 and 500 kg.</string>
+    <string name="body_error_invalid_body_fat">Body fat % must be between 0.1 and 99.9.</string>
+    <string name="body_error_invalid_height">Enter a height between 1 and 300 cm.</string>
+    <string name="body_error_invalid_feet_inches">Enter valid feet (1–9) and inches (0–11.9).</string>
 
     <!-- Watch Placeholder (Epic 1) -->
     <string name="watch_section_handoff">Watch &amp; BLE Handoff</string>

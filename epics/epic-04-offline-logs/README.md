@@ -1,6 +1,6 @@
 # Epic 4: Offline-First Logs (Daily Notes & Body Tracking)
 
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Goal
 Deliver the complete `Logs` tab (`Daily Notes` | `Body` Material 3 segmented toggle) supporting 100% offline-first CRUD for daily context notes, sleep ground-truth timestamps/quality/naps, and unit-aware (`metric`/`imperial`) dated body weight & height logs with instant optimistic Room writes, soft-delete tombstones, and sync status indicators.
@@ -23,16 +23,16 @@ flowchart LR
 
 | Story | Title | Status |
 | --- | --- | --- |
-| [Story 4.1](./story-4.1-daily-notes-and-sleep-ground-truth.md) | Daily Notes & Sleep Ground-Truth Offline Editor | `[ ]` Todo |
-| [Story 4.2](./story-4.2-body-weight-height-tracker.md) | Body Weight & Height Tracker (Unit-Aware & Offline CRUD) | `[ ]` Todo |
+| [Story 4.1](./story-4.1-daily-notes-and-sleep-ground-truth.md) | Daily Notes & Sleep Ground-Truth Offline Editor | `[x]` Completed |
+| [Story 4.2](./story-4.2-body-weight-height-tracker.md) | Body Weight & Height Tracker (Unit-Aware & Offline CRUD) | `[x]` Completed |
 
 ## Automated Unit Test Criteria (CI Regression Gate)
 
 Run via `./gradlew testDebugUnitTest` (JUnit 5 + `kotlinx-coroutines-test` + Robolectric + `compose-ui-test-junit4`):
-- [ ] **Daily Notes Offline CRUD & Draft Protection:** ViewModel + Room tests verify offline save writes `PENDING_PUSH` with `updatedUtc`, partial sleep overrides (only bedtime or only wake time) persist accurately, soft-delete sets `deletedUtc`, and concurrent Room sync emissions do not overwrite unsaved form drafts.
-- [ ] **Body Metrics Math & Unit Conversions:** Pure JUnit 5 tests verify exact `kg ↔ lb` and `cm ↔ ft'in"` conversions, WHO BMI boundary categories (`Underweight`/`Normal`/`Overweight`/`Obese`), 30-day delta, and 7-day rolling averages on sparse datasets.
-- [ ] **Body Logs Offline CRUD:** ViewModel + Room tests verify `UUID` `clientUuid` generation on create, canonical metric DB storage regardless of `unit_system`, soft-delete tombstones, and `UserProfileEntity.heightCm` sync on height save.
-- [ ] **Logs Compose UI Tests:** Robolectric Compose tests verify empty states (no fake `0.0 kg` / `BMI 0`), validation errors on invalid inputs, pending vs. synced entry badges, and date stepper navigation.
+- [x] **Daily Notes Offline CRUD & Draft Protection:** ViewModel + Room tests verify offline save writes `PENDING_PUSH` with `updatedUtc`, partial sleep overrides (only bedtime or only wake time) persist accurately, soft-delete sets `deletedUtc`, and concurrent Room sync emissions do not overwrite unsaved form drafts.
+- [x] **Body Metrics Math & Unit Conversions:** Pure JUnit 5 tests verify exact `kg ↔ lb` and `cm ↔ ft'in"` conversions, WHO BMI boundary categories (`Underweight`/`Normal`/`Overweight`/`Obese`), 30-day delta, and 7-day rolling averages on sparse datasets.
+- [x] **Body Logs Offline CRUD:** ViewModel + Room tests verify `UUID` `clientUuid` generation on create, canonical metric DB storage regardless of `unit_system`, soft-delete tombstones, and `UserProfileEntity.heightCm` sync on height save.
+- [x] **Logs Compose UI Tests:** Robolectric Compose tests verify empty states (no fake `0.0 kg` / `BMI 0`), validation errors on invalid inputs, pending vs. synced entry badges, and date stepper navigation.
 
 ## User Acceptance Criteria (On-Device APK Testing)
 

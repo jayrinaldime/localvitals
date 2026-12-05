@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchcompanion.app.ui.logs.DailyNotesViewModelTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-05T01:29:43.237Z" hostname="localhost" time="0.13">
+  <properties/>
+  <testcase name="deleteNote_setsDeletedUtcTombstoneAndHidesFromUiQueries" classname="com.watchcompanion.app.ui.logs.DailyNotesViewModelTest" time="0.042"/>
+  <testcase name="dateStepper_navigatesAcrossDatesAndHydratesPerDate" classname="com.watchcompanion.app.ui.logs.DailyNotesViewModelTest" time="0.026"/>
+  <testcase name="saveNote_writesPendingPushOffline_andSupportsPartialSleepOverrides" classname="com.watchcompanion.app.ui.logs.DailyNotesViewModelTest" time="0.03"/>
+  <testcase name="draftProtection_preventsRoomSyncEmissionFromClobberingUnsavedEdits" classname="com.watchcompanion.app.ui.logs.DailyNotesViewModelTest" time="0.029"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

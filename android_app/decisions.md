@@ -18,6 +18,7 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 | AD-008 | 2026-12-05 | Use deterministic natural `session_key` (`userId|mac|isNap|startTsUtc`) with `ON UPDATE/DELETE CASCADE` for Room sleep sessions/segments, `OFFLINE_USER_ID = -1L` atomic remapping (`UserMigrationDao`), and an injectable `CipherProvider` for `SecureTokenStore` JVM testing | Accepted |
 | AD-009 | 2026-12-05 | Use a volatile `BearerTokenProvider` cache for `AuthInterceptor` (avoiding `runBlocking`), `WifiSsidProvider` (API 35 `FLAG_INCLUDE_LOCATION_INFO` + LAN probe fallback) in `BleHandoffController`, and `SyncCoordinator` per-MAC telemetry batching with `ON_RESUME` foreground sync | Accepted |
 | AD-010 | 2026-12-05 | Declare and request Android 17 (`targetSdk = 37`) `ACCESS_LOCAL_NETWORK` runtime permission before LAN server connection tests so RFC 1918 LAN HTTP requests are permitted | Accepted |
+| AD-011 | 2026-12-05 | Protect `DailyNotesViewModel` drafts via `baselineEntity` diffing against spurious Room invalidations and mirror `core.queries.body` (`BodyMetricsCalculator`/`UnitFormatter`) on-device with local `UserProfileEntity.heightCm` sync | Accepted |
 
 ---
 
@@ -70,3 +71,8 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 - **Date:** 2026-12-05
 - **Decision:** Declare `android.permission.ACCESS_LOCAL_NETWORK` in `AndroidManifest.xml` and request it at runtime on API 37+ (`Build.VERSION.SDK_INT >= 37`) before executing `Test Connection` in Onboarding (`ServerSetupScreen`) and Settings (`ServerConfigSheet`). Use standard timeouts for explicit `Test Connection` while retaining the `1.5s` timeout for silent LAN reachability probes.
 - **Rationale:** Android 17 (`targetSdk = 37`) blocks direct TCP/HTTP sockets to private RFC 1918 LAN addresses unless `ACCESS_LOCAL_NETWORK` is declared and granted at runtime.
+
+### AD-011: Daily Notes Draft Protection (`baselineEntity`) & Client-Side Body Metrics Parity
+- **Date:** 2026-12-05
+- **Decision:** In `DailyNotesViewModel`, retain `baselineEntity` when hydrating a `(userId, localDate)` note so Room `InvalidationTracker` emissions for unrelated dates do not trigger false remote-update banners, while any real change to the active date while `hasUnsavedChanges` is true preserves the local draft and surfaces a non-destructive `Reload` banner. In `domain/BodyMetricsCalculator.kt` and `BodyLogsViewModel.kt`, mirror `core/src/core/queries/body.py` 1:1 (WHO BMI thresholds, 30-day delta anchor fallback, 7-day rolling averages, canonical metric Room persistence regardless of `UnitSystem`), and keep `UserProfileEntity.heightCm` locally synced on height upsert/soft-delete without marking `profileSyncState = PENDING_PUSH` (since the server automatically syncs `users.height_cm` when `body_height_logs` pushes).
+- **Rationale:** Eliminates accidental data loss during foreground sync pulls, guarantees identical BMI and trend math offline and online, and avoids redundant profile push conflicts when logging height entries.

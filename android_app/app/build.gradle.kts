@@ -121,16 +121,18 @@ ksp {
     arg("room.generateKotlin", "true")
 }
 
-val robolectricSdk by configurations.creating {
-    isTransitive = false
-}
+val robolectricSdk =
+    configurations.create("robolectricSdk") {
+        isTransitive = false
+    }
 
 val robolectricSdkDir = layout.buildDirectory.dir("robolectric-sdk")
 
-val prepareRobolectricSdk by tasks.registering(Sync::class) {
-    from(robolectricSdk)
-    into(robolectricSdkDir)
-}
+val prepareRobolectricSdk =
+    tasks.register<Sync>("prepareRobolectricSdk") {
+        from(robolectricSdk)
+        into(robolectricSdkDir)
+    }
 
 dependencies {
     implementation(libs.androidx.core.ktx)
@@ -188,6 +190,6 @@ tasks.withType<Test>().configureEach {
     systemProperty("robolectric.offline", "true")
     systemProperty(
         "robolectric.dependency.dir",
-        robolectricSdkDir.get().asFile.absolutePath,
+        robolectricSdkDir.get().asFile.absolutePath
     )
 }

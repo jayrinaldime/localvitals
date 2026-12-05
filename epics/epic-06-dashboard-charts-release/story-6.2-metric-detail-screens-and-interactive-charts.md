@@ -1,7 +1,7 @@
 # Story 6.2: Level-2 Metric Detail Screens & Touch-Scrub Charts
 
 **Epic:** [Epic 6 — Today Dashboard, Interactive Charts & v1.0 Release](./README.md)  
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Scope
 Build all 7 Level-2 interactive Metric Detail screens (`ui_design.md` Section 6) using **Vico (`vico-compose-m3`)** and **Compose `Canvas`**, with `1D` / `7D` / `30D` (and `30D`/`90D`/`1Y` for Body Weight) range chips and finger-drag scrubbing that updates a fixed top readout pill so the user's finger never occludes values.
@@ -28,4 +28,6 @@ Build all 7 Level-2 interactive Metric Detail screens (`ui_design.md` Section 6)
 - Missing data gaps render cleanly without fabricating zero values.
 
 ## Evidence & Artifacts
-- *(Add chart aggregation & UI test logs in `epics/epic-06-dashboard-charts-release/artifacts/` upon completion.)*
+- `MetricChartBuilderTest` (12/12 passed): [`story-6.2-metric-chart-builder-tests.xml`](./artifacts/story-6.2-metric-chart-builder-tests.xml)
+- `MetricDetailScreenUiTest` (3/3 passed): [`story-6.2-metric-detail-ui-tests.xml`](./artifacts/story-6.2-metric-detail-ui-tests.xml)
+- Full Gradle verification gate (`ktlintCheck`, `detekt`, `testDebugUnitTest`, `lintDebug`, `assembleDebug`, 129/129 passed): [`story-6.1-6.2-gradle-verification-gate.txt`](./artifacts/story-6.1-6.2-gradle-verification-gate.txt)

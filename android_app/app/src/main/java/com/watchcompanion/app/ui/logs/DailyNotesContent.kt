@@ -13,10 +13,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -42,10 +45,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -60,8 +65,11 @@ import com.watchcompanion.app.ui.theme.tabularNumerals
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val BottomNavClearance = 104.dp
+private const val IME_SETTLE_DELAY_MS = 250L
 
 @Composable
 fun DailyNotesContent(
@@ -94,6 +102,7 @@ fun DailyNotesContent(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
+            .imePadding()
             .testTag("notes_content"),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = BottomNavClearance),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -613,6 +622,8 @@ private fun TagsAndNotesCard(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        val bringIntoViewRequester = remember { BringIntoViewRequester() }
+        val coroutineScope = rememberCoroutineScope()
         OutlinedTextField(
             value = uiState.notesText,
             onValueChange = onNotesTextChange,
@@ -621,6 +632,15 @@ private fun TagsAndNotesCard(
             maxLines = 6,
             modifier = Modifier
                 .fillMaxWidth()
+                .bringIntoViewRequester(bringIntoViewRequester)
+                .onFocusEvent { focusState ->
+                    if (focusState.isFocused) {
+                        coroutineScope.launch {
+                            delay(IME_SETTLE_DELAY_MS)
+                            bringIntoViewRequester.bringIntoView()
+                        }
+                    }
+                }
                 .testTag("notes_text_field")
         )
 

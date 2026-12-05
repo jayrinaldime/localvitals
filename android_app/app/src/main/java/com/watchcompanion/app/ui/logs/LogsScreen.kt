@@ -13,8 +13,10 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -76,9 +78,18 @@ fun LogsScreen(
     ) -> BodyValidationError?,
     onDeleteHeight: (String) -> Unit,
     modifier: Modifier = Modifier,
-    initialSubTab: LogsSubTab = LogsSubTab.DAILY_NOTES
+    initialSubTab: LogsSubTab = LogsSubTab.DAILY_NOTES,
+    requestedSubTab: LogsSubTab? = null,
+    onConsumeRequestedSubTab: () -> Unit = {}
 ) {
     var activeSubTab by rememberSaveable { mutableStateOf(initialSubTab) }
+    val latestConsume by rememberUpdatedState(onConsumeRequestedSubTab)
+    LaunchedEffect(requestedSubTab) {
+        if (requestedSubTab != null) {
+            activeSubTab = requestedSubTab
+            latestConsume()
+        }
+    }
 
     Column(
         modifier = modifier

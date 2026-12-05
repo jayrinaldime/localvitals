@@ -47,7 +47,7 @@ Every epic enforces two complementary verification gates before moving on:
 | **Epic 3:** Bidirectional Server Sync, Onboarding & Settings | Phase 2 | 4 | `[x]` Completed | [`epic-03-sync-and-onboarding/README.md`](./epic-03-sync-and-onboarding/README.md) |
 | **Epic 4:** Offline-First Logs (Daily Notes & Body Tracking) | Phase 2 | 2 | `[x]` Completed | [`epic-04-offline-logs/README.md`](./epic-04-offline-logs/README.md) |
 | **Epic 5:** Direct Android BLE (`HK13_XXXX`) & Home Wi-Fi Handoff | Phase 3 | 4 | `[x]` Completed | [`epic-05-ble-and-handoff/README.md`](./epic-05-ble-and-handoff/README.md) |
-| **Epic 6:** Today Dashboard, Interactive Charts & v1.0 Release | Phase 4 | 3 | `[ ]` Todo | [`epic-06-dashboard-charts-release/README.md`](./epic-06-dashboard-charts-release/README.md) |
+| **Epic 6:** Today Dashboard, Interactive Charts & v1.0 Release | Phase 4 | 3 | `[~]` Ongoing | [`epic-06-dashboard-charts-release/README.md`](./epic-06-dashboard-charts-release/README.md) |
 
 ---
 
@@ -80,6 +80,6 @@ Every epic enforces two complementary verification gates before moving on:
 - `[x]` **Story 5.4:** [Watch Tab UI, BLE Pairing, Sensor Settings & Live Measurement Sheet](./epic-05-ble-and-handoff/story-5.4-watch-tab-ui-and-live-measurement-sheet.md)
 
 ### Epic 6 — Today Dashboard, Interactive Charts & v1.0 Release
-- `[ ]` **Story 6.1:** [Today Dashboard (Empty & Populated States) & Pull-to-Refresh](./epic-06-dashboard-charts-release/story-6.1-today-dashboard-and-pull-to-refresh.md)
-- `[ ]` **Story 6.2:** [Level-2 Metric Detail Screens & Touch-Scrub Charts](./epic-06-dashboard-charts-release/story-6.2-metric-detail-screens-and-interactive-charts.md)
-- `[ ]` **Story 6.3:** [End-to-End Verification, Signed v1.0.0 Obtainium Release & Docs](./epic-06-dashboard-charts-release/story-6.3-e2e-verification-and-v1-release.md)
+- `[x]` **Story 6.1:** [Today Dashboard (Empty & Populated States) & Pull-to-Refresh](./epic-06-dashboard-charts-release/story-6.1-today-dashboard-and-pull-to-refresh.md)
+- `[x]` **Story 6.2:** [Level-2 Metric Detail Screens & Touch-Scrub Charts](./epic-06-dashboard-charts-release/story-6.2-metric-detail-screens-and-interactive-charts.md)
+- `[~]` **Story 6.3:** [End-to-End Verification, Signed v1.0.0 Obtainium Release & Docs](./epic-06-dashboard-charts-release/story-6.3-e2e-verification-and-v1-release.md)

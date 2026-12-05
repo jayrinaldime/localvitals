@@ -1,7 +1,7 @@
 # Story 6.1: Today Dashboard (Empty & Populated States) & Pull-to-Refresh
 
 **Epic:** [Epic 6 — Today Dashboard, Interactive Charts & v1.0 Release](./README.md)  
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Scope
 Implement the `Today` tab (`ui_design.md` Sections 4.1, 5.1, 5.2, and 7.2) backed reactively by Room `Flow<T>`, including the Date Stepper, Empty State (zero fabricated metrics + Getting Started cards), Populated KPI cards (Energy Score radial arc + glow + sparkline, Sleep proportional bar with `daily_notes` ground-truth override precedence, 2×2 vitals grid, Body snapshot, Today's Note preview), offline queued strip, and Home/Away pull-to-refresh orchestration.
@@ -36,4 +36,7 @@ Implement the `Today` tab (`ui_design.md` Sections 4.1, 5.1, 5.2, and 7.2) backe
 - All unit and Compose UI tests pass.
 
 ## Evidence & Artifacts
-- *(Add ViewModel & Compose UI test logs in `epics/epic-06-dashboard-charts-release/artifacts/` upon completion.)*
+- `DaySummaryBuilderTest` (7/7 passed): [`story-6.1-day-summary-tests.xml`](./artifacts/story-6.1-day-summary-tests.xml)
+- `TodayViewModelTest` (7/7 passed): [`story-6.1-today-viewmodel-tests.xml`](./artifacts/story-6.1-today-viewmodel-tests.xml)
+- `TodayScreenUiTest` (5/5 passed): [`story-6.1-today-ui-tests.xml`](./artifacts/story-6.1-today-ui-tests.xml)
+- Full Gradle verification gate (`ktlintCheck`, `detekt`, `testDebugUnitTest`, `lintDebug`, `assembleDebug`, 129/129 passed): [`story-6.1-6.2-gradle-verification-gate.txt`](./artifacts/story-6.1-6.2-gradle-verification-gate.txt)

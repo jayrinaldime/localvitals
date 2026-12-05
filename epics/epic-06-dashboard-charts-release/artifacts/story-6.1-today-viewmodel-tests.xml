@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchcompanion.app.ui.today.TodayViewModelTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-05T13:46:34.204Z" hostname="Jays-MacBook-Air.local" time="0.168">
+  <properties/>
+  <testcase name="emptyProfile_isEmptyStateWithoutFabricatedMetrics" classname="com.watchcompanion.app.ui.today.TodayViewModelTest" time="0.024"/>
+  <testcase name="refresh_away_runsPhoneBleThenDoesNotDoubleSyncServer" classname="com.watchcompanion.app.ui.today.TodayViewModelTest" time="0.023"/>
+  <testcase name="offlineStrip_showsOnlyWhenPendingAndOffline" classname="com.watchcompanion.app.ui.today.TodayViewModelTest" time="0.026"/>
+  <testcase name="populatedDay_overlaysSummaryStepsAndSleepNoteOverride" classname="com.watchcompanion.app.ui.today.TodayViewModelTest" time="0.021"/>
+  <testcase name="refresh_atHome_syncsServerOnlyAndSkipsBle" classname="com.watchcompanion.app.ui.today.TodayViewModelTest" time="0.02"/>
+  <testcase name="refresh_awayWithoutPairedWatch_fallsBackToServerSync" classname="com.watchcompanion.app.ui.today.TodayViewModelTest" time="0.02"/>
+  <testcase name="dateStepper_cannotPassTodayAndSwitchesDatesFromRoom" classname="com.watchcompanion.app.ui.today.TodayViewModelTest" time="0.03"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

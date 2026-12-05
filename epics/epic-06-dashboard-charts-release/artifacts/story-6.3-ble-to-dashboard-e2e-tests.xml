@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchcompanion.app.ble.BleToDashboardEndToEndTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-05T13:46:17.476Z" hostname="Jays-MacBook-Air.local" time="6.024">
+  <properties/>
+  <testcase name="synthetic HK13 watch data surfaces as matching Today KPIs and chart series" classname="com.watchcompanion.app.ble.BleToDashboardEndToEndTest" time="5.801"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

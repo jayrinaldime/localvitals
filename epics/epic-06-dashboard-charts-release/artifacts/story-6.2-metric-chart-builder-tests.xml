@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchcompanion.app.ui.detail.MetricChartBuilderTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-05T13:46:29.035Z" hostname="Jays-MacBook-Air.local" time="0.018">
+  <properties/>
+  <testcase name="energy30d_fallsBackToPeakAndEndWhenIntradayAbsent_andAveragesWhenPresent" classname="com.watchcompanion.app.ui.detail.MetricChartBuilderTest" time="0.005"/>
+  <testcase name="sleep7d_stacksStagesFromRollup" classname="com.watchcompanion.app.ui.detail.MetricChartBuilderTest" time="0.001"/>
+  <testcase name="stressHrv_producesTwoStackedPanels" classname="com.watchcompanion.app.ui.detail.MetricChartBuilderTest" time="0.0"/>
+  <testcase name="heartRate1d_hasRestingReferenceAndMissingSlotsAreNull" classname="com.watchcompanion.app.ui.detail.MetricChartBuilderTest" time="0.001"/>
+  <testcase name="bodyWeight_isUnitAwareAndCarriesBmiPanelOnlyWithHeight" classname="com.watchcompanion.app.ui.detail.MetricChartBuilderTest" time="0.002"/>
+  <testcase name="steps1d_hourlyBucketsFromActivity15m" classname="com.watchcompanion.app.ui.detail.MetricChartBuilderTest" time="0.001"/>
+  <testcase name="steps7d_usesSummaryThenRollup_withGapsAndGoalLine" classname="com.watchcompanion.app.ui.detail.MetricChartBuilderTest" time="0.0"/>
+  <testcase name="scrubIndex_mapsTouchXToNearestPointAndClamps" classname="com.watchcompanion.app.ui.detail.MetricChartBuilderTest" time="0.003"/>
+  <testcase name="ranges_perMetric" classname="com.watchcompanion.app.ui.detail.MetricChartBuilderTest" time="0.0"/>
+  <testcase name="emptyRange_hasNoDataAndNoFabricatedValues" classname="com.watchcompanion.app.ui.detail.MetricChartBuilderTest" time="0.003"/>
+  <testcase name="sleep1d_buildsHypnogramProjectedAcrossMidnight" classname="com.watchcompanion.app.ui.detail.MetricChartBuilderTest" time="0.001"/>
+  <testcase name="spo2_7d_prefersIntradayMidpointsThenRollup" classname="com.watchcompanion.app.ui.detail.MetricChartBuilderTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

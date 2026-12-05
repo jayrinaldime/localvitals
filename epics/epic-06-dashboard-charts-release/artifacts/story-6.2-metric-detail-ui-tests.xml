@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchcompanion.app.ui.detail.MetricDetailScreenUiTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-05T13:46:29.053Z" hostname="Jays-MacBook-Air.local" time="2.112">
+  <properties/>
+  <testcase name="fingerDragScrub_updatesFixedReadoutPillAndResetsOnRelease" classname="com.watchcompanion.app.ui.detail.MetricDetailScreenUiTest" time="1.733"/>
+  <testcase name="rangeChips_switchRangeAndRebuildCharts" classname="com.watchcompanion.app.ui.detail.MetricDetailScreenUiTest" time="0.262"/>
+  <testcase name="emptyRange_showsEmptyMessageNotZeros" classname="com.watchcompanion.app.ui.detail.MetricDetailScreenUiTest" time="0.109"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -23,15 +23,20 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.watchcompanion.app.R
 import com.watchcompanion.app.core.AppContainer
 import com.watchcompanion.app.data.sync.SyncProgress
 import com.watchcompanion.app.ui.components.SyncStatusBottomSheet
 import com.watchcompanion.app.ui.components.SyncStatusDetails
 import com.watchcompanion.app.ui.components.WatchTopBar
+import com.watchcompanion.app.ui.detail.MetricDetailScreen
+import com.watchcompanion.app.ui.detail.MetricDetailViewModel
+import com.watchcompanion.app.ui.detail.MetricType
 import com.watchcompanion.app.ui.logs.BodyLogsViewModel
 import com.watchcompanion.app.ui.logs.DailyNotesViewModel
 import com.watchcompanion.app.ui.logs.LogsScreen
+import com.watchcompanion.app.ui.logs.LogsSubTab
 import com.watchcompanion.app.ui.onboarding.InitialSyncOverlay
 import com.watchcompanion.app.ui.onboarding.LocalProfileSetupScreen
 import com.watchcompanion.app.ui.onboarding.OnboardingViewModel
@@ -47,12 +52,16 @@ import com.watchcompanion.app.ui.settings.SettingsScreen
 import com.watchcompanion.app.ui.settings.SettingsViewModel
 import com.watchcompanion.app.ui.theme.ThemeMode
 import com.watchcompanion.app.ui.theme.WatchTheme
+import com.watchcompanion.app.ui.today.TodayActions
+import com.watchcompanion.app.ui.today.TodayScreen
+import com.watchcompanion.app.ui.today.TodayViewModel
 import com.watchcompanion.app.ui.watch.BlePairingSheet
 import com.watchcompanion.app.ui.watch.WatchScreen
 import com.watchcompanion.app.ui.watch.WatchViewModel
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import java.io.File
+import java.time.LocalDate
 
 /**
  * Root navigation shell hosting Onboarding, the 4 top-level tabs, persistent top bar +
@@ -79,6 +88,7 @@ fun WatchAppShell(
     val showChrome = shouldShowChrome(currentDestination, isSetupComplete)
 
     var showSyncSheet by remember { mutableStateOf(false) }
+    var requestedLogsSubTab by remember { mutableStateOf<LogsSubTab?>(null) }
     val hazeState = remember { HazeState() }
     val colors = WatchTheme.colors
 
@@ -121,13 +131,30 @@ fun WatchAppShell(
                 modifier = Modifier.weight(1f)
             ) {
                 composable<WatchRoute.Today> {
-                    TodayPlaceholderScreen()
+                    TodayTabDestination(
+                        todayViewModel = viewModels.today,
+                        onOpenMetric = { metric, date ->
+                            navController.navigate(WatchRoute.MetricDetail(metric.name, date))
+                        },
+                        onOpenNotes = { date ->
+                            viewModels.dailyNotes?.selectDate(date)
+                            requestedLogsSubTab = LogsSubTab.DAILY_NOTES
+                            navigateToTab(navController, TopLevelTab.LOGS)
+                        },
+                        onOpenWeightLog = {
+                            requestedLogsSubTab = LogsSubTab.BODY
+                            navigateToTab(navController, TopLevelTab.LOGS)
+                        },
+                        onNavigateTab = { tab -> navigateToTab(navController, tab) }
+                    )
                 }
                 composable<WatchRoute.Logs> {
                     LogsTabDestination(
                         container = container,
                         dailyNotesViewModel = viewModels.dailyNotes,
-                        bodyLogsViewModel = viewModels.bodyLogs
+                        bodyLogsViewModel = viewModels.bodyLogs,
+                        requestedSubTab = requestedLogsSubTab,
+                        onConsumeRequestedSubTab = { requestedLogsSubTab = null }
                     )
                 }
                 composable<WatchRoute.Watch> {
@@ -152,8 +179,13 @@ fun WatchAppShell(
                     watchViewModel = viewModels.watch,
                     onCompleteOnboarding = ::navigateToDashboardClearingOnboarding
                 )
-                composable<WatchRoute.MetricDetail> {
-                    Text(text = stringResource(R.string.route_metric_detail))
+                composable<WatchRoute.MetricDetail> { entry ->
+                    val route = entry.toRoute<WatchRoute.MetricDetail>()
+                    MetricDetailDestination(
+                        container = container,
+                        route = route,
+                        onBackClick = { navController.popBackStack() }
+                    )
                 }
             }
         }
@@ -161,15 +193,7 @@ fun WatchAppShell(
         if (showChrome) {
             FloatingNavPill(
                 selectedTab = activeTab,
-                onSelectTab = { tab ->
-                    navController.navigate(tab.route) {
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = true
-                        }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
+                onSelectTab = { tab -> navigateToTab(navController, tab) },
                 hazeState = if (enableBackdropBlur) hazeState else null,
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
@@ -193,7 +217,8 @@ private data class ShellViewModels(
     val settings: SettingsViewModel? = null,
     val dailyNotes: DailyNotesViewModel? = null,
     val bodyLogs: BodyLogsViewModel? = null,
-    val watch: WatchViewModel? = null
+    val watch: WatchViewModel? = null,
+    val today: TodayViewModel? = null
 )
 
 @Composable
@@ -204,7 +229,73 @@ private fun rememberShellViewModels(container: AppContainer?): ShellViewModels {
         settings = viewModel { SettingsViewModel(container) },
         dailyNotes = viewModel { DailyNotesViewModel(container) },
         bodyLogs = viewModel { BodyLogsViewModel(container) },
-        watch = viewModel { WatchViewModel(container) }
+        watch = viewModel { WatchViewModel(container) },
+        today = viewModel { TodayViewModel(container) }
+    )
+}
+
+private fun navigateToTab(navController: NavController, tab: TopLevelTab) {
+    navController.navigate(tab.route) {
+        popUpTo(navController.graph.findStartDestination().id) {
+            saveState = true
+        }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+@Composable
+private fun TodayTabDestination(
+    todayViewModel: TodayViewModel?,
+    onOpenMetric: (MetricType, String) -> Unit,
+    onOpenNotes: (LocalDate) -> Unit,
+    onOpenWeightLog: () -> Unit,
+    onNavigateTab: (TopLevelTab) -> Unit
+) {
+    if (todayViewModel == null) {
+        TodayPlaceholderScreen()
+        return
+    }
+    val state by todayViewModel.uiState.collectAsStateWithLifecycle()
+    TodayScreen(
+        uiState = state,
+        actions = TodayActions(
+            onStepDate = todayViewModel::stepDate,
+            onJumpToToday = todayViewModel::jumpToToday,
+            onRefresh = todayViewModel::refresh,
+            onOpenMetric = onOpenMetric,
+            onLogWeight = onOpenWeightLog,
+            onOpenNotes = { onOpenNotes(state.selectedDate) },
+            onPairWatch = { onNavigateTab(TopLevelTab.WATCH) },
+            onConnectServer = { onNavigateTab(TopLevelTab.SETTINGS) }
+        )
+    )
+}
+
+@Composable
+private fun MetricDetailDestination(
+    container: AppContainer?,
+    route: WatchRoute.MetricDetail,
+    onBackClick: () -> Unit,
+    vm: MetricDetailViewModel? = container?.let {
+        viewModel(key = "metric_${route.metricType}_${route.initialDate}") {
+            MetricDetailViewModel(
+                it,
+                MetricType.fromRoute(route.metricType),
+                route.initialDate?.let { d -> LocalDate.parse(d) }
+            )
+        }
+    }
+) {
+    if (vm == null) {
+        Text(text = stringResource(R.string.route_metric_detail))
+        return
+    }
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    MetricDetailScreen(
+        uiState = state,
+        onBackClick = onBackClick,
+        onSelectRange = vm::selectRange
     )
 }
 
@@ -256,7 +347,9 @@ private fun SettingsTabDestination(
 private fun LogsTabDestination(
     container: AppContainer?,
     dailyNotesViewModel: DailyNotesViewModel?,
-    bodyLogsViewModel: BodyLogsViewModel?
+    bodyLogsViewModel: BodyLogsViewModel?,
+    requestedSubTab: LogsSubTab? = null,
+    onConsumeRequestedSubTab: () -> Unit = {}
 ) {
     if (container == null || dailyNotesViewModel == null || bodyLogsViewModel == null) {
         LogsPlaceholderScreen()
@@ -294,7 +387,9 @@ private fun LogsTabDestination(
         onDeleteWeight = bodyLogsViewModel::deleteWeight,
         onSaveHeightMetric = bodyLogsViewModel::saveHeightMetric,
         onSaveHeightImperial = bodyLogsViewModel::saveHeightImperial,
-        onDeleteHeight = bodyLogsViewModel::deleteHeight
+        onDeleteHeight = bodyLogsViewModel::deleteHeight,
+        requestedSubTab = requestedSubTab,
+        onConsumeRequestedSubTab = onConsumeRequestedSubTab
     )
 }
 

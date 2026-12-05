@@ -1,0 +1,154 @@
+package com.watchcompanion.app.domain
+
+import com.watchcompanion.app.data.local.dao.SleepSessionWithSegments
+import com.watchcompanion.app.data.local.entity.Activity15mEntity
+import com.watchcompanion.app.data.local.entity.DailyActivitySummaryEntity
+import com.watchcompanion.app.data.local.entity.DailyNoteEntity
+import com.watchcompanion.app.data.local.entity.DailyRollupEntity
+import com.watchcompanion.app.data.local.entity.EnergyScore5mEntity
+import com.watchcompanion.app.data.local.entity.HeartRate5mEntity
+import com.watchcompanion.app.data.local.entity.SleepSessionEntity
+import com.watchcompanion.app.data.local.entity.Spo2HourlyEntity
+import com.watchcompanion.app.data.local.entity.Stress30mEntity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DaySummaryBuilderTest {
+    private val date = "2026-12-05"
+
+    private fun hr(slot: Int, bpm: Int) = HeartRate5mEntity(1L, MAC, date, slot, 0L, 0, bpm)
+
+    private fun session(total: Int, deep: Int, rem: Int, light: Int, awake: Int) = SleepSessionWithSegments(
+        SleepSessionEntity(
+            sessionKey = "k", userId = 1L, sourceDeviceMac = MAC, localDate = date, isNap = false,
+            startTsUtc = 1_796_400_000L, endTsUtc = 1_796_400_000L + total * 60L, tzOffsetMin = 0,
+            totalMin = total, deepMin = deep, lightMin = light, remMin = rem, awakeMin = awake
+        ),
+        emptyList()
+    )
+
+    @Test
+    fun emptyInputs_yieldNoTelemetryAndNoFabricatedZeros() {
+        val s = DaySummaryBuilder.build(DayInputs(localDate = date))
+        assertFalse(s.hasTelemetry)
+        assertNull(s.energyCurrent)
+        assertNull(s.restingHr)
+        assertNull(s.steps)
+        assertNull(s.stepsGoalPct)
+        assertNull(s.spo2Avg)
+        assertNull(s.hrv)
+        assertNull(s.stress)
+        assertNull(s.sleep)
+    }
+
+    @Test
+    fun intradayOverlay_computesKpisFromRawRows() {
+        val inputs = DayInputs(
+            localDate = date,
+            heartRate = listOf(hr(0, 50), hr(1, 52), hr(2, 54), hr(3, 90), hr(4, 130)),
+            energy = listOf(
+                EnergyScore5mEntity(1L, date, 0, 40, 0.0, "x", 0L),
+                EnergyScore5mEntity(1L, date, 1, 82, 0.0, "x", 0L),
+                EnergyScore5mEntity(1L, date, 2, 70, 0.0, "x", 0L)
+            ),
+            spo2 = listOf(
+                Spo2HourlyEntity(1L, MAC, date, 0, 0L, 0, 94, 98),
+                Spo2HourlyEntity(1L, MAC, date, 1, 0L, 0, 92, 96)
+            ),
+            stress = listOf(Stress30mEntity(1L, MAC, date, 0, 0L, 0, 20), Stress30mEntity(1L, MAC, date, 1, 0L, 0, 65)),
+            stepsGoal = 10_000,
+            activitySummaries = listOf(DailyActivitySummaryEntity(1L, MAC, date, 6420, 0, 0, 0, 0, 0L))
+        )
+        val s = DaySummaryBuilder.build(inputs)
+        assertEquals(52, s.restingHr) // mean of lowest 3 (50,52,54)
+        assertEquals(50, s.hrMin)
+        assertEquals(130, s.hrMax)
+        assertEquals(70, s.energyCurrent)
+        assertEquals(82, s.energyPeak)
+        assertEquals(RecoveryLabel.STEADY, s.recovery)
+        assertEquals(95, s.spo2Avg) // midpoints 96 & 94
+        assertEquals(92, s.spo2Min)
+        assertEquals(65, s.stress)
+        assertEquals(StressZone.MEDIUM, s.stressZone)
+        assertEquals(6420, s.steps)
+        assertEquals(64, s.stepsGoalPct)
+    }
+
+    @Test
+    fun stepsPriority_summaryThenRollupThenActivity15m() {
+        val rollup = DailyRollupEntity(userId = 1L, localDate = date, steps = 8000)
+        val act = listOf(Activity15mEntity(1L, MAC, date, 0, 0L, 0, 300, 0, 0))
+        val summary = listOf(DailyActivitySummaryEntity(1L, MAC, date, 5000, 0, 0, 0, 0, 0L))
+        assertEquals(
+            5000,
+            DaySummaryBuilder.build(
+                DayInputs(date, rollup = rollup, activity15m = act, activitySummaries = summary)
+            ).steps
+        )
+        assertEquals(8000, DaySummaryBuilder.build(DayInputs(date, rollup = rollup, activity15m = act)).steps)
+        assertEquals(300, DaySummaryBuilder.build(DayInputs(date, activity15m = act)).steps)
+    }
+
+    @Test
+    fun rollupFallback_whenIntradayPruned() {
+        val rollup = DailyRollupEntity(
+            userId = 1L, localDate = date, restingHr = 58.4, hrMin = 50, hrMax = 140, spo2Min = 90, spo2Max = 98,
+            hrvAvg = 41.0, stressAvg = 25.0, energyPeak = 90, energyEnd = 60
+        )
+        val s = DaySummaryBuilder.build(DayInputs(date, rollup = rollup))
+        assertEquals(58, s.restingHr)
+        assertEquals(94, s.spo2Avg)
+        assertEquals(41, s.hrv)
+        assertEquals(StressZone.RELAXED, s.stressZone)
+        assertEquals(60, s.energyCurrent)
+        assertEquals(90, s.energyPeak)
+    }
+
+    @Test
+    fun dailyNoteSleepOverridesWatchTotalButKeepsStages() {
+        val note = DailyNoteEntity(
+            userId = 1L,
+            localDate = date,
+            actualSleepStart = "23:30",
+            actualSleepEnd = "07:00",
+            actualSleepQuality = 4,
+            createdUtc = 0L,
+            updatedUtc = 0L
+        )
+        val s = DaySummaryBuilder.build(
+            DayInputs(
+                date,
+                sleep = listOf(session(total = 400, deep = 80, rem = 90, light = 200, awake = 30)),
+                note = note
+            )
+        ).sleep!!
+        assertEquals(450, s.totalMin)
+        assertEquals("23:30", s.bedtime)
+        assertEquals("07:00", s.wakeTime)
+        assertEquals(80, s.deepMin)
+        assertTrue(s.isGroundTruth)
+        assertEquals(4, s.quality)
+    }
+
+    @Test
+    fun watchSleepWithoutNote_isNotGroundTruth() {
+        val s = DaySummaryBuilder.build(DayInputs(date, sleep = listOf(session(400, 80, 90, 200, 30)))).sleep!!
+        assertEquals(400, s.totalMin)
+        assertFalse(s.isGroundTruth)
+    }
+
+    @Test
+    fun stressZonesMatchCoreThresholds() {
+        assertEquals(StressZone.RELAXED, StressZone.forValue(29))
+        assertEquals(StressZone.NORMAL, StressZone.forValue(30))
+        assertEquals(StressZone.MEDIUM, StressZone.forValue(60))
+        assertEquals(StressZone.HIGH, StressZone.forValue(80))
+    }
+
+    private companion object {
+        const val MAC = "AA:BB:CC:DD:EE:FF"
+    }
+}

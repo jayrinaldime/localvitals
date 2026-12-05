@@ -1,7 +1,7 @@
 # Story 6.3: End-to-End Verification, Signed v1.0.0 Obtainium Release & Docs
 
 **Epic:** [Epic 6 — Today Dashboard, Interactive Charts & v1.0 Release](./README.md)  
-**Status:** `Todo`
+**Status:** `Ongoing`
 
 ## Scope
 Run the full automated CI/CD verification gate, perform end-to-end offline/online bidirectional sync & live `HK13_XXXX` Home/Away hardware verification, publish the signed `android-v1.0.0` GitHub Release for Obtainium OTA distribution, and update repository documentation (`roadmap/`, `notes.md`, `decisions.md`).
@@ -28,4 +28,6 @@ Run the full automated CI/CD verification gate, perform end-to-end offline/onlin
 - All Epic & Story statuses are synchronized across story files, epic READMEs, and `epics/README.md`.
 
 ## Evidence & Artifacts
-- *(Add E2E checklist, CI run summary, and Obtainium verification notes in `epics/epic-06-dashboard-charts-release/artifacts/` upon completion.)*
+- `BleToDashboardEndToEndTest` (`FakeWatchSimulator` → `WatchBleManager` → Room → `TodayViewModel` & `MetricChartBuilder`, 1/1 passed): [`story-6.3-ble-to-dashboard-e2e-tests.xml`](./artifacts/story-6.3-ble-to-dashboard-e2e-tests.xml)
+- Full local Gradle verification gate (`ktlintCheck`, `detekt`, `testDebugUnitTest`, `lintDebug`, `assembleDebug`, 129/129 passed): [`story-6.1-6.2-gradle-verification-gate.txt`](./artifacts/story-6.1-6.2-gradle-verification-gate.txt)
+- *(Live-hardware E2E matrix, CI `Dockerfile.builder` run, and Obtainium `android-v1.0.0` release verification remain user-run.)*

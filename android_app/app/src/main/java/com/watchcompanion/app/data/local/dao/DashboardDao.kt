@@ -9,6 +9,7 @@ import androidx.room.Upsert
 import com.watchcompanion.app.data.local.entity.Activity15mEntity
 import com.watchcompanion.app.data.local.entity.AvatarSyncState
 import com.watchcompanion.app.data.local.entity.BatteryReadingEntity
+import com.watchcompanion.app.data.local.entity.DailyActivitySummaryEntity
 import com.watchcompanion.app.data.local.entity.DailyRollupEntity
 import com.watchcompanion.app.data.local.entity.EnergyScore5mEntity
 import com.watchcompanion.app.data.local.entity.HeartRate5mEntity
@@ -30,6 +31,8 @@ data class SleepSessionWithSegments(
     val segments: List<SleepSegmentEntity>
 )
 
+// Range queries for Epic 6 metric details live beside the day queries to share entity imports.
+@Suppress("TooManyFunctions")
 @Dao
 interface DashboardDao {
     @Upsert
@@ -98,6 +101,71 @@ interface DashboardDao {
         userId: Long,
         date: String,
         nextDate: String
+    ): Flow<List<SleepSessionWithSegments>>
+
+    @Query(
+        "SELECT * FROM energy_scores_5m " +
+            "WHERE user_id = :userId AND local_date BETWEEN :startDate AND :endDate " +
+            "ORDER BY local_date ASC, slot_index ASC"
+    )
+    fun observeEnergyScoresRange(userId: Long, startDate: String, endDate: String): Flow<List<EnergyScore5mEntity>>
+
+    @Query(
+        "SELECT * FROM heart_rate_5m " +
+            "WHERE user_id = :userId AND local_date BETWEEN :startDate AND :endDate " +
+            "ORDER BY local_date ASC, slot_index ASC"
+    )
+    fun observeHeartRateRange(userId: Long, startDate: String, endDate: String): Flow<List<HeartRate5mEntity>>
+
+    @Query(
+        "SELECT * FROM activity_15m " +
+            "WHERE user_id = :userId AND local_date BETWEEN :startDate AND :endDate " +
+            "ORDER BY local_date ASC, slot_index ASC"
+    )
+    fun observeActivity15mRange(userId: Long, startDate: String, endDate: String): Flow<List<Activity15mEntity>>
+
+    @Query(
+        "SELECT * FROM daily_activity_summary " +
+            "WHERE user_id = :userId AND local_date BETWEEN :startDate AND :endDate " +
+            "ORDER BY local_date ASC"
+    )
+    fun observeActivitySummaryRange(
+        userId: Long,
+        startDate: String,
+        endDate: String
+    ): Flow<List<DailyActivitySummaryEntity>>
+
+    @Query(
+        "SELECT * FROM spo2_hourly " +
+            "WHERE user_id = :userId AND local_date BETWEEN :startDate AND :endDate " +
+            "ORDER BY local_date ASC, hour_index ASC"
+    )
+    fun observeSpo2HourlyRange(userId: Long, startDate: String, endDate: String): Flow<List<Spo2HourlyEntity>>
+
+    @Query(
+        "SELECT * FROM stress_30m " +
+            "WHERE user_id = :userId AND local_date BETWEEN :startDate AND :endDate " +
+            "ORDER BY local_date ASC, slot_index ASC"
+    )
+    fun observeStress30mRange(userId: Long, startDate: String, endDate: String): Flow<List<Stress30mEntity>>
+
+    @Query(
+        "SELECT * FROM hrv_30m " +
+            "WHERE user_id = :userId AND local_date BETWEEN :startDate AND :endDate " +
+            "ORDER BY local_date ASC, slot_index ASC"
+    )
+    fun observeHrv30mRange(userId: Long, startDate: String, endDate: String): Flow<List<Hrv30mEntity>>
+
+    @Transaction
+    @Query(
+        "SELECT * FROM sleep_sessions " +
+            "WHERE user_id = :userId AND local_date BETWEEN :startDate AND :endDate " +
+            "ORDER BY start_ts_utc ASC"
+    )
+    fun observeSleepSessionsRange(
+        userId: Long,
+        startDate: String,
+        endDate: String
     ): Flow<List<SleepSessionWithSegments>>
 
     @Query(

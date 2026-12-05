@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchcompanion.app.ui.today.TodayScreenUiTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-05T13:46:33.900Z" hostname="Jays-MacBook-Air.local" time="0.304">
+  <properties/>
+  <testcase name="emptyState_showsGettingStartedAndNeverFabricatesZeros" classname="com.watchcompanion.app.ui.today.TodayScreenUiTest" time="0.056"/>
+  <testcase name="wearableSleepWithoutNote_hasNoGroundTruthBadge" classname="com.watchcompanion.app.ui.today.TodayScreenUiTest" time="0.067"/>
+  <testcase name="offlineStrip_andKpiTapNavigation" classname="com.watchcompanion.app.ui.today.TodayScreenUiTest" time="0.079"/>
+  <testcase name="populatedState_showsKpisAndMissingMetricsRenderDash" classname="com.watchcompanion.app.ui.today.TodayScreenUiTest" time="0.063"/>
+  <testcase name="dateStepper_nextDisabledOnToday_prevInvokesCallback" classname="com.watchcompanion.app.ui.today.TodayScreenUiTest" time="0.037"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

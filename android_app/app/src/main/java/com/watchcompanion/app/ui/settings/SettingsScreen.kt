@@ -486,18 +486,7 @@ private fun ProfileSummaryCard(profile: UserProfileEntity?, avatarFile: File?, o
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = if (profile != null) {
-                        val unitLabel = stringResource(
-                            if (profile.unitSystem == "imperial") {
-                                R.string.unit_system_imperial
-                            } else {
-                                R.string.unit_system_metric
-                            }
-                        )
-                        "${profile.displayName} · $unitLabel"
-                    } else {
-                        stringResource(R.string.settings_profile_none)
-                    },
+                    text = profile?.displayName ?: stringResource(R.string.settings_profile_none),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = colors.textPrimary
                 )

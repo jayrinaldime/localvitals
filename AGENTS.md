@@ -4,7 +4,7 @@ Always follow these rules in this repository:
 
 1. **Read Project Context First:**
    - Before starting work or making design choices, read [`notes.md`](./notes.md) and [`decisions.md`](./decisions.md) (and [`prd.md`](./prd.md) / the active story file as needed).
-   - When working on `android_app/` or Android epics/stories in `android_app/epics/`, also read [`android_app/AGENTS.md`](./android_app/AGENTS.md), [`android_app/notes.md`](./android_app/notes.md), and [`android_app/decisions.md`](./android_app/decisions.md) first.
+   - When working on `android_app/` or Android epics/stories in `android_app/epics/`, also read [`android_app/AGENTS.md`](./android_app/AGENTS.md), [`android_app/docs/notes.md`](./android_app/docs/notes.md), and [`android_app/docs/decisions.md`](./android_app/docs/decisions.md) first.
 
 2. **Always Preserve Verifiable Evidence:**
    - For every story you execute, save raw/verifiable evidence files (command outputs, inventories, USB dumps, disassembly notes, logs, benchmarks, screenshots) in `epics/<epic>/artifacts/` (or `android_app/epics/<epic>/artifacts/`) using the naming convention `story-X.Y-<description>.<ext>`.

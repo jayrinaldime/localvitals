@@ -88,7 +88,7 @@ Every new feature or bug fix **must** include tests covering the relevant layers
 
 1. **BLE Protocol (`ble/protocol/`):**
    - Verify 16-byte checksum (`sum(bytes[0..14]) & 0xFF`), error bit (`0x80`), and `0xBC` BigData CRC-16/MODBUS multi-packet reassembly.
-   - Cross-check parsers against **golden hex test vectors** matching `core/tests/` and [`docs/bluetooth_spec.md`](../docs/bluetooth_spec.md).
+   - Cross-check parsers against **golden hex test vectors** matching `core/tests/` and [`docs/bluetooth_spec.md`](../../docs/bluetooth_spec.md).
 2. **Bidirectional Sync & Conflict Resolution (`data/sync/`):**
    - `daily_notes` non-destructive field-level merge (e.g., server updated sleep times while phone updated tags/notes → both preserved).
    - `updated_utc` LWW resolution and `deleted_utc` tombstone precedence.

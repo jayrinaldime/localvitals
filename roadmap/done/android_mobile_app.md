@@ -1,7 +1,7 @@
 # Feature: Android Mobile Companion App (`android_app/`)
 
 > **Status:** In Progress — PRD & Architectural Design approved (`D-020`)  
-> **Target Location:** [`android_app/prd.md`](../android_app/prd.md) · [`android_app/architectural_design.md`](../android_app/architectural_design.md) · [`android_app/ui_design.md`](../android_app/ui_design.md)
+> **Target Location:** [`android_app/docs/prd.md`](../android_app/docs/prd.md) · [`android_app/docs/architectural_design.md`](../android_app/docs/architectural_design.md) · [`android_app/docs/ui_design.md`](../android_app/docs/ui_design.md)
 
 ---
 
@@ -40,7 +40,7 @@ Build a **privacy-first, zero-telemetry Android companion app** that extends the
 
 ---
 
-## Open Design Questions (for `android_app/prd.md`)
+## Open Design Questions (for `android_app/docs/prd.md`)
 
 - **App Stack:** Native Kotlin + Jetpack Compose vs. cross-platform (Flutter / React Native) for reliable background Android BLE handling and Wi-Fi state callbacks.
 - **Phone ↔ Home Server Sync:** REST sync API (e.g., on `web_dashboard` or a dedicated endpoint) over LAN / private VPN, including conflict handling and idempotent batch upserts.

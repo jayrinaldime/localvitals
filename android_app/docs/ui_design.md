@@ -2,7 +2,7 @@
 
 > **Status:** Approved Design (Ready for Implementation — MVP v1)  
 > **Target Platform:** Android 15–17 (`minSdk = 35`, `compileSdk = 37`, `targetSdk = 37`) · Jetpack Compose + Material 3  
-> **Related Docs:** [`prd.md`](./prd.md) · [`architectural_design.md`](./architectural_design.md) · [`decisions.md`](../decisions.md) (`D-020`)
+> **Related Docs:** [`prd.md`](./prd.md) · [`architectural_design.md`](./architectural_design.md) · [`decisions.md`](../../decisions.md) (`D-020`)
 
 ---
 

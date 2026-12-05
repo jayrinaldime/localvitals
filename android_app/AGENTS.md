@@ -6,9 +6,9 @@ These rules extend the repository root [`AGENTS.md`](../AGENTS.md) whenever you 
 
 ## 1. Mandatory Pre-Flight Reading (Every New Session)
 Before writing any code or making design choices for an Android epic or story, read:
-1. **Working Context:** [`android_app/notes.md`](./notes.md) and [`android_app/decisions.md`](./decisions.md) (plus root [`notes.md`](../notes.md) and [`decisions.md`](../decisions.md)).
-2. **Product & Architecture Specs:** [`android_app/prd.md`](./prd.md), [`android_app/architectural_design.md`](./architectural_design.md), and [`android_app/tech_stack.md`](./tech_stack.md).
-3. **UI & Engineering Standards:** [`android_app/ui_design.md`](./ui_design.md) and [`android_app/coding_and_testing_guidelines.md`](./coding_and_testing_guidelines.md).
+1. **Working Context:** [`android_app/docs/notes.md`](./docs/notes.md) and [`android_app/docs/decisions.md`](./docs/decisions.md) (plus root [`notes.md`](../notes.md) and [`decisions.md`](../decisions.md)).
+2. **Product & Architecture Specs:** [`android_app/docs/prd.md`](./docs/prd.md), [`android_app/docs/architectural_design.md`](./docs/architectural_design.md), and [`android_app/docs/tech_stack.md`](./docs/tech_stack.md).
+3. **UI & Engineering Standards:** [`android_app/docs/ui_design.md`](./docs/ui_design.md) and [`android_app/docs/coding_and_testing_guidelines.md`](./docs/coding_and_testing_guidelines.md).
 4. **Active Scope:** The active epic [`epics/<epic>/README.md`](./epics/README.md) and story file `android_app/epics/<epic>/story-X.Y-*.md`.
 5. **Cross-Boundary Contracts (when relevant):**
    - Server sync contract: [`core/src/core/sync/mobile.py`](../core/src/core/sync/mobile.py) and [`web_dashboard/backend/src/web_dashboard/routers/mobile_sync.py`](../web_dashboard/backend/src/web_dashboard/routers/mobile_sync.py).
@@ -59,7 +59,7 @@ Before writing any code or making design choices for an Android epic or story, r
 ---
 
 ## 4. Story & Epic Completion Checklist
-1. **Keep Docs & Decisions Updated:** Update [`android_app/notes.md`](./notes.md) with new implementation notes and append Android technical/architectural decisions (`AD-XXX`) to [`android_app/decisions.md`](./decisions.md).
+1. **Keep Docs & Decisions Updated:** Update [`android_app/docs/notes.md`](./docs/notes.md) with new implementation notes and append Android technical/architectural decisions (`AD-XXX`) to [`android_app/docs/decisions.md`](./docs/decisions.md).
 2. **Preserve Evidence:** Save command/test logs in `android_app/epics/<epic>/artifacts/story-X.Y-<desc>.<ext>` and link them in the story's `## Evidence & Artifacts` section (root Rule 2).
 3. **Sync Status in All 3 Places:** Update `Todo` (`[ ]`) / `Ongoing` (`[~]`) / `Completed` (`[x]`) in the story file, epic `README.md`, and [`epics/README.md`](./epics/README.md) (root Rule 4).
 4. **Epic On-Device Testing Gate:** At the end of each epic, verify all **Automated Unit Test Criteria** pass, confirm the APK builds cleanly, and present the epic's **User Acceptance Criteria (On-Device APK Testing)** checklist so the user can test on their Android phone and give feedback before starting the next epic.

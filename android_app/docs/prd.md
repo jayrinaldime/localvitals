@@ -2,8 +2,8 @@
 
 > **Status:** Approved Design (Ready for Implementation)  
 > **Date:** 2026-12-04  
-> **Decision:** `D-020` ([`decisions.md`](../decisions.md))  
-> **Protocol Spec:** [`docs/bluetooth_spec.md`](../docs/bluetooth_spec.md)  
+> **Decision:** `D-020` ([`decisions.md`](../../decisions.md))  
+> **Protocol Spec:** [`docs/bluetooth_spec.md`](../../docs/bluetooth_spec.md)  
 > **Platform Architecture:** [`architectural_design.md`](../architectural_design.md)  
 > **Visual & UI Design:** [`ui_design.md`](./ui_design.md)  
 
@@ -61,7 +61,7 @@ MVP v1 delivers the complete offline-first mobile foundation, bidirectional sync
   - High-resolution intraday telemetry older than the chosen window is pruned locally after sync; unsynced local mutations are **never** pruned.
 
 ### 3.3 Direct Android BLE (`HK13_XXXX`, Away from Home)
-- Implement verified GATT protocol ([`docs/bluetooth_spec.md`](../docs/bluetooth_spec.md)):
+- Implement verified GATT protocol ([`docs/bluetooth_spec.md`](../../docs/bluetooth_spec.md)):
   - Primary 16-byte command service (`6e40fff0...`) and `0xBC` BigData service (`de5bf728...`)
   - Incremental history sync: HR (`0x15`), Sleep & Naps (`0x27` / `0x44`), 15-min Activity (`0x43`) & Daily Totals (`0x48`), Hourly/Manual SpO2 (`0x2A` / `0x49`), 30-min Stress (`0x37`), 30-min HRV (`0x39`), Battery (`0x03`), Device Info (`0x180A`, `0x3C`)
   - Watch controls: Time Sync (`0x01`), Find Device / Vibrate (`0x50` / `0x72`), Sensor Config Read/Write (`0x16`, `0x2C`, `0x36`, `0x38`)

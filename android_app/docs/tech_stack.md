@@ -3,7 +3,7 @@
 > **Status:** Approved Stack (Ready for Phase 2 Implementation)  
 > **Date:** 2026-12-05  
 > **Companion Docs:** [`prd.md`](./prd.md) · [`architectural_design.md`](./architectural_design.md) · [`coding_and_testing_guidelines.md`](./coding_and_testing_guidelines.md) · [`ui_design.md`](./ui_design.md) · [`Dockerfile.builder`](./Dockerfile.builder)  
-> **Decisions Reference:** [`../decisions.md`](../decisions.md) (`D-020`, `D-021`)
+> **Decisions Reference:** [`../decisions.md`](../../decisions.md) (`D-020`, `D-021`)
 
 ---
 

@@ -5,7 +5,7 @@
 > **PRD:** [`android_app/prd.md`](./prd.md)  
 > **Tech Stack:** [`android_app/tech_stack.md`](./tech_stack.md)  
 > **Coding & Testing Guidelines:** [`android_app/coding_and_testing_guidelines.md`](./coding_and_testing_guidelines.md)  
-> **Decision:** `D-020`, `D-021` ([`decisions.md`](../decisions.md))  
+> **Decision:** `D-020`, `D-021` ([`decisions.md`](../../decisions.md))  
 
 ---
 

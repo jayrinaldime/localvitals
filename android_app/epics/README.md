@@ -1,8 +1,8 @@
 # Android Companion App — Master Epics & Implementation Plan
 
 > **Target Component:** `android_app/` (Offline-First Native Kotlin + Jetpack Compose + Room Companion App)  
-> **Reference Specs:** [`android_app/prd.md`](../android_app/prd.md) · [`android_app/architectural_design.md`](../android_app/architectural_design.md) · [`android_app/tech_stack.md`](../android_app/tech_stack.md) · [`android_app/ui_design.md`](../android_app/ui_design.md) · [`android_app/coding_and_testing_guidelines.md`](../android_app/coding_and_testing_guidelines.md)  
-> **Decisions:** `D-020`, `D-021` ([`decisions.md`](../decisions.md))
+> **Reference Specs:** [`android_app/prd.md`](../prd.md) · [`android_app/architectural_design.md`](../architectural_design.md) · [`android_app/tech_stack.md`](../tech_stack.md) · [`android_app/ui_design.md`](../ui_design.md) · [`android_app/coding_and_testing_guidelines.md`](../coding_and_testing_guidelines.md)  
+> **Decisions:** `D-020`, `D-021` ([`decisions.md`](../../decisions.md))
 
 ---
 

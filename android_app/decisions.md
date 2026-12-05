@@ -40,7 +40,7 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 
 ### AD-004: Automated Quality Toolchain, Dual Epic Gates & Mock BLE Simulator
 - **Date:** 2026-12-05
-- **Decision:** Enforce `ktlint` (`io.nlopez.compose.rules:ktlint`) + `detekt` + `lintDebug` + JUnit 5 / `MockWebServer` / `room-testing` + Robolectric in CI (`coding_and_testing_guidelines.md`), structure implementation into 6 Epics in [`../epics/README.md`](../epics/README.md) with both an **Automated Unit Test Gate** and an **On-Device APK Testing Gate** per epic, and build a reusable `FakeWatchSimulator` + `FakeGattTransport` test harness that generates synthetic `HK13_XXXX` 16-byte and `0xBC` BigData BLE packets with fault injection.
+- **Decision:** Enforce `ktlint` (`io.nlopez.compose.rules:ktlint`) + `detekt` + `lintDebug` + JUnit 5 / `MockWebServer` / `room-testing` + Robolectric in CI (`coding_and_testing_guidelines.md`), structure implementation into 6 Epics in [`./epics/README.md`](./epics/README.md) with both an **Automated Unit Test Gate** and an **On-Device APK Testing Gate** per epic, and build a reusable `FakeWatchSimulator` + `FakeGattTransport` test harness that generates synthetic `HK13_XXXX` 16-byte and `0xBC` BigData BLE packets with fault injection.
 - **Rationale:** Ensures regressions are caught automatically on the JVM without requiring physical BLE hardware while giving the user an installable APK and structured test checklist after every epic for fast feedback.
 
 ### AD-005: Foreground-Triggered Sync Only (No Background Syncing in MVP v1)

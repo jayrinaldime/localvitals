@@ -10,7 +10,7 @@ Run the full automated CI/CD verification gate, perform end-to-end offline/onlin
 - [ ] Run full local & Dockerized CI verification suite inside `android_app/Dockerfile.builder`:
   - `./gradlew ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug`
   - Verify `.github/workflows/android.yml` passes cleanly on the self-hosted Linux runner with signing secrets configured.
-- [ ] Execute End-to-End Verification Matrix (saving redacted evidence logs to `epics/epic-06-dashboard-charts-release/artifacts/`):
+- [ ] Execute End-to-End Verification Matrix (saving redacted evidence logs to `android_app/epics/epic-06-dashboard-charts-release/artifacts/`):
   1. **Fresh Onboarding (Existing Server):** Connect via LAN → pick profile → pull 30d history → verify Today KPIs & avatar match `web_dashboard`.
   2. **Offline Concurrent Edit Merge:** Turn on Airplane Mode → edit `daily_notes` tags/notes + log weight on phone → edit `daily_notes` sleep times on `web_dashboard` → reconnect phone → verify both edits merged cleanly with zero loss and weight appeared on web.
   3. **Home vs Away BLE Handoff:** Verify Phone BLE is paused on Home Wi-Fi; disconnect from Home Wi-Fi → verify Phone BLE syncs `HK13_XXXX`, Find Watch vibrates, Live HR/SpO2 starts & stops cleanly (`0x6A`), and away telemetry uploads to server & recomputes Energy Score.

@@ -2,7 +2,7 @@
 
 > **Status:** Planned  
 > **Target Components:** `android_app/` + `web_dashboard/` + `core/` (shared DB) + `watch-health` skill  
-> **Related Roadmap:** [`android_mobile_app.md`](./android_mobile_app.md) · [`done/watch_health_skill_remote_api.md`](./done/watch_health_skill_remote_api.md) · [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md)
+> **Related Roadmap:** [`android_mobile_app.md`](./done/android_mobile_app.md) · [`done/watch_health_skill_remote_api.md`](./done/watch_health_skill_remote_api.md) · [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md)
 
 ---
 

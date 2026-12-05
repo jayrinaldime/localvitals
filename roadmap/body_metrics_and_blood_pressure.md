@@ -2,7 +2,7 @@
 
 > **Status:** In Progress — Manual dated Body Weight & Height tracking implemented (`D-019`); circumference measurements & blood pressure logging remain planned  
 > **Target Components:** `core/` (shared DB) + `web_dashboard/` + `cli/` + `watch-health` skill + future `android_app/`  
-> **Related Roadmap:** [`ble_blood_pressure_monitor.md`](./ble_blood_pressure_monitor.md) · [`ble_body_weight_scale.md`](./ble_body_weight_scale.md) · [`ble_body_tape_measure.md`](./ble_body_tape_measure.md) · [`body_measurement_3d_visualization.md`](./body_measurement_3d_visualization.md) · [`android_mobile_app.md`](./android_mobile_app.md) · [`gym_workout_tracking.md`](./gym_workout_tracking.md) · [`done/watch_health_skill_remote_api.md`](./done/watch_health_skill_remote_api.md)
+> **Related Roadmap:** [`ble_blood_pressure_monitor.md`](./ble_blood_pressure_monitor.md) · [`ble_body_weight_scale.md`](./ble_body_weight_scale.md) · [`ble_body_tape_measure.md`](./ble_body_tape_measure.md) · [`body_measurement_3d_visualization.md`](./body_measurement_3d_visualization.md) · [`android_mobile_app.md`](./done/android_mobile_app.md) · [`gym_workout_tracking.md`](./gym_workout_tracking.md) · [`done/watch_health_skill_remote_api.md`](./done/watch_health_skill_remote_api.md)
 
 ---
 

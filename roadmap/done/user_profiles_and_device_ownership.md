@@ -3,7 +3,7 @@
 > **Status:** Completed (`D-018`)  
 > **Design Docs:** [`db_design.md`](../../docs/multi_user_profiles/db_design.md) · [`ux_design.md`](../../docs/multi_user_profiles/ux_design.md) · [`implementation_plan.md`](../../docs/multi_user_profiles/implementation_plan.md)  
 > **Target Components:** `core/` (shared DB, `SyncEngine`, queries) + `cli/` (`watchctl`) + `sync_server/` + `web_dashboard/` + `android_app/` + `watch-health` skill  
-> **Related Roadmap:** [`satellite_ble_scanners.md`](../satellite_ble_scanners.md) · [`android_mobile_app.md`](../android_mobile_app.md) · [`home_assistant_integration.md`](../home_assistant_integration.md) · [`watch_health_skill_remote_api.md`](./watch_health_skill_remote_api.md)
+> **Related Roadmap:** [`satellite_ble_scanners.md`](../satellite_ble_scanners.md) · [`android_mobile_app.md`](./android_mobile_app.md) · [`home_assistant_integration.md`](../home_assistant_integration.md) · [`watch_health_skill_remote_api.md`](./watch_health_skill_remote_api.md)
 
 ---
 

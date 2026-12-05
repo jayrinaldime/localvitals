@@ -2,7 +2,7 @@
 
 > **Status:** Planned  
 > **Target Component:** `core/` (`core.ble` transport abstraction) + `sync_server/` (multi-scanner coordinator) + optional remote proxy firmware/agent  
-> **Related Specs:** [`sync_server/architectural_design.md`](../sync_server/architectural_design.md) · [`home_assistant_integration.md`](./home_assistant_integration.md) · [`android_mobile_app.md`](./android_mobile_app.md)
+> **Related Specs:** [`sync_server/architectural_design.md`](../sync_server/architectural_design.md) · [`home_assistant_integration.md`](./home_assistant_integration.md) · [`android_mobile_app.md`](./done/android_mobile_app.md)
 
 ---
 

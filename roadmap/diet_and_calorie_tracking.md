@@ -2,7 +2,7 @@
 
 > **Status:** Planned  
 > **Target Components:** `core/` (shared DB) + `android_app/` + `web_dashboard/` + `watch-health` skill  
-> **Related Roadmap:** [`android_mobile_app.md`](./android_mobile_app.md) · [`gym_workout_tracking.md`](./gym_workout_tracking.md) · [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md) · [`blood_glucose_and_cgm.md`](./blood_glucose_and_cgm.md)
+> **Related Roadmap:** [`android_mobile_app.md`](./done/android_mobile_app.md) · [`gym_workout_tracking.md`](./gym_workout_tracking.md) · [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md) · [`blood_glucose_and_cgm.md`](./blood_glucose_and_cgm.md)
 
 ---
 

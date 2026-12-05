@@ -2,7 +2,7 @@
 
 > **Status:** Planned (hardware already owned; BLE service/protocol discovery pending)  
 > **Target Components:** `core/` (BLE driver + shared DB) + `sync_server/` + `cli/` (`watchctl`) + `web_dashboard/` + `android_app/` + `watch-health` skill  
-> **Related Roadmap:** [`ble_spo2_sensor.md`](./ble_spo2_sensor.md) · [`ble_blood_pressure_monitor.md`](./ble_blood_pressure_monitor.md) · [`done/user_profiles_and_device_ownership.md`](./done/user_profiles_and_device_ownership.md) · [`satellite_ble_scanners.md`](./satellite_ble_scanners.md) · [`home_assistant_integration.md`](./home_assistant_integration.md) · [`medication_reminders.md`](./medication_reminders.md) · [`android_mobile_app.md`](./android_mobile_app.md)
+> **Related Roadmap:** [`ble_spo2_sensor.md`](./ble_spo2_sensor.md) · [`ble_blood_pressure_monitor.md`](./ble_blood_pressure_monitor.md) · [`done/user_profiles_and_device_ownership.md`](./done/user_profiles_and_device_ownership.md) · [`satellite_ble_scanners.md`](./satellite_ble_scanners.md) · [`home_assistant_integration.md`](./home_assistant_integration.md) · [`medication_reminders.md`](./medication_reminders.md) · [`android_mobile_app.md`](./done/android_mobile_app.md)
 
 ---
 

@@ -85,7 +85,7 @@ uv run web-dashboard --host 0.0.0.0 --port 8765 --db-url sqlite:///data/watch_he
 - **Antigravity Skill (`skills/watch-health/`):** [`watch-health`](./skills/watch-health/README.md) for AI health insights (incorporating profile age/sex and body weight/height/BMI trends), daily note/sleep logging, body weight/height logging, sensor config updates, and remote watch actions — connects exclusively to the `web_dashboard` REST API (`WATCH_API_URL`, optional `WATCH_API_TOKEN`, optional `WATCH_PROFILE_SLUG` / `--user`) using Python stdlib only.
 
 ## Documentation & Tests
-- **Roadmap & Future Scope:** [`roadmap/`](./roadmap/README.md) (per-feature roadmap specs, starting with [`android_mobile_app.md`](./roadmap/android_mobile_app.md))
+- **Roadmap & Future Scope:** [`roadmap/`](./roadmap/README.md) (per-feature roadmap specs, starting with [`android_mobile_app.md`](./roadmap/done/android_mobile_app.md))
 - **Unified Architectural Design:** [`architectural_design.md`](./architectural_design.md)
 - **PRDs:** [`prd.md`](./prd.md) · [`web_dashboard/prd.md`](./web_dashboard/prd.md) · [`sync_server/prd.md`](./sync_server/prd.md)
 - **Decisions Log:** [`decisions.md`](./decisions.md)

@@ -1,6 +1,6 @@
 # Epic 5: Direct Android BLE (`HK13_XXXX`) & Home Wi-Fi Handoff
 
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Goal
 Implement direct Android Bluetooth Low Energy communication with the `HK13_XXXX` smartwatch using a pure Kotlin protocol layer verified against `core/tests/` golden hex vectors, a serialized native `BluetoothGatt` coroutine transport (`minSdk = 35`), `WatchBleManager` (incremental history sync, Find Watch, Time Sync, Sensor Config reconciliation, Live `0x69`/`0x6A` measurements) integrated with `BleHandoffController` (implemented in Story 3.1), and the complete `Watch` tab UI.
@@ -26,19 +26,19 @@ flowchart TD
 
 | Story | Title | Status |
 | --- | --- | --- |
-| [Story 5.1](./story-5.1-pure-kotlin-ble-protocol-and-golden-tests.md) | Pure Kotlin BLE Protocol Port & Golden Hex Vector Tests | `[ ]` Todo |
-| [Story 5.2](./story-5.2-bluetooth-gatt-coroutine-transport.md) | Serialized Android BluetoothGatt Coroutine Transport | `[ ]` Todo |
-| [Story 5.3](./story-5.3-watch-ble-manager-and-handoff-controller.md) | WatchBleManager & BleHandoffController Integration | `[ ]` Todo |
-| [Story 5.4](./story-5.4-watch-tab-ui-and-live-measurement-sheet.md) | Watch Tab UI, BLE Pairing, Sensor Settings & Live Measurement Sheet | `[ ]` Todo |
+| [Story 5.1](./story-5.1-pure-kotlin-ble-protocol-and-golden-tests.md) | Pure Kotlin BLE Protocol Port & Golden Hex Vector Tests | `[x]` Completed |
+| [Story 5.2](./story-5.2-bluetooth-gatt-coroutine-transport.md) | Serialized Android BluetoothGatt Coroutine Transport | `[x]` Completed |
+| [Story 5.3](./story-5.3-watch-ble-manager-and-handoff-controller.md) | WatchBleManager & BleHandoffController Integration | `[x]` Completed |
+| [Story 5.4](./story-5.4-watch-tab-ui-and-live-measurement-sheet.md) | Watch Tab UI, BLE Pairing, Sensor Settings & Live Measurement Sheet | `[x]` Completed |
 
 ## Automated Unit Test Criteria & Mock BLE Harness (CI Regression Gate)
 
 Run via `./gradlew testDebugUnitTest` (100% JVM, zero physical BLE hardware required):
-- [ ] **Protocol Golden Hex Vectors (`ble/protocol/`):** Pure Kotlin JUnit 5 tests cross-checked against `core/tests/` golden hex vectors verify 16-byte checksums, `0x80` error bit, `0xBC` BigData CRC-16/MODBUS chunking & reassembly, and every command/parser (`0x01`, `0x03`, `0x15`, `0x16`, `0x27`, `0x2A`, `0x2C`, `0x36`, `0x37`, `0x38`, `0x39`, `0x3C`, `0x43`, `0x44`, `0x48`, `0x49`, `0x50`, `0x69`, `0x6A`, `0x72`).
-- [ ] **Reusable Mock Bluetooth Generator (`FakeWatchSimulator` + `FakeGattTransport`):** A deterministic test simulator generates realistic synthetic `HK13_XXXX` Bluetooth packets (16-byte multi-packet HR/Activity/Stress/HRV responses, `0xBC` chunked BigData Sleep/SpO2 streams, battery/DIS/capabilities, sensor configs, and live `0x69` telemetry) plus configurable fault injection (MTU fragmentation, bad checksum/CRC-16, timeout, mid-sync disconnect, `0x80` error response).
-- [ ] **Serialized GATT Queue Tests:** Coroutine tests with `StandardTestDispatcher` verify concurrent GATT callers execute strictly sequentially, `20s` connect timeout + 1 retry (`D-012`), and clean cancellation/cleanup on disconnect.
-- [ ] **Full Mock BLE → Room → Server Push Pipeline:** Using `FakeWatchSimulator`, automated tests verify `WatchBleManager.syncWatch()` ingests synthetic HR, Sleep, Activity, SpO2, Stress, HRV, Battery, and Configs into Room with 0 duplicates on repeated syncs, reconciles drifted `desired_device_configs`, queues `PENDING_PUSH`, and always emits `0x6A` stop when live measurement cancels or errors.
-- [ ] **Handoff & Watch UI Tests:** Unit & Robolectric Compose tests verify all `BleHandoffController` states (Home Wi-Fi, LAN `1.5s` probe fallback when location permission denied, Away+VPN, Away+Offline, `forceOverride = true`) and all 3 `Watch` tab UI states + `LiveMeasurementBottomSheet` `0x6A` disposal cleanup.
+- [x] **Protocol Golden Hex Vectors (`ble/protocol/`):** Pure Kotlin JUnit 5 tests cross-checked against `core/tests/` golden hex vectors verify 16-byte checksums, `0x80` error bit, `0xBC` BigData CRC-16/MODBUS chunking & reassembly, and every command/parser (`0x01`, `0x03`, `0x15`, `0x16`, `0x27`, `0x2A`, `0x2C`, `0x36`, `0x37`, `0x38`, `0x39`, `0x3C`, `0x43`, `0x44`, `0x48`, `0x49`, `0x50`, `0x69`, `0x6A`, `0x72`).
+- [x] **Reusable Mock Bluetooth Generator (`FakeWatchSimulator` + `FakeGattTransport`):** A deterministic test simulator generates realistic synthetic `HK13_XXXX` Bluetooth packets (16-byte multi-packet HR/Activity/Stress/HRV responses, `0xBC` chunked BigData Sleep/SpO2 streams, battery/DIS/capabilities, sensor configs, and live `0x69` telemetry) plus configurable fault injection (MTU fragmentation, bad checksum/CRC-16, timeout, mid-sync disconnect, `0x80` error response).
+- [x] **Serialized GATT Queue Tests:** Coroutine tests with `StandardTestDispatcher` verify concurrent GATT callers execute strictly sequentially, `20s` connect timeout + 1 retry (`D-012`), and clean cancellation/cleanup on disconnect.
+- [x] **Full Mock BLE → Room → Server Push Pipeline:** Using `FakeWatchSimulator`, automated tests verify `WatchBleManager.syncWatch()` ingests synthetic HR, Sleep, Activity, SpO2, Stress, HRV, Battery, and Configs into Room with 0 duplicates on repeated syncs, reconciles drifted `desired_device_configs`, queues `PENDING_PUSH`, and always emits `0x6A` stop when live measurement cancels or errors.
+- [x] **Handoff & Watch UI Tests:** Unit & Robolectric Compose tests verify all `BleHandoffController` states (Home Wi-Fi, LAN `1.5s` probe fallback when location permission denied, Away+VPN, Away+Offline, `forceOverride = true`) and all 3 `Watch` tab UI states + `LiveMeasurementBottomSheet` `0x6A` disposal cleanup.
 
 ## User Acceptance Criteria (On-Device APK Testing)
 

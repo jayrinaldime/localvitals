@@ -18,6 +18,12 @@ interface DeviceConfigDao {
 
     @Query(
         "SELECT * FROM desired_device_configs " +
+            "WHERE device_mac = :deviceMac AND deleted_utc IS NULL ORDER BY config_key ASC"
+    )
+    suspend fun getActiveDesiredConfigs(deviceMac: String): List<DesiredDeviceConfigEntity>
+
+    @Query(
+        "SELECT * FROM desired_device_configs " +
             "WHERE device_mac = :deviceMac AND config_key = :configKey LIMIT 1"
     )
     suspend fun getDesiredConfigIncludingDeleted(deviceMac: String, configKey: String): DesiredDeviceConfigEntity?
@@ -36,6 +42,12 @@ interface DeviceConfigDao {
     suspend fun softDeleteDesiredConfig(deviceMac: String, configKey: String, deletedUtc: Long, updatedUtc: Long)
 
     @Query(
+        "UPDATE desired_device_configs SET applied_utc = :appliedUtc " +
+            "WHERE device_mac = :deviceMac AND config_key = :configKey AND deleted_utc IS NULL"
+    )
+    suspend fun markDesiredConfigApplied(deviceMac: String, configKey: String, appliedUtc: Long)
+
+    @Query(
         "SELECT * FROM desired_device_configs " +
             "WHERE sync_state = '${SyncState.PENDING_PUSH}' ORDER BY updated_utc ASC"
     )
@@ -51,6 +63,11 @@ interface DeviceConfigDao {
         "SELECT * FROM device_configs WHERE device_mac = :deviceMac ORDER BY config_key ASC"
     )
     fun observeActualConfigs(deviceMac: String): Flow<List<DeviceConfigEntity>>
+
+    @Query(
+        "SELECT * FROM device_configs WHERE device_mac = :deviceMac ORDER BY config_key ASC"
+    )
+    suspend fun getActualConfigs(deviceMac: String): List<DeviceConfigEntity>
 
     @Upsert
     suspend fun upsertActualConfig(config: DeviceConfigEntity)

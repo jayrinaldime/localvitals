@@ -47,6 +47,9 @@ import com.watchcompanion.app.ui.settings.SettingsScreen
 import com.watchcompanion.app.ui.settings.SettingsViewModel
 import com.watchcompanion.app.ui.theme.ThemeMode
 import com.watchcompanion.app.ui.theme.WatchTheme
+import com.watchcompanion.app.ui.watch.BlePairingSheet
+import com.watchcompanion.app.ui.watch.WatchScreen
+import com.watchcompanion.app.ui.watch.WatchViewModel
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import java.io.File
@@ -128,7 +131,7 @@ fun WatchAppShell(
                     )
                 }
                 composable<WatchRoute.Watch> {
-                    WatchPlaceholderScreen()
+                    WatchTabDestination(watchViewModel = viewModels.watch)
                 }
                 composable<WatchRoute.Settings> {
                     SettingsTabDestination(
@@ -146,6 +149,7 @@ fun WatchAppShell(
                 onboardingRoutes(
                     navController = navController,
                     onboardingViewModel = viewModels.onboarding,
+                    watchViewModel = viewModels.watch,
                     onCompleteOnboarding = ::navigateToDashboardClearingOnboarding
                 )
                 composable<WatchRoute.MetricDetail> {
@@ -188,7 +192,8 @@ private data class ShellViewModels(
     val onboarding: OnboardingViewModel? = null,
     val settings: SettingsViewModel? = null,
     val dailyNotes: DailyNotesViewModel? = null,
-    val bodyLogs: BodyLogsViewModel? = null
+    val bodyLogs: BodyLogsViewModel? = null,
+    val watch: WatchViewModel? = null
 )
 
 @Composable
@@ -198,7 +203,8 @@ private fun rememberShellViewModels(container: AppContainer?): ShellViewModels {
         onboarding = viewModel { OnboardingViewModel(container) },
         settings = viewModel { SettingsViewModel(container) },
         dailyNotes = viewModel { DailyNotesViewModel(container) },
-        bodyLogs = viewModel { BodyLogsViewModel(container) }
+        bodyLogs = viewModel { BodyLogsViewModel(container) },
+        watch = viewModel { WatchViewModel(container) }
     )
 }
 
@@ -292,9 +298,36 @@ private fun LogsTabDestination(
     )
 }
 
+@Composable
+private fun WatchTabDestination(watchViewModel: WatchViewModel?) {
+    if (watchViewModel == null) {
+        WatchPlaceholderScreen()
+        return
+    }
+    val watchState by watchViewModel.uiState.collectAsStateWithLifecycle()
+    WatchScreen(
+        uiState = watchState,
+        onOpenPairingSheet = watchViewModel::openPairingSheet,
+        onDismissPairingSheet = watchViewModel::dismissPairingSheet,
+        onStartBleScan = watchViewModel::startBleScan,
+        onStopBleScan = watchViewModel::stopBleScan,
+        onBlePermissionDeny = watchViewModel::onBlePermissionDenied,
+        onPairWatch = watchViewModel::pairScannedWatch,
+        onSyncWatchNow = { watchViewModel.syncWatchNow(forceOverride = false) },
+        onForcePhoneBleSync = { watchViewModel.syncWatchNow(forceOverride = true) },
+        onFindWatch = watchViewModel::findWatch,
+        onUpdateHrConfig = watchViewModel::updateHrConfig,
+        onUpdateSimpleConfig = watchViewModel::updateSimpleSensorConfig,
+        onStartLiveMeasurement = watchViewModel::startLiveMeasurement,
+        onStopLiveMeasurement = watchViewModel::stopLiveMeasurement,
+        onDismissFeedback = watchViewModel::dismissFeedback
+    )
+}
+
 private fun NavGraphBuilder.onboardingRoutes(
     navController: NavController,
     onboardingViewModel: OnboardingViewModel?,
+    watchViewModel: WatchViewModel?,
     onCompleteOnboarding: () -> Unit
 ) {
     composable<WatchRoute.Welcome> {
@@ -341,19 +374,12 @@ private fun NavGraphBuilder.onboardingRoutes(
         }
     }
     composable<WatchRoute.LocalProfile> {
-        if (onboardingViewModel != null) {
-            val state by onboardingViewModel.uiState.collectAsStateWithLifecycle()
-            LocalProfileSetupScreen(
-                uiState = state,
-                onDisplayNameChange = onboardingViewModel::updateLocalDisplayName,
-                onUnitSystemChange = onboardingViewModel::updateLocalUnitSystem,
-                onTimezoneChange = onboardingViewModel::updateLocalTimezone,
-                onCompleteClick = { onboardingViewModel.completeOfflineOnboarding(onCompleteOnboarding) },
-                onBackClick = { navController.popBackStack() }
-            )
-        } else {
-            Text(text = stringResource(R.string.route_local_profile))
-        }
+        LocalProfileDestination(
+            onboardingViewModel = onboardingViewModel,
+            watchViewModel = watchViewModel,
+            onCompleteOnboarding = onCompleteOnboarding,
+            onBackClick = { navController.popBackStack() }
+        )
     }
     composable<WatchRoute.InitialSync> {
         if (onboardingViewModel != null) {
@@ -369,5 +395,43 @@ private fun NavGraphBuilder.onboardingRoutes(
         } else {
             Text(text = stringResource(R.string.route_initial_sync))
         }
+    }
+}
+
+@Composable
+private fun LocalProfileDestination(
+    onboardingViewModel: OnboardingViewModel?,
+    watchViewModel: WatchViewModel?,
+    onCompleteOnboarding: () -> Unit,
+    onBackClick: () -> Unit
+) {
+    if (onboardingViewModel == null) {
+        Text(text = stringResource(R.string.route_local_profile))
+        return
+    }
+    val state by onboardingViewModel.uiState.collectAsStateWithLifecycle()
+    val watchState = watchViewModel?.uiState?.collectAsStateWithLifecycle()?.value
+    LocalProfileSetupScreen(
+        uiState = state,
+        onDisplayNameChange = onboardingViewModel::updateLocalDisplayName,
+        onUnitSystemChange = onboardingViewModel::updateLocalUnitSystem,
+        onTimezoneChange = onboardingViewModel::updateLocalTimezone,
+        onCompleteClick = { onboardingViewModel.completeOfflineOnboarding(onCompleteOnboarding) },
+        onBackClick = onBackClick,
+        pairedWatchName = watchState?.pairedWatch?.let { it.name ?: it.deviceMac },
+        onPairWatchClick = watchViewModel?.let { vm -> { vm.openPairingSheet() } }
+    )
+    if (watchViewModel != null && watchState?.showPairingSheet == true) {
+        BlePairingSheet(
+            isScanning = watchState.isScanning,
+            scanResults = watchState.scanResults,
+            scanError = watchState.scanError,
+            permissionDenied = watchState.blePermissionDenied,
+            onStartScan = watchViewModel::startBleScan,
+            onStopScan = watchViewModel::stopBleScan,
+            onPermissionDeny = watchViewModel::onBlePermissionDenied,
+            onPairWatch = watchViewModel::pairScannedWatch,
+            onDismiss = watchViewModel::dismissPairingSheet
+        )
     }
 }

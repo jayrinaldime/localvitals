@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import com.watchcompanion.app.data.local.dao.BleSyncQueryDao
 import com.watchcompanion.app.data.local.dao.BodyLogDao
 import com.watchcompanion.app.data.local.dao.DailyNoteDao
 import com.watchcompanion.app.data.local.dao.DashboardDao
@@ -70,6 +71,7 @@ abstract class WatchDatabase : RoomDatabase() {
     abstract fun deviceConfigDao(): DeviceConfigDao
     abstract fun telemetryDao(): TelemetryDao
     abstract fun telemetrySyncDao(): TelemetrySyncDao
+    abstract fun bleSyncQueryDao(): BleSyncQueryDao
     abstract fun dashboardDao(): DashboardDao
     abstract fun retentionDao(): RetentionDao
 

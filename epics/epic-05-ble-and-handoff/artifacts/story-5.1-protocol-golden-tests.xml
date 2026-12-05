@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchcompanion.app.ble.protocol.BleProtocolGoldenTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-05T02:15:41.567Z" hostname="localhost" time="0.087">
+  <properties/>
+  <testcase name="live measurement push 0x73 and notification 0x72 match core tests()" classname="com.watchcompanion.app.ble.protocol.BleProtocolGoldenTest" time="0.013"/>
+  <testcase name="battery and sensor configs parse and encode 0x02 OFF byte()" classname="com.watchcompanion.app.ble.protocol.BleProtocolGoldenTest" time="0.004"/>
+  <testcase name="sleep 0x27 midnight crossing legacy 0x44 spo2 0x2a 0x49 stress 0x37 and hrv 0x39()" classname="com.watchcompanion.app.ble.protocol.BleProtocolGoldenTest" time="0.016"/>
+  <testcase name="activity 0x48 and 0x43 and hr 0x15 match core tests()" classname="com.watchcompanion.app.ble.protocol.BleProtocolGoldenTest" time="0.039"/>
+  <testcase name="ble protocol package has zero android imports()" classname="com.watchcompanion.app.ble.protocol.BleProtocolGoldenTest" time="0.006"/>
+  <testcase name="set time 0x01 and capability bitmasks 0x01 and 0x3c match core tests()" classname="com.watchcompanion.app.ble.protocol.BleProtocolGoldenTest" time="0.002"/>
+  <testcase name="bigdata known hex vectors chunking and crc validation()" classname="com.watchcompanion.app.ble.protocol.BleProtocolGoldenTest" time="0.002"/>
+  <testcase name="16-byte corrupt checksum and error bit 0x80 are handled()" classname="com.watchcompanion.app.ble.protocol.BleProtocolGoldenTest" time="0.001"/>
+  <testcase name="16-byte known hex vectors match core tests and bluetooth spec()" classname="com.watchcompanion.app.ble.protocol.BleProtocolGoldenTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

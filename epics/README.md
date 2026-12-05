@@ -46,7 +46,7 @@ Every epic enforces two complementary verification gates before moving on:
 | **Epic 2:** Local Persistence, Preferences & Offline Data Layer | Phase 2 | 3 | `[x]` Completed | [`epic-02-local-persistence/README.md`](./epic-02-local-persistence/README.md) |
 | **Epic 3:** Bidirectional Server Sync, Onboarding & Settings | Phase 2 | 4 | `[x]` Completed | [`epic-03-sync-and-onboarding/README.md`](./epic-03-sync-and-onboarding/README.md) |
 | **Epic 4:** Offline-First Logs (Daily Notes & Body Tracking) | Phase 2 | 2 | `[x]` Completed | [`epic-04-offline-logs/README.md`](./epic-04-offline-logs/README.md) |
-| **Epic 5:** Direct Android BLE (`HK13_XXXX`) & Home Wi-Fi Handoff | Phase 3 | 4 | `[ ]` Todo | [`epic-05-ble-and-handoff/README.md`](./epic-05-ble-and-handoff/README.md) |
+| **Epic 5:** Direct Android BLE (`HK13_XXXX`) & Home Wi-Fi Handoff | Phase 3 | 4 | `[x]` Completed | [`epic-05-ble-and-handoff/README.md`](./epic-05-ble-and-handoff/README.md) |
 | **Epic 6:** Today Dashboard, Interactive Charts & v1.0 Release | Phase 4 | 3 | `[ ]` Todo | [`epic-06-dashboard-charts-release/README.md`](./epic-06-dashboard-charts-release/README.md) |
 
 ---
@@ -74,10 +74,10 @@ Every epic enforces two complementary verification gates before moving on:
 - `[x]` **Story 4.2:** [Body Weight & Height Tracker (Unit-Aware & Offline CRUD)](./epic-04-offline-logs/story-4.2-body-weight-height-tracker.md)
 
 ### Epic 5 — Direct Android BLE (`HK13_XXXX`) & Home Wi-Fi Handoff
-- `[ ]` **Story 5.1:** [Pure Kotlin BLE Protocol Port & Golden Hex Vector Tests](./epic-05-ble-and-handoff/story-5.1-pure-kotlin-ble-protocol-and-golden-tests.md)
-- `[ ]` **Story 5.2:** [Serialized Android BluetoothGatt Coroutine Transport](./epic-05-ble-and-handoff/story-5.2-bluetooth-gatt-coroutine-transport.md)
-- `[ ]` **Story 5.3:** [WatchBleManager & BleHandoffController Integration](./epic-05-ble-and-handoff/story-5.3-watch-ble-manager-and-handoff-controller.md)
-- `[ ]` **Story 5.4:** [Watch Tab UI, BLE Pairing, Sensor Settings & Live Measurement Sheet](./epic-05-ble-and-handoff/story-5.4-watch-tab-ui-and-live-measurement-sheet.md)
+- `[x]` **Story 5.1:** [Pure Kotlin BLE Protocol Port & Golden Hex Vector Tests](./epic-05-ble-and-handoff/story-5.1-pure-kotlin-ble-protocol-and-golden-tests.md)
+- `[x]` **Story 5.2:** [Serialized Android BluetoothGatt Coroutine Transport](./epic-05-ble-and-handoff/story-5.2-bluetooth-gatt-coroutine-transport.md)
+- `[x]` **Story 5.3:** [WatchBleManager & BleHandoffController Integration](./epic-05-ble-and-handoff/story-5.3-watch-ble-manager-and-handoff-controller.md)
+- `[x]` **Story 5.4:** [Watch Tab UI, BLE Pairing, Sensor Settings & Live Measurement Sheet](./epic-05-ble-and-handoff/story-5.4-watch-tab-ui-and-live-measurement-sheet.md)
 
 ### Epic 6 — Today Dashboard, Interactive Charts & v1.0 Release
 - `[ ]` **Story 6.1:** [Today Dashboard (Empty & Populated States) & Pull-to-Refresh](./epic-06-dashboard-charts-release/story-6.1-today-dashboard-and-pull-to-refresh.md)

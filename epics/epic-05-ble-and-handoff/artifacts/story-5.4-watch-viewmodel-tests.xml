@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchcompanion.app.ui.watch.WatchViewModelTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-05T02:15:33.833Z" hostname="localhost" time="6.314">
+  <properties/>
+  <testcase name="unpaired scan and pair saves DeviceEntity and PENDING_PUSH assignment" classname="com.watchcompanion.app.ui.watch.WatchViewModelTest" time="0.066"/>
+  <testcase name="at home sensor update queues desired config while away writes BLE and syncs" classname="com.watchcompanion.app.ui.watch.WatchViewModelTest" time="6.174"/>
+  <testcase name="live measurement starts stream and stopLiveMeasurement always dispatches 0x6A" classname="com.watchcompanion.app.ui.watch.WatchViewModelTest" time="0.07"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

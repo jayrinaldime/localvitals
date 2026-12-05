@@ -14,6 +14,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.watchcompanion.app.ble.BleHandoffState
+import com.watchcompanion.app.ble.BleSyncStatus
 import com.watchcompanion.app.core.AppContainer
 import com.watchcompanion.app.data.prefs.AppPreferences
 import com.watchcompanion.app.data.sync.SyncProgress
@@ -39,6 +40,8 @@ private fun WatchCompanionRoot(container: AppContainer) {
     val prefs by container.preferencesRepository.preferencesFlow
         .collectAsStateWithLifecycle(initialValue = null)
     val syncProgress by container.syncCoordinator.syncProgress
+        .collectAsStateWithLifecycle()
+    val bleSyncStatus by container.watchBleManager.bleSyncStatus
         .collectAsStateWithLifecycle()
     val handoffState by container.bleHandoffController.handoffState
         .collectAsStateWithLifecycle()
@@ -73,12 +76,16 @@ private fun WatchCompanionRoot(container: AppContainer) {
     val currentPrefs = prefs ?: return
     val activeProfile = profiles.firstOrNull { it.userId == currentPrefs.activeUserId }
         ?: profiles.firstOrNull { it.isDefault }
+    val activeAssignments by container.database.profileDao()
+        .observeActiveAssignments(activeProfile?.userId ?: -1L)
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     val activeAvatarFile = activeProfile?.let { profile ->
         profile.localAvatarPath?.let { container.avatarStorage.getAvatarFile(profile.userId) }
     }
     val syncStatusDetails = buildSyncStatusDetails(
         prefs = currentPrefs,
         syncProgress = syncProgress,
+        bleSyncStatus = bleSyncStatus,
         handoffState = handoffState,
         pendingCount = pendingCount,
         nowEpochSeconds = container.clock.nowEpochSeconds()
@@ -95,7 +102,13 @@ private fun WatchCompanionRoot(container: AppContainer) {
             container = container,
             isSetupComplete = currentPrefs.onboardingCompleted,
             syncStatusDetails = syncStatusDetails,
-            onSyncNowClick = { container.syncCoordinator.triggerForegroundSync() },
+            onSyncNowClick = {
+                if (handoffState !is BleHandoffState.AtHome && activeAssignments.isNotEmpty()) {
+                    coroutineScope.launch { container.watchBleManager.syncWatch() }
+                } else {
+                    container.syncCoordinator.triggerForegroundSync()
+                }
+            },
             profileInitials = activeProfile?.displayName?.take(2),
             profileAvatarFile = activeAvatarFile
         )
@@ -106,6 +119,7 @@ private fun WatchCompanionRoot(container: AppContainer) {
 private fun buildSyncStatusDetails(
     prefs: AppPreferences,
     syncProgress: SyncProgress,
+    bleSyncStatus: BleSyncStatus,
     handoffState: BleHandoffState,
     pendingCount: Int,
     nowEpochSeconds: Long
@@ -119,6 +133,7 @@ private fun buildSyncStatusDetails(
         statusState = resolveSyncStatusState(
             hasServer = hasServer,
             syncProgress = syncProgress,
+            bleSyncStatus = bleSyncStatus,
             handoffState = handoffState,
             pendingCount = pendingCount,
             relativeServerSync = relativeServerSync
@@ -134,11 +149,15 @@ private fun buildSyncStatusDetails(
 private fun resolveSyncStatusState(
     hasServer: Boolean,
     syncProgress: SyncProgress,
+    bleSyncStatus: BleSyncStatus,
     handoffState: BleHandoffState,
     pendingCount: Int,
     relativeServerSync: String?
 ): SyncStatusState = when {
-    syncProgress is SyncProgress.Pushing || syncProgress is SyncProgress.Pulling -> SyncStatusState.SyncingServer
+    bleSyncStatus is BleSyncStatus.Connecting || bleSyncStatus is BleSyncStatus.Syncing ->
+        SyncStatusState.SyncingWatch
+    syncProgress is SyncProgress.Pushing || syncProgress is SyncProgress.Pulling ->
+        SyncStatusState.SyncingServer
     !hasServer -> SyncStatusState.LocalOnly
     pendingCount > 0 && syncProgress is SyncProgress.Error -> SyncStatusState.Offline(pendingCount = pendingCount)
     handoffState is BleHandoffState.AtHome -> SyncStatusState.Home(

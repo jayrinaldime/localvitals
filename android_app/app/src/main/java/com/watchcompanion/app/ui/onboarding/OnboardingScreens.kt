@@ -705,7 +705,9 @@ fun LocalProfileSetupScreen(
     onTimezoneChange: (String) -> Unit,
     onCompleteClick: () -> Unit,
     onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    pairedWatchName: String? = null,
+    onPairWatchClick: (() -> Unit)? = null
 ) {
     val colors = WatchTheme.colors
     Column(
@@ -758,6 +760,32 @@ fun LocalProfileSetupScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
+            if (onPairWatchClick != null) {
+                OutlinedButton(
+                    onClick = onPairWatchClick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("local_profile_pair_watch_btn"),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, colors.borderSubtle)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Watch,
+                        contentDescription = null,
+                        tint = if (pairedWatchName != null) colors.metricHrv else colors.metricEnergy,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (pairedWatchName != null) {
+                            stringResource(R.string.onboarding_paired_watch_format, pairedWatchName)
+                        } else {
+                            stringResource(R.string.onboarding_pair_watch_optional)
+                        }
+                    )
+                }
+            }
         }
         Box(
             modifier = Modifier

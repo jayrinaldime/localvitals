@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchcompanion.app.ui.watch.WatchScreenUiTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-05T02:15:33.068Z" hostname="localhost" time="0.765">
+  <properties/>
+  <testcase name="liveMeasurementSheet_displaysDashBeforeReading_andAlwaysInvokes0x6AStopOnDispose" classname="com.watchcompanion.app.ui.watch.WatchScreenUiTest" time="0.251"/>
+  <testcase name="watchScreen_awayState_triggersSyncFindAndLiveActions" classname="com.watchcompanion.app.ui.watch.WatchScreenUiTest" time="0.107"/>
+  <testcase name="watchScreen_unpairedEmptyState_hidesFakeZeroBattery_andOpensPairingSheet" classname="com.watchcompanion.app.ui.watch.WatchScreenUiTest" time="0.06"/>
+  <testcase name="watchScreen_atHomeState_showsPausedNoticeForceOverrideAndConfigBadges" classname="com.watchcompanion.app.ui.watch.WatchScreenUiTest" time="0.174"/>
+  <testcase name="blePairingSheet_listsDiscoveredWatch_andInvokesPairCallback" classname="com.watchcompanion.app.ui.watch.WatchScreenUiTest" time="0.168"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

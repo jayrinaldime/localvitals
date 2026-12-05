@@ -222,10 +222,79 @@
     <string name="body_error_invalid_height">Enter a height between 1 and 300 cm.</string>
     <string name="body_error_invalid_feet_inches">Enter valid feet (1–9) and inches (0–11.9).</string>
 
-    <!-- Watch Placeholder (Epic 1) -->
+    <!-- Watch Placeholder (Epic 1, kept for container-null shell preview/tests) -->
     <string name="watch_section_handoff">Watch &amp; BLE Handoff</string>
     <string name="watch_empty_title">No Watch Connected</string>
     <string name="watch_placeholder_body">Direct BLE pairing, incremental sync, Find Watch, live measurements, and Home Wi-Fi handoff will be wired in Epic 5.</string>
+
+    <!-- Watch Tab & BLE Handoff (Epic 5) -->
+    <string name="watch_empty_body">Pair an HK13_XXXX smartwatch to sync Heart Rate, Sleep, Steps, SpO2, Stress, and HRV on the go.</string>
+    <string name="watch_scan_cta">Scan for HK13 Watch</string>
+    <string name="watch_no_watch_hint_title">Don\'t have a watch yet?</string>
+    <string name="watch_no_watch_hint_body">You can still log daily sleep notes, body weight, and height in the Logs tab.</string>
+    <string name="watch_battery_format">%1$d%%</string>
+    <string name="watch_battery_charging_format">%1$d%% · Charging</string>
+    <string name="watch_battery_unknown">Battery —</string>
+    <string name="watch_status_home_active">Home Server Active</string>
+    <string name="watch_status_phone_ble">Connected via Phone BLE</string>
+    <string name="watch_last_synced_home_format">Last synced %1$s via home sync_server.</string>
+    <string name="watch_last_synced_home_unknown">Home sync_server manages watch BLE while at home.</string>
+    <string name="watch_home_paused_with_ssid">Phone BLE is paused while on %1$s so your server maintains reliable sync.</string>
+    <string name="watch_home_paused_generic">Phone BLE is paused while on your home network so your server maintains reliable sync.</string>
+    <string name="watch_force_phone_ble_sync">Force Phone BLE Sync</string>
+    <string name="watch_sync_now_cta">Sync Watch Now</string>
+    <string name="watch_syncing_cta">Syncing Watch…</string>
+    <string name="watch_last_phone_sync_format">Last phone sync: %1$s</string>
+    <string name="watch_find_watch_cta">Find Watch</string>
+    <string name="watch_find_watch_sent">Find Watch buzz sent.</string>
+    <string name="watch_sync_skipped_home">Phone BLE paused at home. Use Force Phone BLE Sync to override.</string>
+    <string name="watch_sync_completed_format">Synced watch (%1$d updates queued).</string>
+    <string name="watch_sync_completed_no_changes">Watch is up to date.</string>
+    <string name="watch_section_live">Live Measurement</string>
+    <string name="watch_live_hr">HR</string>
+    <string name="watch_live_spo2">SpO2</string>
+    <string name="watch_live_stress">Stress</string>
+    <string name="watch_live_hrv">HRV</string>
+    <string name="watch_section_sensors_home">Sensor Settings (Synced to Server)</string>
+    <string name="watch_section_sensors_away">Sensor Settings (Direct BLE Write)</string>
+    <string name="watch_sensor_hr_title">Continuous Heart Rate</string>
+    <string name="watch_sensor_hr_interval_format">%1$d min</string>
+    <string name="watch_sensor_spo2_title">Auto SpO2 Monitoring</string>
+    <string name="watch_sensor_stress_title">Auto Stress Monitoring</string>
+    <string name="watch_sensor_hrv_title">Auto HRV Monitoring</string>
+    <string name="watch_config_badge_synced">Synced</string>
+    <string name="watch_config_badge_pending">Pending</string>
+    <string name="watch_config_badge_drift">Drift</string>
+    <string name="watch_config_badge_unset">Unset</string>
+    <string name="watch_config_queued_home">Saved to desired settings for home sync_server.</string>
+    <string name="watch_config_applied_ble">Updated directly on watch via BLE.</string>
+    <string name="watch_config_queued_offline">Saved locally; will apply on next watch sync.</string>
+
+    <!-- BLE Pairing Sheet -->
+    <string name="ble_pair_sheet_title">Pair HK13 Watch</string>
+    <string name="ble_pair_sheet_subtitle">Keep your watch awake and nearby while scanning over Bluetooth Low Energy.</string>
+    <string name="ble_pair_scanning">Scanning for nearby watches…</string>
+    <string name="ble_pair_empty_results">Searching for HK13_XXXX advertisements…</string>
+    <string name="ble_pair_permission_title">Bluetooth Permission Needed</string>
+    <string name="ble_pair_permission_body">Grant Nearby Devices (Bluetooth) permission to scan and connect to your HK13_XXXX watch.</string>
+    <string name="ble_pair_grant_permission">Allow Bluetooth &amp; Scan</string>
+    <string name="ble_pair_rescan">Scan Again</string>
+    <string name="ble_pair_button">Pair</string>
+    <string name="ble_pair_rssi_format">%1$d dBm</string>
+    <string name="onboarding_pair_watch_optional">Pair HK13 Watch (Optional)</string>
+    <string name="onboarding_paired_watch_format">Paired: %1$s</string>
+
+    <!-- Live Measurement Bottom Sheet (0x69 / 0x6A) -->
+    <string name="live_sheet_title_format">Live %1$s</string>
+    <string name="live_status_connecting">Connecting to watch…</string>
+    <string name="live_status_measuring">Measuring… Keep wrist still</string>
+    <string name="live_status_streaming">Receiving live sensor stream</string>
+    <string name="live_status_not_worn">Watch not worn firmly on wrist</string>
+    <string name="live_status_device_error">Sensor error reported by watch</string>
+    <string name="live_elapsed_format">Elapsed %1$02d:%2$02d</string>
+    <string name="live_stop_cta">Stop Measurement</string>
+    <string name="metric_stress">Stress</string>
+    <string name="unit_pts">pts</string>
 
     <!-- Settings -->
     <string name="settings_section_profile">Profile</string>

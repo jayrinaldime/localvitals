@@ -124,6 +124,55 @@ class BleHandoffControllerTest {
     }
 
     @Test
+    fun `matches configured home wifi ssid case-insensitively and marks AtHome`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val prefs = PreferencesRepository(
+            PreferenceDataStoreFactory.create(
+                scope = CoroutineScope(SupervisorJob() + dispatcher),
+                produceFile = { File(tempDir, "handoff_ssid.preferences_pb") }
+            )
+        )
+        prefs.setServerUrls(
+            localServerUrl = lanServer.url("/").toString(),
+            remoteServerUrl = vpnServer.url("/").toString()
+        )
+        prefs.setHomeWifiSsids(setOf("MyHomeWiFi"))
+        lanServer.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+        vpnServer.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+
+        val controller =
+            createController(prefs, FakeWifiSsidProvider("myhomewifi"), TestCoroutineDispatchers(dispatcher))
+        val state = controller.evaluateHandoff()
+
+        assertInstanceOf(BleHandoffState.AtHome::class.java, state)
+        assertTrue(controller.isPhoneBlePausedByHomeServer())
+    }
+
+    @Test
+    fun `transitions to AwayOffline when neither LAN nor VPN responds`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val prefs = PreferencesRepository(
+            PreferenceDataStoreFactory.create(
+                scope = CoroutineScope(SupervisorJob() + dispatcher),
+                produceFile = { File(tempDir, "handoff_away_offline.preferences_pb") }
+            )
+        )
+        prefs.setServerUrls(
+            localServerUrl = lanServer.url("/").toString(),
+            remoteServerUrl = vpnServer.url("/").toString()
+        )
+        prefs.setHomeWifiSsids(setOf("MyHomeWiFi"))
+        lanServer.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+        vpnServer.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+
+        val controller = createController(prefs, FakeWifiSsidProvider("CafeWiFi"), TestCoroutineDispatchers(dispatcher))
+        val state = controller.evaluateHandoff()
+
+        assertEquals(BleHandoffState.AwayOffline, state)
+        assertFalse(controller.isPhoneBlePausedByHomeServer())
+    }
+
+    @Test
     fun `returns LocalOnly when no server is configured and not on home wifi`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val prefs = PreferencesRepository(

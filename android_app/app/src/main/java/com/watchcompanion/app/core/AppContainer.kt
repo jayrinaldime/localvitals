@@ -4,7 +4,13 @@ import android.content.Context
 import android.os.Build
 import com.watchcompanion.app.ble.AndroidWifiSsidProvider
 import com.watchcompanion.app.ble.BleHandoffController
+import com.watchcompanion.app.ble.WatchBleManager
+import com.watchcompanion.app.ble.WatchBleManagerDependencies
 import com.watchcompanion.app.ble.WifiSsidProvider
+import com.watchcompanion.app.ble.transport.AndroidGattTransport
+import com.watchcompanion.app.ble.transport.BleScanner
+import com.watchcompanion.app.ble.transport.GattTransportFactory
+import com.watchcompanion.app.ble.transport.WatchScanner
 import com.watchcompanion.app.data.local.AvatarStorage
 import com.watchcompanion.app.data.local.WatchDatabase
 import com.watchcompanion.app.data.prefs.PreferencesRepository
@@ -40,6 +46,8 @@ interface AppContainer {
     val wifiSsidProvider: WifiSsidProvider
     val bleHandoffController: BleHandoffController
     val syncCoordinator: SyncCoordinator
+    val watchScanner: WatchScanner
+    val watchBleManager: WatchBleManager
 }
 
 class DefaultAppContainer(
@@ -118,6 +126,25 @@ class DefaultAppContainer(
                 clock = clock,
                 dispatchers = dispatchers,
                 deviceLabelProvider = { "${Build.MANUFACTURER} ${Build.MODEL}".trim() }
+            )
+        )
+    }
+
+    override val watchScanner: WatchScanner by lazy {
+        BleScanner(appContext)
+    }
+
+    override val watchBleManager: WatchBleManager by lazy {
+        WatchBleManager(
+            WatchBleManagerDependencies(
+                database = database,
+                preferencesRepository = preferencesRepository,
+                syncCoordinator = syncCoordinator,
+                bleHandoffController = bleHandoffController,
+                transportFactory = GattTransportFactory { AndroidGattTransport(appContext) },
+                applicationScope = applicationScope,
+                clock = clock,
+                dispatchers = dispatchers
             )
         )
     }

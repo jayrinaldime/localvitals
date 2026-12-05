@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchcompanion.app.ble.WatchBleManagerTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-05T02:15:08.265Z" hostname="localhost" time="15.063">
+  <properties/>
+  <testcase name="live measurement emits readings for all 4 metrics and always sends 0x6A stop on cancel" classname="com.watchcompanion.app.ble.WatchBleManagerTest" time="10.29"/>
+  <testcase name="fault recovery handles corrupt BigData CRC transient connect failure and mid-sync disconnect" classname="com.watchcompanion.app.ble.WatchBleManagerTest" time="0.378"/>
+  <testcase name="findWatch and applySensorConfig respect Home vs Away ownership" classname="com.watchcompanion.app.ble.WatchBleManagerTest" time="1.811"/>
+  <testcase name="syncWatch falls back to legacy 0x44 sleep when watch lacks new sleep capability" classname="com.watchcompanion.app.ble.WatchBleManagerTest" time="0.161"/>
+  <testcase name="syncWatch ingests all domains sets time AFTER history reconciles configs and avoids duplicates" classname="com.watchcompanion.app.ble.WatchBleManagerTest" time="0.219"/>
+  <testcase name="syncWatch skips BLE when AtHome unless forceOverride is true" classname="com.watchcompanion.app.ble.WatchBleManagerTest" time="1.767"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

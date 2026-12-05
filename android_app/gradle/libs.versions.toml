@@ -33,6 +33,7 @@ detekt = "1.23.8"
 junit5 = "5.12.2"
 junit4 = "4.13.2"
 robolectric = "4.16.1"
+robolectricSdk35 = "15-robolectric-13954326-i7"
 
 [libraries]
 # AndroidX Core & Lifecycle
@@ -90,6 +91,7 @@ junit5-vintage-engine = { group = "org.junit.vintage", name = "junit-vintage-eng
 junit5-platform-launcher = { group = "org.junit.platform", name = "junit-platform-launcher" }
 junit4 = { group = "junit", name = "junit", version.ref = "junit4" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+robolectric-android-all-sdk35 = { group = "org.robolectric", name = "android-all-instrumented", version.ref = "robolectricSdk35" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

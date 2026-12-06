@@ -1,7 +1,11 @@
 package com.watchcompanion.app.ui.settings
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
+import android.location.LocationManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -27,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -44,9 +49,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,6 +100,7 @@ fun SettingsScreen(
     onSaveServerConfig: (String, String, String, Boolean) -> Unit,
     onAddHomeWifiSsid: (String) -> Unit,
     onRemoveHomeWifiSsid: (String) -> Unit,
+    onRefreshCurrentWifi: () -> Unit,
     onOpenLicensesClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -192,6 +200,7 @@ fun SettingsScreen(
             currentWifiSsid = uiState.currentWifiSsid,
             onAddSsid = onAddHomeWifiSsid,
             onRemoveSsid = onRemoveHomeWifiSsid,
+            onRefreshCurrentWifi = onRefreshCurrentWifi,
             onDismiss = { showWifiSheet = false }
         )
     }
@@ -782,10 +791,30 @@ private fun ManageHomeWifiSheet(
     currentWifiSsid: String?,
     onAddSsid: (String) -> Unit,
     onRemoveSsid: (String) -> Unit,
+    onRefreshCurrentWifi: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val colors = WatchTheme.colors
     var manualSsid by remember { mutableStateOf("") }
+    var hasUserEditedSsid by remember { mutableStateOf(false) }
+    var detectFeedbackResId by remember { mutableStateOf<Int?>(null) }
+
+    AutoDetectWifiEffect(
+        currentWifiSsid = currentWifiSsid,
+        onRefreshCurrentWifi = onRefreshCurrentWifi,
+        onFeedbackChange = { detectFeedbackResId = it }
+    )
+
+    val isCurrentAdded = currentWifiSsid != null &&
+        homeWifiSsids.any { it.equals(currentWifiSsid, ignoreCase = true) }
+
+    LaunchedEffect(currentWifiSsid, isCurrentAdded) {
+        if (currentWifiSsid != null && !isCurrentAdded && manualSsid.isEmpty()) {
+            if (!hasUserEditedSsid) {
+                manualSsid = currentWifiSsid
+            }
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -805,12 +834,22 @@ private fun ManageHomeWifiSheet(
                 style = MaterialTheme.typography.titleLarge,
                 color = colors.textPrimary
             )
-            if (currentWifiSsid != null && currentWifiSsid !in homeWifiSsids) {
-                OutlinedButton(
-                    onClick = { onAddSsid(currentWifiSsid) },
-                    modifier = Modifier.fillMaxWidth()
+            if (currentWifiSsid != null && isCurrentAdded) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("${stringResource(R.string.onboarding_use_current_wifi)}: $currentWifiSsid")
+                    Icon(
+                        imageVector = Icons.Rounded.Wifi,
+                        contentDescription = null,
+                        tint = colors.metricEnergy,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_wifi_current_added, currentWifiSsid),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary
+                    )
                 }
             }
             Row(
@@ -820,7 +859,10 @@ private fun ManageHomeWifiSheet(
             ) {
                 OutlinedTextField(
                     value = manualSsid,
-                    onValueChange = { manualSsid = it },
+                    onValueChange = {
+                        manualSsid = it
+                        hasUserEditedSsid = true
+                    },
                     label = { Text(stringResource(R.string.settings_wifi_add_manual_label)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
@@ -829,10 +871,20 @@ private fun ManageHomeWifiSheet(
                     onClick = {
                         onAddSsid(manualSsid)
                         manualSsid = ""
+                        hasUserEditedSsid = false
                     },
                     enabled = manualSsid.isNotBlank()
                 ) {
                     Text(stringResource(R.string.settings_wifi_add_button))
+                }
+            }
+            if (currentWifiSsid == null) {
+                detectFeedbackResId?.let { feedbackRes ->
+                    Text(
+                        text = stringResource(feedbackRes),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
                 }
             }
             homeWifiSsids.sorted().forEach { ssid ->
@@ -920,4 +972,62 @@ private fun formatByteSize(bytes: Long): String {
     if (kb < 1024.0) return String.format(Locale.US, "%.1f KB", kb)
     val mb = kb / 1024.0
     return String.format(Locale.US, "%.1f MB", mb)
+}
+
+internal fun hasFineLocationPermission(context: Context): Boolean = ContextCompat.checkSelfPermission(
+    context,
+    Manifest.permission.ACCESS_FINE_LOCATION
+) == PackageManager.PERMISSION_GRANTED
+
+@Composable
+internal fun AutoDetectWifiEffect(
+    currentWifiSsid: String?,
+    onRefreshCurrentWifi: () -> Unit,
+    onFeedbackChange: (Int?) -> Unit
+) {
+    val context = LocalContext.current
+    var hasRequestedPermission by remember { mutableStateOf(false) }
+    val latestRefreshWifi by rememberUpdatedState(onRefreshCurrentWifi)
+    val latestFeedbackChange by rememberUpdatedState(onFeedbackChange)
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            latestRefreshWifi()
+            latestFeedbackChange(unavailableWifiReasonResId(context))
+        } else {
+            latestFeedbackChange(R.string.settings_wifi_permission_denied)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (hasFineLocationPermission(context)) {
+            latestRefreshWifi()
+            if (currentWifiSsid == null) {
+                latestFeedbackChange(unavailableWifiReasonResId(context))
+            }
+        } else if (!hasRequestedPermission && currentWifiSsid == null) {
+            hasRequestedPermission = true
+            locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+    }
+
+    LaunchedEffect(currentWifiSsid) {
+        if (currentWifiSsid != null) {
+            latestFeedbackChange(null)
+        }
+    }
+}
+
+internal fun unavailableWifiReasonResId(context: Context): Int? {
+    val locationManager = context.getSystemService(LocationManager::class.java)
+    if (locationManager?.isLocationEnabled != true) {
+        return R.string.settings_wifi_location_disabled
+    }
+    val connectivityManager = context.getSystemService(ConnectivityManager::class.java)
+    val capabilities = connectivityManager?.getNetworkCapabilities(connectivityManager.activeNetwork)
+    val hasWifiOrVpn = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true ||
+        capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+    return if (!hasWifiOrVpn) R.string.settings_wifi_not_connected else null
 }

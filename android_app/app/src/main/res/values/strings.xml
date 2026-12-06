@@ -334,6 +334,11 @@
     <string name="settings_handoff_away_offline">Away (Offline · Server Queued)</string>
     <string name="settings_handoff_local_only">Local Only (No Server)</string>
     <string name="settings_wifi_manage_title">Manage Home Wi-Fi</string>
+    <string name="settings_wifi_detect_button">Detect Current Wi-Fi</string>
+    <string name="settings_wifi_current_added">Current Wi-Fi: %1$s (added)</string>
+    <string name="settings_wifi_permission_denied">Location permission is required by Android to read the current Wi-Fi name. You can still type it below.</string>
+    <string name="settings_wifi_location_disabled">Turn on device Location to detect the current Wi-Fi name, or type it below.</string>
+    <string name="settings_wifi_not_connected">Not connected to Wi-Fi. Connect to Wi-Fi and try again, or type the SSID below.</string>
     <string name="settings_wifi_add_manual_label">Add Wi-Fi SSID</string>
     <string name="settings_wifi_add_button">Add</string>
     <string name="settings_wifi_remove_cd">Remove SSID</string>

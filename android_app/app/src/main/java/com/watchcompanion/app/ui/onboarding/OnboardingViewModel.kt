@@ -240,6 +240,10 @@ class OnboardingViewModel(private val deps: OnboardingDependencies) : ViewModel(
         }
     }
 
+    fun refreshCurrentWifiSsid() {
+        bleHandoffController.refreshWifiSsid()
+    }
+
     fun selectRetentionDays(days: Int) {
         if (days in AppPreferences.ALLOWED_RETENTION_DAYS) {
             _uiState.update { it.copy(retentionDays = days) }

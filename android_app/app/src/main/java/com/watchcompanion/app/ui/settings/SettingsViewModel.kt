@@ -273,6 +273,10 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
         }
     }
 
+    fun refreshCurrentWifiSsid() {
+        deps.bleHandoffController.refreshWifiSsid()
+    }
+
     fun removeHomeWifiSsid(ssid: String) {
         viewModelScope.launch {
             val current = deps.preferencesRepository.preferencesFlow.first().homeWifiSsids

@@ -32,6 +32,7 @@ interface WifiSsidProvider {
     val currentSsid: StateFlow<String?>
     fun start()
     fun stop()
+    fun refresh() {}
 }
 
 class AndroidWifiSsidProvider(context: Context) : WifiSsidProvider {
@@ -56,6 +57,7 @@ class AndroidWifiSsidProvider(context: Context) : WifiSsidProvider {
             }
         }
 
+    @Synchronized
     override fun start() {
         val manager = connectivityManager ?: return
         if (registered) return
@@ -73,11 +75,29 @@ class AndroidWifiSsidProvider(context: Context) : WifiSsidProvider {
         }
     }
 
+    @Synchronized
     override fun stop() {
         val manager = connectivityManager ?: return
         if (!registered) return
         runCatching { manager.unregisterNetworkCallback(networkCallback) }
         registered = false
+    }
+
+    @Synchronized
+    override fun refresh() {
+        val manager = connectivityManager ?: return
+        val activeCapabilities = manager.getNetworkCapabilities(manager.activeNetwork)
+        val wifiInfo = activeCapabilities?.transportInfo as? WifiInfo
+        val directSsid = sanitizeSsid(wifiInfo?.ssid)
+        if (directSsid != null) {
+            _currentSsid.value = directSsid
+            return
+        }
+        if (registered) {
+            runCatching { manager.unregisterNetworkCallback(networkCallback) }
+            registered = false
+        }
+        start()
     }
 
     companion object {
@@ -113,6 +133,10 @@ class BleHandoffController(
 
     fun stopMonitoring() {
         wifiSsidProvider.stop()
+    }
+
+    fun refreshWifiSsid() {
+        wifiSsidProvider.refresh()
     }
 
     suspend fun evaluateHandoff(): BleHandoffState {

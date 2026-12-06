@@ -368,6 +368,7 @@ private fun SettingsTabDestination(
         onSaveServerConfig = settingsViewModel::saveServerConfig,
         onAddHomeWifiSsid = settingsViewModel::addHomeWifiSsid,
         onRemoveHomeWifiSsid = settingsViewModel::removeHomeWifiSsid,
+        onRefreshCurrentWifi = settingsViewModel::refreshCurrentWifiSsid,
         onOpenLicensesClick = onOpenLicensesClick
     )
 }
@@ -506,6 +507,7 @@ private fun NavGraphBuilder.onboardingRoutes(
                 onCreateUnitSystemChange = onboardingViewModel::updateCreateProfileUnitSystem,
                 onCreateProfileOnServer = onboardingViewModel::createProfileOnServer,
                 onToggleCurrentWifi = onboardingViewModel::toggleCurrentWifiAsHome,
+                onRefreshCurrentWifi = onboardingViewModel::refreshCurrentWifiSsid,
                 onSelectRetentionDays = onboardingViewModel::selectRetentionDays,
                 onSyncAndOpenClick = {
                     navController.navigate(WatchRoute.InitialSync)

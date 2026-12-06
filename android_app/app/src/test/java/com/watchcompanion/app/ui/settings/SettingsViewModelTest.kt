@@ -76,9 +76,17 @@ class SettingsViewModelTest {
     }
 
     private class StubWifiProvider : WifiSsidProvider {
-        override val currentSsid: StateFlow<String?> = MutableStateFlow("HomeWiFi")
+        val mutableSsid = MutableStateFlow<String?>("HomeWiFi")
+        var refreshCalls = 0
+            private set
+
+        override val currentSsid: StateFlow<String?> = mutableSsid
         override fun start() = Unit
         override fun stop() = Unit
+        override fun refresh() {
+            refreshCalls++
+            mutableSsid.value = "DetectedHomeWiFi"
+        }
     }
 
     private fun buildSettingsFixture(
@@ -184,5 +192,9 @@ class SettingsViewModelTest {
         assertEquals(AvatarSyncState.PENDING_DELETE, deletedAvatarProfile?.avatarSyncState)
         tokenStore.hasTokenFlow.first { !it }
         assertNull(tokenStore.getToken())
+
+        vm.refreshCurrentWifiSsid()
+        val refreshedState = vm.uiState.first { it.currentWifiSsid == "DetectedHomeWiFi" }
+        assertEquals("DetectedHomeWiFi", refreshedState.currentWifiSsid)
     }
 }

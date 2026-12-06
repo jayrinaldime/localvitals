@@ -45,7 +45,8 @@ flowchart LR
   - **Manual on Phone (`android_app/`):** Dedicated **Manage Plans & Exercises** sheet/screen to create or edit exercises (name, muscle group, machine notes, YouTube URL) and build custom workout plans (name, workout type, goal category, plain-English **Goal / Why** description, and ordered exercises with targets) 100% offline.
   - **Manual on Web (`web_dashboard/`):** Full desktop plan & weekly schedule builder synced down to the phone.
   - **AI / LLM-Generated (`watch-health` skill):** The LLM creates tailored plans (with `source="ai_generated"`, clear `goal_description`, per-exercise `purpose`, and YouTube `demo_video_url` links) via the backend API; once synced to the phone, they are **fully editable** by the user just like manual plans.
-- **Today's Scheduled Workout Card:** Highlights today's planned workout type, goal badge + why summary, item count, and exercise preview with a primary CTA: **`Start Scheduled <Plan Name>`**.
+- **Today's Scheduled Workout Card & Readiness Nudge:** Highlights today's planned workout type, goal badge + why summary, item count, and exercise preview with a primary CTA: **`Start Scheduled <Plan Name>`**. When existing recovery telemetry flags lower readiness (e.g., elevated Resting HR `+2σ` above baseline or short sleep `< 5h`), displays a subtle non-blocking banner suggesting lighter loads or swapping to Zone 2 cardio.
+- **Starter Beginner Catalog:** On first launch (or via one-tap import), pre-populates `workout_exercises` with ~25–30 common commercial gym machines and cardio equipment (`muscle_group`, `equipment_type`, `weight_basis`, and beginner `form_cues`) so users do not start from an empty list.
 - **Active Session Banner & Quick Starts:** If a session is already in progress, displays a **Resume** banner with completion count (`e.g., 1/4 completed`), plus quick-start cards for ad-hoc **Live Cardio** or **Quick Lift**.
 
 ### 2.3 Screen 2 — Active Scheduled Workout Checklist
@@ -57,7 +58,7 @@ flowchart LR
 - **Session Finish Footer:** Allows adjusting/entering overall **Session Calories Burned** (`kcal`) and tapping **`Finish Workout & Save Session`**, stamping `end_ts_utc` and queuing the session for server sync.
 
 ### 2.4 Screen 3A — Strength / Weightlifting Execution UI
-- **Header & Context:** Back to Checklist, automatic **Rest Timer pill** (auto-initialized from `workout_plan_items.rest_sec`, e.g., `120s` for compound lifts vs. `60s` for isolation), compact **Live HR pill**, muscle group badge (e.g., `Chest`), exercise/machine name (e.g., `Barbell Bench Press`), machine setup note (`Flat Bench · Grip #3`), inline **"Last time"** reference (e.g., `Last time: 60 kg · 5 / 4 / 3 reps`), live total volume (`sum(weight × reps)`), and—when a `demo_video_url` is set—a compact **`▶ Watch Form Demo`** link pill that opens the validated `https://` YouTube tutorial directly in the YouTube app / browser (via Android `ACTION_VIEW`) without interrupting the active workout timer or live BLE workout service.
+- **Header & Context:** Back to Checklist, automatic **Rest Timer pill** (auto-initialized from `workout_plan_items.rest_sec`, e.g., `120s` for compound lifts vs. `60s` for isolation), compact **Live HR pill**, muscle group badge (e.g., `Chest`), exercise/machine name (e.g., `Barbell Bench Press`), machine setup note (`Flat Bench · Grip #3`), compact inline **1–2 line `form_cues`** right above the set rows, inline **"Last time"** reference (e.g., `Last time: 60 kg · 5 / 4 / 3 reps`) with an automatic **double-progression hint pill** (e.g., `Hit 3×12 last time → try +2.5 kg`) when all working sets met `target_reps_max`, live total volume (`sum(weight × reps)`), and—when a `demo_video_url` is set—a compact **`▶ Watch Form Demo`** link pill that opens the validated `https://` YouTube tutorial directly in the YouTube app / browser (via Android `ACTION_VIEW`) without interrupting the active workout timer or live BLE workout service.
 - **Exercise Tutorial Link Editing:** Both the mobile exercise editor and `web_dashboard/` allow adding/editing an optional **YouTube URL** (`demo_video_url`, validated `https://` scheme) and **`weight_basis`** (`total` | `per_hand` | `bodyweight`, so dumbbell exercises clearly indicate per-hand vs. total weight); the `watch-health` AI skill can also populate these automatically when generating beginner-friendly workout plans.
 - **Independent Per-Set Rows:** Each set row stores and edits its own values independently rather than forcing uniform reps across all sets:
   - Set number (`#1`, `#2`, `#3`…) + tappable set type (`working` | `warmup` | `drop` | `failure`).
@@ -70,7 +71,7 @@ flowchart LR
 ### 2.5 Screen 3B — Cardio / Treadmill Live Heart Rate UI
 - **Live BLE Workout Hero Card:**
   - Starts an app-controlled workout on `HK13_XXXX` via **`0x77 [1, sportType]`** (Pause `2`, Resume `3`, Stop `4`) and receives continuous live **`0x78`** telemetry pushes (`heart_rate_bpm`, `duration_sec`, `steps`, `distance_m`, and watch-computed `calories_kcal`).
-  - Displays large tabular **BPM**, live **HR Zone badge** (`Zone 1`–`Zone 5`, computed from max HR via Tanaka `208 − 0.7 × age` using `users.birth_year`, fallback `190 bpm`), **elapsed timer**, and a **rolling live HR sparkline**.
+  - Displays large tabular **BPM**, live **HR Zone badge** (`Zone 1`–`Zone 5`, computed from max HR via Tanaka `208 − 0.7 × age` using `users.birth_year`, fallback `190 bpm`), **elapsed timer**, and a **rolling live HR sparkline**, plus an optional **Target HR Zone Drift Alert** (gentle phone vibration / watch haptic nudge if HR stays outside `target_hr_zone` for `> 30s`).
   - Live summary tiles: **Avg HR**, **Max HR**, and **Recorded Samples** count.
 - **Calories Burned & Machine Metrics Card:**
   - Pre-populates watch-computed calories from `0x78` (`calories_source="watch"`), with an editable **Calories Burned (`kcal`)** override and source toggle (`Treadmill / Machine` | `Watch` | `Manual` | `Estimated`) so treadmill console readings can replace or refine the watch estimate.
@@ -114,9 +115,11 @@ erDiagram
 | `client_uuid` | `VARCHAR(36)` (`UQ` per user) | `TEXT PK` (2) | UUIDv4 |
 | `name` | `VARCHAR(128) NOT NULL` | `TEXT NOT NULL` | Exercise or specific gym machine name |
 | `muscle_group` | `VARCHAR(32) NOT NULL` | `TEXT NOT NULL` | `chest`, `back`, `legs`, `shoulders`, `arms`, `core`, `full_body`, `cardio` |
+| `target_muscle` | `VARCHAR(32) NULL` | `TEXT NULL` | Optional specific sub-muscle (e.g., `biceps`, `triceps`, `quads`, `hamstrings`, `upper_chest`) for targeted hypertrophy volume tracking |
 | `equipment_type` | `VARCHAR(32) NOT NULL` | `TEXT NOT NULL` | `barbell`, `dumbbell`, `machine`, `cable`, `bodyweight`, `cardio_machine` |
 | `weight_basis` | `VARCHAR(16) NOT NULL DEFAULT 'total'` | `TEXT DEFAULT 'total'` | `total` (barbell/machine) \| `per_hand` (dumbbells) \| `bodyweight` |
 | `machine_notes` | `TEXT DEFAULT ''` | `TEXT DEFAULT ''` | Seat/pin/grip setup notes |
+| `form_cues` | `TEXT DEFAULT ''` | `TEXT DEFAULT ''` | Short 1–2 line inline beginner form cues displayed above set rows |
 | `demo_video_url` | `VARCHAR(512) NULL` | `TEXT NULL` | Optional validated `https://` YouTube demonstration URL, editable manually or populated by AI planner |
 | `is_archived` | `INTEGER DEFAULT 0` | `INTEGER DEFAULT 0` | Soft-hide from picker |
 | `created_utc` / `updated_utc` / `deleted_utc` | `INTEGER` / `INTEGER` / `INTEGER NULL` | Same | Sync metadata |
@@ -245,15 +248,16 @@ Conflict resolution follows `D-020`: Last-Write-Wins by `updated_utc` with `dele
 - `GET /api/v1/workouts/sessions?start=&end=` — List sessions with HR & calorie summaries (also feeds 24h timeline overlays).
 - `GET /api/v1/workouts/sessions/{session_id}` — Full session detail (`items`, `sets`, `hr_samples`).
 - `GET /api/v1/workouts/exercises/{exercise_id}/history` — Per-exercise progression, PRs (`max_weight`, `max_reps_at_weight`, estimated Epley `1RM = weight × (1 + reps / 30)`), and volume trends.
+- `GET /api/v1/workouts/volume/weekly?weeks=8` — Weekly completed working sets and total tonnage (`sum(weight × reps)`) rolled up by `muscle_group` and optional `target_muscle` (e.g., tracking weekly `biceps` sets during hypertrophy/bulking or verifying strength retention during a cut).
 - `GET/POST/PUT/DELETE /api/v1/workouts/plans` & `/api/v1/workouts/schedule` — Manage reusable templates and weekly/date-override schedules from desktop `web_dashboard/` or AI `watch-health` skill.
 
 ---
 
 ## 6. Calorie Reconciliation & Analytics
 
-- **Calorie Provenance:** Each workout stores `calories_burned` + `calories_source` (`machine` | `manual` | `estimated`).
+- **Calorie Provenance:** Each workout stores `calories_burned` + `calories_source` (`watch` | `machine` | `manual` | `estimated`).
 - **Avoiding Double-Counting with Watch `activity_15m`:** Watch 15-minute buckets (`0x43`) continue to store raw watch telemetry untouched. On daily summaries, `core/queries/` computes overlapping `activity_15m` calories during `[start_ts_utc, end_ts_utc]` and uses `max(watch_overlap_kcal, session.calories_burned)` (or surfaces workout calories alongside watch baseline with clear source attribution) so treadmill console calories enrich daily totals without double-counting.
-- **AI / `watch-health` Integration:** Include recent workout summaries, schedule adherence, per-machine PRs, and rep drop-off trends in `build_health_report()` so the AI advisor can correlate training load with HRV, Sleep, and Energy Score, propose updated plans, and attach beginner-friendly YouTube `demo_video_url` links per exercise.
+- **AI / `watch-health` Integration:** Include recent workout summaries, schedule adherence, weekly working sets per muscle/sub-muscle, per-machine PRs (for strength retention during cuts or overload during bulks), and rep drop-off trends in `build_health_report()` so the AI advisor can correlate training load with nutrition, body measurements, HRV, Sleep, and Energy Score, propose updated plans, and attach beginner-friendly YouTube `demo_video_url` links per exercise.
 
 ---
 
@@ -265,8 +269,8 @@ Conflict resolution follows `D-020`: Last-Write-Wins by `updated_utc` with `dele
    - Add the **8** SQLAlchemy ORM models to `core/src/core/db/models.py`, register in `EXPORTABLE_TABLES`, and extend `ensure_schema_v2` + `get_sync_version_token`.
    - Extend `/api/v1/sync/mobile/{push,pull}` with ordered UUID→FK upsert/pull and add `/api/v1/workouts/*` read/write endpoints with pytest coverage.
 2. **Phase 2 — Android Mobile App (`android_app/`):**
-   - Add the 8 Room entities, DAOs, and sync repository integration, plus the 5th **Workout** bottom-nav tab.
-   - Implement **Schedule & Today** screen, **Active Workout Checklist** (non-linear execution + remaining counter), **Strength Per-Set UI** (with `Last time` hint, per-exercise rest presets, and `▶ Watch Form Demo`), and **Cardio Live HR BLE UI** (`0x77`/`0x78` + Foreground Service).
+   - Add the 8 Room entities, DAOs, starter ~25–30 beginner machine seed catalog, and sync repository integration, plus the 5th **Workout** bottom-nav tab.
+   - Implement **Schedule & Today** screen (with Plan Goal/Why banner & recovery-aware readiness nudge), **Active Workout Checklist** (non-linear execution + remaining counter + per-item `purpose`), **Strength Per-Set UI** (with inline `form_cues`, `Last time` + double-progression hint, `weight_basis`, per-exercise rest presets, and `▶ Watch Form Demo`), and **Cardio Live HR BLE UI** (`0x77`/`0x78` + Foreground Service + target HR zone drift alerts).
 3. **Phase 3 — Web Dashboard (`web_dashboard/` frontend):**
    - Add `/workouts` page with session history, per-exercise PR & volume charts, 24h timeline HR/workout overlays, and visual **Plan & Weekly Schedule Builder**.
 4. **Phase 4 — AI Health Advisor (`skills/watch-health/`):**

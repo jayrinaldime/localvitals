@@ -20,7 +20,7 @@ Each workout category gets a purpose-built live tracking UI tailored to how that
 ### 1. Cardio & Continuous Workouts (e.g., Treadmill, Cycling, Elliptical, Rowing, Walking)
 - **Live Heart Rate Dashboard:**
   - Starts an app-controlled workout on `HK13_XXXX` via **`0x77 [action, sportType]`** (`1=Start, 2=Pause, 3=Resume, 4=Stop`) and receives continuous live **`0x78`** pushes (`heart_rate_bpm`, `duration_sec`, `steps`, `distance_m`, and watch-computed `kcal`).
-  - Displays large live **BPM**, current **HR Zone** (Zone 1–5 via Tanaka max HR from `users.birth_year`), a live **rolling HR chart**, and **elapsed session timer** with Start / Pause / Resume / Finish controls.
+  - Displays large live **BPM**, current **HR Zone** (Zone 1–5 via Tanaka max HR from `users.birth_year`), a live **rolling HR chart**, **elapsed session timer** with Start / Pause / Resume / Finish controls, and optional **target HR zone drift alerts** (gentle phone vibration or watch haptic nudge when HR stays outside the planned zone, e.g., Zone 2, for >30s).
 - **Session Recording (Phone + Server):**
   - Records exact **start time**, **end time**, **active duration**, and the timestamped **live HR stream** (stored at 1 sample/5s, plus avg/max/min HR and time-in-zone summary) locally on the phone (`Room`) and syncs it to the home server (`core/` SQLAlchemy DB).
 - **Calories Burned & Machine Metrics:**
@@ -37,6 +37,7 @@ Each workout category gets a purpose-built live tracking UI tailored to how that
       - **Set 2:** `60 kg` × `4 reps` ✓
       - **Set 3:** `60 kg` × `3 reps` ✓
   - Quick "+ Add Set" pre-fills the previous set's weight/reps (or last session's numbers) for fast one-handed edits between sets, while allowing per-set overrides for weight, reps, set type (`warm-up`, `working`, `drop`, `failure`), and optional RPE/notes.
+  - Beginner-friendly **auto-progression hint** (e.g., *"Hit 3×12 last time → try +2.5 kg today"*) when all sets reach the top of the target rep range, plus compact inline **1–2 line form cues** (`form_cues`) alongside seat/pin `machine_notes`.
   - Built-in **rest timer** triggered when checking off a set, optional **YouTube form-demo link** (`▶ Watch Form Demo` opening directly in YouTube via external intent, added manually or populated by the AI planner), plus optional **live HR overlay** (compact BPM pill + background HR recording) and **calories burned** entry on session finish.
 
 ### 3. Mixed / Full Gym Sessions
@@ -45,7 +46,7 @@ Each workout category gets a purpose-built live tracking UI tailored to how that
 ### 4. Pre-Planned Workout Schedule & Active Session Checklist
 - **Define Workout Days in Advance:** Assign saved workout plans (e.g., **Push Day**, **Pull Day**, **Legs**, **Cardio Day**, or **Rest Day**) to days of the week (Mon–Sun) and optionally override specific calendar dates when rescheduling a gym day.
 - **Start Scheduled Workout & View Today's Checklist:**
-  - Opening the Workout screen on `android_app/` surfaces today's scheduled workout (e.g., *"Today: Push Day — 5 exercises"* or *"Today: Cardio — Treadmill 30 min"*).
+  - Opening the Workout screen on `android_app/` surfaces today's scheduled workout (e.g., *"Today: Push Day — 5 exercises"* or *"Today: Cardio — Treadmill 30 min"*) along with an optional **recovery-aware readiness banner** when Energy Score, Sleep, or elevated Resting HR (`+2σ`) suggests scaling back to lighter loads or Zone 2 cardio.
   - Tapping **"Start Scheduled Workout"** transitions the session to **active**, displaying the workout type(s) and the full **exercise/activity checklist** for that day with a live progress header (e.g., `2 of 5 completed · 3 remaining`).
 - **Select, Execute & Mark Individual Items Finished (Flexible Order):**
   - Tap **any item** from the checklist (not forced into strict order—useful when a gym machine is occupied) to **Start & Execute** it in its workout-type-specific UI (Strength per-set weight/rep logger or Cardio live-HR timer).
@@ -62,9 +63,10 @@ Each workout category gets a purpose-built live tracking UI tailored to how that
    - Persist session metadata (`workout_type`, `start_ts_utc`, `end_ts_utc`, `calories_burned`), checklist item states, per-set logs (supporting both rep-based and timed isometric sets), and live workout HR samples offline-first on the phone and sync them bidirectionally to the home server so every workout appears in both `android_app` and `web_dashboard` daily activity views.
 2. **Strength & Weight Training Progress Tracking:**
    - Log exercises and **individual gym machines** (with optional seat/pin setup notes) using independent per-set weight & rep rows, rest timers, and RPE/notes.
-   - Automatically track and highlight **Personal Bests (PRs)** per individual machine/exercise — including **max weight**, **max reps at a given weight**, **estimated 1RM**, and total volume progression (`sum(weight × reps)`) over time.
+   - Automatically track and highlight **Personal Bests (PRs)** per individual machine/exercise — including **max weight**, **max reps at a given weight**, **estimated 1RM**, total volume progression (`sum(weight × reps)`), and **weekly working sets per muscle / sub-muscle** (e.g., `biceps`, `triceps`, `quads`, `upper_chest` via optional `target_muscle`) to support hypertrophy/bulking volume targets as well as strength-retention tracking during a cut.
 3. **Flexible Plan & Exercise Authoring (`android_app/`, `web_dashboard/` & AI Skill):**
-   - **Create & edit manually on Phone or Web:** Add custom exercises/machines (with optional YouTube demo links), create reusable workout plans with a clear **Goal & Why** (`goal` + `goal_description` + optional per-exercise `purpose`), and assign them to the weekly schedule on either `android_app/` (100% offline) or `web_dashboard/`.
+   - **Pre-Built Beginner Machine Catalog (Seed Data):** Ship a curated starter catalog of ~25–30 common commercial gym machines and exercises (e.g., Leg Press, Chest Press, Lat Pulldown, Seated Row, Shoulder Press, Treadmill, Recumbent Bike, Elliptical) pre-populated with `muscle_group`, `equipment_type`, `weight_basis`, and short beginner `form_cues` so new users can start on Day 1 without manual setup.
+   - **Create & edit manually on Phone or Web:** Add custom exercises/machines (with optional inline `form_cues` and YouTube demo links), create reusable workout plans with a clear **Goal & Why** (`goal` + `goal_description` + optional per-exercise `purpose`), and assign them to the weekly schedule on either `android_app/` (100% offline) or `web_dashboard/`.
    - **Sync & Visualize:** Sync gym sessions, cardio HR traces, calories burned, per-set exercise logs, plans, schedules, and PRs bidirectionally between Android and `core/`, and view progression charts, schedule adherence, and 24h workout HR overlays in `web_dashboard`.
 4. **AI / Skill-Driven Workout Plan Generation (`watch-health` / Fitness Skill):**
    - Expose workout history (cardio + per-set strength logs), per-machine PRs, body measurements, and recovery metrics (Energy Score, HRV, Sleep, Resting HR) via the backend API ([`done/watch_health_skill_remote_api.md`](./done/watch_health_skill_remote_api.md)).
@@ -77,7 +79,7 @@ Each workout category gets a purpose-built live tracking UI tailored to how that
 Full UI flows, BLE `0x77`/`0x78` lifecycle, API contracts, and column-level schemas for both **Server (`core/` SQLAlchemy)** and **Local Phone (`android_app/` Room)** live in [`docs/gym_workout_tracking/design.md`](../docs/gym_workout_tracking/design.md) (single source of truth).
 
 At a glance, the feature introduces **8 normalized, bidirectionally synced tables** (`client_uuid` + `deleted_utc` tombstones + local `sync_state`):
-1. `workout_exercises` — Exercise & gym machine catalog (`muscle_group`, `equipment_type`, `weight_basis`, `machine_notes`, `demo_video_url`).
+1. `workout_exercises` — Exercise & gym machine catalog (`muscle_group`, optional `target_muscle`, `equipment_type`, `weight_basis`, `machine_notes`, `form_cues`, `demo_video_url`).
 2. `workout_plans` — Reusable manual or AI-generated templates (`workout_type`, `goal`, `goal_description`, `source`).
 3. `workout_plan_items` — Ordered exercises & strength/cardio targets (`purpose`, `target_sets`, `target_reps_*`, `target_weight_kg`, `rest_sec`, `target_duration_sec`).
 4. `workout_schedule` — Recurring weekly splits (`day_of_week`) and one-off calendar `date_override` swaps (`plan_id = NULL` for Rest Days).

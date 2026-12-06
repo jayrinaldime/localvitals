@@ -9,6 +9,9 @@ data/watch_health.db.*
 data/backups/
 data/avatars/
 data/clothing_products/
+data/workout_plan*.md
+data/feature_priority*.md
+data/workouts/
 data/adv_log_*.csv
 
 # Secrets, local environment & personal host inventory

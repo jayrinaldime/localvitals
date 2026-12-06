@@ -29,7 +29,7 @@ dist/
 build/
 
 # Frontend (Node / Bun / Vite)
-web_dashboard/frontend/node_modules/
+node_modules/
 web_dashboard/frontend/dist/
 
 # OS & editor junk

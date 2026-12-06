@@ -41,7 +41,7 @@ MVP v1 delivers the complete offline-first mobile foundation, bidirectional sync
   - **Local Home Server URL** (LAN `web_dashboard` endpoint, e.g., `http://192.0.2.10:8765`)
   - **Optional Remote / VPN Server URL** (e.g., private VPN endpoint) with automatic fallback when LAN is unreachable
   - **Optional Bearer API Token** (`WATCH_API_TOKEN`) stored encrypted via Android Keystore (AES-GCM) + DataStore
-  - **Home Wi-Fi SSID(s)** used to determine physical home presence for BLE handoff
+  - **Home Wi-Fi SSID(s)** used to determine physical home presence for server sync routing (auto-detected on display with runtime `ACCESS_FINE_LOCATION` prompt when needed, or entered manually)
 - Fetch available user profiles (`GET /api/v1/users`) and select the active profile (honoring `unit_system` `metric`/`imperial`, `timezone`, and assigned watches).
 
 ### 3.2 Offline-First Bidirectional Sync (Phone ↔ Server)
@@ -77,7 +77,7 @@ MVP v1 delivers the complete offline-first mobile foundation, bidirectional sync
    - Body Weight & Height tracker (unit-aware `kg`/`lb`, `cm`/`ft'in"`, BMI readout, recent history list with add/edit/delete) — works 100% offline.
 3. **Metric Detail (`MetricDetailScreen`):** Interactive `Canvas` charts + touch scrub readout for Energy, Sleep, Heart Rate, Steps, Stress/HRV, SpO2, Body Weight, and **Watch Battery** (`MetricType.BATTERY`, `1D`/`7D`/`30D` with charging markers), with pinned `WatchDateHeader` date switching and **"Measure Live"** (`0x69`/`0x6A`) directly inside Heart Rate, SpO2, and Stress/HRV views.
 4. **Watch:** Always-available unified paired-watch card (tappable battery pill → `MetricType.BATTERY`, last sync age, `Find Watch`), Watch Sensor Settings (`0x16`/`0x2C`/`0x36`/`0x38`), and configurable Low-Battery Alerts (`5%–50%` threshold, 1x per discharge cycle, auto-dismiss on charge).
-5. **Settings & Sync:** Local & optional Remote/VPN URLs, API token, sync diagnostics (Connection mode, Last Watch Sync, Last Server Sync, Pending count), active profile switcher, Home Wi-Fi (Server Sync) SSIDs, offline retention window (`1M`/`3M`/`6M`/`1Y`/`2Y`/`3Y`), Theme (`System`, `Light`, `Dark`), and local DB diagnostics.
+5. **Settings & Sync:** Local & optional Remote/VPN URLs, API token, sync diagnostics (Connection mode, Last Watch Sync, Last Server Sync, Pending count), active profile switcher, Home Wi-Fi (Server Sync) SSIDs (with automatic current-SSID detection and input pre-fill in `ManageHomeWifiSheet`), offline retention window (`1M`/`3M`/`6M`/`1Y`/`2Y`/`3Y`), Theme (`System`, `Light`, `Dark`), and local DB diagnostics.
 
 ---
 

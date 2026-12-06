@@ -514,6 +514,8 @@ Uses a top Material 3 segmented switch (`Daily Notes` | `Body`). Every save writ
 │  │ Home SSIDs  MyHomeWiFi      › │  │
 │  │ Server Mode Home LAN (Active) │  │
 │  └───────────────────────────────┘  │
+
+> Tapping **Home SSIDs** opens `ManageHomeWifiSheet`, which automatically detects the current Wi-Fi SSID on display (requesting `ACCESS_FINE_LOCATION` if needed) and pre-fills **Add Wi-Fi SSID** when not yet added (`AD-015`).
 │                                     │
 │  OFFLINE STORAGE                    │
 │  ┌───────────────────────────────┐  │

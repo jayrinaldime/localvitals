@@ -9,15 +9,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.watchcompanion.app.ble.BleSyncResult
 import com.watchcompanion.app.core.AppContainer
 import com.watchcompanion.app.ui.navigation.WatchAppShell
 import com.watchcompanion.app.ui.theme.WatchTheme
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -62,15 +66,27 @@ private fun WatchCompanionRoot(
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val coroutineScope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
+    var resumeSyncJob by remember { mutableStateOf<Job?>(null) }
 
-    // Foreground-only sync lifecycle (AD-005): start Wi-Fi monitor & trigger sync on ON_RESUME
+    // Foreground-only sync lifecycle (AD-005): on ON_RESUME run Server -> Watch BLE -> Server (if updated)
     DisposableEffect(lifecycleOwner, container) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> container.bleHandoffController.startMonitoring()
                 Lifecycle.Event.ON_RESUME -> {
-                    if (prefs?.onboardingCompleted == true) {
-                        container.syncCoordinator.triggerForegroundSync()
+                    if (resumeSyncJob?.isActive != true) {
+                        resumeSyncJob = container.applicationScope.launch {
+                            if (container.preferencesRepository.preferencesFlow.first().onboardingCompleted) {
+                                container.syncCoordinator.syncNow()
+                                val bleResult = container.watchBleManager.syncWatch(
+                                    forceOverride = true,
+                                    triggerServerSync = false
+                                )
+                                if (bleResult is BleSyncResult.Completed && bleResult.updatedRows > 0) {
+                                    container.syncCoordinator.syncNow()
+                                }
+                            }
+                        }
                     }
                 }
                 Lifecycle.Event.ON_STOP -> container.bleHandoffController.stopMonitoring()

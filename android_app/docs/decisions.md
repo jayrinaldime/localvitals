@@ -20,6 +20,9 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 | AD-010 | 2026-12-05 | Declare and request Android 17 (`targetSdk = 37`) `ACCESS_LOCAL_NETWORK` runtime permission before LAN server connection tests so RFC 1918 LAN HTTP requests are permitted | Accepted |
 | AD-011 | 2026-12-05 | Protect `DailyNotesViewModel` drafts via `baselineEntity` diffing against spurious Room invalidations and mirror `core.queries.body` (`BodyMetricsCalculator`/`UnitFormatter`) on-device with local `UserProfileEntity.heightCm` sync | Accepted |
 | AD-012 | 2026-12-05 | Keep `ble/protocol/` pure Kotlin (zero `android.*`), serialize native `BluetoothGatt` via `Mutex` + `CompletableDeferred`, run `0x01` time sync strictly after history pull, and guarantee `0x6A` live stop via `NonCancellable` + Compose lifecycle hooks | Accepted |
+| AD-013 | 2026-12-05 | Render all Level-2 Metric Detail charts via Compose `Canvas` (`InteractiveChart`), keep aggregation pure-Kotlin (`MetricChartBuilder`/`DaySummaryBuilder`), and route Home/Away pull-to-refresh (`TodayViewModel`) | Accepted |
+| AD-014 | 2026-12-06 | Decouple Watch BLE controls from `BleHandoffState`, unify pull-to-refresh, and remove persistent `StatusPill` | Accepted |
+| AD-015 | 2026-12-06 | Auto-detect current Wi-Fi SSID on display (requesting `ACCESS_FINE_LOCATION` if needed) and pre-fill `ManageHomeWifiSheet` SSID input | Accepted |
 
 ---
 
@@ -98,3 +101,14 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
   3. Pull-to-refresh on `Today` and `Logs` always runs Watch BLE sync (`forceOverride = true`) first, followed by Server sync when reachable; manual `Sync Watch Now`, `Force Phone BLE Sync`, and `settings_sync_server_btn` buttons are removed.
   4. The persistent top-bar `StatusPill` and `SyncStatusBottomSheet` are removed from `WatchTopBar`/`WatchAppShell`; sync diagnostics (connection mode, last watch/server sync timestamps, pending count) live in `Settings → Server & Sync`.
 - **Rationale:** Users expect direct watch controls and pull-to-refresh to "just work" without mode-switching surprises, while a cleaner top bar reduces visual clutter and keeps `Home Wi-Fi` focused solely on server sync routing.
+
+---
+
+### `AD-015` — Auto-Detect Current Wi-Fi SSID on Display & Pre-Fill Settings Input
+- **Date:** 2026-12-06
+- **Status:** Accepted
+- **Decision:**
+  1. Add `WifiSsidProvider.refresh()` / `BleHandoffController.refreshWifiSsid()` (re-reading active network capabilities and re-registering `ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO)` so newly granted location permissions immediately emit the current SSID).
+  2. Trigger `AutoDetectWifiEffect` automatically when `ManageHomeWifiSheet` (`SettingsScreen.kt`) or `OnboardingHomeWifiCard` (`OnboardingScreens.kt`) is displayed: if `ACCESS_FINE_LOCATION` is not yet granted, request it at runtime; if granted, refresh the SSID and surface clear localized feedback when device Location is disabled or Wi-Fi is disconnected.
+  3. In `ManageHomeWifiSheet`, automatically pre-fill the **Add Wi-Fi SSID** text field with `currentWifiSsid` whenever it is non-null, not already in `homeWifiSsids` (case-insensitive), and the user has not edited the field yet — allowing one-tap confirmation via **Add** without extra detection buttons. If the current SSID is already configured, display `Current Wi-Fi: <SSID> (added)`.
+- **Rationale:** Android 10–17 hides `WifiInfo.ssid` behind `ACCESS_FINE_LOCATION` and OS Location Services; requesting permission on display and pre-filling the input eliminates manual SSID typing while keeping manual entry and the automatic LAN probe fallback intact.

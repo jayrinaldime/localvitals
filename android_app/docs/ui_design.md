@@ -498,25 +498,25 @@ Uses a top Material 3 segmented switch (`Daily Notes` | `Body`). Every save writ
 │  └───────────────────────────────┘  │    Units, Timezone, Birth Year + ~Age,
 │                                     │    Sex, Switch/Refresh/Add Profile)
 │                                     │
-│  SERVER & SYNC                      │
+│  SERVER                             │
 │  ┌───────────────────────────────┐  │
 │  │ Local LAN   http://192.0.2.10 │  │  ◀ ● Reachable
 │  │ Remote VPN  watch.vpn.example │  │  ◀ ○ Standby
 │  │ API Token   Configured ✓      │  │
-│  │ Connection  Home LAN          │  │
+│  │ Connection  Local LAN         │  │
 │  │ Last Watch  4m ago            │  │
 │  │ Last Server 2m ago            │  │
 │  │ Pending     0 local changes   │  │
 │  │ [      Server Settings      ] │  │
 │  └───────────────────────────────┘  │
 │                                     │
-│  HOME WI-FI (SERVER SYNC)           │
+│  LOCAL WI-FI                        │
 │  ┌───────────────────────────────┐  │
-│  │ Home SSIDs  MyHomeWiFi      › │  │
-│  │ Server Mode Home LAN (Active) │  │
+│  │ Local SSIDs MyHomeWiFi      › │  │
+│  │ Server Sync Local LAN         │  │
 │  └───────────────────────────────┘  │
 
-> Tapping **Home SSIDs** opens `ManageHomeWifiSheet`, which automatically detects the current Wi-Fi SSID on display (requesting `ACCESS_FINE_LOCATION` if needed) and pre-fills **Add Wi-Fi SSID** when not yet added (`AD-015`).
+> Tapping **Local SSIDs** opens `ManageHomeWifiSheet` (**Manage Local Wi-Fi**), which automatically detects the current Wi-Fi SSID on display (requesting `ACCESS_FINE_LOCATION` if needed) and pre-fills **Add Wi-Fi SSID** when not yet added (`AD-015`).
 │                                     │
 │  OFFLINE STORAGE                    │
 │  ┌───────────────────────────────┐  │

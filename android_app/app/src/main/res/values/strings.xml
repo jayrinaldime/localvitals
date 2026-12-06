@@ -36,10 +36,10 @@
         <item quantity="other">%1$d pending changes</item>
     </plurals>
     <string name="sync_sheet_action_sync_now">Sync Now</string>
-    <string name="sync_mode_local_only_default">Local Only (No server configured)</string>
-    <string name="sync_mode_home_lan">Home LAN (Phone BLE Paused)</string>
-    <string name="sync_mode_away_vpn">Away · Remote / VPN</string>
-    <string name="sync_mode_away_offline">Away · Offline</string>
+    <string name="sync_mode_local_only_default">Local Only</string>
+    <string name="sync_mode_home_lan">Local LAN</string>
+    <string name="sync_mode_away_vpn">Remote / VPN</string>
+    <string name="sync_mode_away_offline">Offline</string>
     <string name="sync_time_never">Never</string>
     <string name="sync_time_just_now">just now</string>
     <string name="sync_time_minutes_ago">%1$dm ago</string>
@@ -326,7 +326,7 @@
     <string name="profile_sex_female">Female</string>
     <string name="profile_sex_other">Other</string>
 
-    <string name="settings_section_server">Server &amp; Sync</string>
+    <string name="settings_section_server">Server</string>
     <string name="settings_local_lan_label">Local LAN</string>
     <string name="settings_remote_vpn_label">Remote VPN</string>
     <string name="settings_not_configured">Not set</string>
@@ -342,15 +342,15 @@
     <string name="settings_last_server_sync_label">Last Server Sync</string>
     <string name="settings_clear_token">Clear Token</string>
 
-    <string name="settings_section_wifi">Home Wi-Fi (Server Sync)</string>
-    <string name="settings_home_ssids_label">Home SSIDs</string>
+    <string name="settings_section_wifi">Local Wi-Fi</string>
+    <string name="settings_home_ssids_label">Local SSIDs</string>
     <string name="settings_home_ssids_empty">None configured</string>
     <string name="settings_handoff_status_label">Server Sync Mode</string>
-    <string name="settings_handoff_at_home">Home LAN (Server Sync Active)</string>
-    <string name="settings_handoff_away_online">Away (VPN Server Sync)</string>
-    <string name="settings_handoff_away_offline">Away (Offline · Server Queued)</string>
-    <string name="settings_handoff_local_only">Local Only (No Server)</string>
-    <string name="settings_wifi_manage_title">Manage Home Wi-Fi</string>
+    <string name="settings_handoff_at_home">Local LAN</string>
+    <string name="settings_handoff_away_online">Remote / VPN</string>
+    <string name="settings_handoff_away_offline">Offline</string>
+    <string name="settings_handoff_local_only">Local Only</string>
+    <string name="settings_wifi_manage_title">Manage Local Wi-Fi</string>
     <string name="settings_wifi_detect_button">Detect Current Wi-Fi</string>
     <string name="settings_wifi_current_added">Current Wi-Fi: %1$s (added)</string>
     <string name="settings_wifi_permission_denied">Location permission is required by Android to read the current Wi-Fi name. You can still type it below.</string>

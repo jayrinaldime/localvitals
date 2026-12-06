@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { type BodyPartKey, type CameraState, MEASUREMENT_SPECS, type TapeRing } from "../body/types";
 
 export type CameraPreset = "front" | "side" | "back" | "threeQuarter";
@@ -14,6 +15,9 @@ interface BodyViewportProps {
   activePart: BodyPartKey | null;
   showRings: boolean;
   wireframe: boolean;
+  jacketSize: string | null;
+  jeansSize: string | null;
+  garmentXray: boolean;
   cameraPreset: { preset: CameraPreset; seq: number };
   cameraState: CameraState | null;
   onCameraChange: (state: CameraState) => void;
@@ -33,6 +37,9 @@ export function BodyViewport({
   activePart,
   showRings,
   wireframe,
+  jacketSize,
+  jeansSize,
+  garmentXray,
   cameraPreset,
   cameraState,
   onCameraChange,
@@ -42,12 +49,19 @@ export function BodyViewport({
   const meshRef = useRef<THREE.Mesh | null>(null);
   const materialsRef = useRef<THREE.MeshStandardMaterial[]>([]);
   const ringsGroupRef = useRef<THREE.Group | null>(null);
+  const jacketGroupRef = useRef<THREE.Group | null>(null);
+  const jeansGroupRef = useRef<THREE.Group | null>(null);
+  const jacketCacheRef = useRef<Map<string, THREE.Object3D>>(new Map());
+  const jeansCacheRef = useRef<Map<string, THREE.Object3D>>(new Map());
+  const loadingRef = useRef<Set<string>>(new Set());
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
   const onCameraChangeRef = useRef(onCameraChange);
   onCameraChangeRef.current = onCameraChange;
   const heightCmRef = useRef(heightCm);
   heightCmRef.current = heightCm;
+  const latestSizesRef = useRef({ jacketSize, jeansSize });
+  latestSizesRef.current = { jacketSize, jeansSize };
   const lastAppliedCamRef = useRef<string>("");
 
   // Initialize Three.js scene once
@@ -160,6 +174,14 @@ export function BodyViewport({
     ringsGroupRef.current = ringsGroup;
     scene.add(ringsGroup);
 
+    const jacketGroup = new THREE.Group();
+    jacketGroupRef.current = jacketGroup;
+    scene.add(jacketGroup);
+
+    const jeansGroup = new THREE.Group();
+    jeansGroupRef.current = jeansGroup;
+    scene.add(jeansGroup);
+
     const onResize = () => {
       const w = container.clientWidth;
       const h = container.clientHeight;
@@ -187,6 +209,11 @@ export function BodyViewport({
       controls.dispose();
       geometry.dispose();
       for (const m of materialsRef.current) m.dispose();
+      jacketGroup.clear();
+      jeansGroup.clear();
+      jacketCacheRef.current.clear();
+      jeansCacheRef.current.clear();
+      loadingRef.current.clear();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
@@ -283,6 +310,77 @@ export function BodyViewport({
       group.add(line);
     }
   }, [rings, activePart, showRings]);
+
+  // Dynamically load/switch garment sizes & apply X-ray translucency (independent of Tape Rings)
+  useEffect(() => {
+    const applyGarmentStyle = (obj: THREE.Object3D, isJeans: boolean) => {
+      const hScale = heightCm / 173.04;
+      if (isJeans) {
+        obj.position.set(0, (hScale - 1) * 1.05, 0.035);
+        obj.scale.set(1.14, 1.0, 1.10);
+      } else {
+        obj.position.set(0, (hScale - 1) * 1.44, 0.045);
+      }
+      obj.traverse((child) => {
+        if ((child as THREE.Mesh).isMesh) {
+          const m = (child as THREE.Mesh).material as THREE.MeshStandardMaterial;
+          if (m) {
+            m.transparent = garmentXray;
+            m.opacity = garmentXray ? 0.62 : 1.0;
+            m.depthWrite = !garmentXray;
+            m.needsUpdate = true;
+          }
+        }
+      });
+    };
+
+    const syncGarment = (
+      size: string | null,
+      prefix: string,
+      targetGroup: THREE.Group | null,
+      cache: Map<string, THREE.Object3D>,
+      isJeans: boolean,
+    ) => {
+      if (!targetGroup) return;
+      targetGroup.clear();
+      if (!size) return;
+
+      const cached = cache.get(size);
+      if (cached) {
+        applyGarmentStyle(cached, isJeans);
+        targetGroup.add(cached);
+        return;
+      }
+
+      const key = `${prefix}:${size}`;
+      if (loadingRef.current.has(key)) return;
+      loadingRef.current.add(key);
+
+      const loader = new GLTFLoader();
+      loader.load(
+        `/models/garments/${prefix}_${size}.glb`,
+        (gltf) => {
+          loadingRef.current.delete(key);
+          cache.set(size, gltf.scene);
+          const currentSize = isJeans
+            ? latestSizesRef.current.jeansSize
+            : latestSizesRef.current.jacketSize;
+          if (currentSize === size) {
+            targetGroup.clear();
+            applyGarmentStyle(gltf.scene, isJeans);
+            targetGroup.add(gltf.scene);
+          }
+        },
+        undefined,
+        () => {
+          loadingRef.current.delete(key);
+        },
+      );
+    };
+
+    syncGarment(jacketSize, "B0FKGRVXW6", jacketGroupRef.current, jacketCacheRef.current, false);
+    syncGarment(jeansSize, "B0DY2Y7499", jeansGroupRef.current, jeansCacheRef.current, true);
+  }, [jacketSize, jeansSize, garmentXray, heightCm]);
 
   // Restore saved camera state when switching gender or loading from localStorage
   useEffect(() => {

@@ -179,6 +179,27 @@ export function App() {
   const [linkLR, setLinkLR] = useState(true);
   const [showRings, setShowRings] = useState(true);
   const [wireframe, setWireframe] = useState(false);
+  const [jacketSize, setJacketSize] = useState<string>("XL");
+  const [jeansSize, setJeansSize] = useState<string>("W32L32");
+  const [garmentXray, setGarmentXray] = useState(false);
+
+  const JACKET_SIZES: Record<string, { chest: number; shoulder: number; length: number }> = {
+    M: { chest: 112, shoulder: 47.2, length: 68 },
+    L: { chest: 116, shoulder: 48.4, length: 70 },
+    XL: { chest: 120, shoulder: 49.6, length: 72 },
+    "2XL": { chest: 124, shoulder: 50.8, length: 74 },
+    "3XL": { chest: 128, shoulder: 52.0, length: 76 },
+  };
+  const JEANS_SIZES: Record<string, { waist: number; hips: number; thigh: number }> = {
+    W28L32: { waist: 72, hips: 98, thigh: 57 },
+    W29L32: { waist: 76, hips: 100, thigh: 58 },
+    W30L32: { waist: 78, hips: 102, thigh: 59 },
+    W31L32: { waist: 80, hips: 104, thigh: 60 },
+    W32L32: { waist: 84, hips: 106, thigh: 61 },
+    W33L32: { waist: 86, hips: 108, thigh: 62 },
+    W34L32: { waist: 88, hips: 110, thigh: 64 },
+    W36L32: { waist: 92, hips: 114, thigh: 66 },
+  };
   const [activePart, setActivePart] = useState<BodyPartKey | null>(null);
   const [cameraPreset, setCameraPreset] = useState<{ preset: CameraPreset; seq: number }>({
     preset: "threeQuarter",
@@ -555,6 +576,58 @@ export function App() {
               />
               Wireframe
             </label>
+            <label className="toolbar-toggle">
+              Jacket:
+              <select
+                value={jacketSize}
+                onChange={(e) => setJacketSize(e.target.value)}
+                style={{
+                  marginLeft: 4,
+                  background: "#1e293b",
+                  color: "#e2e8f0",
+                  border: "1px solid #334155",
+                  borderRadius: 4,
+                  padding: "2px 6px",
+                }}
+              >
+                <option value="">Off</option>
+                {Object.keys(JACKET_SIZES).map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="toolbar-toggle">
+              Jeans:
+              <select
+                value={jeansSize}
+                onChange={(e) => setJeansSize(e.target.value)}
+                style={{
+                  marginLeft: 4,
+                  background: "#1e293b",
+                  color: "#e2e8f0",
+                  border: "1px solid #334155",
+                  borderRadius: 4,
+                  padding: "2px 6px",
+                }}
+              >
+                <option value="">Off</option>
+                {Object.keys(JEANS_SIZES).map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="toolbar-toggle">
+              <input
+                type="checkbox"
+                checked={garmentXray}
+                onChange={(e) => setGarmentXray(e.target.checked)}
+              />
+              X-Ray Fit
+            </label>
           </div>
         </div>
 
@@ -570,6 +643,9 @@ export function App() {
           activePart={activePart}
           showRings={showRings}
           wireframe={wireframe}
+          jacketSize={jacketSize || null}
+          jeansSize={jeansSize || null}
+          garmentXray={garmentXray}
           cameraPreset={cameraPreset}
           cameraState={cameraState}
           onCameraChange={handleCameraChange}
@@ -579,7 +655,13 @@ export function App() {
         {solveResult && (
           <div className="viewport-footer">
             <span>
-              Drag to orbit · Scroll to zoom · Right-drag to pan
+              {jacketSize && JACKET_SIZES[jacketSize]
+                ? `Jacket ${jacketSize} Chest: ${(JACKET_SIZES[jacketSize].chest - solveResult.measured.chest).toFixed(1)} cm`
+                : "Drag to orbit"}
+              {" · "}
+              {jeansSize && JEANS_SIZES[jeansSize]
+                ? `Jeans ${jeansSize} Waist: ${(JEANS_SIZES[jeansSize].waist - solveResult.measured.waist).toFixed(1)} cm, Thigh: ${(JEANS_SIZES[jeansSize].thigh - solveResult.measured.leftThigh).toFixed(1)} cm`
+                : "Scroll to zoom"}
             </span>
             <span>
               {gender === "male" ? "Male" : "Female"} · {solveResult.measured.height.toFixed(1)} cm · Solved in {solveResult.solveMs} ms ({solveResult.iterations} iters)

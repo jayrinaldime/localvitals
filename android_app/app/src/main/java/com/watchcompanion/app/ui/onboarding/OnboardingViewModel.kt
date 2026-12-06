@@ -274,26 +274,30 @@ class OnboardingViewModel(private val deps: OnboardingDependencies) : ViewModel(
             }
 
             val now = clock.nowEpochSeconds()
-            val existing = database.profileDao().getProfile(selected.userId)
-            database.profileDao().upsertProfile(
+            val profilesToCache = (state.serverProfiles + selected).distinctBy { it.userId }
+            val entities = profilesToCache.map { dto ->
+                val existing = database.profileDao().getProfile(dto.userId)
                 UserProfileEntity(
-                    userId = selected.userId,
-                    slug = selected.slug,
-                    displayName = selected.displayName,
-                    timezone = selected.timezone,
-                    unitSystem = selected.unitSystem,
-                    mergeStrategy = selected.mergeStrategy,
-                    birthYear = selected.birthYear,
-                    sex = selected.sex,
-                    heightCm = selected.heightCm,
+                    userId = dto.userId,
+                    slug = dto.slug,
+                    displayName = dto.displayName,
+                    timezone = dto.timezone,
+                    unitSystem = dto.unitSystem,
+                    mergeStrategy = dto.mergeStrategy,
+                    birthYear = dto.birthYear,
+                    sex = dto.sex,
+                    heightCm = dto.heightCm,
                     localAvatarPath = existing?.localAvatarPath,
                     avatarUpdatedUtc = existing?.avatarUpdatedUtc,
-                    isDefault = selected.isDefault,
-                    createdUtc = if (selected.createdUtc > 0L) selected.createdUtc else now,
-                    updatedUtc = if (selected.updatedUtc > 0L) selected.updatedUtc else now,
+                    avatarSyncState =
+                    existing?.avatarSyncState ?: com.watchcompanion.app.data.local.entity.AvatarSyncState.SYNCED,
+                    isDefault = dto.isDefault,
+                    createdUtc = if (dto.createdUtc > 0L) dto.createdUtc else (existing?.createdUtc ?: now),
+                    updatedUtc = if (dto.updatedUtc > 0L) dto.updatedUtc else (existing?.updatedUtc ?: now),
                     profileSyncState = SyncState.SYNCED
                 )
-            )
+            }
+            database.profileDao().upsertProfiles(entities)
             preferencesRepository.setActiveProfile(selected.userId, selected.slug)
 
             when (val outcome = syncCoordinator.syncNow(forceFullBackfill = true)) {

@@ -13,6 +13,9 @@ interface UserMigrationDao {
     @Query("UPDATE users SET user_id = :toUserId WHERE user_id = :fromUserId")
     suspend fun remapUsers(fromUserId: Long, toUserId: Long)
 
+    @Query("DELETE FROM users WHERE user_id = :userId")
+    suspend fun deleteUser(userId: Long)
+
     @Query("UPDATE device_assignments SET user_id = :toUserId WHERE user_id = :fromUserId")
     suspend fun remapDeviceAssignments(fromUserId: Long, toUserId: Long)
 

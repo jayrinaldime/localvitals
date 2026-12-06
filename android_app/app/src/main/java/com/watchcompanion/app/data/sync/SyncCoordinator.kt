@@ -27,7 +27,7 @@ import com.watchcompanion.app.data.remote.dto.MobileProfileSnapshotDto
 import com.watchcompanion.app.data.remote.dto.MobileSyncPullResponseDto
 import com.watchcompanion.app.data.remote.dto.MobileSyncPushRequestDto
 import com.watchcompanion.app.data.remote.dto.MobileTelemetryPushDto
-import com.watchcompanion.app.data.remote.dto.UserUpdateRequestDto
+import com.watchcompanion.app.data.remote.dto.UserCreateRequestDto
 import com.watchcompanion.app.notifications.BatteryAlertNotifier
 import com.watchcompanion.app.notifications.NoOpBatteryAlertNotifier
 import java.io.IOException
@@ -193,6 +193,7 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
         )
 
         reconcileProfileAvatar(service, activeUserId, lastPull.profile.avatarUpdatedUtc)
+        ProfileDirectorySync.refreshProfileDirectory(service, database.profileDao(), clock)
         retentionPruner.prune(prefs.retentionDays)
 
         _syncProgress.value = SyncProgress.Synced(syncedAtUtc = lastPull.serverUtc, isLan = resolved.second)
@@ -232,15 +233,7 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
         if (profile != null && profile.profileSyncState == SyncState.PENDING_PUSH) {
             service.updateUser(
                 userId = userId,
-                request = UserUpdateRequestDto(
-                    displayName = profile.displayName,
-                    timezone = profile.timezone,
-                    unitSystem = profile.unitSystem,
-                    mergeStrategy = profile.mergeStrategy,
-                    birthYear = profile.birthYear,
-                    sex = profile.sex,
-                    heightCm = profile.heightCm
-                )
+                request = ProfileDirectorySync.buildUserUpdatePayload(profile)
             )
             profileDao.markProfileSynced(userId)
         }
@@ -268,11 +261,13 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
         userSlug: String,
         clientId: String
     ) {
+        val assignedMacs = database.bleSyncQueryDao().getActiveAssignments(userId).map { it.deviceMac }.toSet()
         val pendingNotes = database.dailyNoteDao().getPendingPush(userId)
         val pendingWeights = database.bodyLogDao().getPendingWeightPush(userId)
         val pendingHeights = database.bodyLogDao().getPendingHeightPush(userId)
         val pendingDesired = database.deviceConfigDao().getPendingDesiredPush()
-        val telemetryByMac = collectPendingTelemetryByMac(userId)
+            .filter { it.deviceMac in assignedMacs }
+        val telemetryByMac = collectPendingTelemetryByMac(userId, assignedMacs)
 
         val hasEditable = pendingNotes.isNotEmpty() ||
             pendingWeights.isNotEmpty() ||
@@ -337,7 +332,10 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
         }
     }
 
-    private suspend fun collectPendingTelemetryByMac(userId: Long): Map<String, MobileTelemetryPushDto> {
+    private suspend fun collectPendingTelemetryByMac(
+        userId: Long,
+        assignedMacs: Set<String>
+    ): Map<String, MobileTelemetryPushDto> {
         val telemetryDao = database.telemetryDao()
         val syncDao = database.telemetrySyncDao()
         val hrByMac = telemetryDao.getPendingHeartRate(userId).groupBy { it.sourceDeviceMac }
@@ -348,8 +346,12 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
         val hrvByMac = telemetryDao.getPendingHrv30m(userId).groupBy { it.sourceDeviceMac }
         val sleepByMac = syncDao.getPendingSleepSessions(userId).groupBy { it.sourceDeviceMac }
         val pointsByMac = syncDao.getPendingPointMeasurements(userId).groupBy { it.sourceDeviceMac }
-        val batteryByMac = syncDao.getPendingBatteryReadings().groupBy { it.deviceMac }
-        val configsByMac = database.deviceConfigDao().getAllPendingActualPush().groupBy { it.deviceMac }
+        val batteryByMac = syncDao.getPendingBatteryReadings()
+            .filter { it.deviceMac in assignedMacs }
+            .groupBy { it.deviceMac }
+        val configsByMac = database.deviceConfigDao().getAllPendingActualPush()
+            .filter { it.deviceMac in assignedMacs }
+            .groupBy { it.deviceMac }
 
         val allMacs = buildSet {
             addAll(hrByMac.keys)
@@ -576,6 +578,11 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
     private suspend fun upsertAssignedWatches(userId: Long, watches: List<MobileAssignedWatchDto>) {
         val profileDao = database.profileDao()
         val now = clock.nowEpochSeconds()
+        database.bleSyncQueryDao().deactivateStaleSyncedAssignments(
+            userId = userId,
+            activeMacs = watches.map { it.deviceMac }.ifEmpty { listOf("") },
+            unassignedAtUtc = now
+        )
         for (watch in watches) {
             val existing = profileDao.getDevice(watch.deviceMac)
             profileDao.upsertDevice(
@@ -672,6 +679,58 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
                 )
             )
         }
+    }
+
+    /**
+     * Fetches the full server profile directory (`GET /api/v1/users`) and caches it in Room,
+     * preserving any local `PENDING_PUSH` profile edits and avatar state.
+     */
+    suspend fun refreshProfilesFromServer(): Result<List<UserProfileEntity>> = withContext(dispatchers.io) {
+        val resolved = resolveReachableBaseUrl().getOrElse { return@withContext Result.failure(it) }
+        runCatching {
+            val service = apiClientFactory.createService(resolved)
+            ProfileDirectorySync.refreshProfileDirectory(service, database.profileDao(), clock)
+        }
+    }
+
+    /**
+     * Creates a new profile on the configured server (`POST /api/v1/users`) and caches it in Room.
+     */
+    suspend fun createProfileOnServer(
+        displayName: String,
+        unitSystem: String,
+        timezone: String,
+        birthYear: Int?,
+        sex: String?
+    ): Result<UserProfileEntity> = withContext(dispatchers.io) {
+        val resolved = resolveReachableBaseUrl().getOrElse { return@withContext Result.failure(it) }
+        runCatching {
+            ProfileDirectorySync.createProfile(
+                service = apiClientFactory.createService(resolved),
+                profileDao = database.profileDao(),
+                clock = clock,
+                request = UserCreateRequestDto(
+                    displayName = displayName.trim(),
+                    timezone = timezone.trim().ifEmpty { "UTC" },
+                    unitSystem = unitSystem,
+                    birthYear = birthYear,
+                    sex = sex
+                )
+            )
+        }
+    }
+
+    private suspend fun resolveReachableBaseUrl(): Result<String> {
+        val reachability = endpointResolver.resolveEndpoint()
+        val resolved = resolveSyncEndpoint(reachability)
+        if (resolved != null) return Result.success(resolved.first)
+        val message = when (reachability) {
+            is ReachabilityResult.AuthFailed -> "Authentication failed (HTTP ${reachability.httpCode})."
+            is ReachabilityResult.Unreachable ->
+                reachability.localError ?: reachability.remoteError ?: "Server unreachable."
+            else -> "Server not configured."
+        }
+        return Result.failure(IOException(message))
     }
 
     companion object {

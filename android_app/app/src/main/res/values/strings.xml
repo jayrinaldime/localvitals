@@ -308,6 +308,23 @@
     <string name="settings_profile_remove_photo">Remove Photo</string>
     <string name="settings_profile_switch_title">Switch Profile</string>
     <string name="settings_profile_avatar_pending">Photo queued for upload</string>
+    <string name="settings_profile_active_badge">Active</string>
+    <string name="settings_profile_refresh">Refresh</string>
+    <string name="settings_profile_add">Add Profile</string>
+    <string name="settings_profile_add_title">New Profile</string>
+    <string name="settings_profile_create_cta">Create Profile</string>
+    <string name="settings_profile_creating">Creating…</string>
+    <string name="settings_profile_server_required">Connect to a server in Server Settings to add or refresh profiles.</string>
+    <string name="settings_profile_link_server_title">Link Offline Profile to Server</string>
+    <string name="settings_profile_link_server_hint">Move your local offline data into an existing server profile:</string>
+    <string name="profile_birth_year_label">Birth Year (Optional)</string>
+    <string name="profile_birth_year_age_format">Birth Year (Age ~%1$d)</string>
+    <string name="profile_birth_year_error">Enter a year between 1900 and 2100.</string>
+    <string name="profile_sex_label">Sex (Optional)</string>
+    <string name="profile_sex_unspecified">Not set</string>
+    <string name="profile_sex_male">Male</string>
+    <string name="profile_sex_female">Female</string>
+    <string name="profile_sex_other">Other</string>
 
     <string name="settings_section_server">Server &amp; Sync</string>
     <string name="settings_local_lan_label">Local LAN</string>

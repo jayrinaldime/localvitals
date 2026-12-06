@@ -23,6 +23,7 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 | AD-013 | 2026-12-05 | Render all Level-2 Metric Detail charts via Compose `Canvas` (`InteractiveChart`), keep aggregation pure-Kotlin (`MetricChartBuilder`/`DaySummaryBuilder`), and route Home/Away pull-to-refresh (`TodayViewModel`) | Accepted |
 | AD-014 | 2026-12-06 | Decouple Watch BLE controls from `BleHandoffState`, unify pull-to-refresh, and remove persistent `StatusPill` | Accepted |
 | AD-015 | 2026-12-06 | Auto-detect current Wi-Fi SSID on display (requesting `ACCESS_FINE_LOCATION` if needed) and pre-fill `ManageHomeWifiSheet` SSID input | Accepted |
+| AD-016 | 2026-12-07 | Sync full server profile directory, scope pending device/battery pushes to active user's assigned MACs, and serialize explicit `JsonNull` for cleared `birth_year`/`sex` | Accepted |
 
 ---
 
@@ -112,3 +113,14 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
   2. Trigger `AutoDetectWifiEffect` automatically when `ManageHomeWifiSheet` (`SettingsScreen.kt`) or `OnboardingHomeWifiCard` (`OnboardingScreens.kt`) is displayed: if `ACCESS_FINE_LOCATION` is not yet granted, request it at runtime; if granted, refresh the SSID and surface clear localized feedback when device Location is disabled or Wi-Fi is disconnected.
   3. In `ManageHomeWifiSheet`, automatically pre-fill the **Add Wi-Fi SSID** text field with `currentWifiSsid` whenever it is non-null, not already in `homeWifiSsids` (case-insensitive), and the user has not edited the field yet — allowing one-tap confirmation via **Add** without extra detection buttons. If the current SSID is already configured, display `Current Wi-Fi: <SSID> (added)`.
 - **Rationale:** Android 10–17 hides `WifiInfo.ssid` behind `ACCESS_FINE_LOCATION` and OS Location Services; requesting permission on display and pre-filling the input eliminates manual SSID typing while keeping manual entry and the automatic LAN probe fallback intact.
+
+---
+
+### `AD-016` — Multi-Profile Directory Sync, MAC-Scoped Telemetry Push & Explicit Null Profile Updates
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Decision:**
+  1. Cache all `GET /api/v1/users` profiles in Room during onboarding (`OnboardingViewModel.startInitialServerSync`) and foreground server syncs (`SyncCoordinator.refreshProfileDirectory`), preserving any local `PENDING_PUSH` edits and avatar state.
+  2. Reconcile stale `SYNCED` `DeviceAssignmentEntity` rows in `SyncCoordinator.upsertAssignedWatches` and filter `battery_readings`, `device_configs`, and `desired_device_configs` pushes in `SyncCoordinator` to the active user's assigned watch MACs so offline BLE data never bleeds across profiles when switching.
+  3. Send `PUT /api/v1/users/{userId}` as a `JsonObject` (`WatchApiService.updateUser`) so clearing `birth_year` or `sex` emits explicit `JsonNull` (matching FastAPI's `model_fields_set` semantics) while leaving untouched fields (`slug`, `height_cm`, `is_default`) omitted.
+- **Rationale:** `WatchApiClientFactory.json` configures `explicitNulls = false`, which would otherwise omit cleared optional fields from `UserUpdateRequestDto` and leave stale values on the server; scoping device-keyed pending rows to the active profile's assigned MACs prevents cross-profile telemetry attribution bugs.

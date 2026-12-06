@@ -493,9 +493,10 @@ Uses a top Material 3 segmented switch (`Daily Notes` | `Body`). Every save writ
 │  PROFILE                            │
 │  ┌───────────────────────────────┐  │
 │  │ (🖼) Alex · Metric · Tokyo  › │  │  ◀ Shows 256×256 WebP avatar (or
-│  │      Tap to switch or edit    │  │    initials fallback); tap to edit
-│  │      photo & profile details  │  │    photo via Android Photo Picker
-│  └───────────────────────────────┘  │
+│  │      Tap to switch or edit    │  │    initials fallback); tap to open
+│  │      photo & profile details  │  │    ProfileEditorSheet (Avatar, Name,
+│  └───────────────────────────────┘  │    Units, Timezone, Birth Year + ~Age,
+│                                     │    Sex, Switch/Refresh/Add Profile)
 │                                     │
 │  SERVER & SYNC                      │
 │  ┌───────────────────────────────┐  │

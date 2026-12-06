@@ -73,6 +73,9 @@ data class SettingsUiState(
     val localDbSizeBytes: Long = 0L,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val syncProgress: SyncProgress = SyncProgress.Idle,
+    val lastWatchSyncUtc: Long? = null,
+    val lastServerSyncUtc: Long? = null,
+    val nowEpochSeconds: Long = 0L,
     val isTestingServer: Boolean = false,
     val serverTestResult: ConnectionTestResult? = null
 )
@@ -112,7 +115,9 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
                     homeWifiSsids = prefs.homeWifiSsids,
                     handoffState = handoff,
                     retentionDays = prefs.retentionDays,
-                    themeMode = prefs.themeMode
+                    themeMode = prefs.themeMode,
+                    lastWatchSyncUtc = prefs.lastWatchSyncUtc,
+                    nowEpochSeconds = deps.clock.nowEpochSeconds()
                 )
             }.collect { next ->
                 _uiState.value = next
@@ -125,7 +130,14 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
         }
         viewModelScope.launch {
             deps.syncCoordinator.syncProgress.collect { progress ->
-                _uiState.update { it.copy(syncProgress = progress) }
+                _uiState.update { current ->
+                    current.copy(
+                        syncProgress = progress,
+                        lastServerSyncUtc = (progress as? SyncProgress.Synced)?.syncedAtUtc
+                            ?: current.lastServerSyncUtc,
+                        nowEpochSeconds = deps.clock.nowEpochSeconds()
+                    )
+                }
                 if (progress is SyncProgress.Synced) {
                     refreshDiagnostics()
                 }

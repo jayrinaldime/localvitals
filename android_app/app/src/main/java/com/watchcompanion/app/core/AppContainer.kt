@@ -22,6 +22,8 @@ import com.watchcompanion.app.data.remote.WatchApiClientFactory
 import com.watchcompanion.app.data.sync.RetentionPruner
 import com.watchcompanion.app.data.sync.SyncCoordinator
 import com.watchcompanion.app.data.sync.SyncCoordinatorDependencies
+import com.watchcompanion.app.notifications.BatteryAlertNotifier
+import com.watchcompanion.app.notifications.WatchBatteryNotifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 
@@ -48,6 +50,7 @@ interface AppContainer {
     val syncCoordinator: SyncCoordinator
     val watchScanner: WatchScanner
     val watchBleManager: WatchBleManager
+    val batteryAlertNotifier: BatteryAlertNotifier
 }
 
 class DefaultAppContainer(
@@ -112,6 +115,14 @@ class DefaultAppContainer(
         )
     }
 
+    override val batteryAlertNotifier: BatteryAlertNotifier by lazy {
+        WatchBatteryNotifier(
+            context = appContext,
+            preferencesRepository = preferencesRepository,
+            clock = clock
+        )
+    }
+
     override val syncCoordinator: SyncCoordinator by lazy {
         SyncCoordinator(
             SyncCoordinatorDependencies(
@@ -125,7 +136,8 @@ class DefaultAppContainer(
                 applicationScope = applicationScope,
                 clock = clock,
                 dispatchers = dispatchers,
-                deviceLabelProvider = { "${Build.MANUFACTURER} ${Build.MODEL}".trim() }
+                deviceLabelProvider = { "${Build.MANUFACTURER} ${Build.MODEL}".trim() },
+                batteryAlertNotifier = batteryAlertNotifier
             )
         )
     }
@@ -144,7 +156,8 @@ class DefaultAppContainer(
                 transportFactory = GattTransportFactory { AndroidGattTransport(appContext) },
                 applicationScope = applicationScope,
                 clock = clock,
-                dispatchers = dispatchers
+                dispatchers = dispatchers,
+                batteryAlertNotifier = batteryAlertNotifier
             )
         )
     }

@@ -27,10 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -71,7 +68,6 @@ import com.watchcompanion.app.R
 import com.watchcompanion.app.ble.BleHandoffState
 import com.watchcompanion.app.data.local.entity.AvatarSyncState
 import com.watchcompanion.app.data.local.entity.UserProfileEntity
-import com.watchcompanion.app.data.sync.SyncProgress
 import com.watchcompanion.app.ui.components.SectionHeader
 import com.watchcompanion.app.ui.components.WatchCard
 import com.watchcompanion.app.ui.onboarding.ConnectionTestResultCard
@@ -97,7 +93,6 @@ fun SettingsScreen(
     onSaveServerConfig: (String, String, String, Boolean) -> Unit,
     onAddHomeWifiSsid: (String) -> Unit,
     onRemoveHomeWifiSsid: (String) -> Unit,
-    onSyncWithServer: () -> Unit,
     onOpenLicensesClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -127,8 +122,7 @@ fun SettingsScreen(
                 onEditServerClick = {
                     onClearServerTestResult()
                     showServerSheet = true
-                },
-                onSyncWithServer = onSyncWithServer
+                }
             )
         }
         item { SectionHeader(title = stringResource(R.string.settings_section_wifi)) }
@@ -204,13 +198,11 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun ServerSyncSectionCard(
-    uiState: SettingsUiState,
-    onEditServerClick: () -> Unit,
-    onSyncWithServer: () -> Unit
-) {
+private fun ServerSyncSectionCard(uiState: SettingsUiState, onEditServerClick: () -> Unit) {
     val colors = WatchTheme.colors
-    val isSyncing = uiState.syncProgress is SyncProgress.Pushing || uiState.syncProgress is SyncProgress.Pulling
+    val hasServer = uiState.localServerUrl.isNotBlank() || uiState.remoteServerUrl.isNotBlank()
+    val connectionModeLabel = resolveConnectionModeLabel(hasServer, uiState.handoffState)
+    val neverLabel = stringResource(R.string.sync_time_never)
     WatchCard {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ServerStatusRow(
@@ -240,6 +232,22 @@ private fun ServerSyncSectionCard(
                 )
             )
             SettingsKeyValueRow(
+                label = stringResource(R.string.settings_connection_mode_label),
+                value = connectionModeLabel
+            )
+            SettingsKeyValueRow(
+                label = stringResource(R.string.settings_last_watch_sync_label),
+                value = uiState.lastWatchSyncUtc?.let {
+                    formatSettingsRelativeTime(uiState.nowEpochSeconds, it)
+                } ?: neverLabel
+            )
+            SettingsKeyValueRow(
+                label = stringResource(R.string.settings_last_server_sync_label),
+                value = uiState.lastServerSyncUtc?.let {
+                    formatSettingsRelativeTime(uiState.nowEpochSeconds, it)
+                } ?: neverLabel
+            )
+            SettingsKeyValueRow(
                 label = stringResource(R.string.settings_pending_label),
                 value = if (uiState.pendingCount == 0) {
                     stringResource(R.string.sync_sheet_pending_zero)
@@ -247,60 +255,42 @@ private fun ServerSyncSectionCard(
                     pluralStringResource(R.plurals.sync_sheet_pending_count, uiState.pendingCount, uiState.pendingCount)
                 }
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            OutlinedButton(
+                onClick = onEditServerClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_edit_server_btn"),
+                shape = RoundedCornerShape(14.dp)
             ) {
-                OutlinedButton(
-                    onClick = onEditServerClick,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("settings_edit_server_btn"),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.settings_edit_server),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Button(
-                    onClick = onSyncWithServer,
-                    enabled = !isSyncing &&
-                        (uiState.localServerUrl.isNotBlank() || uiState.remoteServerUrl.isNotBlank()),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("settings_sync_server_btn"),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.metricEnergy,
-                        contentColor = if (colors.isDark) colors.bgCanvas else Color.White
-                    )
-                ) {
-                    if (isSyncing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = if (colors.isDark) colors.bgCanvas else Color.White
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.settings_syncing))
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.Sync,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.settings_sync_with_server),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+                Text(
+                    text = stringResource(R.string.settings_edit_server),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun resolveConnectionModeLabel(hasServer: Boolean, handoffState: BleHandoffState): String = stringResource(
+    when {
+        !hasServer -> R.string.sync_mode_local_only_default
+        handoffState is BleHandoffState.AtHome -> R.string.sync_mode_home_lan
+        handoffState is BleHandoffState.AwayOnline -> R.string.sync_mode_away_vpn
+        else -> R.string.sync_mode_away_offline
+    }
+)
+
+@Composable
+private fun formatSettingsRelativeTime(nowEpochSeconds: Long, targetEpochSeconds: Long): String {
+    val deltaSec = (nowEpochSeconds - targetEpochSeconds).coerceAtLeast(0L)
+    val deltaMin = deltaSec / 60L
+    return when {
+        deltaMin < 1L -> stringResource(R.string.sync_time_just_now)
+        deltaMin < 60L -> stringResource(R.string.sync_time_minutes_ago, deltaMin.toInt())
+        deltaMin < 1440L -> stringResource(R.string.sync_time_hours_ago, (deltaMin / 60L).toInt())
+        else -> stringResource(R.string.sync_time_days_ago, (deltaMin / 1440L).toInt())
     }
 }
 

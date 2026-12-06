@@ -2,6 +2,7 @@ package com.watchcompanion.app.ui.detail
 
 import com.watchcompanion.app.data.local.dao.SleepSessionWithSegments
 import com.watchcompanion.app.data.local.entity.Activity15mEntity
+import com.watchcompanion.app.data.local.entity.BatteryReadingEntity
 import com.watchcompanion.app.data.local.entity.BodyWeightEntity
 import com.watchcompanion.app.data.local.entity.DailyActivitySummaryEntity
 import com.watchcompanion.app.data.local.entity.DailyRollupEntity
@@ -15,6 +16,7 @@ import com.watchcompanion.app.domain.StressZone
 import com.watchcompanion.app.domain.UnitFormatter
 import com.watchcompanion.app.domain.UnitSystem
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -25,7 +27,8 @@ enum class MetricType {
     STEPS,
     STRESS_HRV,
     SPO2,
-    BODY_WEIGHT;
+    BODY_WEIGHT,
+    BATTERY;
 
     val ranges: List<DetailRange>
         get() = if (this == BODY_WEIGHT) {
@@ -62,6 +65,8 @@ enum class ChartAccent {
     STRESS_HIGH,
     WEIGHT,
     BMI,
+    BATTERY,
+    BATTERY_CHARGING,
     SLEEP_DEEP,
     SLEEP_REM,
     SLEEP_LIGHT,
@@ -71,7 +76,7 @@ enum class ChartAccent {
 
 enum class ValueUnit { BPM, PERCENT, MS, STEPS, POINTS, KG, LB, BMI, MINUTES, NONE }
 
-enum class PanelTitle { ENERGY, SLEEP, HEART_RATE, STEPS, STRESS, HRV, SPO2, WEIGHT, BMI }
+enum class PanelTitle { ENERGY, SLEEP, HEART_RATE, STEPS, STRESS, HRV, SPO2, WEIGHT, BMI, BATTERY }
 
 enum class SummaryKind { AVERAGE, TOTAL, LATEST, PEAK }
 
@@ -100,7 +105,8 @@ enum class StatKey {
     SLEEP_AWAKE,
     WEIGHT_LATEST,
     BMI,
-    DELTA_30D
+    DELTA_30D,
+    LAST_CHARGED
 }
 
 data class StatItem(val key: StatKey, val value: String?, val unit: ValueUnit = ValueUnit.NONE)
@@ -169,7 +175,10 @@ data class DetailInputs(
     val weightsDesc: List<BodyWeightEntity> = emptyList(),
     val heightCm: Double? = null,
     val unitSystem: UnitSystem = UnitSystem.METRIC,
-    val stepsGoal: Int = 10_000
+    val stepsGoal: Int = 10_000,
+    val batteryReadings: List<BatteryReadingEntity> = emptyList(),
+    val lowBatteryThresholdPct: Int? = null,
+    val zoneId: ZoneId = ZoneId.systemDefault()
 )
 
 /** Pure range-aggregation / rollup mapping for the 7 Metric Detail screens. */
@@ -188,6 +197,7 @@ object MetricChartBuilder {
             MetricType.SPO2 -> spo2(range, dates, inputs)
             MetricType.SLEEP -> sleep(range, dates, inputs)
             MetricType.BODY_WEIGHT -> body(dates, inputs)
+            MetricType.BATTERY -> buildBatteryDetail(range, inputs)
         }
     }
 

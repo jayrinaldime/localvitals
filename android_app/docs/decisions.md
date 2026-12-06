@@ -87,3 +87,14 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 - **Date:** 2026-12-05
 - **Decision:** Render all 7 Level-2 Metric Detail charts (line / area / bars / min–max range / stacked sleep / hypnogram) with a single in-house `InteractiveChart` Compose `Canvas` composable (`ui/detail/MetricCharts.kt`) instead of mixing Vico (`vico-compose-m3` stays declared in `libs.versions.toml`). All range aggregation (`1D`/`7D`/`30D`, `30D`/`90D`/`1Y` for weight) lives in the pure-Kotlin `MetricChartBuilder` and all Today KPI resolution (intraday overlay → `DailyRollupEntity` fallback, `daily_notes` sleep override per `D-014`, steps priority `DailyActivitySummary` → rollup → `Activity15m` sum, resting HR = mean of lowest 3 five-minute samples) lives in `domain/DaySummaryBuilder`. `TodayViewModel.refresh()` routes `AtHome` → `SyncCoordinator.syncNow()` (never touches BLE) and `Away`/standalone → `WatchBleManager.syncWatch()`, falling back to `syncNow()` when no watch is paired or BLE is skipped/failed.
 - **Rationale:** One drawing path gives identical finger-drag scrubbing (fixed top readout pill), `null`-gap handling (never fabricated zeros), dashed goal/resting/dip reference lines and `WatchTheme.colors.*` token usage across every chart, avoids Vico 3.x marker/scroll API coupling, and keeps every aggregation 100% JVM unit-testable. `WatchBleManager` already pushes via `SyncCoordinator`, so Away refresh does not double-sync the server.
+
+---
+
+### `AD-014` — Decouple Watch BLE Controls from `BleHandoffState`, Unify Pull-to-Refresh, and Remove Persistent `StatusPill`
+- **Status:** Accepted (Epic 7, Story 7.2)
+- **Decision:**
+  1. `WatchScreen` always renders the unified paired-watch card (`Find Watch`, `Watch Sensor Settings`, and `Battery Alerts`) regardless of `BleHandoffState` (`AtHome`, `AwayOnline`, `AwayOffline`, `LocalOnly`).
+  2. Live measurement (`LiveMeasurementBottomSheet`) is moved into `MetricDetailScreen` (**"Measure Live"** for Heart Rate, SpO2, and Stress/HRV) and removed from `WatchScreen`.
+  3. Pull-to-refresh on `Today` and `Logs` always runs Watch BLE sync (`forceOverride = true`) first, followed by Server sync when reachable; manual `Sync Watch Now`, `Force Phone BLE Sync`, and `settings_sync_server_btn` buttons are removed.
+  4. The persistent top-bar `StatusPill` and `SyncStatusBottomSheet` are removed from `WatchTopBar`/`WatchAppShell`; sync diagnostics (connection mode, last watch/server sync timestamps, pending count) live in `Settings → Server & Sync`.
+- **Rationale:** Users expect direct watch controls and pull-to-refresh to "just work" without mode-switching surprises, while a cleaner top bar reduces visual clutter and keeps `Home Wi-Fi` focused solely on server sync routing.

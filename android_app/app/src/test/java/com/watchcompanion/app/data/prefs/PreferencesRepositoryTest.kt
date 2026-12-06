@@ -32,6 +32,10 @@ class PreferencesRepositoryTest {
         assertEquals(ThemeMode.SYSTEM, prefs.themeMode)
         assertFalse(prefs.onboardingCompleted)
         assertNull(prefs.lastWatchSyncUtc)
+        assertTrue(prefs.lowBatteryAlertEnabled)
+        assertEquals(15, prefs.lowBatteryThresholdPct)
+        assertFalse(prefs.lowBatteryNotifiedCycle)
+        assertNull(prefs.lowBatteryNotifiedAtUtc)
     }
 
     @Test
@@ -96,6 +100,27 @@ class PreferencesRepositoryTest {
             kotlinx.coroutines.test.runTest {
                 repo.setRetentionDays(45)
             }
+        }
+    }
+
+    @Test
+    fun lowBatteryPreferences_persistAndValidateBounds() = runTest {
+        val repo = createRepository("battery_prefs.preferences_pb", backgroundScope)
+        repo.setLowBatteryAlertEnabled(false)
+        repo.setLowBatteryThresholdPct(30)
+        repo.setLowBatteryNotifiedCycle(notified = true, notifiedAtUtc = 1_796_450_100L)
+
+        val updated = repo.preferencesFlow.first()
+        assertFalse(updated.lowBatteryAlertEnabled)
+        assertEquals(30, updated.lowBatteryThresholdPct)
+        assertTrue(updated.lowBatteryNotifiedCycle)
+        assertEquals(1_796_450_100L, updated.lowBatteryNotifiedAtUtc)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            kotlinx.coroutines.test.runTest { repo.setLowBatteryThresholdPct(4) }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            kotlinx.coroutines.test.runTest { repo.setLowBatteryThresholdPct(55) }
         }
     }
 

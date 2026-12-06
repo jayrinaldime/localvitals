@@ -1,10 +1,12 @@
 package com.watchcompanion.app.data.local
 
 import androidx.room.Room
+import com.watchcompanion.app.data.local.entity.BatteryReadingEntity
 import com.watchcompanion.app.data.local.entity.BodyHeightEntity
 import com.watchcompanion.app.data.local.entity.BodyWeightEntity
 import com.watchcompanion.app.data.local.entity.DailyNoteEntity
 import com.watchcompanion.app.data.local.entity.DesiredDeviceConfigEntity
+import com.watchcompanion.app.data.local.entity.DeviceEntity
 import com.watchcompanion.app.data.local.entity.HeartRate5mEntity
 import com.watchcompanion.app.data.local.entity.OFFLINE_USER_ID
 import com.watchcompanion.app.data.local.entity.SleepSegmentEntity
@@ -353,5 +355,29 @@ class WatchDatabaseDaoTest {
         assertEquals(expectedNewKey, migratedSleep.single().session.sessionKey)
         assertEquals(1, migratedSleep.single().segments.size)
         assertEquals(expectedNewKey, migratedSleep.single().segments.single().sessionKey)
+    }
+
+    @Test
+    fun observeBatteryReadings_filtersRangeAndOrdersAscending() = runTest {
+        val mac = "AA:BB:CC:DD:EE:FF"
+        db.profileDao().upsertDevice(
+            DeviceEntity(
+                deviceMac = mac,
+                name = "HK13_XXXX",
+                firstSeenUtc = 100L,
+                lastSeenUtc = 500L
+            )
+        )
+        db.telemetryDao().upsertBatteryReadings(
+            listOf(
+                BatteryReadingEntity(mac, 50L, 90, false, "poll"),
+                BatteryReadingEntity(mac, 300L, 72, true, "poll"),
+                BatteryReadingEntity(mac, 200L, 65, false, "poll"),
+                BatteryReadingEntity(mac, 500L, 98, false, "poll")
+            )
+        )
+        val rows = db.dashboardDao().observeBatteryReadings(mac, 100L, 400L).first()
+        assertEquals(listOf(200L, 300L), rows.map { it.recordedTsUtc })
+        assertEquals(listOf(65, 72), rows.map { it.levelPct })
     }
 }

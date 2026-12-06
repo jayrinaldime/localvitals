@@ -30,9 +30,9 @@ import kotlin.math.max
 import kotlin.math.min
 
 fun ChartAccent.color(colors: WatchColors): Color = when (this) {
-    ChartAccent.ENERGY, ChartAccent.WEIGHT -> colors.metricEnergy
+    ChartAccent.ENERGY, ChartAccent.WEIGHT, ChartAccent.BATTERY_CHARGING -> colors.metricEnergy
     ChartAccent.HR -> colors.metricHr
-    ChartAccent.HRV, ChartAccent.BMI -> colors.metricHrv
+    ChartAccent.HRV, ChartAccent.BMI, ChartAccent.BATTERY -> colors.metricHrv
     ChartAccent.STEPS -> colors.metricSteps
     ChartAccent.SPO2 -> colors.metricSpo2
     ChartAccent.SPO2_DIP -> colors.metricSpo2Dip
@@ -149,7 +149,7 @@ fun InteractiveChart(spec: ChartSpec, onScrub: (ChartPoint?) -> Unit, modifier: 
 
         val accentColor = spec.accent.color(colors)
         when (spec.style) {
-            ChartStyle.LINE, ChartStyle.AREA -> drawLineOrArea(spec, accentColor, ::xAt, ::yAt, plotBottom)
+            ChartStyle.LINE, ChartStyle.AREA -> drawLineOrArea(spec, colors, accentColor, ::xAt, ::yAt, plotBottom)
             ChartStyle.BARS -> drawBars(spec, colors, slot, ::xAt, ::yAt, plotBottom)
             ChartStyle.RANGE -> drawRanges(spec, accentColor, slot, ::xAt, ::yAt)
             ChartStyle.STACKED -> drawStacked(spec, colors, slot, ::xAt, ::yAt, plotBottom)
@@ -174,13 +174,13 @@ fun InteractiveChart(spec: ChartSpec, onScrub: (ChartPoint?) -> Unit, modifier: 
     }
 }
 
-private fun buildSegments(spec: ChartSpec, xAt: (Int) -> Float, yAt: (Double) -> Float): List<List<Offset>> {
-    val segments = mutableListOf<List<Offset>>()
-    var current = mutableListOf<Offset>()
+private fun buildSegments(spec: ChartSpec, xAt: (Int) -> Float, yAt: (Double) -> Float): List<List<Pair<Int, Offset>>> {
+    val segments = mutableListOf<List<Pair<Int, Offset>>>()
+    var current = mutableListOf<Pair<Int, Offset>>()
     spec.points.forEachIndexed { i, p ->
         val v = p.value
         if (v != null) {
-            current += Offset(xAt(i), yAt(v))
+            current += i to Offset(xAt(i), yAt(v))
         } else if (!spec.connectGaps && current.isNotEmpty()) {
             segments += current
             current = mutableListOf()
@@ -190,36 +190,47 @@ private fun buildSegments(spec: ChartSpec, xAt: (Int) -> Float, yAt: (Double) ->
     return segments
 }
 
-private fun DrawScope.drawSegment(spec: ChartSpec, pts: List<Offset>, color: Color, plotBottom: Float) {
-    if (pts.size >= 2) {
+private fun DrawScope.drawSegment(
+    spec: ChartSpec,
+    colors: WatchColors,
+    pts: List<Pair<Int, Offset>>,
+    color: Color,
+    plotBottom: Float
+) {
+    val offsets = pts.map { it.second }
+    if (offsets.size >= 2) {
         val path = Path().apply {
-            moveTo(pts.first().x, pts.first().y)
-            pts.drop(1).forEach { lineTo(it.x, it.y) }
+            moveTo(offsets.first().x, offsets.first().y)
+            offsets.drop(1).forEach { lineTo(it.x, it.y) }
         }
         if (spec.style == ChartStyle.AREA) {
             val fill = Path().apply {
                 addPath(path)
-                lineTo(pts.last().x, plotBottom)
-                lineTo(pts.first().x, plotBottom)
+                lineTo(offsets.last().x, plotBottom)
+                lineTo(offsets.first().x, plotBottom)
                 close()
             }
             drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = 0.35f), color.copy(alpha = 0f))))
         }
         drawPath(path, color, style = Stroke(width = 4f, cap = StrokeCap.Round))
     }
-    if (pts.size == 1 || spec.showMarkers) {
-        pts.forEach { drawCircle(color, radius = 6f, center = it) }
+    if (offsets.size == 1 || spec.showMarkers) {
+        pts.forEach { (idx, offset) ->
+            val markerColor = spec.points[idx].accent?.color(colors) ?: color
+            drawCircle(markerColor, radius = 6f, center = offset)
+        }
     }
 }
 
 private fun DrawScope.drawLineOrArea(
     spec: ChartSpec,
+    colors: WatchColors,
     color: Color,
     xAt: (Int) -> Float,
     yAt: (Double) -> Float,
     plotBottom: Float
 ) {
-    buildSegments(spec, xAt, yAt).forEach { drawSegment(spec, it, color, plotBottom) }
+    buildSegments(spec, xAt, yAt).forEach { drawSegment(spec, colors, it, color, plotBottom) }
 }
 
 private fun DrawScope.drawBars(

@@ -83,16 +83,19 @@ class LogsScreenUiTest {
         var saved = false
         composeRule.setContent {
             WatchTheme(themeMode = ThemeMode.LIGHT) {
-                DailyNotesContent(
-                    uiState = DailyNotesUiState(
+                LogsScreen(
+                    notesState = DailyNotesUiState(
                         activeUserId = 1L,
                         selectedDate = today,
                         todayDate = today,
                         hasPersistedNote = true,
                         persistedSyncState = SyncState.PENDING_PUSH
                     ),
-                    onStepDate = { steppedBy = it },
-                    onSelectDate = {},
+                    bodyState = BodyLogsUiState(activeUserId = 1L, todayDate = today),
+                    isRefreshing = false,
+                    onRefresh = {},
+                    onStepNoteDate = { steppedBy = it },
+                    onSelectNoteDate = {},
                     onSetBedtime = {},
                     onSetWakeTime = {},
                     onClearSleepTimes = {},
@@ -104,9 +107,15 @@ class LogsScreenUiTest {
                     onToggleTag = {},
                     onAddCustomTag = {},
                     onNotesTextChange = {},
-                    onReloadRemote = {},
+                    onReloadRemoteNote = {},
                     onSaveNote = { saved = true },
-                    onDeleteNote = {}
+                    onDeleteNote = {},
+                    onSelectBodyFilter = {},
+                    onSaveWeight = { _, _, _, _, _ -> null },
+                    onDeleteWeight = {},
+                    onSaveHeightMetric = { _, _, _, _ -> null },
+                    onSaveHeightImperial = { _, _, _, _, _ -> null },
+                    onDeleteHeight = {}
                 )
             }
         }

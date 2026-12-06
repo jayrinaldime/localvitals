@@ -28,6 +28,8 @@ import com.watchcompanion.app.data.remote.dto.MobileSyncPullResponseDto
 import com.watchcompanion.app.data.remote.dto.MobileSyncPushRequestDto
 import com.watchcompanion.app.data.remote.dto.MobileTelemetryPushDto
 import com.watchcompanion.app.data.remote.dto.UserUpdateRequestDto
+import com.watchcompanion.app.notifications.BatteryAlertNotifier
+import com.watchcompanion.app.notifications.NoOpBatteryAlertNotifier
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -88,7 +90,8 @@ data class SyncCoordinatorDependencies(
     val clock: Clock = SystemClock(),
     val dispatchers: CoroutineDispatchers = DefaultCoroutineDispatchers(),
     val deviceLabelProvider: () -> String = { "Android" },
-    val appVersionProvider: () -> String = { BuildConfig.VERSION_NAME }
+    val appVersionProvider: () -> String = { BuildConfig.VERSION_NAME },
+    val batteryAlertNotifier: BatteryAlertNotifier = NoOpBatteryAlertNotifier
 )
 
 /**
@@ -536,7 +539,12 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
             telemetryDao.upsertSleepSessionWithSegments(session, segments)
         }
         if (page.batteryReadings.isNotEmpty()) {
-            telemetryDao.upsertBatteryReadings(page.batteryReadings.map { it.toEntity() })
+            val entities = page.batteryReadings.map { it.toEntity() }
+            telemetryDao.upsertBatteryReadings(entities)
+            val latest = entities.maxByOrNull { it.recordedTsUtc }
+            if (latest != null) {
+                deps.batteryAlertNotifier.onBatteryReading(latest.levelPct, latest.isCharging)
+            }
         }
     }
 

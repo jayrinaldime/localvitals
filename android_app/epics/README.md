@@ -26,6 +26,7 @@ flowchart LR
     E3 --> E5["Epic 5: Direct BLE (HK13_XXXX)<br/>& Watch Controls"]
     E4 --> E6["Epic 6: Today Dashboard,<br/>Charts & v1.0 Release"]
     E5 --> E6
+    E6 --> E7["Epic 7: UI Polish, Watch Controls<br/>& Battery Insights"]
 ```
 
 ---
@@ -48,10 +49,11 @@ Every epic enforces two complementary verification gates before moving on:
 | **Epic 4:** Offline-First Logs (Daily Notes & Body Tracking) | Phase 2 | 2 | `[x]` Completed | [`epic-04-offline-logs/README.md`](./epic-04-offline-logs/README.md) |
 | **Epic 5:** Direct Android BLE (`HK13_XXXX`) & Home Wi-Fi Handoff | Phase 3 | 4 | `[x]` Completed | [`epic-05-ble-and-handoff/README.md`](./epic-05-ble-and-handoff/README.md) |
 | **Epic 6:** Today Dashboard, Interactive Charts & v1.0 Release | Phase 4 | 3 | `[~]` Ongoing | [`epic-06-dashboard-charts-release/README.md`](./epic-06-dashboard-charts-release/README.md) |
+| **Epic 7:** UI Consistency, Always-Available Watch Controls & Battery Insights | Phase 5 | 4 | `[x]` Completed | [`epic-07-ui-polish-watch-controls-battery/README.md`](./epic-07-ui-polish-watch-controls-battery/README.md) |
 
 ---
 
-## All Stories Overview (19 Stories)
+## All Stories Overview (23 Stories)
 
 ### Epic 1 — Project Scaffold, Quality Toolchain & Design System
 - `[x]` **Story 1.1:** [Gradle Project Scaffold, CI Toolchain & AppContainer](./epic-01-scaffold-design-system/story-1.1-gradle-scaffold-and-ci-toolchain.md)
@@ -83,3 +85,9 @@ Every epic enforces two complementary verification gates before moving on:
 - `[x]` **Story 6.1:** [Today Dashboard (Empty & Populated States) & Pull-to-Refresh](./epic-06-dashboard-charts-release/story-6.1-today-dashboard-and-pull-to-refresh.md)
 - `[x]` **Story 6.2:** [Level-2 Metric Detail Screens & Touch-Scrub Charts](./epic-06-dashboard-charts-release/story-6.2-metric-detail-screens-and-interactive-charts.md)
 - `[~]` **Story 6.3:** [End-to-End Verification, Signed v1.0.0 Obtainium Release & Docs](./epic-06-dashboard-charts-release/story-6.3-e2e-verification-and-v1-release.md)
+
+### Epic 7 — UI Consistency, Always-Available Watch Controls & Battery Insights
+- `[x]` **Story 7.1:** [Date Header Consistency, Detail Date Switching & Uniform Vitals Grid](./epic-07-ui-polish-watch-controls-battery/story-7.1-date-header-detail-date-switching-and-vitals-grid.md)
+- `[x]` **Story 7.2:** [Always-Available Watch Actions, In-Detail Live Measure & Seamless Sync](./epic-07-ui-polish-watch-controls-battery/story-7.2-always-available-watch-actions-and-seamless-sync.md)
+- `[x]` **Story 7.3:** [Configurable Low-Battery Watch Notifications](./epic-07-ui-polish-watch-controls-battery/story-7.3-configurable-low-battery-watch-notifications.md)
+- `[x]` **Story 7.4:** [Watch Battery History Detail View (`MetricType.BATTERY`)](./epic-07-ui-polish-watch-controls-battery/story-7.4-watch-battery-history-detail-view.md)

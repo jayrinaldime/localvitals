@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.watchcompanion.app.ble.BleHandoffController
 import com.watchcompanion.app.ble.BleHandoffState
-import com.watchcompanion.app.ble.BleSyncResult
 import com.watchcompanion.app.ble.BleSyncStatus
 import com.watchcompanion.app.ble.LiveMeasurementState
 import com.watchcompanion.app.ble.SensorApplyOutcome
@@ -25,6 +24,7 @@ import com.watchcompanion.app.data.local.entity.DesiredDeviceConfigEntity
 import com.watchcompanion.app.data.local.entity.DeviceConfigEntity
 import com.watchcompanion.app.data.local.entity.DeviceEntity
 import com.watchcompanion.app.data.local.entity.OFFLINE_USER_ID
+import com.watchcompanion.app.data.prefs.AppPreferences
 import com.watchcompanion.app.data.prefs.PreferencesRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -90,7 +90,6 @@ data class WatchSensorSettingsUiModel(
 
 sealed interface WatchFeedback {
     data class SyncCompleted(val updatedRows: Int) : WatchFeedback
-    data object SyncSkippedAtHome : WatchFeedback
     data object FindWatchSent : WatchFeedback
     data object ConfigQueuedHome : WatchFeedback
     data object ConfigAppliedBle : WatchFeedback
@@ -115,7 +114,9 @@ data class WatchUiState(
     val isActionBusy: Boolean = false,
     val activeLiveMetric: LiveMetricType? = null,
     val liveMeasurementState: LiveMeasurementState? = null,
-    val feedback: WatchFeedback? = null
+    val feedback: WatchFeedback? = null,
+    val lowBatteryAlertEnabled: Boolean = true,
+    val lowBatteryThresholdPct: Int = AppPreferences.DEFAULT_LOW_BATTERY_THRESHOLD_PCT
 ) {
     val isWatchPaired: Boolean get() = pairedWatch != null
     val isAtHome: Boolean get() = handoffState is BleHandoffState.AtHome
@@ -193,7 +194,9 @@ class WatchViewModel(private val deps: WatchDependencies) : ViewModel() {
                 lastPhoneSyncUtc = prefs.lastWatchSyncUtc,
                 handoffState = handoff,
                 currentWifiSsid = ssid,
-                bleSyncStatus = bleStatus
+                bleSyncStatus = bleStatus,
+                lowBatteryAlertEnabled = prefs.lowBatteryAlertEnabled,
+                lowBatteryThresholdPct = prefs.lowBatteryThresholdPct
             )
         }
 
@@ -224,7 +227,9 @@ class WatchViewModel(private val deps: WatchDependencies) : ViewModel() {
             isActionBusy = overlay.isActionBusy,
             activeLiveMetric = overlay.activeLiveMetric,
             liveMeasurementState = overlay.liveMeasurementState,
-            feedback = overlay.feedback
+            feedback = overlay.feedback,
+            lowBatteryAlertEnabled = env.lowBatteryAlertEnabled,
+            lowBatteryThresholdPct = env.lowBatteryThresholdPct
         )
 
     private fun buildSensorUiModel(
@@ -349,20 +354,6 @@ class WatchViewModel(private val deps: WatchDependencies) : ViewModel() {
         }
     }
 
-    fun syncWatchNow(forceOverride: Boolean = false) {
-        viewModelScope.launch {
-            overlayFlow.update { it.copy(isActionBusy = true, feedback = null) }
-            val result = deps.watchBleManager.syncWatch(forceOverride = forceOverride)
-            val feedback = when (result) {
-                is BleSyncResult.Completed -> WatchFeedback.SyncCompleted(result.updatedRows)
-                BleSyncResult.SkippedAtHome -> WatchFeedback.SyncSkippedAtHome
-                BleSyncResult.NoWatchPaired -> null
-                is BleSyncResult.Failed -> WatchFeedback.Error(result.message)
-            }
-            overlayFlow.update { it.copy(isActionBusy = false, feedback = feedback) }
-        }
-    }
-
     fun findWatch() {
         viewModelScope.launch {
             overlayFlow.update { it.copy(isActionBusy = true, feedback = null) }
@@ -425,6 +416,18 @@ class WatchViewModel(private val deps: WatchDependencies) : ViewModel() {
         overlayFlow.update { it.copy(feedback = null) }
     }
 
+    fun setLowBatteryAlertEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            deps.preferencesRepository.setLowBatteryAlertEnabled(enabled)
+        }
+    }
+
+    fun setLowBatteryThresholdPct(thresholdPct: Int) {
+        viewModelScope.launch {
+            deps.preferencesRepository.setLowBatteryThresholdPct(thresholdPct)
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         scanJob?.cancel()
@@ -442,6 +445,8 @@ class WatchViewModel(private val deps: WatchDependencies) : ViewModel() {
         val lastPhoneSyncUtc: Long?,
         val handoffState: BleHandoffState,
         val currentWifiSsid: String?,
-        val bleSyncStatus: BleSyncStatus
+        val bleSyncStatus: BleSyncStatus,
+        val lowBatteryAlertEnabled: Boolean,
+        val lowBatteryThresholdPct: Int
     )
 }

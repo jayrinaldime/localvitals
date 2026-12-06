@@ -14,15 +14,19 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,10 +41,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.watchcompanion.app.R
+import com.watchcompanion.app.ble.protocol.LiveMetricType
 import com.watchcompanion.app.ui.components.SectionHeader
 import com.watchcompanion.app.ui.components.WatchCard
+import com.watchcompanion.app.ui.components.WatchDateHeader
 import com.watchcompanion.app.ui.theme.WatchTheme
 import com.watchcompanion.app.ui.theme.tabularNumerals
+import com.watchcompanion.app.ui.watch.rememberBlePermissionGate
+import java.time.LocalDate
 
 private val NavBarClearance = 104.dp
 
@@ -53,6 +61,7 @@ fun MetricType.titleRes(): Int = when (this) {
     MetricType.STRESS_HRV -> R.string.today_hrv_stress
     MetricType.SPO2 -> R.string.metric_spo2
     MetricType.BODY_WEIGHT -> R.string.metric_weight
+    MetricType.BATTERY -> R.string.metric_battery
 }
 
 @StringRes
@@ -66,6 +75,7 @@ private fun PanelTitle.res(): Int = when (this) {
     PanelTitle.SPO2 -> R.string.panel_spo2
     PanelTitle.WEIGHT -> R.string.panel_weight
     PanelTitle.BMI -> R.string.panel_bmi
+    PanelTitle.BATTERY -> R.string.panel_battery
 }
 
 @StringRes
@@ -104,6 +114,7 @@ private fun StatKey.res(): Int = when (this) {
     StatKey.WEIGHT_LATEST -> R.string.stat_weight_latest
     StatKey.BMI -> R.string.stat_bmi
     StatKey.DELTA_30D -> R.string.stat_delta_30d
+    StatKey.LAST_CHARGED -> R.string.stat_last_charged
 }
 
 @Composable
@@ -127,10 +138,21 @@ fun MetricDetailScreen(
     uiState: MetricDetailUiState,
     onBackClick: () -> Unit,
     onSelectRange: (DetailRange) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onStepDate: (Long) -> Unit = {},
+    onSelectDate: (LocalDate) -> Unit = {},
+    isWatchPaired: Boolean = false,
+    isBleBusy: Boolean = false,
+    onStartLiveMeasurement: (LiveMetricType) -> Unit = {},
+    onBlePermissionDeny: () -> Unit = {},
+    hasBlePermissionsOverride: Boolean? = null
 ) {
     val colors = WatchTheme.colors
     var scrub by remember { mutableStateOf<Readout?>(null) }
+    val bleGate = rememberBlePermissionGate(
+        onDeny = onBlePermissionDeny,
+        hasPermissionsOverride = hasBlePermissionsOverride
+    )
     val first = uiState.content.panels.firstOrNull()
     val summaryUnit = first?.unit?.label()
     val summaryCaption = first?.summaryKind?.res()?.let { stringResource(it) }.orEmpty()
@@ -162,12 +184,27 @@ fun MetricDetailScreen(
                     color = colors.textPrimary
                 )
                 Text(
-                    uiState.endDate.toString() + " · " + uiState.range.label,
+                    uiState.range.label,
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary
                 )
             }
         }
+
+        WatchDateHeader(
+            selectedDate = uiState.endDate,
+            todayDate = uiState.todayDate,
+            onStepDate = { delta ->
+                scrub = null
+                onStepDate(delta)
+            },
+            onSelectDate = { picked ->
+                scrub = null
+                onSelectDate(picked)
+            },
+            allowFutureDates = false,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+        )
 
         ReadoutPill(scrub ?: defaultReadout)
 
@@ -186,6 +223,14 @@ fun MetricDetailScreen(
                     modifier = Modifier.testTag("range_${r.label}")
                 )
             }
+        }
+
+        if (isWatchPaired) {
+            MeasureLiveBar(
+                metric = uiState.metric,
+                enabled = !isBleBusy,
+                onMeasure = { liveMetric -> bleGate { onStartLiveMeasurement(liveMetric) } }
+            )
         }
 
         Column(
@@ -210,10 +255,10 @@ fun MetricDetailScreen(
                         }
                     )
                     if (panel.reference != null) {
-                        val refLabel = if (panel.title == PanelTitle.STEPS) {
-                            stringResource(R.string.detail_goal_line)
-                        } else {
-                            stringResource(R.string.detail_dip_line)
+                        val refLabel = when (panel.title) {
+                            PanelTitle.STEPS -> stringResource(R.string.detail_goal_line)
+                            PanelTitle.BATTERY -> stringResource(R.string.detail_low_battery_line)
+                            else -> stringResource(R.string.detail_dip_line)
                         }
                         Text(
                             "- - $refLabel ${panel.reference.toInt()}",
@@ -326,6 +371,50 @@ private fun HypnogramPanel(hyp: HypnogramSpec, onReadout: (Readout?) -> Unit) {
 
 private val MetricDetailContent.isTotallyEmpty: Boolean
     get() = !hasData && stats.all { it.value == null }
+
+@Composable
+private fun MeasureLiveBar(metric: MetricType, enabled: Boolean, onMeasure: (LiveMetricType) -> Unit) {
+    val actions = when (metric) {
+        MetricType.HEART_RATE -> listOf(
+            LiveMetricType.HR to (R.string.detail_measure_live to "detail_measure_live_hr")
+        )
+        MetricType.SPO2 -> listOf(
+            LiveMetricType.SPO2 to (R.string.detail_measure_live to "detail_measure_live_spo2")
+        )
+        MetricType.STRESS_HRV -> listOf(
+            LiveMetricType.HRV to (R.string.detail_measure_hrv to "detail_measure_live_hrv"),
+            LiveMetricType.STRESS to (R.string.detail_measure_stress to "detail_measure_live_stress")
+        )
+        else -> emptyList()
+    }
+    if (actions.isEmpty()) return
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        actions.forEach { (liveMetric, labelAndTag) ->
+            OutlinedButton(
+                onClick = { onMeasure(liveMetric) },
+                enabled = enabled,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag(labelAndTag.second)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Sensors,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(text = stringResource(labelAndTag.first))
+            }
+        }
+    }
+}
 
 @Composable
 private fun EmptyRangeCard() {

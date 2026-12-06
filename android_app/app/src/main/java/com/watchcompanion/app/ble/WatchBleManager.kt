@@ -228,7 +228,10 @@ class WatchBleManager(private val deps: WatchBleManagerDependencies) {
             val resp = client.send16bSingle(BleConstants.CMD_BATTERY)
             val parsed = SystemCodecs.parseBatteryResponse(deviceMac, resp.payload14, nowUtc)
             val latest = database.bleSyncQueryDao().getLatestBattery(deviceMac)
-            if (latest != null && latest.levelPct == parsed.levelPct && latest.isCharging == parsed.isCharging) {
+            val savedRows = if (latest != null &&
+                latest.levelPct == parsed.levelPct &&
+                latest.isCharging == parsed.isCharging
+            ) {
                 0
             } else {
                 database.telemetryDao().upsertBatteryReadings(
@@ -245,6 +248,8 @@ class WatchBleManager(private val deps: WatchBleManagerDependencies) {
                 )
                 1
             }
+            deps.batteryAlertNotifier.onBatteryReading(parsed.levelPct, parsed.isCharging)
+            savedRows
         }.getOrElse { err ->
             if (err is CancellationException) throw err
             domainErrors["battery"] = err.message ?: "Battery read failed"

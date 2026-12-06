@@ -47,13 +47,9 @@ class WatchScreenUiTest {
                     onStopBleScan = {},
                     onBlePermissionDeny = {},
                     onPairWatch = {},
-                    onSyncWatchNow = {},
-                    onForcePhoneBleSync = {},
                     onFindWatch = {},
                     onUpdateHrConfig = { _, _ -> },
                     onUpdateSimpleConfig = { _, _ -> },
-                    onStartLiveMeasurement = {},
-                    onStopLiveMeasurement = {},
                     onDismissFeedback = {},
                     hasBlePermissionsOverride = true
                 )
@@ -67,8 +63,8 @@ class WatchScreenUiTest {
     }
 
     @Test
-    fun watchScreen_atHomeState_showsPausedNoticeForceOverrideAndConfigBadges() {
-        var forcedSync = false
+    fun watchScreen_atHomeState_stillShowsFindWatchLiveAndSensors() {
+        var findClicked = false
         val device = DeviceEntity(
             deviceMac = "AA:BB:CC:DD:EE:FF",
             name = "HK13_XXXX",
@@ -101,24 +97,22 @@ class WatchScreenUiTest {
                     onStopBleScan = {},
                     onBlePermissionDeny = {},
                     onPairWatch = {},
-                    onSyncWatchNow = {},
-                    onForcePhoneBleSync = { forcedSync = true },
-                    onFindWatch = {},
+                    onFindWatch = { findClicked = true },
                     onUpdateHrConfig = { _, _ -> },
                     onUpdateSimpleConfig = { _, _ -> },
-                    onStartLiveMeasurement = {},
-                    onStopLiveMeasurement = {},
                     onDismissFeedback = {},
                     hasBlePermissionsOverride = true
                 )
             }
         }
 
-        composeRule.onNodeWithTag("watch_home_card").assertIsDisplayed()
-        composeRule.onNodeWithText("Home Server Active").assertIsDisplayed()
+        composeRule.onNodeWithTag("watch_paired_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("watch_home_card").assertDoesNotExist()
+        composeRule.onNodeWithTag("watch_force_sync_btn").assertDoesNotExist()
+        composeRule.onNodeWithTag("watch_live_grid").assertDoesNotExist()
         composeRule.onNodeWithText("84%").assertIsDisplayed()
-        composeRule.onNodeWithTag("watch_force_sync_btn").performClick()
-        assertTrue(forcedSync)
+        composeRule.onNodeWithTag("watch_find_btn").performClick()
+        assertTrue(findClicked)
 
         composeRule.onNodeWithTag("screen_watch")
             .performScrollToNode(hasTestTag("watch_sensor_settings_card"))
@@ -128,10 +122,8 @@ class WatchScreenUiTest {
     }
 
     @Test
-    fun watchScreen_awayState_triggersSyncFindAndLiveActions() {
-        var syncClicked = false
+    fun watchScreen_awayState_triggersFindAndLiveActions() {
         var findClicked = false
-        var liveSelected: LiveMetricType? = null
         val device = DeviceEntity(
             deviceMac = "AA:BB:CC:DD:EE:FF",
             name = "HK13_XXXX",
@@ -151,30 +143,21 @@ class WatchScreenUiTest {
                     onStopBleScan = {},
                     onBlePermissionDeny = {},
                     onPairWatch = {},
-                    onSyncWatchNow = { syncClicked = true },
-                    onForcePhoneBleSync = {},
                     onFindWatch = { findClicked = true },
                     onUpdateHrConfig = { _, _ -> },
                     onUpdateSimpleConfig = { _, _ -> },
-                    onStartLiveMeasurement = { liveSelected = it },
-                    onStopLiveMeasurement = {},
                     onDismissFeedback = {},
                     hasBlePermissionsOverride = true
                 )
             }
         }
 
-        composeRule.onNodeWithTag("watch_away_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("watch_paired_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("watch_sync_now_btn").assertDoesNotExist()
+        composeRule.onNodeWithTag("watch_live_grid").assertDoesNotExist()
         composeRule.onNodeWithText("Battery —").assertIsDisplayed()
-        composeRule.onNodeWithTag("watch_sync_now_btn").performClick()
         composeRule.onNodeWithTag("watch_find_btn").performClick()
-        assertTrue(syncClicked)
         assertTrue(findClicked)
-
-        composeRule.onNodeWithTag("screen_watch")
-            .performScrollToNode(hasTestTag("watch_live_grid"))
-        composeRule.onNodeWithTag("live_btn_hr").performClick()
-        assertEquals(LiveMetricType.HR, liveSelected)
     }
 
     @Test
@@ -226,5 +209,82 @@ class WatchScreenUiTest {
         composeRule.onNodeWithTag("scanned_watch_AA:BB:CC:DD:EE:FF").assertIsDisplayed()
         composeRule.onNodeWithTag("pair_watch_btn_AA:BB:CC:DD:EE:FF").performClick()
         assertEquals(watch, paired)
+    }
+
+    @Test
+    fun batteryAlertsCard_rendersThresholdAndInvokesToggle() {
+        var toggled: Boolean? = null
+        val device = DeviceEntity(
+            deviceMac = "AA:BB:CC:DD:EE:FF",
+            name = "HK13_XXXX",
+            firstSeenUtc = 100L,
+            lastSeenUtc = 200L
+        )
+        composeRule.setContent {
+            WatchTheme(themeMode = ThemeMode.DARK) {
+                WatchScreen(
+                    uiState = WatchUiState(
+                        pairedWatch = device,
+                        lowBatteryAlertEnabled = true,
+                        lowBatteryThresholdPct = 20
+                    ),
+                    onOpenPairingSheet = {},
+                    onDismissPairingSheet = {},
+                    onStartBleScan = {},
+                    onStopBleScan = {},
+                    onBlePermissionDeny = {},
+                    onPairWatch = {},
+                    onFindWatch = {},
+                    onUpdateHrConfig = { _, _ -> },
+                    onUpdateSimpleConfig = { _, _ -> },
+                    onDismissFeedback = {},
+                    hasBlePermissionsOverride = true,
+                    onToggleLowBatteryAlert = { toggled = it }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("screen_watch")
+            .performScrollToNode(hasTestTag("watch_battery_alerts_card"))
+        composeRule.onNodeWithTag("watch_low_battery_threshold_text").assertIsDisplayed()
+        composeRule.onNodeWithText("20%").assertIsDisplayed()
+        composeRule.onNodeWithTag("watch_low_battery_switch").performClick()
+        assertEquals(false, toggled)
+    }
+
+    @Test
+    fun batteryPill_isTappableAndOpensBatteryHistory() {
+        var opened = false
+        val device = DeviceEntity(
+            deviceMac = "AA:BB:CC:DD:EE:FF",
+            name = "HK13_XXXX",
+            firstSeenUtc = 100L,
+            lastSeenUtc = 200L
+        )
+        composeRule.setContent {
+            WatchTheme(themeMode = ThemeMode.DARK) {
+                WatchScreen(
+                    uiState = WatchUiState(
+                        pairedWatch = device,
+                        latestBattery = BatteryReadingEntity("AA:BB:CC:DD:EE:FF", 200L, 62, true, "poll")
+                    ),
+                    onOpenPairingSheet = {},
+                    onDismissPairingSheet = {},
+                    onStartBleScan = {},
+                    onStopBleScan = {},
+                    onBlePermissionDeny = {},
+                    onPairWatch = {},
+                    onFindWatch = {},
+                    onUpdateHrConfig = { _, _ -> },
+                    onUpdateSimpleConfig = { _, _ -> },
+                    onDismissFeedback = {},
+                    hasBlePermissionsOverride = true,
+                    onOpenBatteryHistory = { opened = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("watch_battery_pill").assertIsDisplayed().performClick()
+        assertTrue(opened)
     }
 }

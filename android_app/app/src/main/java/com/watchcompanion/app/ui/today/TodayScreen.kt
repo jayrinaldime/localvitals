@@ -6,22 +6,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -38,7 +36,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -55,12 +52,13 @@ import com.watchcompanion.app.ui.components.EmptyMetricValue
 import com.watchcompanion.app.ui.components.MetricPill
 import com.watchcompanion.app.ui.components.SectionHeader
 import com.watchcompanion.app.ui.components.WatchCard
+import com.watchcompanion.app.ui.components.WatchDateHeader
 import com.watchcompanion.app.ui.detail.MetricChartBuilder
 import com.watchcompanion.app.ui.detail.MetricType
 import com.watchcompanion.app.ui.theme.WatchColors
 import com.watchcompanion.app.ui.theme.WatchTheme
 import com.watchcompanion.app.ui.theme.tabularNumerals
-import java.time.format.DateTimeFormatter
+import java.time.LocalDate
 import java.util.Locale
 
 private val NavBarClearance = 104.dp
@@ -70,6 +68,7 @@ private const val ARC_START = 135f
 
 data class TodayActions(
     val onStepDate: (Long) -> Unit = {},
+    val onSelectDate: (LocalDate) -> Unit = {},
     val onJumpToToday: () -> Unit = {},
     val onRefresh: () -> Unit = {},
     val onOpenMetric: (MetricType, String) -> Unit = { _, _ -> },
@@ -82,24 +81,33 @@ data class TodayActions(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TodayScreen(uiState: TodayUiState, actions: TodayActions, modifier: Modifier = Modifier) {
-    PullToRefreshBox(
-        isRefreshing = uiState.isRefreshing,
-        onRefresh = actions.onRefresh,
-        modifier = modifier.fillMaxSize().testTag("screen_today")
-    ) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = NavBarClearance),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+    Column(modifier = modifier.fillMaxSize().testTag("screen_today")) {
+        WatchDateHeader(
+            selectedDate = uiState.selectedDate,
+            todayDate = uiState.todayDate,
+            onStepDate = actions.onStepDate,
+            onSelectDate = actions.onSelectDate,
+            allowFutureDates = false,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+        )
+        PullToRefreshBox(
+            isRefreshing = uiState.isRefreshing,
+            onRefresh = actions.onRefresh,
+            modifier = Modifier.weight(1f).fillMaxWidth()
         ) {
-            if (uiState.showOfflineStrip) {
-                item { OfflineStrip(uiState.pendingChanges) }
-            }
-            item { DateStepper(uiState, actions) }
-            if (uiState.loaded && uiState.isEmpty) {
-                emptyState(uiState, actions)
-            } else {
-                populated(uiState, actions)
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().testTag("today_list"),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = NavBarClearance),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (uiState.showOfflineStrip) {
+                    item { OfflineStrip(uiState.pendingChanges) }
+                }
+                if (uiState.loaded && uiState.isEmpty) {
+                    emptyState(uiState, actions)
+                } else {
+                    populated(uiState, actions)
+                }
             }
         }
     }
@@ -121,46 +129,6 @@ private fun OfflineStrip(pending: Int) {
             style = MaterialTheme.typography.labelLarge,
             color = colors.textSecondary
         )
-    }
-}
-
-@Composable
-private fun DateStepper(uiState: TodayUiState, actions: TodayActions) {
-    val colors = WatchTheme.colors
-    val locale = LocalConfiguration.current.locales[0]
-    val fmt = DateTimeFormatter.ofPattern("MMM d", locale)
-    val dateText = fmt.format(uiState.selectedDate)
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        IconButton(onClick = { actions.onStepDate(-1) }, modifier = Modifier.testTag("date_prev")) {
-            Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                contentDescription = stringResource(R.string.today_prev_day),
-                tint = colors.textPrimary
-            )
-        }
-        TextButton(onClick = actions.onJumpToToday) {
-            Text(
-                if (uiState.isToday) stringResource(R.string.today_date_today, dateText) else dateText,
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.textPrimary,
-                modifier = Modifier.testTag("date_label")
-            )
-        }
-        IconButton(
-            onClick = { actions.onStepDate(1) },
-            enabled = !uiState.isToday,
-            modifier = Modifier.testTag("date_next")
-        ) {
-            Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = stringResource(R.string.today_next_day),
-                tint = if (uiState.isToday) colors.textMuted else colors.textPrimary
-            )
-        }
     }
 }
 
@@ -223,7 +191,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.populated(uiState: To
     item { SleepCard(s.sleep) { actions.onOpenMetric(MetricType.SLEEP, date) } }
     item { SectionHeader(stringResource(R.string.today_section_vitals)) }
     item {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             VitalCard(
                 label = R.string.metric_resting_hr,
                 accent = WatchTheme.colors.metricHr,
@@ -231,7 +202,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.populated(uiState: To
                 unit = stringResource(R.string.unit_bpm),
                 tag = "vital_hr",
                 onClick = { actions.onOpenMetric(MetricType.HEART_RATE, date) },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).fillMaxHeight()
             )
             VitalCard(
                 label = R.string.metric_steps,
@@ -240,13 +211,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.populated(uiState: To
                 unit = null,
                 tag = "vital_steps",
                 onClick = { actions.onOpenMetric(MetricType.STEPS, date) },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
                 footnote = s.stepsGoalPct?.let { stringResource(R.string.today_steps_goal, it) }
             )
         }
     }
     item {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             VitalCard(
                 label = R.string.metric_spo2,
                 accent = WatchTheme.colors.metricSpo2,
@@ -254,12 +228,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.populated(uiState: To
                 unit = stringResource(R.string.unit_percent),
                 tag = "vital_spo2",
                 onClick = { actions.onOpenMetric(MetricType.SPO2, date) },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).fillMaxHeight()
             )
             HrvStressCard(
                 s = s,
                 onClick = { actions.onOpenMetric(MetricType.STRESS_HRV, date) },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }
     }
@@ -463,7 +437,7 @@ private fun VitalCard(
     footnote: String? = null
 ) {
     val colors = WatchTheme.colors
-    WatchCard(modifier = modifier.testTag(tag), onClick = onClick) {
+    WatchCard(modifier = modifier.heightIn(min = 128.dp).testTag(tag), onClick = onClick) {
         MetricPill(stringResource(label), accentColor = accent)
         Spacer(Modifier.height(10.dp))
         if (value == null) {
@@ -485,14 +459,20 @@ private fun VitalCard(
                 }
             }
         }
-        footnote?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = colors.textMuted) }
+        Spacer(Modifier.weight(1f, fill = true))
+        Text(
+            text = footnote.orEmpty(),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.textMuted,
+            maxLines = 1
+        )
     }
 }
 
 @Composable
 private fun HrvStressCard(s: DaySummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = WatchTheme.colors
-    WatchCard(modifier = modifier.testTag("vital_hrv_stress"), onClick = onClick) {
+    WatchCard(modifier = modifier.heightIn(min = 128.dp).testTag("vital_hrv_stress"), onClick = onClick) {
         MetricPill(stringResource(R.string.metric_hrv), accentColor = colors.metricHrv)
         Spacer(Modifier.height(10.dp))
         if (s.hrv == null) {
@@ -512,7 +492,9 @@ private fun HrvStressCard(s: DaySummary, onClick: () -> Unit, modifier: Modifier
                 )
             }
         }
-        s.stressZone?.let { zone ->
+        Spacer(Modifier.weight(1f, fill = true))
+        val zone = s.stressZone
+        if (zone != null) {
             val (label, color) = when (zone) {
                 StressZone.RELAXED -> R.string.stress_zone_relaxed to colors.stressRelaxed
                 StressZone.NORMAL -> R.string.stress_zone_normal to colors.stressNormal
@@ -522,7 +504,14 @@ private fun HrvStressCard(s: DaySummary, onClick: () -> Unit, modifier: Modifier
             Text(
                 stringResource(R.string.metric_stress) + " · " + stringResource(label),
                 style = MaterialTheme.typography.labelSmall,
-                color = color
+                color = color,
+                maxLines = 1
+            )
+        } else {
+            Text(
+                text = "",
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1
             )
         }
     }

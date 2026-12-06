@@ -23,10 +23,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -60,11 +57,9 @@ import com.watchcompanion.app.domain.DailyNoteCodec
 import com.watchcompanion.app.domain.NapWindow
 import com.watchcompanion.app.ui.components.SectionHeader
 import com.watchcompanion.app.ui.components.WatchCard
+import com.watchcompanion.app.ui.components.formatWatchDateLabel
 import com.watchcompanion.app.ui.theme.WatchTheme
 import com.watchcompanion.app.ui.theme.tabularNumerals
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -74,8 +69,6 @@ private const val IME_SETTLE_DELAY_MS = 250L
 @Composable
 fun DailyNotesContent(
     uiState: DailyNotesUiState,
-    onStepDate: (Long) -> Unit,
-    onSelectDate: (LocalDate) -> Unit,
     onSetBedtime: (String?) -> Unit,
     onSetWakeTime: (String?) -> Unit,
     onClearSleepTimes: () -> Unit,
@@ -92,12 +85,11 @@ fun DailyNotesContent(
     onDeleteNote: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var showDatePicker by remember { mutableStateOf(false) }
     var timePickerTarget by remember { mutableStateOf<TimePickerTarget?>(null) }
     var showCustomTagDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
 
-    val dateLabel = formatStepperDateLabel(uiState.selectedDate, uiState.todayDate)
+    val dateLabel = formatWatchDateLabel(uiState.selectedDate, uiState.todayDate)
 
     LazyColumn(
         modifier = modifier
@@ -107,15 +99,6 @@ fun DailyNotesContent(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = BottomNavClearance),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            DateStepperBar(
-                dateLabel = dateLabel,
-                onPreviousDay = { onStepDate(-1L) },
-                onNextDay = { onStepDate(1L) },
-                onOpenPicker = { showDatePicker = true }
-            )
-        }
-
         item {
             SleepGroundTruthCard(
                 uiState = uiState,
@@ -147,15 +130,12 @@ fun DailyNotesContent(
     DailyNotesModalDialogs(
         uiState = uiState,
         dateLabel = dateLabel,
-        showDatePicker = showDatePicker,
         timePickerTarget = timePickerTarget,
         showCustomTagDialog = showCustomTagDialog,
         showDeleteDialog = showDeleteDialog,
-        onDismissDatePicker = { showDatePicker = false },
         onDismissTimePicker = { timePickerTarget = null },
         onDismissCustomTag = { showCustomTagDialog = false },
         onDismissDelete = { showDeleteDialog = false },
-        onSelectDate = onSelectDate,
         onSetBedtime = onSetBedtime,
         onSetWakeTime = onSetWakeTime,
         onUpdateNapWindow = onUpdateNapWindow,
@@ -168,29 +148,18 @@ fun DailyNotesContent(
 private fun DailyNotesModalDialogs(
     uiState: DailyNotesUiState,
     dateLabel: String,
-    showDatePicker: Boolean,
     timePickerTarget: TimePickerTarget?,
     showCustomTagDialog: Boolean,
     showDeleteDialog: Boolean,
-    onDismissDatePicker: () -> Unit,
     onDismissTimePicker: () -> Unit,
     onDismissCustomTag: () -> Unit,
     onDismissDelete: () -> Unit,
-    onSelectDate: (LocalDate) -> Unit,
     onSetBedtime: (String?) -> Unit,
     onSetWakeTime: (String?) -> Unit,
     onUpdateNapWindow: (Int, String, String) -> Unit,
     onAddCustomTag: (String) -> Unit,
     onDeleteNote: () -> Unit
 ) {
-    if (showDatePicker) {
-        NoteDatePickerDialog(
-            selectedDate = uiState.selectedDate,
-            onSelectDate = onSelectDate,
-            onDismiss = onDismissDatePicker
-        )
-    }
-
     timePickerTarget?.let { target ->
         DailyNotesTimePickerHost(
             target = target,
@@ -265,69 +234,6 @@ private fun applyPickedTime(
         is TimePickerTarget.NapEnd -> {
             val existing = uiState.napWindows.getOrNull(target.index) ?: return
             onUpdateNapWindow(target.index, existing.start, hhmm)
-        }
-    }
-}
-
-@Composable
-private fun DateStepperBar(
-    dateLabel: String,
-    onPreviousDay: () -> Unit,
-    onNextDay: () -> Unit,
-    onOpenPicker: () -> Unit
-) {
-    val colors = WatchTheme.colors
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        IconButton(
-            onClick = onPreviousDay,
-            modifier = Modifier.testTag("notes_prev_day")
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                contentDescription = stringResource(R.string.notes_prev_day_cd),
-                tint = colors.textPrimary
-            )
-        }
-
-        Surface(
-            onClick = onOpenPicker,
-            shape = RoundedCornerShape(999.dp),
-            color = colors.bgSurface,
-            border = BorderStroke(1.dp, colors.borderSubtle),
-            modifier = Modifier.testTag("notes_date_label")
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.CalendarToday,
-                    contentDescription = stringResource(R.string.notes_pick_date_cd),
-                    tint = colors.metricEnergy,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = dateLabel,
-                    style = MaterialTheme.typography.titleSmall.tabularNumerals(),
-                    color = colors.textPrimary
-                )
-            }
-        }
-
-        IconButton(
-            onClick = onNextDay,
-            modifier = Modifier.testTag("notes_next_day")
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = stringResource(R.string.notes_next_day_cd),
-                tint = colors.textPrimary
-            )
         }
     }
 }
@@ -756,20 +662,5 @@ private fun NoteSyncIndicatorRow(indicator: NoteSyncIndicator) {
             style = MaterialTheme.typography.bodySmall,
             color = colors.textSecondary
         )
-    }
-}
-
-@Composable
-private fun formatStepperDateLabel(selectedDate: LocalDate, todayDate: LocalDate): String {
-    val monthDay = remember(selectedDate) {
-        selectedDate.format(DateTimeFormatter.ofPattern("MMM d", Locale.getDefault()))
-    }
-    val dayMonthDay = remember(selectedDate) {
-        selectedDate.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault()))
-    }
-    return when (selectedDate) {
-        todayDate -> stringResource(R.string.notes_date_today_format, monthDay)
-        todayDate.minusDays(1) -> stringResource(R.string.notes_date_yesterday_format, monthDay)
-        else -> dayMonthDay
     }
 }

@@ -2,22 +2,34 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { type BodyPartKey, type CameraState, MEASUREMENT_SPECS, type TapeRing } from "../body/types";
+import { type GarmentSizeSpec, fitGarmentToBody } from "../body/garmentFit";
+import {
+  type BodyMeasurements,
+  type BodyPartKey,
+  type CameraState,
+  MEASUREMENT_SPECS,
+  type TapeRing,
+} from "../body/types";
 
 export type CameraPreset = "front" | "side" | "back" | "threeQuarter";
 
 interface BodyViewportProps {
+  basePositions: Float32Array | null;
   positions: Float32Array | null;
   indices: Uint32Array | null;
   skinIndexCount: number;
   clothIndexCount: number;
+  measured: BodyMeasurements | null;
   rings: TapeRing[];
   activePart: BodyPartKey | null;
   showRings: boolean;
   wireframe: boolean;
   jacketSize: string | null;
+  jacketSpec: GarmentSizeSpec | null;
   jeansSize: string | null;
+  jeansSpec: GarmentSizeSpec | null;
   garmentXray: boolean;
+  fitHeatmap: boolean;
   cameraPreset: { preset: CameraPreset; seq: number };
   cameraState: CameraState | null;
   onCameraChange: (state: CameraState) => void;
@@ -29,17 +41,22 @@ const PART_COLOR = new Map<BodyPartKey, string>(
 );
 
 export function BodyViewport({
+  basePositions,
   positions,
   indices,
   skinIndexCount,
   clothIndexCount,
+  measured,
   rings,
   activePart,
   showRings,
   wireframe,
   jacketSize,
+  jacketSpec,
   jeansSize,
+  jeansSpec,
   garmentXray,
+  fitHeatmap,
   cameraPreset,
   cameraState,
   onCameraChange,
@@ -311,15 +328,30 @@ export function BodyViewport({
     }
   }, [rings, activePart, showRings]);
 
-  // Dynamically load/switch garment sizes & apply X-ray translucency (independent of Tape Rings)
+  // Dynamically load/switch garment sizes, bind to hm08 proxy, & apply X-ray / Fit Heatmap
   useEffect(() => {
     const applyGarmentStyle = (obj: THREE.Object3D, isJeans: boolean) => {
-      const hScale = heightCm / 173.04;
-      if (isJeans) {
-        obj.position.set(0, (hScale - 1) * 1.05, 0.035);
-        obj.scale.set(1.14, 1.0, 1.10);
+      const spec = isJeans ? jeansSpec : jacketSpec;
+      if (basePositions && positions && indices && skinIndexCount > 0 && measured && spec) {
+        fitGarmentToBody(
+          obj,
+          basePositions,
+          positions,
+          indices,
+          skinIndexCount,
+          measured,
+          spec,
+          isJeans,
+          fitHeatmap,
+        );
       } else {
-        obj.position.set(0, (hScale - 1) * 1.44, 0.045);
+        const hScale = heightCm / 173.04;
+        if (isJeans) {
+          obj.position.set(0, (hScale - 1) * 1.05, 0.035);
+          obj.scale.set(1.14, 1.0, 1.1);
+        } else {
+          obj.position.set(0, (hScale - 1) * 1.44, 0.045);
+        }
       }
       obj.traverse((child) => {
         if ((child as THREE.Mesh).isMesh) {
@@ -380,7 +412,20 @@ export function BodyViewport({
 
     syncGarment(jacketSize, "B0FKGRVXW6", jacketGroupRef.current, jacketCacheRef.current, false);
     syncGarment(jeansSize, "B0DY2Y7499", jeansGroupRef.current, jeansCacheRef.current, true);
-  }, [jacketSize, jeansSize, garmentXray, heightCm]);
+  }, [
+    basePositions,
+    positions,
+    indices,
+    skinIndexCount,
+    measured,
+    jacketSize,
+    jacketSpec,
+    jeansSize,
+    jeansSpec,
+    garmentXray,
+    fitHeatmap,
+    heightCm,
+  ]);
 
   // Restore saved camera state when switching gender or loading from localStorage
   useEffect(() => {

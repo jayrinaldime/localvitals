@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BodyDeformer } from "./body/deformer";
+import type { GarmentSizeSpec } from "./body/garmentFit";
 import {
   type BodyMeasurements,
   type BodyMeta,
@@ -182,23 +183,24 @@ export function App() {
   const [jacketSize, setJacketSize] = useState<string>("XL");
   const [jeansSize, setJeansSize] = useState<string>("W32L32");
   const [garmentXray, setGarmentXray] = useState(false);
+  const [fitHeatmap, setFitHeatmap] = useState(false);
 
-  const JACKET_SIZES: Record<string, { chest: number; shoulder: number; length: number }> = {
-    M: { chest: 112, shoulder: 47.2, length: 68 },
-    L: { chest: 116, shoulder: 48.4, length: 70 },
-    XL: { chest: 120, shoulder: 49.6, length: 72 },
-    "2XL": { chest: 124, shoulder: 50.8, length: 74 },
-    "3XL": { chest: 128, shoulder: 52.0, length: 76 },
+  const JACKET_SIZES: Record<string, { chest: number; shoulder: number; length: number } & GarmentSizeSpec> = {
+    M: { chest: 112, shoulder: 47.2, length: 68, maxStretchCm: 1.0, minEaseCm: 4.0 },
+    L: { chest: 116, shoulder: 48.4, length: 70, maxStretchCm: 1.0, minEaseCm: 4.0 },
+    XL: { chest: 120, shoulder: 49.6, length: 72, maxStretchCm: 1.0, minEaseCm: 4.0 },
+    "2XL": { chest: 124, shoulder: 50.8, length: 74, maxStretchCm: 1.0, minEaseCm: 4.0 },
+    "3XL": { chest: 128, shoulder: 52.0, length: 76, maxStretchCm: 1.0, minEaseCm: 4.0 },
   };
-  const JEANS_SIZES: Record<string, { waist: number; hips: number; thigh: number }> = {
-    W28L32: { waist: 72, hips: 98, thigh: 57 },
-    W29L32: { waist: 76, hips: 100, thigh: 58 },
-    W30L32: { waist: 78, hips: 102, thigh: 59 },
-    W31L32: { waist: 80, hips: 104, thigh: 60 },
-    W32L32: { waist: 84, hips: 106, thigh: 61 },
-    W33L32: { waist: 86, hips: 108, thigh: 62 },
-    W34L32: { waist: 88, hips: 110, thigh: 64 },
-    W36L32: { waist: 92, hips: 114, thigh: 66 },
+  const JEANS_SIZES: Record<string, { waist: number; hips: number; thigh: number } & GarmentSizeSpec> = {
+    W28L32: { waist: 72, hips: 98, thigh: 57, maxStretchCm: 1.5, minEaseCm: 2.0 },
+    W29L32: { waist: 76, hips: 100, thigh: 58, maxStretchCm: 1.5, minEaseCm: 2.0 },
+    W30L32: { waist: 78, hips: 102, thigh: 59, maxStretchCm: 1.5, minEaseCm: 2.0 },
+    W31L32: { waist: 80, hips: 104, thigh: 60, maxStretchCm: 1.5, minEaseCm: 2.0 },
+    W32L32: { waist: 84, hips: 106, thigh: 61, maxStretchCm: 1.5, minEaseCm: 2.0 },
+    W33L32: { waist: 86, hips: 108, thigh: 62, maxStretchCm: 1.5, minEaseCm: 2.0 },
+    W34L32: { waist: 88, hips: 110, thigh: 64, maxStretchCm: 1.5, minEaseCm: 2.0 },
+    W36L32: { waist: 92, hips: 114, thigh: 66, maxStretchCm: 1.5, minEaseCm: 2.0 },
   };
   const [activePart, setActivePart] = useState<BodyPartKey | null>(null);
   const [cameraPreset, setCameraPreset] = useState<{ preset: CameraPreset; seq: number }>({
@@ -628,6 +630,14 @@ export function App() {
               />
               X-Ray Fit
             </label>
+            <label className="toolbar-toggle">
+              <input
+                type="checkbox"
+                checked={fitHeatmap}
+                onChange={(e) => setFitHeatmap(e.target.checked)}
+              />
+              Fit Heatmap
+            </label>
           </div>
         </div>
 
@@ -635,17 +645,22 @@ export function App() {
         {!models && !loadError && <div className="status-banner">Loading 3D human mesh...</div>}
 
         <BodyViewport
+          basePositions={activeDeformer?.basePositions ?? null}
           positions={renderPositions}
           indices={activeDeformer?.renderIndices ?? null}
           skinIndexCount={activeDeformer?.skinIndexCount ?? 0}
           clothIndexCount={activeDeformer?.clothIndexCount ?? 0}
+          measured={solveResult?.measured ?? null}
           rings={solveResult?.rings ?? []}
           activePart={activePart}
           showRings={showRings}
           wireframe={wireframe}
           jacketSize={jacketSize || null}
+          jacketSpec={jacketSize ? (JACKET_SIZES[jacketSize] ?? null) : null}
           jeansSize={jeansSize || null}
+          jeansSpec={jeansSize ? (JEANS_SIZES[jeansSize] ?? null) : null}
           garmentXray={garmentXray}
+          fitHeatmap={fitHeatmap}
           cameraPreset={cameraPreset}
           cameraState={cameraState}
           onCameraChange={handleCameraChange}

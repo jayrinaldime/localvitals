@@ -35,6 +35,7 @@ flowchart LR
     E12 --> E13["Epic 13: Android Workout Tab,<br/>Schedule & Active Checklist"]
     E13 --> E14["Epic 14: Strength Per-Set UI<br/>& Cardio 0x77/0x78 Live HR"]
     E12 --> E15["Epic 15: Web /workouts, 24h<br/>Overlays & AI Plan Builder"]
+    E7 --> E16["Epic 16: Top-Right Profile Header<br/>& Watch-in-Settings"]
 ```
 
 ---
@@ -66,10 +67,11 @@ Every epic enforces two complementary verification gates before moving on:
 | **Epic 13:** Android `Workout` Tab, Weekly Split Schedule & Active Session Checklist | Phase 7 (Gym & Workouts) | 3 | `[ ]` Todo | [`epic-13-workout-android-schedule-and-checklist/README.md`](./epic-13-workout-android-schedule-and-checklist/README.md) |
 | **Epic 14:** Android Strength Per-Set UI & Cardio `0x77`/`0x78` Live HR UI | Phase 7 (Gym & Workouts) | 3 | `[ ]` Todo | [`epic-14-workout-android-strength-and-cardio-ui/README.md`](./epic-14-workout-android-strength-and-cardio-ui/README.md) |
 | **Epic 15:** Web Dashboard `/workouts`, 24h Overlays & `watch-health` AI Planner | Phase 7 (Gym & Workouts) | 3 | `[ ]` Todo | [`epic-15-workout-web-dashboard-and-skill/README.md`](./epic-15-workout-web-dashboard-and-skill/README.md) |
+| **Epic 16:** Navigation Simplification — Top-Right Profile Header & Watch-in-Settings Consolidation | Phase 8 (Nav Polish) | 3 | `[ ]` Todo | [`epic-16-navigation-watch-settings-consolidation/README.md`](./epic-16-navigation-watch-settings-consolidation/README.md) |
 
 ---
 
-## All Stories Overview (47 Stories)
+## All Stories Overview (50 Stories)
 
 ### Epic 1 — Project Scaffold, Quality Toolchain & Design System
 - `[x]` **Story 1.1:** [Gradle Project Scaffold, CI Toolchain & AppContainer](./epic-01-scaffold-design-system/story-1.1-gradle-scaffold-and-ci-toolchain.md)
@@ -147,3 +149,8 @@ Every epic enforces two complementary verification gates before moving on:
 - `[ ]` **Story 15.1:** [Web `/workouts` Page: Session History, Per-Machine PRs & Weekly Muscle/Sub-Muscle Volume Charts](./epic-15-workout-web-dashboard-and-skill/story-15.1-web-workouts-history-prs-and-weekly-volume.md)
 - `[ ]` **Story 15.2:** [Web Desktop Plan & Weekly Schedule Builder + 24h Synchronized Timeline Workout HR & Calorie Overlays](./epic-15-workout-web-dashboard-and-skill/story-15.2-web-plan-schedule-builder-and-24h-overlay.md)
 - `[ ]` **Story 15.3:** [`watch-health` Skill Integration, Health Report Workout Context & AI-Generated Plan Authoring](./epic-15-workout-web-dashboard-and-skill/story-15.3-watch-health-skill-and-ai-workout-planner.md)
+
+### Epic 16 — Navigation Simplification: Top-Right Profile Header & Watch-in-Settings Consolidation
+- `[ ]` **Story 16.1:** [Top-Right Profile Header Navigation & Streamlined Daily `FloatingNavPill`](./epic-16-navigation-watch-settings-consolidation/story-16.1-top-right-profile-header-and-daily-nav-pill.md)
+- `[ ]` **Story 16.2:** [Merge Watch Hardware, Sensor Settings & Battery Alerts into `SettingsScreen`](./epic-16-navigation-watch-settings-consolidation/story-16.2-merge-watch-controls-into-settings-screen.md)
+- `[ ]` **Story 16.3:** [Deep-Link Migration, Cross-Tab CTAs, Cleanup & Automated Verification](./epic-16-navigation-watch-settings-consolidation/story-16.3-deeplinks-cleanup-docs-and-verification.md)

@@ -30,6 +30,7 @@ Today, the platform runs as a local-first Python & Web monorepo:
 
 | Feature | Status | Summary | Spec |
 | --- | --- | --- | --- |
+| **Android: Merge Watch into Settings & Top-Right Profile Header** | Planned | Move **Profile + Watch + Settings** behind a tappable top-right profile avatar in `WatchTopBar` (Profile first, then Watch hardware, then Server/App settings) and simplify `FloatingNavPill` to daily-use tabs (`Today`, `Logs`) | [`android_merge_watch_into_settings.md`](./android_merge_watch_into_settings.md) |
 | **Satellite Bluetooth Scanners (Remote BLE Proxies)** | Planned | Distributed Raspberry Pi / Linux BLE satellites (extensible to ESPHome) that extend home coverage and automatically route presence, syncs, and commands via the nearest scanner | [`satellite_ble_scanners.md`](./satellite_ble_scanners.md) |
 | **Deeper Home Assistant Integration** | Exploratory | Expand MQTT entities (Energy Score, HRV, anomalies), HA→watch commands (`sync_now`, live measurements, haptic patterns), automation blueprints, and room-level BLE presence | [`home_assistant_integration.md`](./home_assistant_integration.md) |
 | **Gym & Workout Tracking + AI Planning** | Planned | Workout-type-specific mobile UIs (cardio live HR/timer/calories + strength muscle-group & variable per-set weight/reps), weekly split schedules (Push/Pull/Cardio), phone-to-server sync, PR tracking, web plan builder, and AI-generated workout plans | [`gym_workout_tracking.md`](./gym_workout_tracking.md) |

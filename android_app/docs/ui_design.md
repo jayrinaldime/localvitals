@@ -46,13 +46,10 @@ The app supports **Light** and **Dark** themes with 3 clean user-selectable opti
 - **Floating Pill Bottom Navigation (4 Destinations):** Translucent frosted pill bar floating above the Android gesture bar (no hard flat top divider):
   1. **Today** — Daily overview, Energy Score, sleep, vitals, body snapshot, today's note.
   2. **Logs** — Offline-first Daily Notes (sleep ground-truth, tags, notes) & Body Weight / Height tracker.
-  3. **Watch** — Home/Away BLE ownership status, Sync Now, Find Watch, Live Measurements, Sensor Settings.
-  4. **Settings** — Server URLs, Profile Switcher + Avatar, Home Wi-Fi Handoff, Offline Retention, Theme, Diagnostics.
-- **Persistent Top Status Pill:** Every top-level screen shows a compact tappable status pill in the top app bar:
-  - `● Home · Synced 2m ago` (Emerald) — on Home Wi-Fi / LAN, all data synced.
-  - `● Away · VPN Synced` (Sky) — away from home, Phone BLE active, synced over VPN.
-  - `● Offline · 2 pending` (Amber) — offline, local mutations queued safely in Room.
-  - `○ Local Only` (Muted) — running standalone without a server configured yet.
+  3. **Watch** — Unified paired-watch card (tappable battery pill → battery history, Find Watch), Sensor Settings, and configurable Low-Battery Alerts (always available regardless of Home/Away).
+  4. **Settings** — Server URLs + sync diagnostics (Connection mode, Last Watch Sync, Last Server Sync, Pending count), Profile Switcher + Avatar, Home Wi-Fi (Server Sync), Offline Retention, Theme, Diagnostics.
+- **Clean Top App Bar:** Shows the active tab title and optional compact profile avatar/initials (no persistent top-right `StatusPill`; sync diagnostics live in **Settings → Server & Sync** per `AD-014`).
+- **Pinned Shared Date Header (`WatchDateHeader`):** **Today**, **Logs → Daily Notes**, and **MetricDetailScreen** share a pinned pill-style date stepper with calendar picker and quick **Today** shortcut.
 
 ---
 
@@ -452,68 +449,33 @@ Uses a top Material 3 segmented switch (`Daily Notes` | `Body`). Every save writ
 
 ---
 
-### 5.4 `Watch` Tab — Home vs. Away BLE Handoff
+### 5.4 `Watch` Tab — Unified Paired Controls & Battery Alerts
 
-#### A. At Home (`sync_server` Owns BLE)
-
-```text
-┌─────────────────────────────────────┐
-│ Watch       [ ● Home · Synced 2m ]  │
-├─────────────────────────────────────┤
-│  ┌───────────────────────────────┐  │
-│  │ ⌚ HK13_XXXX        🔋 84%    │  │
-│  │    ● Home Server Active       │  │  ◀ Emerald pill
-│  │    Last synced 4m ago via     │  │
-│  │    home sync_server.          │  │
-│  │                               │  │
-│  │  Phone BLE is paused while on │  │
-│  │  MyHomeWiFi so your server    │  │
-│  │  maintains reliable sync.     │  │
-│  │                               │  │
-│  │  [ Force Phone BLE Sync ]     │  │  ◀ Outlined override button
-│  └───────────────────────────────┘  │
-│                                     │
-│  SENSOR SETTINGS (Synced to Server) │
-│  ┌───────────────────────────────┐  │
-│  │ Heart Rate Interval     5 min │  │  ◀ Edits desired_device_configs
-│  │ Auto SpO2 Monitoring     [● ] │  │    (applied by sync_server at
-│  │ Auto Stress Monitoring   [● ] │  │     home or phone when away)
-│  │ Auto HRV Monitoring      [● ] │  │
-│  └───────────────────────────────┘  │
-├─────────────────────────────────────┤
-│   Today    Logs   [Watch]  Settings │
-└─────────────────────────────────────┘
-```
-
-#### B. Away From Home (Phone Owns BLE)
+> Watch controls (`Find Watch`, `Sensor Settings`, `Battery Alerts`, and tapping the battery pill for `MetricType.BATTERY` history) are **always available** regardless of Home Wi-Fi / VPN / Offline state (`AD-014`). Live on-demand measurements (`0x69`/`0x6A`) are launched via **"Measure Live"** directly inside Heart Rate, SpO2, and HRV/Stress **Metric Detail** views.
 
 ```text
 ┌─────────────────────────────────────┐
-│ Watch       [ ● Away · Phone BLE ]  │
+│ Watch                               │
 ├─────────────────────────────────────┤
 │  ┌───────────────────────────────┐  │
-│  │ ⌚ HK13_XXXX        🔋 79%    │  │
-│  │    ● Connected via Phone BLE  │  │  ◀ Sky pill
-│  │    Last phone sync: 12m ago   │  │
-│  │                               │  │
-│  │  ┌─────────────────────────┐  │  │
-│  │  │     Sync Watch Now      │  │  │  ◀ Primary CTA
-│  │  └─────────────────────────┘  │  │
+│  │ ⌚ HK13_XXXX    [🔋 84%  ›]   │  │  ◀ Tappable battery pill → Battery History
+│  │    Last synced 4m ago         │  │
 │  │  [ 🔔 Find Watch ]            │  │  ◀ Sends 0x50 / 0x72 vibrate
 │  └───────────────────────────────┘  │
 │                                     │
-│  LIVE MEASUREMENT (0x69 / 0x6A)     │
+│  SENSOR SETTINGS                    │
 │  ┌───────────────────────────────┐  │
-│  │  [ ♥ HR ] [ ◉ SpO2 ]          │  │  ◀ Opens live measurement sheet
-│  │  [ ⚡ Stress ] [ ∿ HRV ]      │  │    with real-time value + Stop
-│  └───────────────────────────────┘  │
-│                                     │
-│  SENSOR SETTINGS (Direct BLE Write) │
-│  ┌───────────────────────────────┐  │
-│  │ Heart Rate Interval     5 min │  │
-│  │ Auto SpO2 Monitoring     [● ] │  │
+│  │ Heart Rate Interval     5 min │  │  ◀ Edits desired_device_configs
+│  │ Auto SpO2 Monitoring     [● ] │  │    (applied via BLE or server)
 │  │ Auto Stress Monitoring   [● ] │  │
 │  │ Auto HRV Monitoring      [● ] │  │
+│  └───────────────────────────────┘  │
+│                                     │
+│  BATTERY ALERTS                     │
+│  ┌───────────────────────────────┐  │
+│  │ Low-Battery Alert        [● ] │  │  ◀ 1x per discharge cycle
+│  │ Alert Threshold          15%  │  │    (5%–50% slider, auto-dismiss
+│  │ ──●─────────────────────────  │  │     on charge / +5% hysteresis)
 │  └───────────────────────────────┘  │
 ├─────────────────────────────────────┤
 │   Today    Logs   [Watch]  Settings │
@@ -526,7 +488,7 @@ Uses a top Material 3 segmented switch (`Daily Notes` | `Body`). Every save writ
 
 ```text
 ┌─────────────────────────────────────┐
-│ Settings    [ ● Home · Synced 2m ]  │
+│ Settings                            │
 ├─────────────────────────────────────┤
 │  PROFILE                            │
 │  ┌───────────────────────────────┐  │
@@ -540,14 +502,17 @@ Uses a top Material 3 segmented switch (`Daily Notes` | `Body`). Every save writ
 │  │ Local LAN   http://192.0.2.10 │  │  ◀ ● Reachable
 │  │ Remote VPN  watch.vpn.example │  │  ◀ ○ Standby
 │  │ API Token   Configured ✓      │  │
+│  │ Connection  Home LAN          │  │
+│  │ Last Watch  4m ago            │  │
+│  │ Last Server 2m ago            │  │
 │  │ Pending     0 local changes   │  │
-│  │ [      Sync with Server     ] │  │
+│  │ [      Server Settings      ] │  │
 │  └───────────────────────────────┘  │
 │                                     │
-│  HOME WI-FI BLE HANDOFF             │
+│  HOME WI-FI (SERVER SYNC)           │
 │  ┌───────────────────────────────┐  │
 │  │ Home SSIDs  MyHomeWiFi      › │  │
-│  │ Status      At Home (Paused)  │  │
+│  │ Server Mode Home LAN (Active) │  │
 │  └───────────────────────────────┘  │
 │                                     │
 │  OFFLINE STORAGE                    │
@@ -621,10 +586,7 @@ While `web_dashboard/` renders a 6-chart desktop stack with **Apache ECharts**, 
 ## 7. Interaction & Edge-Case Rules
 
 1. **Instant Optimistic UI:** Every note, weight, height, or sensor setting change writes to Room first and updates the UI immediately—never blocking on network requests.
-2. **Pull-to-Refresh on Home (`Today`):** Swiping down on `Today` triggers an immediate sync:
-   - **Away from Home (or Standalone):** Connects to `HK13_XXXX` over Bluetooth to pull fresh watch telemetry directly to the phone, saves to Room, and pushes/pulls with the server if reachable over VPN.
-   - **At Home (Home Wi-Fi / LAN):** Syncs with the home server (`SyncCoordinator.syncNow()` + fresh watch data via `sync_server` to avoid BLE contention), while still offering direct **Force Phone BLE Sync** on the `Watch` tab if the server is offline.
-   - The top status pill reflects live progress (`Syncing watch via BLE…` → `Syncing server…` → `Synced just now`). Swiping down on `Logs` triggers `SyncCoordinator.syncNow()`.
+2. **Unified Pull-to-Refresh (`Today` & `Logs`):** Swiping down on `Today` or `Logs` always attempts direct Watch BLE sync (`forceOverride = true`) first when a watch is paired, followed by Server sync (`SyncCoordinator.syncNow()`) whenever the server is reachable (Home LAN or VPN), regardless of Home vs. Away state (`AD-014`). Sync timestamps and pending counts are surfaced in **Settings → Server & Sync**.
 3. **Conflict Transparency:** Because `daily_notes` uses non-destructive field-level merge and other tables use LWW by `updated_utc`, conflicts resolve silently without modal interruptions; if a server pull updates the currently viewed date, Room `Flow` smoothly refreshes the screen.
 4. **Live Measurement Safety (`0x6A`):** Navigating back, dismissing the Live Measurement bottom sheet, or backgrounding the app automatically sends `0x6A` stop to `HK13_XXXX` so the watch LED does not stay stuck on.
 5. **Profile Picture (Offline-First Avatar):** Displayed on the Profile Picker, `Settings → Profile` card, and top bar (falling back to initials when unset). Stored as a private 256×256 EXIF-stripped WebP file in `context.filesDir/avatars/user_<id>.webp` (never as a SQLite BLOB), updated via Android's built-in **Photo Picker** (zero storage permissions needed on Android 15–17), and synced bidirectionally with `/api/v1/users/{id}/avatar` using `avatar_updated_utc`.

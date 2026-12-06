@@ -66,17 +66,18 @@ MVP v1 delivers the complete offline-first mobile foundation, bidirectional sync
   - Incremental history sync: HR (`0x15`), Sleep & Naps (`0x27` / `0x44`), 15-min Activity (`0x43`) & Daily Totals (`0x48`), Hourly/Manual SpO2 (`0x2A` / `0x49`), 30-min Stress (`0x37`), 30-min HRV (`0x39`), Battery (`0x03`), Device Info (`0x180A`, `0x3C`)
   - Watch controls: Time Sync (`0x01`), Find Device / Vibrate (`0x50` / `0x72`), Sensor Config Read/Write (`0x16`, `0x2C`, `0x36`, `0x38`)
   - Live on-demand measurements (`0x69` / `0x6A`): Heart Rate, SpO2, Stress, HRV
-- Automatic **Home Wi-Fi BLE Handoff:**
-  - When connected to a configured **Home Wi-Fi SSID** (or when the Local LAN URL responds directly): pause Phone BLE sync so `sync_server` has uninterrupted access to `HK13_XXXX`, and trigger foreground Phone ↔ Server sync (with manual `Force Phone BLE Sync` override on the `Watch` tab).
-  - When away from home: enable foreground-triggered mobile BLE sync (pull-to-refresh on `Today` or `Sync Watch Now` on `Watch`); if the optional Remote/VPN URL is reachable, push/pull Phone ↔ Server in the foreground, otherwise queue locally in Room. No background BLE or server sync daemons run in MVP v1 (`AD-005`).
+- **Home Wi-Fi & Seamless Sync:**
+  - `BleHandoffController` detects Home LAN vs. Remote/VPN vs. Offline to route **server sync** automatically (`ON_RESUME`, post-write, and pull-to-refresh).
+  - Pull-to-refresh on `Today` and `Logs` always runs **Watch BLE sync first** when a watch is paired, followed by **Server sync** when reachable, regardless of Home vs. Away state (`AD-014`). No background BLE or server sync daemons run (`AD-005`).
 
-### 3.4 Mobile UI Screens (MVP v1)
-1. **Today Dashboard:** Daily KPIs (Energy Score, Sleep, Resting HR, Steps, SpO2, Stress, HRV), sync status badge (Home/Away, last watch sync, last server sync, pending offline changes count), **pull-to-refresh** (swipe down to trigger direct Bluetooth watch sync to the phone when away/standalone, and server sync when reachable), and quick-action buttons.
+### 3.4 Mobile UI Screens (MVP v1 + Epic 7)
+1. **Today Dashboard:** Pinned shared date header (`WatchDateHeader`), daily KPIs (Energy Score, Sleep, uniform 2×2 vitals grid for Resting HR, Steps, SpO2, HRV/Stress), Body snapshot, Note preview, **pull-to-refresh** (Watch BLE → Server sync), and quick-action buttons.
 2. **Logs (Notes & Body):**
-   - Daily Notes & Sleep Ground-Truth editor (date picker, bedtime/wake time, sleep quality 1–5, tags, notes) — works 100% offline.
+   - Daily Notes & Sleep Ground-Truth editor (pinned `WatchDateHeader`, bedtime/wake time, sleep quality 1–5, tags, notes) — works 100% offline.
    - Body Weight & Height tracker (unit-aware `kg`/`lb`, `cm`/`ft'in"`, BMI readout, recent history list with add/edit/delete) — works 100% offline.
-3. **Watch & BLE:** Connection/ownership status (`Home Server Active` vs `Phone BLE Active`), manual "Sync Watch Now", Find Device, Live Measurement runner (`HR` / `SpO2` / `Stress` / `HRV`), and Watch Sensor Settings (`0x16`/`0x2C`/`0x36`/`0x38`).
-4. **Settings & Sync:** Local & optional Remote/VPN URLs, API token, active profile switcher, Home Wi-Fi SSID configuration, offline retention window (`1M`/`3M`/`6M`/`1Y`/`2Y`/`3Y`), Theme (`System`, `Light`, `Dark`), manual "Sync with Server Now", and local DB diagnostics.
+3. **Metric Detail (`MetricDetailScreen`):** Interactive `Canvas` charts + touch scrub readout for Energy, Sleep, Heart Rate, Steps, Stress/HRV, SpO2, Body Weight, and **Watch Battery** (`MetricType.BATTERY`, `1D`/`7D`/`30D` with charging markers), with pinned `WatchDateHeader` date switching and **"Measure Live"** (`0x69`/`0x6A`) directly inside Heart Rate, SpO2, and Stress/HRV views.
+4. **Watch:** Always-available unified paired-watch card (tappable battery pill → `MetricType.BATTERY`, last sync age, `Find Watch`), Watch Sensor Settings (`0x16`/`0x2C`/`0x36`/`0x38`), and configurable Low-Battery Alerts (`5%–50%` threshold, 1x per discharge cycle, auto-dismiss on charge).
+5. **Settings & Sync:** Local & optional Remote/VPN URLs, API token, sync diagnostics (Connection mode, Last Watch Sync, Last Server Sync, Pending count), active profile switcher, Home Wi-Fi (Server Sync) SSIDs, offline retention window (`1M`/`3M`/`6M`/`1Y`/`2Y`/`3Y`), Theme (`System`, `Light`, `Dark`), and local DB diagnostics.
 
 ---
 

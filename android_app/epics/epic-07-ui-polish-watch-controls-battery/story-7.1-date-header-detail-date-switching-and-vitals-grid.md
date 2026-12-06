@@ -1,7 +1,7 @@
 # Story 7.1: Date Header Consistency, Detail Date Switching & Uniform Vitals Grid
 
 **Epic:** [Epic 7 — UI Consistency, Always-Available Watch Controls & Battery Insights](./README.md)  
-**Roadmap Spec:** [`roadmap/android_date_header_consistency.md`](../../../roadmap/android_date_header_consistency.md)  
+**Roadmap Spec:** [`roadmap/done/android_date_header_consistency.md`](../../../roadmap/done/android_date_header_consistency.md)  
 **Status:** `Completed`
 
 ## Scope

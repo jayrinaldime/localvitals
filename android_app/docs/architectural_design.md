@@ -124,13 +124,15 @@ android_app/
         │   │   ├── transport/      # Android BluetoothGatt coroutine state machine (connect, MTU, CCCD, chunking)
         │   │   ├── WatchBleManager.kt  # Incremental sync, Find Device, Configs, Live 0x69/0x6A
         │   │   └── BleHandoffController.kt  # Home Wi-Fi / LAN reachability -> Home vs Away BLE ownership
+        │   ├── notifications/      # Pure-Kotlin LowBatteryAlertEvaluator + WatchBatteryNotifier
         │   ├── domain/             # Clean use-cases & UI models
         │   └── ui/
         │       ├── navigation/     # Bottom bar (Today, Logs, Watch, Settings)
-        │       ├── today/          # Daily KPIs, sync banner, offline status
+        │       ├── today/          # Pinned WatchDateHeader, Daily KPIs, uniform 2x2 vitals, pull-to-refresh
+        │       ├── detail/         # Interactive scrub charts, date switching, Measure Live, Battery history
         │       ├── logs/           # Daily Notes + Body Weight/Height screens
-        │       ├── watch/          # BLE status, Sync Now, Find Device, Live Measurement, Sensor Settings
-        │       └── settings/       # Server URLs, Token, Profile, Home Wi-Fi, Retention, Diagnostics
+        │       ├── watch/          # Unified Watch card, Find Device, Sensor Settings, Battery Alerts
+        │       └── settings/       # Server URLs, Sync Diagnostics, Profile, Home Wi-Fi, Retention
         └── test/                   # Pure JVM unit tests (BLE protocol parsers, CRC-16, sync merge, handoff)
 ```
 
@@ -156,7 +158,7 @@ android_app/
 | Not on Home Wi-Fi + No server URL responds | **Away (Offline)** | **Active** (phone syncs `HK13_XXXX`) | Queued locally in Room |
 
 - *Permission & API 35+ SSID Fallback:* Reading Wi-Fi SSID on Android 15–17 uses `ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO)` (`WifiManager.connectionInfo` is deprecated) and requires `ACCESS_FINE_LOCATION` (plus the OS Location toggle enabled). Returned SSIDs are stripped of surrounding quotes (`"MyHomeWiFi"` → `MyHomeWiFi`); if location permission/toggle is off or Android returns `"<unknown ssid>"`, `BleHandoffController` falls back gracefully to probing the **Local LAN URL** (with a short `1.5s` timeout) to detect home presence.
-- *Manual Override:* The Watch screen includes an explicit "Force Phone BLE Sync" action for edge cases (e.g., home server powered off).
+- *Always-Available Watch Controls & Unified Pull-to-Refresh (`AD-014`):* Watch BLE controls (`Find Watch`, `Sensor Settings`, and in-detail `Measure Live`) are always available regardless of Home/Away state, and pull-to-refresh on `Today` and `Logs` runs Watch BLE sync (`forceOverride = true`) first, followed by Server sync when reachable.
 
 ### 3.4 Direct Android BLE Protocol Implementation
 - Clean Kotlin port of `core/src/core/protocol/` verified directly against `docs/bluetooth_spec.md` and shared golden hex test vectors from `core/tests/`:

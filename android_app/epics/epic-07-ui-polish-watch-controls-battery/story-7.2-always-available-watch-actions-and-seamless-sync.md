@@ -1,7 +1,7 @@
 # Story 7.2: Always-Available Watch Actions, In-Detail Live Measure & Seamless Sync
 
 **Epic:** [Epic 7 — UI Consistency, Always-Available Watch Controls & Battery Insights](./README.md)  
-**Roadmap Spec:** [`roadmap/android_watch_actions_always_available.md`](../../../roadmap/android_watch_actions_always_available.md)  
+**Roadmap Spec:** [`roadmap/done/android_watch_actions_always_available.md`](../../../roadmap/done/android_watch_actions_always_available.md)  
 **Status:** `Completed`
 
 ## Scope

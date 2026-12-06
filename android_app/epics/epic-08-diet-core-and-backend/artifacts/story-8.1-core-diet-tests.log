@@ -1,0 +1,55 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.2, pytest-9.2.0, pluggy-1.7.0 -- /Users/jr/Documents/watch_apk/.venv/bin/python3
+cachedir: .pytest_cache
+rootdir: /Users/jr/Documents/watch_apk
+configfile: pyproject.toml
+plugins: platformdirs-4.14.9, anyio-4.16.0
+collecting ... collected 45 items
+
+core/tests/test_config_sync.py::test_sync_configs_reads_applies_pending_and_repairs_drift PASSED [  2%]
+core/tests/test_db_engines.py::test_readonly_engine_blocks_writes_while_notes_engine_allows_notes PASSED [  4%]
+core/tests/test_dedup.py::test_bucket_reinsertion_produces_zero_duplicates PASSED [  6%]
+core/tests/test_dedup.py::test_in_progress_activity_bucket_updates_in_place PASSED [  8%]
+core/tests/test_dedup.py::test_sleep_session_dedup_and_extension_replaces_segments PASSED [ 11%]
+core/tests/test_dedup.py::test_point_measurements_dedup_and_verify_passes PASSED [ 13%]
+core/tests/test_diet.py::test_diet_tables_registered_and_upgrade_v2 PASSED [ 15%]
+core/tests/test_diet.py::test_diet_cascade_delete_on_user PASSED         [ 17%]
+core/tests/test_diet.py::test_mifflin_st_jeor_and_all_five_goal_polarities PASSED [ 20%]
+core/tests/test_diet.py::test_adaptive_tdee_insufficient_and_valid PASSED [ 22%]
+core/tests/test_diet.py::test_smart_ranking_and_day_summary PASSED       [ 24%]
+core/tests/test_energy_score.py::test_energy_score_stops_at_current_slot_for_today_and_prunes_future PASSED [ 26%]
+core/tests/test_energy_score.py::test_energy_score_continues_past_unworn_gap PASSED [ 28%]
+core/tests/test_energy_score.py::test_sync_after_midnight_backfills_incomplete_past_days_energy PASSED [ 31%]
+core/tests/test_framer.py::test_16b_known_hex_vectors PASSED             [ 33%]
+core/tests/test_framer.py::test_16b_corrupt_checksum_rejected PASSED     [ 35%]
+core/tests/test_framer.py::test_bigdata_known_hex_vectors PASSED         [ 37%]
+core/tests/test_framer.py::test_bigdata_chunked_reassembly_and_crc_validation PASSED [ 40%]
+core/tests/test_framer.py::test_bigdata_corrupt_crc_raises PASSED        [ 42%]
+core/tests/test_multi_user_and_migration.py::test_v1_schema_guard_and_orm_migration PASSED [ 44%]
+core/tests/test_multi_user_and_migration.py::test_watch_unlink_preserves_history_and_handoff_isolates_profiles PASSED [ 46%]
+core/tests/test_multi_user_and_migration.py::test_concurrent_multi_watch_merge_strategies PASSED [ 48%]
+core/tests/test_multi_user_and_migration.py::test_permanent_profile_delete_cascades_and_promotes_default PASSED [ 51%]
+core/tests/test_notifications_and_presence.py::test_notification_packet_chunking_and_defaults PASSED [ 53%]
+core/tests/test_notifications_and_presence.py::test_matches_watch_by_name_address_and_mfg_mac PASSED [ 55%]
+core/tests/test_notifications_and_presence.py::test_find_adapter_in_bluez_objects PASSED [ 57%]
+core/tests/test_notifications_and_presence.py::test_resolve_ble_adapter_linux_mac_and_hci PASSED [ 60%]
+core/tests/test_parsers.py::test_hk13_live_capability_bitmasks PASSED    [ 62%]
+core/tests/test_parsers.py::test_battery_and_sensor_configs PASSED       [ 64%]
+core/tests/test_parsers.py::test_activity_0x48_and_0x43 PASSED           [ 66%]
+core/tests/test_parsers.py::test_hr_0x15_collector PASSED                [ 68%]
+core/tests/test_parsers.py::test_sleep_0x27_and_spo2_0x2a_0x49_and_stress_hrv PASSED [ 71%]
+core/tests/test_parsers.py::test_live_push_and_pydantic_validation PASSED [ 73%]
+core/tests/test_state_evaluator.py::test_battery_alerts_and_worn_derivation PASSED [ 75%]
+core/tests/test_state_evaluator.py::test_stale_hr_marks_watch_unworn PASSED [ 77%]
+core/tests/test_state_evaluator.py::test_biometrics_sleep_activity_and_sync_status PASSED [ 80%]
+core/tests/test_sync_integrity.py::test_full_sync_idempotency_and_analytics PASSED [ 82%]
+core/tests/test_sync_integrity.py::test_partial_sync_failure_and_clean_recovery PASSED [ 84%]
+core/tests/test_sync_integrity.py::test_auto_lookback_bridges_unworn_gap_and_stops_at_existing_db_data PASSED [ 86%]
+core/tests/test_trends_math.py::test_resting_hr_uses_sleep_window_rolling_min PASSED [ 88%]
+core/tests/test_trends_math.py::test_overnight_hrv_sleep_and_fallback PASSED [ 91%]
+core/tests/test_trends_math.py::test_sleep_efficiency_and_coverage_and_zones PASSED [ 93%]
+core/tests/test_trends_math.py::test_baseline_sma_polarity_and_trend_classification PASSED [ 95%]
+core/tests/test_trends_math.py::test_anomaly_detection_flags_recovery_strain_and_spo2_dip PASSED [ 97%]
+core/tests/test_trends_math.py::test_pearson_spearman_and_lag_correlation PASSED [100%]
+
+============================== 45 passed in 1.75s ==============================

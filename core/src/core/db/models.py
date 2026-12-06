@@ -602,6 +602,280 @@ class MobileSyncClient(Base):
     updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
+class FoodItem(Base):
+    """Reusable food item in a user's personal or cached-scan nutrition catalog."""
+
+    __tablename__ = "food_items"
+    __table_args__ = (
+        CheckConstraint("kcal >= 0", name="ck_food_items_kcal"),
+        CheckConstraint(
+            "serving_grams IS NULL OR serving_grams > 0", name="ck_food_items_serving_grams"
+        ),
+        CheckConstraint("protein_g IS NULL OR protein_g >= 0", name="ck_food_items_protein"),
+        CheckConstraint("carbs_g IS NULL OR carbs_g >= 0", name="ck_food_items_carbs"),
+        CheckConstraint("fat_g IS NULL OR fat_g >= 0", name="ck_food_items_fat"),
+        CheckConstraint("fiber_g IS NULL OR fiber_g >= 0", name="ck_food_items_fiber"),
+        CheckConstraint("sugar_g IS NULL OR sugar_g >= 0", name="ck_food_items_sugar"),
+        CheckConstraint("sodium_mg IS NULL OR sodium_mg >= 0", name="ck_food_items_sodium"),
+        CheckConstraint(
+            "alcohol_kcal IS NULL OR alcohol_kcal >= 0", name="ck_food_items_alcohol_kcal"
+        ),
+        CheckConstraint("is_favorite IN (0, 1)", name="ck_food_items_is_favorite"),
+        CheckConstraint(
+            "source IN ('manual', 'open_food_facts', 'ocr', 'vision_ai')",
+            name="ck_food_items_source",
+        ),
+        Index("ix_food_items_user_name", "user_id", "name"),
+        Index("ix_food_items_user_barcode", "user_id", "barcode"),
+        Index(
+            "uq_food_items_user_client_uuid",
+            "user_id",
+            "client_uuid",
+            unique=True,
+            sqlite_where=text("client_uuid IS NOT NULL"),
+            postgresql_where=text("client_uuid IS NOT NULL"),
+        ),
+    )
+
+    food_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    client_uuid: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    brand: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    barcode: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    serving_size_label: Mapped[str] = mapped_column(String(80), nullable=False, default="1 serving")
+    serving_grams: Mapped[float | None] = mapped_column(Float, nullable=True)
+    kcal: Mapped[float] = mapped_column(Float, nullable=False)
+    protein_g: Mapped[float | None] = mapped_column(Float, nullable=True)
+    carbs_g: Mapped[float | None] = mapped_column(Float, nullable=True)
+    fat_g: Mapped[float | None] = mapped_column(Float, nullable=True)
+    fiber_g: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sugar_g: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sodium_mg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    alcohol_kcal: Mapped[float | None] = mapped_column(Float, nullable=True)
+    is_favorite: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    source: Mapped[str] = mapped_column(String(24), nullable=False, default="manual")
+    created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class MealCombo(Base):
+    """Saved reusable multi-item meal combo or recipe."""
+
+    __tablename__ = "meal_combos"
+    __table_args__ = (
+        CheckConstraint(
+            "default_meal_type IS NULL OR default_meal_type IN "
+            "('breakfast', 'lunch', 'dinner', 'snack', 'pre_workout', 'post_workout')",
+            name="ck_meal_combos_meal_type",
+        ),
+        Index(
+            "uq_meal_combos_user_client_uuid",
+            "user_id",
+            "client_uuid",
+            unique=True,
+            sqlite_where=text("client_uuid IS NOT NULL"),
+            postgresql_where=text("client_uuid IS NOT NULL"),
+        ),
+    )
+
+    combo_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    client_uuid: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    default_meal_type: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class MealComboItem(Base):
+    """Ingredient line item linking a MealCombo to a FoodItem."""
+
+    __tablename__ = "meal_combo_items"
+    __table_args__ = (
+        CheckConstraint("quantity_mult > 0", name="ck_meal_combo_items_qty"),
+        Index(
+            "uq_meal_combo_items_user_client_uuid",
+            "user_id",
+            "client_uuid",
+            unique=True,
+            sqlite_where=text("client_uuid IS NOT NULL"),
+            postgresql_where=text("client_uuid IS NOT NULL"),
+        ),
+    )
+
+    combo_item_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    client_uuid: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    combo_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("meal_combos.combo_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    food_item_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("food_items.food_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    quantity_mult: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class NutritionGoal(Base):
+    """Goal-aware daily calorie, macro, and hydration targets for a user profile."""
+
+    __tablename__ = "nutrition_goals"
+    __table_args__ = (
+        CheckConstraint(
+            "goal_type IN ('fat_loss', 'lean_bulk', 'recomp', 'maintenance', 'performance')",
+            name="ck_nutrition_goals_goal_type",
+        ),
+        CheckConstraint(
+            "target_body_fat_pct IS NULL OR "
+            "(target_body_fat_pct > 0 AND target_body_fat_pct < 100)",
+            name="ck_nutrition_goals_bf_pct",
+        ),
+        CheckConstraint("target_kcal > 0", name="ck_nutrition_goals_kcal"),
+        CheckConstraint("target_protein_g >= 0", name="ck_nutrition_goals_protein"),
+        CheckConstraint(
+            "workout_eatback_pct >= 0 AND workout_eatback_pct <= 100",
+            name="ck_nutrition_goals_eatback",
+        ),
+        CheckConstraint("water_goal_ml > 0", name="ck_nutrition_goals_water"),
+        CheckConstraint("is_active IN (0, 1)", name="ck_nutrition_goals_is_active"),
+        Index(
+            "uq_nutrition_goals_user_client_uuid",
+            "user_id",
+            "client_uuid",
+            unique=True,
+            sqlite_where=text("client_uuid IS NOT NULL"),
+            postgresql_where=text("client_uuid IS NOT NULL"),
+        ),
+    )
+
+    goal_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    client_uuid: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    goal_type: Mapped[str] = mapped_column(String(24), nullable=False, default="maintenance")
+    target_rate_kg_per_week: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    target_body_fat_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    target_kcal: Mapped[float] = mapped_column(Float, nullable=False)
+    target_protein_g: Mapped[float] = mapped_column(Float, nullable=False)
+    target_carbs_g: Mapped[float | None] = mapped_column(Float, nullable=True)
+    target_fat_g: Mapped[float | None] = mapped_column(Float, nullable=True)
+    workout_eatback_pct: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    water_goal_ml: Mapped[int] = mapped_column(Integer, nullable=False, default=2000)
+    is_active: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class MealEntry(Base):
+    """Timestamped meal/food intake log entry owned by a user profile."""
+
+    __tablename__ = "meal_entries"
+    __table_args__ = (
+        CheckConstraint(
+            "meal_type IN "
+            "('breakfast', 'lunch', 'dinner', 'snack', 'pre_workout', 'post_workout')",
+            name="ck_meal_entries_meal_type",
+        ),
+        CheckConstraint("quantity_mult > 0", name="ck_meal_entries_qty"),
+        CheckConstraint("kcal >= 0", name="ck_meal_entries_kcal"),
+        CheckConstraint("protein_g IS NULL OR protein_g >= 0", name="ck_meal_entries_protein"),
+        CheckConstraint("carbs_g IS NULL OR carbs_g >= 0", name="ck_meal_entries_carbs"),
+        CheckConstraint("fat_g IS NULL OR fat_g >= 0", name="ck_meal_entries_fat"),
+        CheckConstraint("fiber_g IS NULL OR fiber_g >= 0", name="ck_meal_entries_fiber"),
+        CheckConstraint("sugar_g IS NULL OR sugar_g >= 0", name="ck_meal_entries_sugar"),
+        CheckConstraint("sodium_mg IS NULL OR sodium_mg >= 0", name="ck_meal_entries_sodium"),
+        CheckConstraint(
+            "alcohol_kcal IS NULL OR alcohol_kcal >= 0", name="ck_meal_entries_alcohol_kcal"
+        ),
+        CheckConstraint(
+            "source IN ('manual', 'open_food_facts', 'ocr', 'vision_ai')",
+            name="ck_meal_entries_source",
+        ),
+        Index("ix_meal_entries_user_date", "user_id", "local_date", "logged_ts_utc"),
+        Index(
+            "uq_meal_entries_user_client_uuid",
+            "user_id",
+            "client_uuid",
+            unique=True,
+            sqlite_where=text("client_uuid IS NOT NULL"),
+            postgresql_where=text("client_uuid IS NOT NULL"),
+        ),
+    )
+
+    entry_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    client_uuid: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    local_date: Mapped[str] = mapped_column(String(10), nullable=False)
+    logged_ts_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    meal_type: Mapped[str] = mapped_column(String(24), nullable=False, default="snack")
+    food_item_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("food_items.food_id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    quantity_mult: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
+    serving_label: Mapped[str] = mapped_column(String(80), nullable=False, default="1 serving")
+    kcal: Mapped[float] = mapped_column(Float, nullable=False)
+    protein_g: Mapped[float | None] = mapped_column(Float, nullable=True)
+    carbs_g: Mapped[float | None] = mapped_column(Float, nullable=True)
+    fat_g: Mapped[float | None] = mapped_column(Float, nullable=True)
+    fiber_g: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sugar_g: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sodium_mg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    alcohol_kcal: Mapped[float | None] = mapped_column(Float, nullable=True)
+    source: Mapped[str] = mapped_column(String(24), nullable=False, default="manual")
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class WaterLog(Base):
+    """Timestamped hydration intake entry owned by a user profile."""
+
+    __tablename__ = "water_logs"
+    __table_args__ = (
+        CheckConstraint("amount_ml > 0 AND amount_ml <= 10000", name="ck_water_logs_amount_ml"),
+        Index("ix_water_logs_user_date", "user_id", "local_date", "logged_ts_utc"),
+        Index(
+            "uq_water_logs_user_client_uuid",
+            "user_id",
+            "client_uuid",
+            unique=True,
+            sqlite_where=text("client_uuid IS NOT NULL"),
+            postgresql_where=text("client_uuid IS NOT NULL"),
+        ),
+    )
+
+    water_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    client_uuid: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    local_date: Mapped[str] = mapped_column(String(10), nullable=False)
+    logged_ts_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    amount_ml: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
 EXPORTABLE_TABLES: dict[str, type[Base]] = {
     "users": User,
     "devices": Device,
@@ -625,5 +899,11 @@ EXPORTABLE_TABLES: dict[str, type[Base]] = {
     "daily_notes": DailyNote,
     "body_weight_logs": BodyWeightLog,
     "body_height_logs": BodyHeightLog,
+    "food_items": FoodItem,
+    "meal_combos": MealCombo,
+    "meal_combo_items": MealComboItem,
+    "nutrition_goals": NutritionGoal,
+    "meal_entries": MealEntry,
+    "water_logs": WaterLog,
     "mobile_sync_clients": MobileSyncClient,
 }

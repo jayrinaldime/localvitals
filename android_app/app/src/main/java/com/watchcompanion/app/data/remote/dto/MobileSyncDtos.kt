@@ -316,6 +316,182 @@ data class MobileTelemetryPushDto(
 )
 
 @Serializable
+data class MobileFoodItemDto(
+    @SerialName("client_uuid")
+    val clientUuid: String,
+    @SerialName("name")
+    val name: String,
+    @SerialName("brand")
+    val brand: String = "",
+    @SerialName("barcode")
+    val barcode: String? = null,
+    @SerialName("serving_size_label")
+    val servingSizeLabel: String = "1 serving",
+    @SerialName("serving_grams")
+    val servingGrams: Double? = null,
+    @SerialName("kcal")
+    val kcal: Double,
+    @SerialName("protein_g")
+    val proteinG: Double? = null,
+    @SerialName("carbs_g")
+    val carbsG: Double? = null,
+    @SerialName("fat_g")
+    val fatG: Double? = null,
+    @SerialName("fiber_g")
+    val fiberG: Double? = null,
+    @SerialName("sugar_g")
+    val sugarG: Double? = null,
+    @SerialName("sodium_mg")
+    val sodiumMg: Double? = null,
+    @SerialName("alcohol_kcal")
+    val alcoholKcal: Double? = null,
+    @SerialName("is_favorite")
+    val isFavorite: Boolean = false,
+    @SerialName("source")
+    val source: String = "manual",
+    @SerialName("created_utc")
+    val createdUtc: Long,
+    @SerialName("updated_utc")
+    val updatedUtc: Long,
+    @SerialName("deleted_utc")
+    val deletedUtc: Long? = null
+)
+
+@Serializable
+data class MobileMealComboDto(
+    @SerialName("client_uuid")
+    val clientUuid: String,
+    @SerialName("name")
+    val name: String,
+    @SerialName("default_meal_type")
+    val defaultMealType: String? = null,
+    @SerialName("notes")
+    val notes: String = "",
+    @SerialName("created_utc")
+    val createdUtc: Long,
+    @SerialName("updated_utc")
+    val updatedUtc: Long,
+    @SerialName("deleted_utc")
+    val deletedUtc: Long? = null
+)
+
+@Serializable
+data class MobileMealComboItemDto(
+    @SerialName("client_uuid")
+    val clientUuid: String,
+    @SerialName("combo_client_uuid")
+    val comboClientUuid: String,
+    @SerialName("food_client_uuid")
+    val foodClientUuid: String,
+    @SerialName("quantity_mult")
+    val quantityMult: Double = 1.0,
+    @SerialName("sort_order")
+    val sortOrder: Int = 0,
+    @SerialName("created_utc")
+    val createdUtc: Long,
+    @SerialName("updated_utc")
+    val updatedUtc: Long,
+    @SerialName("deleted_utc")
+    val deletedUtc: Long? = null
+)
+
+@Serializable
+data class MobileNutritionGoalDto(
+    @SerialName("client_uuid")
+    val clientUuid: String,
+    @SerialName("goal_type")
+    val goalType: String = "maintenance",
+    @SerialName("target_rate_kg_per_week")
+    val targetRateKgPerWeek: Double = 0.0,
+    @SerialName("target_body_fat_pct")
+    val targetBodyFatPct: Double? = null,
+    @SerialName("target_kcal")
+    val targetKcal: Double,
+    @SerialName("target_protein_g")
+    val targetProteinG: Double,
+    @SerialName("target_carbs_g")
+    val targetCarbsG: Double? = null,
+    @SerialName("target_fat_g")
+    val targetFatG: Double? = null,
+    @SerialName("workout_eatback_pct")
+    val workoutEatbackPct: Int = 0,
+    @SerialName("water_goal_ml")
+    val waterGoalMl: Int = 2000,
+    @SerialName("is_active")
+    val isActive: Boolean = true,
+    @SerialName("created_utc")
+    val createdUtc: Long,
+    @SerialName("updated_utc")
+    val updatedUtc: Long,
+    @SerialName("deleted_utc")
+    val deletedUtc: Long? = null
+)
+
+@Serializable
+data class MobileMealEntryDto(
+    @SerialName("client_uuid")
+    val clientUuid: String,
+    @SerialName("local_date")
+    val localDate: String,
+    @SerialName("logged_ts_utc")
+    val loggedTsUtc: Long,
+    @SerialName("meal_type")
+    val mealType: String = "snack",
+    @SerialName("food_client_uuid")
+    val foodClientUuid: String? = null,
+    @SerialName("name")
+    val name: String,
+    @SerialName("quantity_mult")
+    val quantityMult: Double = 1.0,
+    @SerialName("serving_label")
+    val servingLabel: String = "1 serving",
+    @SerialName("kcal")
+    val kcal: Double,
+    @SerialName("protein_g")
+    val proteinG: Double? = null,
+    @SerialName("carbs_g")
+    val carbsG: Double? = null,
+    @SerialName("fat_g")
+    val fatG: Double? = null,
+    @SerialName("fiber_g")
+    val fiberG: Double? = null,
+    @SerialName("sugar_g")
+    val sugarG: Double? = null,
+    @SerialName("sodium_mg")
+    val sodiumMg: Double? = null,
+    @SerialName("alcohol_kcal")
+    val alcoholKcal: Double? = null,
+    @SerialName("source")
+    val source: String = "manual",
+    @SerialName("notes")
+    val notes: String = "",
+    @SerialName("created_utc")
+    val createdUtc: Long,
+    @SerialName("updated_utc")
+    val updatedUtc: Long,
+    @SerialName("deleted_utc")
+    val deletedUtc: Long? = null
+)
+
+@Serializable
+data class MobileWaterLogDto(
+    @SerialName("client_uuid")
+    val clientUuid: String,
+    @SerialName("local_date")
+    val localDate: String,
+    @SerialName("logged_ts_utc")
+    val loggedTsUtc: Long,
+    @SerialName("amount_ml")
+    val amountMl: Int,
+    @SerialName("created_utc")
+    val createdUtc: Long,
+    @SerialName("updated_utc")
+    val updatedUtc: Long,
+    @SerialName("deleted_utc")
+    val deletedUtc: Long? = null
+)
+
+@Serializable
 data class MobileSyncPushRequestDto(
     @SerialName("schema_version")
     val schemaVersion: Int = MOBILE_SYNC_SCHEMA_VERSION,
@@ -333,6 +509,18 @@ data class MobileSyncPushRequestDto(
     val bodyHeightLogs: List<MobileBodyHeightDto> = emptyList(),
     @SerialName("desired_device_configs")
     val desiredDeviceConfigs: List<MobileDesiredConfigDto> = emptyList(),
+    @SerialName("food_items")
+    val foodItems: List<MobileFoodItemDto> = emptyList(),
+    @SerialName("meal_combos")
+    val mealCombos: List<MobileMealComboDto> = emptyList(),
+    @SerialName("meal_combo_items")
+    val mealComboItems: List<MobileMealComboItemDto> = emptyList(),
+    @SerialName("nutrition_goals")
+    val nutritionGoals: List<MobileNutritionGoalDto> = emptyList(),
+    @SerialName("meal_entries")
+    val mealEntries: List<MobileMealEntryDto> = emptyList(),
+    @SerialName("water_logs")
+    val waterLogs: List<MobileWaterLogDto> = emptyList(),
     @SerialName("telemetry")
     val telemetry: MobileTelemetryPushDto? = null
 )
@@ -653,6 +841,18 @@ data class MobileSyncPullResponseDto(
     val desiredDeviceConfigs: List<MobileDesiredConfigDto> = emptyList(),
     @SerialName("device_configs")
     val deviceConfigs: List<MobileDeviceConfigDto> = emptyList(),
+    @SerialName("food_items")
+    val foodItems: List<MobileFoodItemDto> = emptyList(),
+    @SerialName("meal_combos")
+    val mealCombos: List<MobileMealComboDto> = emptyList(),
+    @SerialName("meal_combo_items")
+    val mealComboItems: List<MobileMealComboItemDto> = emptyList(),
+    @SerialName("nutrition_goals")
+    val nutritionGoals: List<MobileNutritionGoalDto> = emptyList(),
+    @SerialName("meal_entries")
+    val mealEntries: List<MobileMealEntryDto> = emptyList(),
+    @SerialName("water_logs")
+    val waterLogs: List<MobileWaterLogDto> = emptyList(),
     @SerialName("daily_rollups")
     val dailyRollups: List<DailyMetricRowDto> = emptyList(),
     @SerialName("energy_scores_5m")

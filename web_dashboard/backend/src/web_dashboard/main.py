@@ -24,6 +24,7 @@ from web_dashboard.routers import (
     body,
     dashboard,
     device,
+    diet,
     meta,
     mobile_sync,
     notes,
@@ -133,6 +134,7 @@ def create_app(
     app.include_router(mobile_sync.router)
     app.include_router(notes.router)
     app.include_router(body.router)
+    app.include_router(diet.router)
     app.include_router(report.router)
 
     dist_dir = cfg.frontend_dist

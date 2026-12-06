@@ -54,7 +54,7 @@ Every epic enforces two complementary verification gates before moving on:
 
 | Epic | Phase | Stories | Status | Link |
 | --- | --- | --- | --- | --- |
-| **Epic 8:** Diet Core Schema, Sync API & Android Offline Data Layer | Phase 6 (Diet) | 3 | `[ ]` Todo | [`epic-08-diet-core-and-backend/README.md`](./epic-08-diet-core-and-backend/README.md) |
+| **Epic 8:** Diet Core Schema, Sync API & Android Offline Data Layer | Phase 6 (Diet) | 3 | `[x]` Completed | [`epic-08-diet-core-and-backend/README.md`](./epic-08-diet-core-and-backend/README.md) |
 | **Epic 9:** Android `Logs → Diet` UI, Goal Modes & 1-Tap Smart Picker | Phase 6 (Diet) | 3 | `[ ]` Todo | [`epic-09-diet-android-ui-and-picker/README.md`](./epic-09-diet-android-ui-and-picker/README.md) |
 | **Epic 10:** Android CameraX Barcode, EN/JP Nutrition Facts OCR & Vision AI | Phase 6 (Diet) | 3 | `[ ]` Todo | [`epic-10-diet-camera-scanning-ocr-ai/README.md`](./epic-10-diet-camera-scanning-ocr-ai/README.md) |
 | **Epic 11:** Web Dashboard `/diet`, 24h Meal Markers & `watch-health` Skill | Phase 6 (Diet) | 3 | `[ ]` Todo | [`epic-11-diet-web-dashboard-and-skill/README.md`](./epic-11-diet-web-dashboard-and-skill/README.md) |
@@ -71,9 +71,9 @@ Every epic enforces two complementary verification gates before moving on:
 *(For Epics 1–7 / 23 archived stories, see [`done/README.md`](./done/README.md).)*
 
 ### Epic 8 — Diet Core Schema, Sync API & Android Offline Data Layer
-- `[ ]` **Story 8.1:** [Core Diet ORM Schema, Goal Budgets & Adaptive TDEE (`core/`)](./epic-08-diet-core-and-backend/story-8.1-core-diet-orm-and-analytics.md)
-- `[ ]` **Story 8.2:** [Diet REST API, Mobile Bidirectional Sync & Lookup Proxy (`web_dashboard/`)](./epic-08-diet-core-and-backend/story-8.2-diet-rest-api-and-mobile-sync.md)
-- `[ ]` **Story 8.3:** [Android Room Diet Entities, DAOs & `SyncCoordinator` Wiring (`android_app/`)](./epic-08-diet-core-and-backend/story-8.3-android-room-diet-entities-and-sync.md)
+- `[x]` **Story 8.1:** [Core Diet ORM Schema, Goal Budgets & Adaptive TDEE (`core/`)](./epic-08-diet-core-and-backend/story-8.1-core-diet-orm-and-analytics.md)
+- `[x]` **Story 8.2:** [Diet REST API, Mobile Bidirectional Sync & Lookup Proxy (`web_dashboard/`)](./epic-08-diet-core-and-backend/story-8.2-diet-rest-api-and-mobile-sync.md)
+- `[x]` **Story 8.3:** [Android Room Diet Entities, DAOs & `SyncCoordinator` Wiring (`android_app/`)](./epic-08-diet-core-and-backend/story-8.3-android-room-diet-entities-and-sync.md)
 
 ### Epic 9 — Android `Logs → Diet` UI, Goal Modes & 1-Tap Smart Picker
 - `[ ]` **Story 9.1:** [`Logs` Segmented Toggle (`Diet | Notes | Body`) & Diet Today UI](./epic-09-diet-android-ui-and-picker/story-9.1-logs-segmented-toggle-and-diet-today.md)

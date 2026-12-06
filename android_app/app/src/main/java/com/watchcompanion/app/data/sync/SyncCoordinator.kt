@@ -25,7 +25,6 @@ import com.watchcompanion.app.data.remote.dto.AssignDeviceRequestDto
 import com.watchcompanion.app.data.remote.dto.MobileAssignedWatchDto
 import com.watchcompanion.app.data.remote.dto.MobileProfileSnapshotDto
 import com.watchcompanion.app.data.remote.dto.MobileSyncPullResponseDto
-import com.watchcompanion.app.data.remote.dto.MobileSyncPushRequestDto
 import com.watchcompanion.app.data.remote.dto.MobileTelemetryPushDto
 import com.watchcompanion.app.data.remote.dto.UserCreateRequestDto
 import com.watchcompanion.app.notifications.BatteryAlertNotifier
@@ -267,12 +266,14 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
         val pendingHeights = database.bodyLogDao().getPendingHeightPush(userId)
         val pendingDesired = database.deviceConfigDao().getPendingDesiredPush()
             .filter { it.deviceMac in assignedMacs }
+        val dietBatch = DietSyncHandler.collectPending(database, userId)
         val telemetryByMac = collectPendingTelemetryByMac(userId, assignedMacs)
 
         val hasEditable = pendingNotes.isNotEmpty() ||
             pendingWeights.isNotEmpty() ||
             pendingHeights.isNotEmpty() ||
-            pendingDesired.isNotEmpty()
+            pendingDesired.isNotEmpty() ||
+            dietBatch.isNotEmpty
 
         if (!hasEditable && telemetryByMac.isEmpty()) {
             return
@@ -286,20 +287,23 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
 
         macBatches.forEachIndexed { index, telemetryBatch ->
             val includeEditable = index == 0
-            val request = MobileSyncPushRequestDto(
+            val request = DietSyncHandler.buildMobilePushRequest(
                 clientId = clientId,
                 deviceLabel = deviceLabelProvider(),
                 appVersion = appVersionProvider(),
-                dailyNotes = if (includeEditable) pendingNotes.map { it.toPushDto() } else emptyList(),
-                bodyWeightLogs = if (includeEditable) pendingWeights.map { it.toPushDto() } else emptyList(),
-                bodyHeightLogs = if (includeEditable) pendingHeights.map { it.toPushDto() } else emptyList(),
-                desiredDeviceConfigs = if (includeEditable) pendingDesired.map { it.toPushDto() } else emptyList(),
-                telemetry = telemetryBatch
+                includeEditable = includeEditable,
+                notes = pendingNotes,
+                weights = pendingWeights,
+                heights = pendingHeights,
+                desired = pendingDesired,
+                dietBatch = dietBatch,
+                telemetryBatch = telemetryBatch
             )
             service.mobilePush(userSlug = userSlug, request = request)
 
             if (includeEditable) {
                 markEditableSynced(userId, pendingNotes, pendingWeights, pendingHeights, pendingDesired)
+                DietSyncHandler.markSynced(database, userId, dietBatch)
             }
             if (telemetryBatch != null) {
                 database.telemetrySyncDao().markAllTelemetrySynced(userId, telemetryBatch.sourceDeviceMac)
@@ -510,6 +514,7 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
         if (page.deviceConfigs.isNotEmpty()) {
             configDao.upsertActualConfigs(page.deviceConfigs.map { it.toSyncedEntity() })
         }
+        DietSyncHandler.mergePulledPage(database, userId, page)
     }
 
     private suspend fun mergeTelemetryPage(userId: Long, page: MobileSyncPullResponseDto) {

@@ -4,11 +4,23 @@ import com.watchcompanion.app.data.local.entity.BodyHeightEntity
 import com.watchcompanion.app.data.local.entity.BodyWeightEntity
 import com.watchcompanion.app.data.local.entity.DailyNoteEntity
 import com.watchcompanion.app.data.local.entity.DesiredDeviceConfigEntity
+import com.watchcompanion.app.data.local.entity.FoodItemEntity
+import com.watchcompanion.app.data.local.entity.MealComboEntity
+import com.watchcompanion.app.data.local.entity.MealComboItemEntity
+import com.watchcompanion.app.data.local.entity.MealEntryEntity
+import com.watchcompanion.app.data.local.entity.NutritionGoalEntity
 import com.watchcompanion.app.data.local.entity.SyncState
+import com.watchcompanion.app.data.local.entity.WaterLogEntity
 import com.watchcompanion.app.data.remote.dto.MobileBodyHeightDto
 import com.watchcompanion.app.data.remote.dto.MobileBodyWeightDto
 import com.watchcompanion.app.data.remote.dto.MobileDailyNoteDto
 import com.watchcompanion.app.data.remote.dto.MobileDesiredConfigDto
+import com.watchcompanion.app.data.remote.dto.MobileFoodItemDto
+import com.watchcompanion.app.data.remote.dto.MobileMealComboDto
+import com.watchcompanion.app.data.remote.dto.MobileMealComboItemDto
+import com.watchcompanion.app.data.remote.dto.MobileMealEntryDto
+import com.watchcompanion.app.data.remote.dto.MobileNutritionGoalDto
+import com.watchcompanion.app.data.remote.dto.MobileWaterLogDto
 
 /**
  * Pure, deterministic conflict resolution for bidirectional phone <-> server sync.
@@ -110,6 +122,69 @@ object ConflictMerger {
         }
         val incomingTs = maxOf(incoming.updatedUtc, incoming.deletedUtc ?: 0L)
         val localTs = maxOf(local.updatedUtc, local.deletedUtc ?: 0L)
+        return if (incomingTs >= localTs) fromServer else local
+    }
+
+    fun mergeFoodItem(local: FoodItemEntity?, incoming: MobileFoodItemDto, userId: Long): FoodItemEntity = lwwMerge(
+        local = local,
+        fromServer = incoming.toSyncedEntity(userId),
+        localSyncState = local?.syncState,
+        localTs = if (local == null) 0L else maxOf(local.updatedUtc, local.deletedUtc ?: 0L),
+        incomingTs = maxOf(incoming.updatedUtc, incoming.deletedUtc ?: 0L)
+    )
+
+    fun mergeMealCombo(local: MealComboEntity?, incoming: MobileMealComboDto, userId: Long): MealComboEntity = lwwMerge(
+        local = local,
+        fromServer = incoming.toSyncedEntity(userId),
+        localSyncState = local?.syncState,
+        localTs = if (local == null) 0L else maxOf(local.updatedUtc, local.deletedUtc ?: 0L),
+        incomingTs = maxOf(incoming.updatedUtc, incoming.deletedUtc ?: 0L)
+    )
+
+    fun mergeMealComboItem(
+        local: MealComboItemEntity?,
+        incoming: MobileMealComboItemDto,
+        userId: Long
+    ): MealComboItemEntity = lwwMerge(
+        local = local,
+        fromServer = incoming.toSyncedEntity(userId),
+        localSyncState = local?.syncState,
+        localTs = if (local == null) 0L else maxOf(local.updatedUtc, local.deletedUtc ?: 0L),
+        incomingTs = maxOf(incoming.updatedUtc, incoming.deletedUtc ?: 0L)
+    )
+
+    fun mergeNutritionGoal(
+        local: NutritionGoalEntity?,
+        incoming: MobileNutritionGoalDto,
+        userId: Long
+    ): NutritionGoalEntity = lwwMerge(
+        local = local,
+        fromServer = incoming.toSyncedEntity(userId),
+        localSyncState = local?.syncState,
+        localTs = if (local == null) 0L else maxOf(local.updatedUtc, local.deletedUtc ?: 0L),
+        incomingTs = maxOf(incoming.updatedUtc, incoming.deletedUtc ?: 0L)
+    )
+
+    fun mergeMealEntry(local: MealEntryEntity?, incoming: MobileMealEntryDto, userId: Long): MealEntryEntity = lwwMerge(
+        local = local,
+        fromServer = incoming.toSyncedEntity(userId),
+        localSyncState = local?.syncState,
+        localTs = if (local == null) 0L else maxOf(local.updatedUtc, local.deletedUtc ?: 0L),
+        incomingTs = maxOf(incoming.updatedUtc, incoming.deletedUtc ?: 0L)
+    )
+
+    fun mergeWaterLog(local: WaterLogEntity?, incoming: MobileWaterLogDto, userId: Long): WaterLogEntity = lwwMerge(
+        local = local,
+        fromServer = incoming.toSyncedEntity(userId),
+        localSyncState = local?.syncState,
+        localTs = if (local == null) 0L else maxOf(local.updatedUtc, local.deletedUtc ?: 0L),
+        incomingTs = maxOf(incoming.updatedUtc, incoming.deletedUtc ?: 0L)
+    )
+
+    private fun <T> lwwMerge(local: T?, fromServer: T, localSyncState: String?, localTs: Long, incomingTs: Long): T {
+        if (local == null || localSyncState == SyncState.SYNCED) {
+            return fromServer
+        }
         return if (incomingTs >= localTs) fromServer else local
     }
 

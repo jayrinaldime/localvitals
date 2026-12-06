@@ -205,6 +205,12 @@ interface DashboardDao {
                 OR EXISTS(SELECT 1 FROM point_measurements WHERE sync_state = '${SyncState.PENDING_PUSH}')
                 OR EXISTS(SELECT 1 FROM battery_readings WHERE sync_state = '${SyncState.PENDING_PUSH}')
                 OR EXISTS(SELECT 1 FROM device_configs WHERE sync_state = '${SyncState.PENDING_PUSH}')
+                OR EXISTS(SELECT 1 FROM food_items WHERE sync_state = '${SyncState.PENDING_PUSH}')
+                OR EXISTS(SELECT 1 FROM meal_combos WHERE sync_state = '${SyncState.PENDING_PUSH}')
+                OR EXISTS(SELECT 1 FROM meal_combo_items WHERE sync_state = '${SyncState.PENDING_PUSH}')
+                OR EXISTS(SELECT 1 FROM nutrition_goals WHERE sync_state = '${SyncState.PENDING_PUSH}')
+                OR EXISTS(SELECT 1 FROM meal_entries WHERE sync_state = '${SyncState.PENDING_PUSH}')
+                OR EXISTS(SELECT 1 FROM water_logs WHERE sync_state = '${SyncState.PENDING_PUSH}')
                 THEN 1 ELSE 0 END)
         """
     )

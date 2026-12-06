@@ -24,6 +24,7 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 | AD-014 | 2026-12-06 | Decouple Watch BLE controls from `BleHandoffState`, unify pull-to-refresh, and remove persistent `StatusPill` | Accepted |
 | AD-015 | 2026-12-06 | Auto-detect current Wi-Fi SSID on display (requesting `ACCESS_FINE_LOCATION` if needed) and pre-fill `ManageHomeWifiSheet` SSID input | Accepted |
 | AD-016 | 2026-12-07 | Sync full server profile directory, scope pending device/battery pushes to active user's assigned MACs, and serialize explicit `JsonNull` for cleared `birth_year`/`sex` | Accepted |
+| AD-017 | 2026-12-07 | Room `v2` (`MIGRATION_1_2`) for 6 diet tables keyed by `(user_id, client_uuid)` with `food_client_uuid`/`combo_client_uuid` sync resolution and `DietSyncHandler` extraction | Accepted |
 
 ---
 
@@ -124,3 +125,14 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
   2. Reconcile stale `SYNCED` `DeviceAssignmentEntity` rows in `SyncCoordinator.upsertAssignedWatches` and filter `battery_readings`, `device_configs`, and `desired_device_configs` pushes in `SyncCoordinator` to the active user's assigned watch MACs so offline BLE data never bleeds across profiles when switching.
   3. Send `PUT /api/v1/users/{userId}` as a `JsonObject` (`WatchApiService.updateUser`) so clearing `birth_year` or `sex` emits explicit `JsonNull` (matching FastAPI's `model_fields_set` semantics) while leaving untouched fields (`slug`, `height_cm`, `is_default`) omitted.
 - **Rationale:** `WatchApiClientFactory.json` configures `explicitNulls = false`, which would otherwise omit cleared optional fields from `UserUpdateRequestDto` and leave stale values on the server; scoping device-keyed pending rows to the active profile's assigned MACs prevents cross-profile telemetry attribution bugs.
+
+---
+
+### `AD-017` — Room `v2` Diet Schema (`MIGRATION_1_2`), `client_uuid` Foreign Links & `DietSyncHandler`
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Decision:**
+  1. Upgrade `WatchDatabase` from `version = 1` to `version = 2` with explicit `MIGRATION_1_2` creating `food_items`, `meal_combos`, `meal_combo_items`, `nutrition_goals`, `meal_entries`, and `water_logs` keyed by `(user_id, client_uuid)` (exporting `2.json` schema).
+  2. Link `MealComboItemEntity` (`comboClientUuid`, `foodClientUuid`) and `MealEntryEntity` (`foodClientUuid`) by `clientUuid` rather than server autoincrement IDs so offline creation and edits never require a server round-trip; `core/src/core/sync/mobile.py` resolves `client_uuid` ↔ server integer PKs transparently during push/pull.
+  3. Isolate diet sync collection, marking, LWW merging, and `#alcohol` `daily_notes` auto-tagging in `DietSyncHandler` + `DietSyncMappers` to keep `SyncCoordinator` modular.
+- **Rationale:** Preserves 100% offline-first CRUD and existing v1 user data across app upgrades while guaranteeing conflict-free convergence with the server's relational SQLAlchemy schema.

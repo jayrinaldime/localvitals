@@ -1,7 +1,7 @@
 # Story 7.3: Configurable Low-Battery Watch Notifications
 
 **Epic:** [Epic 7 — UI Consistency, Always-Available Watch Controls & Battery Insights](./README.md)  
-**Roadmap Spec:** [`roadmap/android_low_battery_notifications.md`](../../../roadmap/android_low_battery_notifications.md)  
+**Roadmap Spec:** [`roadmap/done/android_low_battery_notifications.md`](../../../../roadmap/done/android_low_battery_notifications.md)  
 **Status:** `Completed`
 
 ## Scope

@@ -1,6 +1,6 @@
 # Roadmap: Android App — Always-Available Watch Actions (Decouple BLE Controls from Home/Away State)
 
-**Status:** Done (Epic 7 — `AD-014`, [Story 7.2](../../android_app/epics/epic-07-ui-polish-watch-controls-battery/story-7.2-always-available-watch-actions-and-seamless-sync.md))  
+**Status:** Done (Epic 7 — `AD-014`, [Story 7.2](../../android_app/epics/done/epic-07-ui-polish-watch-controls-battery/story-7.2-always-available-watch-actions-and-seamless-sync.md))  
 **Target Area:** `android_app/` (`WatchScreen`, `WatchViewModel`, `BleHandoffController`, `SettingsScreen`)
 
 ---

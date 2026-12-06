@@ -1,7 +1,7 @@
 # Story 7.4: Watch Battery History Detail View (`MetricType.BATTERY`)
 
 **Epic:** [Epic 7 — UI Consistency, Always-Available Watch Controls & Battery Insights](./README.md)  
-**Roadmap Spec:** [`roadmap/android_battery_history_detail.md`](../../../roadmap/android_battery_history_detail.md)  
+**Roadmap Spec:** [`roadmap/done/android_battery_history_detail.md`](../../../../roadmap/done/android_battery_history_detail.md)  
 **Status:** `Completed`
 
 ## Scope

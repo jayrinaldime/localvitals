@@ -1,6 +1,6 @@
 # Roadmap: Android App — Date Header, Vital Detail Date Switching & Vitals Grid Consistency
 
-**Status:** Done (Epic 7 — [Story 7.1](../../android_app/epics/epic-07-ui-polish-watch-controls-battery/story-7.1-date-header-detail-date-switching-and-vitals-grid.md))  
+**Status:** Done (Epic 7 — [Story 7.1](../../android_app/epics/done/epic-07-ui-polish-watch-controls-battery/story-7.1-date-header-detail-date-switching-and-vitals-grid.md))  
 **Target Area:** `android_app/` (`TodayScreen`, `LogsScreen`, `DailyNotesContent`, `MetricDetailScreen`, shared UI components)
 
 ---

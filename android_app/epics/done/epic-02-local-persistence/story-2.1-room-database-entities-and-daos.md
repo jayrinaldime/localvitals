@@ -27,6 +27,6 @@ Create `WatchDatabase` (`exportSchema = true`, KSP compiler) with all `@Entity` 
 - All DAO Robolectric tests pass on JVM (`./gradlew testDebugUnitTest`).
 
 ## Evidence & Artifacts
-- Exported Room schema v1: [`android_app/app/schemas/com.watchcompanion.app.data.local.WatchDatabase/1.json`](../../app/schemas/com.watchcompanion.app.data.local.WatchDatabase/1.json)
+- Exported Room schema v1: [`android_app/app/schemas/com.watchcompanion.app.data.local.WatchDatabase/1.json`](../../../app/schemas/com.watchcompanion.app.data.local.WatchDatabase/1.json)
 - Robolectric DAO & schema test report (5/5 passed): [`story-2.1-room-dao-tests.xml`](./artifacts/story-2.1-room-dao-tests.xml)
 - Full Docker Gradle verification gate (`ktlintCheck`, `detekt`, `testDebugUnitTest`, `lintDebug`, `assembleDebug`): [`story-2.1-docker-gradle-gate.txt`](./artifacts/story-2.1-docker-gradle-gate.txt)

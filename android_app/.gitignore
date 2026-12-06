@@ -10,6 +10,7 @@ captures/
 
 # Local configuration & secrets
 local.properties
+LOCAL_ENV.md
 *.keystore
 *.jks
 *.p12

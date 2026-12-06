@@ -1,0 +1,56 @@
+# Local Android Development Environment (`android_app/LOCAL_ENV.md`)
+
+> Copy this file to `android_app/LOCAL_ENV.md` and fill in your machine-specific paths.  
+> `android_app/LOCAL_ENV.md` is gitignored in `android_app/.gitignore` and must **never** be committed.
+
+## Local Tooling Paths
+
+- **Android Studio:** `<path-to-android-studio-app>` (e.g., `/Applications/Android Studio.app`)
+- **Android SDK (`ANDROID_HOME`):** `<path-to-android-sdk>` (e.g., `~/Library/Android/sdk` or `~/Android/Sdk`)
+- **ADB:** `<path-to-android-sdk>/platform-tools/adb`
+- **JDK 21 (`JAVA_HOME`):** `<path-to-jdk-21-home>` (e.g., `/Library/Java/JavaVirtualMachines/jdk-21.jdk/Contents/Home`)
+
+## Shell Environment Setup
+
+Because each agent command runs in a fresh shell session, export these before running `./gradlew` or `adb` in `android_app/`:
+
+```bash
+export ANDROID_HOME="<path-to-android-sdk>"
+export ANDROID_SDK_ROOT="$ANDROID_HOME"
+export JAVA_HOME="<path-to-jdk-21-home>"
+export PATH="$ANDROID_HOME/platform-tools:$PATH"
+```
+
+## Direct Build & Wireless Install to Phone
+
+When building changes for on-device testing, build and install directly over **ADB Wireless Debugging**:
+
+1. **Check connected / discoverable wireless devices:**
+   ```bash
+   export ANDROID_HOME="<path-to-android-sdk>"
+   "$ANDROID_HOME/platform-tools/adb" devices -l
+   "$ANDROID_HOME/platform-tools/adb" mdns services
+   ```
+   - If the phone already appears as `device`, proceed directly to step 2.
+   - If not connected yet, connect to the phone's Wireless Debugging endpoint (`adb connect <ip>:<port>`), or ask the user for the current Wireless Debugging IP/port (and pairing code if not yet paired).
+
+2. **Build and install the debug APK directly to the phone:**
+   ```bash
+   cd android_app
+   export ANDROID_HOME="<path-to-android-sdk>"
+   export ANDROID_SDK_ROOT="$ANDROID_HOME"
+   export JAVA_HOME="<path-to-jdk-21-home>"
+   export PATH="$ANDROID_HOME/platform-tools:$PATH"
+
+   ./gradlew installDebug
+   ```
+   If multiple devices are connected, target the phone explicitly:
+   ```bash
+   ./gradlew assembleDebug
+   adb -s <device-serial> install -r app/build/outputs/apk/debug/app-debug.apk
+   ```
+
+3. **Optional — launch the app immediately after install:**
+   ```bash
+   adb -s <device-serial> shell monkey -p com.watchcompanion.app -c android.intent.category.LAUNCHER 1
+   ```

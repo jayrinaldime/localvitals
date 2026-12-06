@@ -7,10 +7,11 @@ These rules extend the repository root [`AGENTS.md`](../AGENTS.md) whenever you 
 ## 1. Mandatory Pre-Flight Reading (Every New Session)
 Before writing any code or making design choices for an Android epic or story, read:
 1. **Working Context:** [`android_app/docs/notes.md`](./docs/notes.md) and [`android_app/docs/decisions.md`](./docs/decisions.md) (plus root [`notes.md`](../notes.md) and [`decisions.md`](../decisions.md)).
-2. **Product & Architecture Specs:** [`android_app/docs/prd.md`](./docs/prd.md), [`android_app/docs/architectural_design.md`](./docs/architectural_design.md), and [`android_app/docs/tech_stack.md`](./docs/tech_stack.md).
-3. **UI & Engineering Standards:** [`android_app/docs/ui_design.md`](./docs/ui_design.md) and [`android_app/docs/coding_and_testing_guidelines.md`](./docs/coding_and_testing_guidelines.md).
-4. **Active Scope:** The active epic [`epics/<epic>/README.md`](./epics/README.md) and story file `android_app/epics/<epic>/story-X.Y-*.md`.
-5. **Cross-Boundary Contracts (when relevant):**
+2. **Local Environment (gitignored, if present):** [`android_app/LOCAL_ENV.md`](./LOCAL_ENV.md) (copied from [`LOCAL_ENV.md.template`](./LOCAL_ENV.md.template)) for machine-specific Android Studio, Android SDK, JDK, and wireless `adb` install settings.
+3. **Product & Architecture Specs:** [`android_app/docs/prd.md`](./docs/prd.md), [`android_app/docs/architectural_design.md`](./docs/architectural_design.md), and [`android_app/docs/tech_stack.md`](./docs/tech_stack.md).
+4. **UI & Engineering Standards:** [`android_app/docs/ui_design.md`](./docs/ui_design.md) and [`android_app/docs/coding_and_testing_guidelines.md`](./docs/coding_and_testing_guidelines.md).
+5. **Active Scope:** The active epic [`epics/<epic>/README.md`](./epics/README.md) and story file `android_app/epics/<epic>/story-X.Y-*.md`.
+6. **Cross-Boundary Contracts (when relevant):**
    - Server sync contract: [`core/src/core/sync/mobile.py`](../core/src/core/sync/mobile.py) and [`web_dashboard/backend/src/web_dashboard/routers/mobile_sync.py`](../web_dashboard/backend/src/web_dashboard/routers/mobile_sync.py).
    - Watch BLE protocol: [`docs/bluetooth_spec.md`](../docs/bluetooth_spec.md) and `core/src/core/protocol/`.
 
@@ -44,7 +45,8 @@ Before writing any code or making design choices for an Android epic or story, r
 ---
 
 ## 3. Local-First Build & Pre-Commit Verification Gate
-- **Prefer Local Android SDK & JDK 21:** Run Gradle build, lint, and unit-test tasks **directly on the local host** using the already-installed Android SDK (`ANDROID_HOME` / `local.properties`) and JDK 21 (`JAVA_HOME`).
+- **Prefer Local Android SDK & JDK 21:** Run Gradle build, lint, and unit-test tasks **directly on the local host** using the already-installed Android SDK (`ANDROID_HOME` / `local.properties`) and JDK 21 (`JAVA_HOME`). Read [`android_app/LOCAL_ENV.md`](./LOCAL_ENV.md) (gitignored, if present) for local Android Studio / SDK / `adb` paths and wireless phone installation instructions.
+- **Direct On-Device Wireless Install:** When building for on-device testing, follow [`android_app/LOCAL_ENV.md`](./LOCAL_ENV.md) (if present) to build and install directly to the user's phone over Wireless Debugging (`./gradlew installDebug` or `adb install -r`).
 - **Do Not Remote-SSH / Remote-Docker Directly:** Never SSH into a remote machine or run remote Docker builds during local development; `android_app/Dockerfile.builder` is reserved for CI/CD (`.github/workflows/android.yml`) or explicit local Docker requests.
 - Per root `AGENTS.md` Rule 5, never install new host packages (`brew install`, etc.) — use only already-installed local SDK/JDK tools.
 

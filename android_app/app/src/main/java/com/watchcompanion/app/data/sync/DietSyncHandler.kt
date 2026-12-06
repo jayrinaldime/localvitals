@@ -177,7 +177,7 @@ internal object DietSyncHandler {
             .forEach { alcDate -> ensureAlcoholTagOnLocalNote(database, userId, alcDate, page.serverUtc) }
     }
 
-    private suspend fun ensureAlcoholTagOnLocalNote(
+    internal suspend fun ensureAlcoholTagOnLocalNote(
         database: WatchDatabase,
         userId: Long,
         localDate: String,

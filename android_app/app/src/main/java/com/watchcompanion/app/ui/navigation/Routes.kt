@@ -45,6 +45,10 @@ sealed interface WatchRoute {
     // Level-2 Metric Detail Screen (wired in Epic 6)
     @Serializable
     data class MetricDetail(val metricType: String, val initialDate: String? = null) : WatchRoute
+
+    // Diet Smart Food Picker (wired in Epic 9)
+    @Serializable
+    data class FoodPicker(val mealType: String, val initialTab: String, val localDate: String) : WatchRoute
 }
 
 enum class TopLevelTab(val route: WatchRoute, @StringRes val labelRes: Int) {

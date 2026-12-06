@@ -35,7 +35,8 @@ data class AppPreferences(
     val lowBatteryAlertEnabled: Boolean = true,
     val lowBatteryThresholdPct: Int = DEFAULT_LOW_BATTERY_THRESHOLD_PCT,
     val lowBatteryNotifiedCycle: Boolean = false,
-    val lowBatteryNotifiedAtUtc: Long? = null
+    val lowBatteryNotifiedAtUtc: Long? = null,
+    val dietAutoTagAlcohol: Boolean = true
 ) {
     companion object {
         const val DEFAULT_RETENTION_DAYS = 30
@@ -79,7 +80,8 @@ class PreferencesRepository(
                 }
                 ?: AppPreferences.DEFAULT_LOW_BATTERY_THRESHOLD_PCT,
             lowBatteryNotifiedCycle = prefs[Keys.LOW_BATTERY_NOTIFIED_CYCLE] ?: false,
-            lowBatteryNotifiedAtUtc = prefs[Keys.LOW_BATTERY_NOTIFIED_AT_UTC]
+            lowBatteryNotifiedAtUtc = prefs[Keys.LOW_BATTERY_NOTIFIED_AT_UTC],
+            dietAutoTagAlcohol = prefs[Keys.DIET_AUTO_TAG_ALCOHOL] ?: true
         )
     }
 
@@ -213,6 +215,12 @@ class PreferencesRepository(
         }
     }
 
+    suspend fun setDietAutoTagAlcohol(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[Keys.DIET_AUTO_TAG_ALCOHOL] = enabled
+        }
+    }
+
     private object Keys {
         val LOCAL_SERVER_URL = stringPreferencesKey("local_server_url")
         val REMOTE_SERVER_URL = stringPreferencesKey("remote_server_url")
@@ -229,5 +237,6 @@ class PreferencesRepository(
         val LOW_BATTERY_THRESHOLD_PCT = intPreferencesKey("low_battery_threshold_pct")
         val LOW_BATTERY_NOTIFIED_CYCLE = booleanPreferencesKey("low_battery_notified_cycle")
         val LOW_BATTERY_NOTIFIED_AT_UTC = longPreferencesKey("low_battery_notified_at_utc")
+        val DIET_AUTO_TAG_ALCOHOL = booleanPreferencesKey("diet_auto_tag_alcohol")
     }
 }

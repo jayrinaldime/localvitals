@@ -55,7 +55,7 @@ Every epic enforces two complementary verification gates before moving on:
 | Epic | Phase | Stories | Status | Link |
 | --- | --- | --- | --- | --- |
 | **Epic 8:** Diet Core Schema, Sync API & Android Offline Data Layer | Phase 6 (Diet) | 3 | `[x]` Completed | [`epic-08-diet-core-and-backend/README.md`](./epic-08-diet-core-and-backend/README.md) |
-| **Epic 9:** Android `Logs → Diet` UI, Goal Modes & 1-Tap Smart Picker | Phase 6 (Diet) | 3 | `[ ]` Todo | [`epic-09-diet-android-ui-and-picker/README.md`](./epic-09-diet-android-ui-and-picker/README.md) |
+| **Epic 9:** Android `Logs → Diet` UI, Goal Modes & 1-Tap Smart Picker | Phase 6 (Diet) | 3 | `[x]` Completed | [`epic-09-diet-android-ui-and-picker/README.md`](./epic-09-diet-android-ui-and-picker/README.md) |
 | **Epic 10:** Android CameraX Barcode, EN/JP Nutrition Facts OCR & Vision AI | Phase 6 (Diet) | 3 | `[ ]` Todo | [`epic-10-diet-camera-scanning-ocr-ai/README.md`](./epic-10-diet-camera-scanning-ocr-ai/README.md) |
 | **Epic 11:** Web Dashboard `/diet`, 24h Meal Markers & `watch-health` Skill | Phase 6 (Diet) | 3 | `[ ]` Todo | [`epic-11-diet-web-dashboard-and-skill/README.md`](./epic-11-diet-web-dashboard-and-skill/README.md) |
 | **Epic 12:** Workout Core Schema, `0x77`/`0x78` BLE Protocol & Offline Data Layer | Phase 7 (Gym & Workouts) | 3 | `[ ]` Todo | [`epic-12-workout-core-ble-and-sync/README.md`](./epic-12-workout-core-ble-and-sync/README.md) |
@@ -76,9 +76,9 @@ Every epic enforces two complementary verification gates before moving on:
 - `[x]` **Story 8.3:** [Android Room Diet Entities, DAOs & `SyncCoordinator` Wiring (`android_app/`)](./epic-08-diet-core-and-backend/story-8.3-android-room-diet-entities-and-sync.md)
 
 ### Epic 9 — Android `Logs → Diet` UI, Goal Modes & 1-Tap Smart Picker
-- `[ ]` **Story 9.1:** [`Logs` Segmented Toggle (`Diet | Notes | Body`) & Diet Today UI](./epic-09-diet-android-ui-and-picker/story-9.1-logs-segmented-toggle-and-diet-today.md)
-- `[ ]` **Story 9.2:** [1-Tap Smart Food Picker (`★ Favorites`, Multipliers & Saved Combos)](./epic-09-diet-android-ui-and-picker/story-9.2-smart-food-picker-favorites-and-combos.md)
-- `[ ]` **Story 9.3:** [Manual Entry, AI Plain-Text Estimator & Goal Mode Settings Sheet](./epic-09-diet-android-ui-and-picker/story-9.3-manual-entry-ai-text-and-goal-settings.md)
+- `[x]` **Story 9.1:** [`Logs` Segmented Toggle (`Diet | Notes | Body`) & Diet Today UI](./epic-09-diet-android-ui-and-picker/story-9.1-logs-segmented-toggle-and-diet-today.md)
+- `[x]` **Story 9.2:** [1-Tap Smart Food Picker (`★ Favorites`, Multipliers & Saved Combos)](./epic-09-diet-android-ui-and-picker/story-9.2-smart-food-picker-favorites-and-combos.md)
+- `[x]` **Story 9.3:** [Manual Entry, AI Plain-Text Estimator & Goal Mode Settings Sheet](./epic-09-diet-android-ui-and-picker/story-9.3-manual-entry-ai-text-and-goal-settings.md)
 
 ### Epic 10 — Android CameraX Barcode, EN/JP Nutrition Facts OCR & Vision AI
 - `[ ]` **Story 10.1:** [Barcode Scanner (`UPC`/`EAN`/`JAN-13`) & Tiered Open Food Facts Lookup](./epic-10-diet-camera-scanning-ocr-ai/story-10.1-barcode-scanner-and-tiered-off-lookup.md)

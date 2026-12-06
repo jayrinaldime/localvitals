@@ -142,3 +142,29 @@ data class AssignedDeviceSummaryDto(
     @SerialName("last_sync_status")
     val lastSyncStatus: String? = null
 )
+
+@Serializable
+data class EstimateTextRequestDto(
+    @SerialName("text")
+    val text: String
+)
+
+@Serializable
+data class EstimatedNutritionResponseDto(
+    @SerialName("name")
+    val name: String,
+    @SerialName("serving_size_label")
+    val servingSizeLabel: String = "1 serving",
+    @SerialName("kcal")
+    val kcal: Double,
+    @SerialName("protein_g")
+    val proteinG: Double? = null,
+    @SerialName("carbs_g")
+    val carbsG: Double? = null,
+    @SerialName("fat_g")
+    val fatG: Double? = null,
+    @SerialName("source")
+    val source: String = "vision_ai",
+    @SerialName("confidence_note")
+    val confidenceNote: String = ""
+)

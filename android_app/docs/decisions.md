@@ -25,6 +25,7 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 | AD-015 | 2026-12-06 | Auto-detect current Wi-Fi SSID on display (requesting `ACCESS_FINE_LOCATION` if needed) and pre-fill `ManageHomeWifiSheet` SSID input | Accepted |
 | AD-016 | 2026-12-07 | Sync full server profile directory, scope pending device/battery pushes to active user's assigned MACs, and serialize explicit `JsonNull` for cleared `birth_year`/`sex` | Accepted |
 | AD-017 | 2026-12-07 | Room `v2` (`MIGRATION_1_2`) for 6 diet tables keyed by `(user_id, client_uuid)` with `food_client_uuid`/`combo_client_uuid` sync resolution and `DietSyncHandler` extraction | Accepted |
+| AD-018 | 2026-12-07 | Host Diet Today inside `Logs` 3-way `[ Diet | Notes | Body ]` toggle, extract `WatchRoute.FoodPicker` full-screen destination, and store `dietAutoTagAlcohol` in `PreferencesRepository` | Accepted |
 
 ---
 
@@ -136,3 +137,14 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
   2. Link `MealComboItemEntity` (`comboClientUuid`, `foodClientUuid`) and `MealEntryEntity` (`foodClientUuid`) by `clientUuid` rather than server autoincrement IDs so offline creation and edits never require a server round-trip; `core/src/core/sync/mobile.py` resolves `client_uuid` ↔ server integer PKs transparently during push/pull.
   3. Isolate diet sync collection, marking, LWW merging, and `#alcohol` `daily_notes` auto-tagging in `DietSyncHandler` + `DietSyncMappers` to keep `SyncCoordinator` modular.
 - **Rationale:** Preserves 100% offline-first CRUD and existing v1 user data across app upgrades while guaranteeing conflict-free convergence with the server's relational SQLAlchemy schema.
+
+---
+
+### `AD-018` — `Logs` 3-Way Toggle (`Diet | Notes | Body`), `WatchRoute.FoodPicker` & Alcohol Auto-Tag Preference
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Decision:**
+  1. Upgrade `LogsScreen` to a 3-way `[ Diet | Notes | Body ]` segmented toggle (`initialSubTab = LogsSubTab.DIET` in `WatchNavHost`, while keeping `LogsSubTab.DAILY_NOTES` as the default parameter in `LogsScreen` for existing UI test compatibility) and synchronize `< Date >` stepping/selection between `DietTodayViewModel` and `DailyNotesViewModel`.
+  2. Host the 4-tab `FoodPickerScreen` (`Smart`, `Combos`, `AI Text`, `Manual`) on a dedicated `WatchRoute.FoodPicker(mealType, initialTab, localDate)` destination rather than a nested modal sheet so keyboard input, search filtering, and back navigation work without colliding with `FloatingNavPill`.
+  3. Persist the `dietAutoTagAlcohol` toggle in `PreferencesRepository` (default `true`) alongside `NutritionGoalEntity` so users can control `#alcohol` `daily_notes` auto-tagging from `NutritionGoalsSheet`.
+- **Rationale:** Keeps Daily Notes and Body tracking untouched while making Diet the primary 1-tap logging surface inside `Logs`.

@@ -4,6 +4,8 @@ import com.watchcompanion.app.BuildConfig
 import com.watchcompanion.app.data.prefs.SecureTokenStore
 import com.watchcompanion.app.data.remote.dto.AssignDeviceRequestDto
 import com.watchcompanion.app.data.remote.dto.AssignedDeviceSummaryDto
+import com.watchcompanion.app.data.remote.dto.EstimateTextRequestDto
+import com.watchcompanion.app.data.remote.dto.EstimatedNutritionResponseDto
 import com.watchcompanion.app.data.remote.dto.MobileSyncPullResponseDto
 import com.watchcompanion.app.data.remote.dto.MobileSyncPushRequestDto
 import com.watchcompanion.app.data.remote.dto.MobileSyncPushResponseDto
@@ -81,6 +83,12 @@ interface WatchApiService {
         @Query("device_label") deviceLabel: String? = null,
         @Query("app_version") appVersion: String? = null
     ): MobileSyncPullResponseDto
+
+    @POST("api/v1/diet/estimate-text")
+    suspend fun estimateMealText(
+        @Body request: EstimateTextRequestDto,
+        @Query("user_id") userId: String? = null
+    ): EstimatedNutritionResponseDto
 }
 
 /**

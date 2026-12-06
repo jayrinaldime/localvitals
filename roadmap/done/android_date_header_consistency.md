@@ -1,6 +1,6 @@
 # Roadmap: Android App — Date Header, Vital Detail Date Switching & Vitals Grid Consistency
 
-**Status:** Planned  
+**Status:** Done (Epic 7 — [Story 7.1](../../android_app/epics/epic-07-ui-polish-watch-controls-battery/story-7.1-date-header-detail-date-switching-and-vitals-grid.md))  
 **Target Area:** `android_app/` (`TodayScreen`, `LogsScreen`, `DailyNotesContent`, `MetricDetailScreen`, shared UI components)
 
 ---
@@ -10,19 +10,19 @@
 Several layout and navigation inconsistencies exist across `Today`, `Logs`, and the `MetricDetail` (vitals) views in `android_app/`:
 
 1. **Date Header Scrolls Away (`Today` & `Logs`):**
-   - In [`TodayScreen.kt`](../android_app/app/src/main/java/com/watchcompanion/app/ui/today/TodayScreen.kt), `DateStepper` is placed as an `item` inside `LazyColumn`, so scrolling down the dashboard scrolls the active date out of view.
-   - In [`LogsScreen.kt`](../android_app/app/src/main/java/com/watchcompanion/app/ui/logs/LogsScreen.kt), the top `SingleChoiceSegmentedButtonRow` (`Daily Notes` / `Body`) stays pinned at the top, while `DateStepperBar` in [`DailyNotesContent.kt`](../android_app/app/src/main/java/com/watchcompanion/app/ui/logs/DailyNotesContent.kt) is placed as an `item` inside `LazyColumn` and scrolls out of view.
+   - In [`TodayScreen.kt`](../../android_app/app/src/main/java/com/watchcompanion/app/ui/today/TodayScreen.kt), `DateStepper` is placed as an `item` inside `LazyColumn`, so scrolling down the dashboard scrolls the active date out of view.
+   - In [`LogsScreen.kt`](../../android_app/app/src/main/java/com/watchcompanion/app/ui/logs/LogsScreen.kt), the top `SingleChoiceSegmentedButtonRow` (`Daily Notes` / `Body`) stays pinned at the top, while `DateStepperBar` in [`DailyNotesContent.kt`](../../android_app/app/src/main/java/com/watchcompanion/app/ui/logs/DailyNotesContent.kt) is placed as an `item` inside `LazyColumn` and scrolls out of view.
 
 2. **Inconsistent Date Bar Styling & Interaction:**
    - `TodayScreen`'s `DateStepper` renders a plain `TextButton` (`"Today, MMM d"` / `"MMM d"`), jumps to today when tapped (no calendar picker), and disables the next-day arrow on Today.
    - `DailyNotesContent`'s `DateStepperBar` renders a bordered pill `Surface` with a `CalendarToday` icon (`"Today · MMM d"` / `"Yesterday · MMM d"` / `"EEE, MMM d"`), opens a date picker dialog when tapped, and allows stepping forward.
 
 3. **No Date Switching Inside Vital / Metric Detail Views (`MetricDetailScreen`):**
-   - In [`MetricDetailScreen.kt`](../android_app/app/src/main/java/com/watchcompanion/app/ui/detail/MetricDetailScreen.kt), `uiState.endDate` is displayed as static subtitle text (`"${uiState.endDate} · ${uiState.range.label}"`) with no way to change the date.
+   - In [`MetricDetailScreen.kt`](../../android_app/app/src/main/java/com/watchcompanion/app/ui/detail/MetricDetailScreen.kt), `uiState.endDate` is displayed as static subtitle text (`"${uiState.endDate} · ${uiState.range.label}"`) with no way to change the date.
    - Users must navigate back to `TodayScreen`, change the date there, and re-enter the vital (e.g., Heart Rate, SpO2, Steps, Sleep, Energy, Stress/HRV, Body Weight) to inspect a different day or end-date window.
 
 4. **Inconsistent Card Sizing in the Today Vitals 2×2 Grid:**
-   - In [`TodayScreen.kt`](../android_app/app/src/main/java/com/watchcompanion/app/ui/today/TodayScreen.kt), the 4 vitals cards (**Resting HR**, **Steps**, **SpO2**, **HRV / Stress**) are arranged in two separate `Row`s without equal-height constraints.
+   - In [`TodayScreen.kt`](../../android_app/app/src/main/java/com/watchcompanion/app/ui/today/TodayScreen.kt), the 4 vitals cards (**Resting HR**, **Steps**, **SpO2**, **HRV / Stress**) are arranged in two separate `Row`s without equal-height constraints.
    - Because **Steps** (`% of goal`) and **HRV / Stress** (`Stress · <zone>`) render a footnote line while **Resting HR** and **SpO2** do not (and empty states can also vary), the 4 cards end up with uneven heights across the 2×2 grid.
 
 ---

@@ -36,10 +36,10 @@
         <item quantity="other">%1$d pending changes</item>
     </plurals>
     <string name="sync_sheet_action_sync_now">Sync Now</string>
-    <string name="sync_mode_local_only_default">Local Only (No server configured)</string>
-    <string name="sync_mode_home_lan">Home LAN (Phone BLE Paused)</string>
-    <string name="sync_mode_away_vpn">Away · Remote / VPN</string>
-    <string name="sync_mode_away_offline">Away · Offline</string>
+    <string name="sync_mode_local_only_default">Local Only</string>
+    <string name="sync_mode_home_lan">Local LAN</string>
+    <string name="sync_mode_away_vpn">Remote / VPN</string>
+    <string name="sync_mode_away_offline">Offline</string>
     <string name="sync_time_never">Never</string>
     <string name="sync_time_just_now">just now</string>
     <string name="sync_time_minutes_ago">%1$dm ago</string>
@@ -255,6 +255,9 @@
     <string name="watch_live_spo2">SpO2</string>
     <string name="watch_live_stress">Stress</string>
     <string name="watch_live_hrv">HRV</string>
+    <string name="watch_section_sensors">Sensor Settings</string>
+    <string name="watch_last_sync_format">Last synced %1$s</string>
+    <string name="watch_last_sync_never">Not synced yet</string>
     <string name="watch_section_sensors_home">Sensor Settings (Synced to Server)</string>
     <string name="watch_section_sensors_away">Sensor Settings (Direct BLE Write)</string>
     <string name="watch_sensor_hr_title">Continuous Heart Rate</string>
@@ -305,8 +308,25 @@
     <string name="settings_profile_remove_photo">Remove Photo</string>
     <string name="settings_profile_switch_title">Switch Profile</string>
     <string name="settings_profile_avatar_pending">Photo queued for upload</string>
+    <string name="settings_profile_active_badge">Active</string>
+    <string name="settings_profile_refresh">Refresh</string>
+    <string name="settings_profile_add">Add Profile</string>
+    <string name="settings_profile_add_title">New Profile</string>
+    <string name="settings_profile_create_cta">Create Profile</string>
+    <string name="settings_profile_creating">Creating…</string>
+    <string name="settings_profile_server_required">Connect to a server in Server Settings to add or refresh profiles.</string>
+    <string name="settings_profile_link_server_title">Link Offline Profile to Server</string>
+    <string name="settings_profile_link_server_hint">Move your local offline data into an existing server profile:</string>
+    <string name="profile_birth_year_label">Birth Year (Optional)</string>
+    <string name="profile_birth_year_age_format">Birth Year (Age ~%1$d)</string>
+    <string name="profile_birth_year_error">Enter a year between 1900 and 2100.</string>
+    <string name="profile_sex_label">Sex (Optional)</string>
+    <string name="profile_sex_unspecified">Not set</string>
+    <string name="profile_sex_male">Male</string>
+    <string name="profile_sex_female">Female</string>
+    <string name="profile_sex_other">Other</string>
 
-    <string name="settings_section_server">Server &amp; Sync</string>
+    <string name="settings_section_server">Server</string>
     <string name="settings_local_lan_label">Local LAN</string>
     <string name="settings_remote_vpn_label">Remote VPN</string>
     <string name="settings_not_configured">Not set</string>
@@ -317,17 +337,25 @@
     <string name="settings_edit_server">Server Settings</string>
     <string name="settings_sync_with_server">Sync</string>
     <string name="settings_syncing">Syncing…</string>
+    <string name="settings_connection_mode_label">Connection</string>
+    <string name="settings_last_watch_sync_label">Last Watch Sync</string>
+    <string name="settings_last_server_sync_label">Last Server Sync</string>
     <string name="settings_clear_token">Clear Token</string>
 
-    <string name="settings_section_wifi">Home Wi-Fi BLE Handoff</string>
-    <string name="settings_home_ssids_label">Home SSIDs</string>
+    <string name="settings_section_wifi">Local Wi-Fi</string>
+    <string name="settings_home_ssids_label">Local SSIDs</string>
     <string name="settings_home_ssids_empty">None configured</string>
-    <string name="settings_handoff_status_label">Status</string>
-    <string name="settings_handoff_at_home">At Home (BLE Paused)</string>
-    <string name="settings_handoff_away_online">Away (VPN · Phone BLE Active)</string>
-    <string name="settings_handoff_away_offline">Away (Offline · Phone BLE Active)</string>
-    <string name="settings_handoff_local_only">Local Only (Phone BLE Active)</string>
-    <string name="settings_wifi_manage_title">Manage Home Wi-Fi</string>
+    <string name="settings_handoff_status_label">Server Sync Mode</string>
+    <string name="settings_handoff_at_home">Local LAN</string>
+    <string name="settings_handoff_away_online">Remote / VPN</string>
+    <string name="settings_handoff_away_offline">Offline</string>
+    <string name="settings_handoff_local_only">Local Only</string>
+    <string name="settings_wifi_manage_title">Manage Local Wi-Fi</string>
+    <string name="settings_wifi_detect_button">Detect Current Wi-Fi</string>
+    <string name="settings_wifi_current_added">Current Wi-Fi: %1$s (added)</string>
+    <string name="settings_wifi_permission_denied">Location permission is required by Android to read the current Wi-Fi name. You can still type it below.</string>
+    <string name="settings_wifi_location_disabled">Turn on device Location to detect the current Wi-Fi name, or type it below.</string>
+    <string name="settings_wifi_not_connected">Not connected to Wi-Fi. Connect to Wi-Fi and try again, or type the SSID below.</string>
     <string name="settings_wifi_add_manual_label">Add Wi-Fi SSID</string>
     <string name="settings_wifi_add_button">Add</string>
     <string name="settings_wifi_remove_cd">Remove SSID</string>
@@ -456,4 +484,32 @@
     <string name="stat_weight_latest">Latest</string>
     <string name="stat_bmi">BMI</string>
     <string name="stat_delta_30d">30d Delta</string>
+
+    <!-- Epic 7: Shared Date Header (Story 7.1) -->
+    <string name="date_header_today_format">Today · %1$s</string>
+    <string name="date_header_yesterday_format">Yesterday · %1$s</string>
+    <string name="date_header_today_action">Today</string>
+
+    <!-- Epic 7: In-Detail Live Measurement (Story 7.2) -->
+    <string name="detail_measure_live">Measure Live</string>
+    <string name="detail_measure_hrv">Measure HRV</string>
+    <string name="detail_measure_stress">Measure Stress</string>
+
+    <!-- Epic 7: Low-Battery Notifications (Story 7.3) -->
+    <string name="notification_channel_battery_name">Watch Battery Alerts</string>
+    <string name="notification_channel_battery_desc">Alerts when your paired smartwatch battery drops below your configured threshold.</string>
+    <string name="notification_low_battery_title">Watch battery is low (%1$d%%)</string>
+    <string name="notification_low_battery_body">Your watch is at %1$d%% (threshold: %2$d%%). Consider charging it soon.</string>
+    <string name="watch_section_battery_alerts">Battery Alerts</string>
+    <string name="watch_low_battery_toggle_title">Low-Battery Alert</string>
+    <string name="watch_low_battery_toggle_desc">Notify once per discharge cycle when watch battery is low.</string>
+    <string name="watch_low_battery_threshold_label">Alert Threshold</string>
+    <string name="watch_low_battery_threshold_format">%1$d%%</string>
+
+    <!-- Epic 7: Battery History Detail (Story 7.4) -->
+    <string name="metric_battery">Watch Battery</string>
+    <string name="panel_battery">Battery Level</string>
+    <string name="stat_last_charged">Last Charged</string>
+    <string name="detail_low_battery_line">Alert threshold</string>
+    <string name="watch_battery_pill_cd">View watch battery history</string>
 </resources>

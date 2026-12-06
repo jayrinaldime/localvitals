@@ -1,10 +1,14 @@
 package com.watchcompanion.app.ui.today
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import com.watchcompanion.app.domain.DaySummary
 import com.watchcompanion.app.domain.EnergyPoint
 import com.watchcompanion.app.domain.RecoveryLabel
@@ -112,11 +116,42 @@ class TodayScreenUiTest {
     fun dateStepper_nextDisabledOnToday_prevInvokesCallback() {
         var delta = 0L
         show(
-            TodayUiState(loaded = true, selectedDate = date, isToday = true),
+            TodayUiState(loaded = true, selectedDate = date, todayDate = date, isToday = true),
             TodayActions(onStepDate = { delta = it })
         )
         composeRule.onNodeWithTag("date_prev").performClick()
         assertEquals(-1L, delta)
+        composeRule.onNodeWithTag("date_next").assertIsNotEnabled()
         composeRule.onNodeWithTag("date_label", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun vitalsGrid_allFourCardsHaveUniformWidthAndHeight() {
+        val state = TodayUiState(
+            loaded = true,
+            isEmpty = false,
+            profileName = "Alex",
+            selectedDate = date,
+            todayDate = date,
+            summary = DaySummary(
+                restingHr = 56,
+                steps = 6420,
+                stepsGoalPct = 64,
+                spo2Avg = null,
+                hrv = 48,
+                stressZone = StressZone.RELAXED
+            )
+        )
+        show(state)
+        val hrBounds = composeRule.onNodeWithTag("vital_hr").getUnclippedBoundsInRoot()
+        val stepsBounds = composeRule.onNodeWithTag("vital_steps").getUnclippedBoundsInRoot()
+        val spo2Bounds = composeRule.onNodeWithTag("vital_spo2").getUnclippedBoundsInRoot()
+        val hrvBounds = composeRule.onNodeWithTag("vital_hrv_stress").getUnclippedBoundsInRoot()
+
+        assertEquals(hrBounds.width.value, stepsBounds.width.value, 1f)
+        assertEquals(spo2Bounds.width.value, hrvBounds.width.value, 1f)
+        assertEquals(hrBounds.height.value, stepsBounds.height.value, 1f)
+        assertEquals(spo2Bounds.height.value, hrvBounds.height.value, 1f)
+        assertEquals(hrBounds.height.value, spo2Bounds.height.value, 1f)
     }
 }

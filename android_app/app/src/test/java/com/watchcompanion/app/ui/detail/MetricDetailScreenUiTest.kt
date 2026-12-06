@@ -14,10 +14,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.up
+import com.watchcompanion.app.ble.protocol.LiveMetricType
+import com.watchcompanion.app.data.local.entity.BatteryReadingEntity
 import com.watchcompanion.app.data.local.entity.DailyRollupEntity
 import com.watchcompanion.app.ui.theme.ThemeMode
 import com.watchcompanion.app.ui.theme.WatchTheme
 import java.time.LocalDate
+import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -133,6 +136,103 @@ class MetricDetailScreenUiTest {
         composeRule.onNodeWithTag("chart_heart_rate").performTouchInput { up() }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("scrub_readout").assertTextContainsDigits(summary)
+    }
+
+    @Test
+    fun dateHeader_stepsDateInsideDetailScreen() {
+        var delta = 0L
+        composeRule.setContent {
+            WatchTheme(themeMode = ThemeMode.DARK) {
+                MetricDetailScreen(
+                    uiState = MetricDetailUiState(
+                        metric = MetricType.HEART_RATE,
+                        range = DetailRange.D7,
+                        endDate = end,
+                        todayDate = end,
+                        content = MetricChartBuilder.build(
+                            MetricType.HEART_RATE,
+                            DetailRange.D7,
+                            end,
+                            DetailInputs(rollups = rollups())
+                        ),
+                        loaded = true
+                    ),
+                    onBackClick = {},
+                    onSelectRange = {},
+                    onStepDate = { delta = it }
+                )
+            }
+        }
+        composeRule.onNodeWithTag("date_label").assertIsDisplayed()
+        composeRule.onNodeWithTag("date_prev").performClick()
+        assertEquals(-1L, delta)
+    }
+
+    @Test
+    fun measureLiveButton_shownForSupportedMetricsWhenWatchPaired() {
+        var started: LiveMetricType? = null
+        composeRule.setContent {
+            WatchTheme(themeMode = ThemeMode.DARK) {
+                MetricDetailScreen(
+                    uiState = MetricDetailUiState(
+                        metric = MetricType.HEART_RATE,
+                        range = DetailRange.D1,
+                        endDate = end,
+                        todayDate = end,
+                        content = MetricChartBuilder.build(
+                            MetricType.HEART_RATE,
+                            DetailRange.D1,
+                            end,
+                            DetailInputs()
+                        ),
+                        loaded = true
+                    ),
+                    onBackClick = {},
+                    onSelectRange = {},
+                    isWatchPaired = true,
+                    onStartLiveMeasurement = { started = it },
+                    hasBlePermissionsOverride = true
+                )
+            }
+        }
+        composeRule.onNodeWithTag("detail_measure_live_hr").assertIsDisplayed().performClick()
+        assertEquals(LiveMetricType.HR, started)
+    }
+
+    @Test
+    fun batteryDetail_rendersBatteryChartAndStats() {
+        val readings = listOf(
+            BatteryReadingEntity("AA:BB:CC:DD:EE:FF", 1_796_436_000L, 30, false, "poll"),
+            BatteryReadingEntity("AA:BB:CC:DD:EE:FF", 1_796_443_200L, 78, true, "poll")
+        )
+        composeRule.setContent {
+            WatchTheme(themeMode = ThemeMode.DARK) {
+                MetricDetailScreen(
+                    uiState = MetricDetailUiState(
+                        metric = MetricType.BATTERY,
+                        range = DetailRange.D1,
+                        endDate = end,
+                        todayDate = end,
+                        content = MetricChartBuilder.build(
+                            MetricType.BATTERY,
+                            DetailRange.D1,
+                            end,
+                            DetailInputs(
+                                batteryReadings = readings,
+                                lowBatteryThresholdPct = 15,
+                                zoneId = ZoneOffset.UTC
+                            )
+                        ),
+                        loaded = true
+                    ),
+                    onBackClick = {},
+                    onSelectRange = {}
+                )
+            }
+        }
+        composeRule.onNodeWithTag("chart_battery").assertIsDisplayed()
+        composeRule.onNodeWithTag("detail_stats").assertIsDisplayed()
+        composeRule.onNodeWithTag("scrub_readout").assertTextContainsDigits("78")
     }
 }
 

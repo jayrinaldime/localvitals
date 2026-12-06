@@ -1,13 +1,13 @@
 # Roadmap: Android App — Always-Available Watch Actions (Decouple BLE Controls from Home/Away State)
 
-**Status:** Planned  
+**Status:** Done (Epic 7 — `AD-014`, [Story 7.2](../../android_app/epics/epic-07-ui-polish-watch-controls-battery/story-7.2-always-available-watch-actions-and-seamless-sync.md))  
 **Target Area:** `android_app/` (`WatchScreen`, `WatchViewModel`, `BleHandoffController`, `SettingsScreen`)
 
 ---
 
 ## Problem Statement
 
-Currently, [`WatchScreen.kt`](../android_app/app/src/main/java/com/watchcompanion/app/ui/watch/WatchScreen.kt) branches on `uiState.isAtHome` (determined by [`BleHandoffController.kt`](../android_app/app/src/main/java/com/watchcompanion/app/ble/BleHandoffController.kt) via Home Wi-Fi SSID or LAN reachability):
+Currently, [`WatchScreen.kt`](../../android_app/app/src/main/java/com/watchcompanion/app/ui/watch/WatchScreen.kt) branches on `uiState.isAtHome` (determined by [`BleHandoffController.kt`](../../android_app/app/src/main/java/com/watchcompanion/app/ble/BleHandoffController.kt) via Home Wi-Fi SSID or LAN reachability):
 
 - **At Home (`uiState.isAtHome == true`):** Shows `WatchHomeCard` with only **Force Phone BLE Sync** and server-queued sensor settings, while **hiding** `Find Watch`, `Live Measurements` (HR, SpO2, Stress, HRV), and standard `Sync Watch Now`.
 - **Away (`uiState.isAtHome == false`):** Shows `WatchAwayCard` with `Sync Watch Now`, `Find Watch`, and the `LiveMeasurementGrid`.
@@ -29,7 +29,7 @@ This makes the purpose of Home Wi-Fi BLE handoff confusing and unnecessarily res
      - **Away & no VPN / offline:** Server sync is unavailable/queued (`Offline` / `Pending`), while **all watch BLE features remain 100% usable**.
 
 3. **Live Measurements Inside Metric Detail Views (`MetricDetailScreen`):**
-   - Expose a **"Measure Live"** action directly inside [`MetricDetailScreen.kt`](../android_app/app/src/main/java/com/watchcompanion/app/ui/detail/MetricDetailScreen.kt) for metrics supported by `LiveMetricType` (`0x69`/`0x6A`), reusing the existing `LiveMeasurementSheet` / BLE live-measurement flow:
+   - Expose a **"Measure Live"** action directly inside [`MetricDetailScreen.kt`](../../android_app/app/src/main/java/com/watchcompanion/app/ui/detail/MetricDetailScreen.kt) for metrics supported by `LiveMetricType` (`0x69`/`0x6A`), reusing the existing `LiveMeasurementSheet` / BLE live-measurement flow:
      - `MetricType.HEART_RATE` (e.g., tapping **Resting HR** on Today) → **Live Heart Rate** (`LiveMetricType.HR`)
      - `MetricType.SPO2` → **Live SpO2** (`LiveMetricType.SPO2`)
      - `MetricType.STRESS_HRV` → **Live HRV** (`LiveMetricType.HRV`) and **Live Stress** (`LiveMetricType.STRESS`)

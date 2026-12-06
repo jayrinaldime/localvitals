@@ -188,4 +188,76 @@ class OnboardingViewModelTest {
         assertEquals("imperial", savedProfile?.unitSystem)
         assertTrue(prefs.preferencesFlow.first().onboardingCompleted)
     }
+
+    @Test
+    fun onboardingViewModel_cachesAllServerProfilesOnInitialSync() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val (vm, prefs) = buildViewModel(
+            CoroutineScope(SupervisorJob() + dispatcher),
+            TestCoroutineDispatchers(dispatcher)
+        )
+
+        server.enqueue(MockResponse().setBody("""{"sync_version":"v2","server_utc":1000}"""))
+        server.enqueue(
+            MockResponse().setBody(
+                """
+                [
+                  {"user_id":1,"slug":"alex","display_name":"Alex","unit_system":"metric","is_default":true,"birth_year":1990,"sex":"male"},
+                  {"user_id":2,"slug":"sam","display_name":"Sam","unit_system":"imperial","is_default":false,"birth_year":1994,"sex":"female"}
+                ]
+                """.trimIndent()
+            )
+        )
+        vm.updateLocalServerUrl(server.url("/").toString())
+        vm.testConnection()
+        vm.uiState.first { it.serverProfiles.size == 2 }
+
+        // Initial sync: version, version, pull, users
+        server.enqueue(MockResponse().setBody("""{"sync_version":"v2","server_utc":1000}"""))
+        server.enqueue(MockResponse().setBody("""{"sync_version":"v2","server_utc":1000}"""))
+        server.enqueue(
+            MockResponse().setBody(
+                """
+                {
+                  "schema_version": 1,
+                  "server_utc": 1000,
+                  "sync_version": "v2",
+                  "retention_days": 30,
+                  "since_utc": 0,
+                  "has_more": false,
+                  "profile": {
+                    "user_id": 1,
+                    "slug": "alex",
+                    "display_name": "Alex",
+                    "timezone": "UTC",
+                    "unit_system": "metric",
+                    "birth_year": 1990,
+                    "sex": "male",
+                    "assigned_watches": []
+                  }
+                }
+                """.trimIndent()
+            )
+        )
+        server.enqueue(
+            MockResponse().setBody(
+                """
+                [
+                  {"user_id":1,"slug":"alex","display_name":"Alex","unit_system":"metric","is_default":true,"birth_year":1990,"sex":"male"},
+                  {"user_id":2,"slug":"sam","display_name":"Sam","unit_system":"imperial","is_default":false,"birth_year":1994,"sex":"female"}
+                ]
+                """.trimIndent()
+            )
+        )
+
+        val done = CompletableDeferred<Unit>()
+        vm.startInitialServerSync { done.complete(Unit) }
+        done.await()
+
+        val allProfiles = database.profileDao().observeProfiles().first()
+        assertEquals(2, allProfiles.size)
+        assertEquals(1L, prefs.preferencesFlow.first().activeUserId)
+        assertEquals(1994, database.profileDao().getProfile(2L)?.birthYear)
+    }
 }

@@ -174,6 +174,13 @@ interface DashboardDao {
     )
     fun observeLatestBattery(deviceMac: String): Flow<BatteryReadingEntity?>
 
+    @Query(
+        "SELECT * FROM battery_readings " +
+            "WHERE device_mac = :deviceMac AND recorded_ts_utc BETWEEN :startTsUtc AND :endTsUtc " +
+            "ORDER BY recorded_ts_utc ASC"
+    )
+    fun observeBatteryReadings(deviceMac: String, startTsUtc: Long, endTsUtc: Long): Flow<List<BatteryReadingEntity>>
+
     /**
      * Reactive count of pending offline mutations + unsynced away-from-home BLE telemetry batches
      * displayed in the persistent top StatusPill.

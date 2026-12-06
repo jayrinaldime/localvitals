@@ -27,6 +27,7 @@ data class MetricDetailUiState(
     val metric: MetricType,
     val range: DetailRange,
     val endDate: LocalDate,
+    val todayDate: LocalDate = LocalDate.now(),
     val isToday: Boolean = true,
     val content: MetricDetailContent = MetricDetailContent(),
     val loaded: Boolean = false
@@ -49,6 +50,13 @@ data class MetricDetailDependencies(
     )
 }
 
+private data class ProfileMeta(
+    val userId: Long?,
+    val profile: com.watchcompanion.app.data.local.entity.UserProfileEntity?,
+    val stepsGoal: Int,
+    val lowBatteryThresholdPct: Int?
+)
+
 private data class DetailQuery(val userId: Long, val range: DetailRange, val endDate: LocalDate)
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -62,7 +70,9 @@ class MetricDetailViewModel(
 
     private val range = MutableStateFlow(metric.ranges.first())
     private val endDate = MutableStateFlow(initialDate ?: today())
-    private val _uiState = MutableStateFlow(MetricDetailUiState(metric, range.value, endDate.value))
+    private val _uiState = MutableStateFlow(
+        MetricDetailUiState(metric, range.value, endDate.value, todayDate = today())
+    )
     val uiState: StateFlow<MetricDetailUiState> = _uiState.asStateFlow()
 
     init {
@@ -80,35 +90,54 @@ class MetricDetailViewModel(
             val prof =
                 list.firstOrNull { it.userId == p.activeUserId } ?: list.firstOrNull { it.isDefault }
                     ?: list.firstOrNull()
-            Triple(prof?.userId, prof, p.dailyStepsGoal)
+            ProfileMeta(
+                userId = prof?.userId,
+                profile = prof,
+                stepsGoal = p.dailyStepsGoal,
+                lowBatteryThresholdPct = if (p.lowBatteryAlertEnabled) p.lowBatteryThresholdPct else null
+            )
         }.distinctUntilChanged()
         viewModelScope.launch {
-            profile.flatMapLatest { (userId, prof, goal) ->
+            profile.flatMapLatest { meta ->
+                val userId = meta.userId
                 if (userId == null) {
-                    combine(range, endDate) { r, e -> MetricDetailUiState(metric, r, e, e == today(), loaded = true) }
+                    combine(range, endDate) { r, e ->
+                        val currentToday = today()
+                        MetricDetailUiState(
+                            metric = metric,
+                            range = r,
+                            endDate = e,
+                            todayDate = currentToday,
+                            isToday = e == currentToday,
+                            loaded = true
+                        )
+                    }
                 } else {
                     combine(range, endDate) { r, e -> DetailQuery(userId, r, e) }.flatMapLatest { q ->
-                        inputsFlow(q, goal).combine(flowOf(prof)) { inputs, p ->
-                            val full = inputs.copy(
-                                heightCm = p?.heightCm,
-                                unitSystem = UnitSystem.fromDbValue(p?.unitSystem)
-                            )
-                            MetricDetailUiState(
-                                metric = metric,
-                                range = q.range,
-                                endDate = q.endDate,
-                                isToday = q.endDate == today(),
-                                content = MetricChartBuilder.build(metric, q.range, q.endDate, full),
-                                loaded = true
-                            )
-                        }
+                        inputsFlow(q, meta.stepsGoal, meta.lowBatteryThresholdPct)
+                            .combine(flowOf(meta.profile)) { inputs, p ->
+                                val currentToday = today()
+                                val full = inputs.copy(
+                                    heightCm = p?.heightCm,
+                                    unitSystem = UnitSystem.fromDbValue(p?.unitSystem)
+                                )
+                                MetricDetailUiState(
+                                    metric = metric,
+                                    range = q.range,
+                                    endDate = q.endDate,
+                                    todayDate = currentToday,
+                                    isToday = q.endDate == currentToday,
+                                    content = MetricChartBuilder.build(metric, q.range, q.endDate, full),
+                                    loaded = true
+                                )
+                            }
                     }
                 }
             }.collect { _uiState.value = it }
         }
     }
 
-    private fun inputsFlow(q: DetailQuery, goal: Int): Flow<DetailInputs> {
+    private fun inputsFlow(q: DetailQuery, goal: Int, batteryThreshold: Int?): Flow<DetailInputs> {
         val start = q.endDate.minusDays((q.range.days - 1).toLong()).toString()
         val end = q.endDate.toString()
         val dao = deps.dashboardDao
@@ -139,6 +168,38 @@ class MetricDetailViewModel(
             MetricType.BODY_WEIGHT -> deps.bodyLogDao.observeWeightLogs(q.userId).let { w ->
                 combine(w, flowOf(Unit)) { weights, _ -> DetailInputs(weightsDesc = weights) }
             }
+            MetricType.BATTERY -> batteryInputsFlow(q, batteryThreshold)
+        }
+    }
+
+    private fun batteryInputsFlow(q: DetailQuery, batteryThreshold: Int?): Flow<DetailInputs> {
+        val startTsUtc = q.endDate.minusDays((q.range.days - 1).toLong())
+            .atStartOfDay(deps.zoneId)
+            .toEpochSecond()
+        val endTsUtc = q.endDate.plusDays(1)
+            .atStartOfDay(deps.zoneId)
+            .toEpochSecond() - 1L
+        val primaryMacFlow = combine(
+            deps.profileDao.observeActiveAssignments(q.userId),
+            deps.profileDao.observeActiveDevices()
+        ) { assignments, devices ->
+            val activeMacs = devices.asSequence().filter { !it.isArchived }.map { it.deviceMac }.toSet()
+            assignments.firstOrNull { it.deviceMac in activeMacs }?.deviceMac
+                ?: assignments.firstOrNull()?.deviceMac
+        }.distinctUntilChanged()
+
+        return primaryMacFlow.flatMapLatest { mac ->
+            if (mac == null) {
+                flowOf(DetailInputs(lowBatteryThresholdPct = batteryThreshold, zoneId = deps.zoneId))
+            } else {
+                deps.dashboardDao.observeBatteryReadings(mac, startTsUtc, endTsUtc).combine(flowOf(Unit)) { rows, _ ->
+                    DetailInputs(
+                        batteryReadings = rows,
+                        lowBatteryThresholdPct = batteryThreshold,
+                        zoneId = deps.zoneId
+                    )
+                }
+            }
         }
     }
 
@@ -149,5 +210,9 @@ class MetricDetailViewModel(
     fun stepDate(deltaDays: Long) {
         val next = endDate.value.plusDays(deltaDays)
         if (next <= today()) endDate.value = next
+    }
+
+    fun selectDate(date: LocalDate) {
+        if (date <= today()) endDate.value = date
     }
 }

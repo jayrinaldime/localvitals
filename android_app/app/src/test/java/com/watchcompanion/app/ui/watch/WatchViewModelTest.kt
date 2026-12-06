@@ -116,7 +116,8 @@ class WatchViewModelTest {
         val vm: WatchViewModel,
         val simulator: FakeWatchSimulator,
         val handoff: BleHandoffController,
-        val wifiProvider: FakeWifiProvider
+        val wifiProvider: FakeWifiProvider,
+        val bleManager: WatchBleManager
     )
 
     private suspend fun seedPrefsAndDefaultProfile(
@@ -210,7 +211,7 @@ class WatchViewModelTest {
                 clock = clock
             )
         )
-        return VmHarness(vm, simulator, handoff, wifi)
+        return VmHarness(vm, simulator, handoff, wifi, bleManager)
     }
 
     @Test
@@ -269,8 +270,8 @@ class WatchViewModelTest {
         assertTrue(h.simulator.spo2Enabled)
         assertEquals(ConfigSyncStatus.SYNCED, syncedConfigState.sensorSettings.spo2Timed.status)
 
-        // Sync Watch Now & Find Watch
-        h.vm.syncWatchNow()
+        // BLE Sync & Find Watch
+        h.bleManager.syncWatch(forceOverride = true)
         val syncedBatteryState = h.vm.uiState.first { it.latestBattery != null }
         assertNotNull(syncedBatteryState.latestBattery)
         assertEquals(84, syncedBatteryState.latestBattery?.levelPct)

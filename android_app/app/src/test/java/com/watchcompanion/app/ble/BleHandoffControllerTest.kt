@@ -47,9 +47,17 @@ class BleHandoffControllerTest {
 
     private class FakeWifiSsidProvider(initialSsid: String? = null) : WifiSsidProvider {
         val mutableSsid = MutableStateFlow(initialSsid)
+        var refreshCalls = 0
+            private set
+        var refreshedSsid: String? = null
+
         override val currentSsid: StateFlow<String?> = mutableSsid
         override fun start() = Unit
         override fun stop() = Unit
+        override fun refresh() {
+            refreshCalls++
+            refreshedSsid?.let { mutableSsid.value = it }
+        }
     }
 
     private class NullTokenProvider : BearerTokenProvider {
@@ -187,5 +195,24 @@ class BleHandoffControllerTest {
 
         assertEquals(BleHandoffState.LocalOnly, state)
         assertFalse(controller.isPhoneBlePausedByHomeServer())
+    }
+
+    @Test
+    fun `refreshWifiSsid delegates to provider and updates currentWifiSsid`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val prefs = PreferencesRepository(
+            PreferenceDataStoreFactory.create(
+                scope = CoroutineScope(SupervisorJob() + dispatcher),
+                produceFile = { File(tempDir, "handoff_refresh.preferences_pb") }
+            )
+        )
+        val ssidProvider = FakeWifiSsidProvider(null).apply { refreshedSsid = "DetectedHomeWiFi" }
+        val controller = createController(prefs, ssidProvider, TestCoroutineDispatchers(dispatcher))
+
+        assertNull(controller.currentWifiSsid.value)
+        controller.refreshWifiSsid()
+
+        assertEquals(1, ssidProvider.refreshCalls)
+        assertEquals("DetectedHomeWiFi", controller.currentWifiSsid.value)
     }
 }

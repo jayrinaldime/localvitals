@@ -9,6 +9,8 @@ import com.watchcompanion.app.core.SystemClock
 import com.watchcompanion.app.data.local.WatchDatabase
 import com.watchcompanion.app.data.prefs.PreferencesRepository
 import com.watchcompanion.app.data.sync.SyncCoordinator
+import com.watchcompanion.app.notifications.BatteryAlertNotifier
+import com.watchcompanion.app.notifications.NoOpBatteryAlertNotifier
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 
@@ -21,7 +23,8 @@ data class WatchBleManagerDependencies(
     val applicationScope: CoroutineScope,
     val clock: Clock = SystemClock(),
     val dispatchers: CoroutineDispatchers = DefaultCoroutineDispatchers(),
-    val zoneIdProvider: () -> ZoneId = { ZoneId.systemDefault() }
+    val zoneIdProvider: () -> ZoneId = { ZoneId.systemDefault() },
+    val batteryAlertNotifier: BatteryAlertNotifier = NoOpBatteryAlertNotifier
 )
 
 sealed interface BleSyncStatus {

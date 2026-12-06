@@ -2,6 +2,7 @@ package com.watchcompanion.app.ui.detail
 
 import com.watchcompanion.app.data.local.dao.SleepSessionWithSegments
 import com.watchcompanion.app.data.local.entity.Activity15mEntity
+import com.watchcompanion.app.data.local.entity.BatteryReadingEntity
 import com.watchcompanion.app.data.local.entity.BodyWeightEntity
 import com.watchcompanion.app.data.local.entity.DailyActivitySummaryEntity
 import com.watchcompanion.app.data.local.entity.DailyRollupEntity
@@ -12,6 +13,7 @@ import com.watchcompanion.app.data.local.entity.SleepSessionEntity
 import com.watchcompanion.app.data.local.entity.Spo2HourlyEntity
 import com.watchcompanion.app.domain.UnitSystem
 import java.time.LocalDate
+import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -231,5 +233,36 @@ class MetricChartBuilderTest {
         assertEquals(5, scrubIndexForX(55f, 100f, 10))
         assertEquals(9, scrubIndexForX(500f, 100f, 10))
         assertEquals(0, scrubIndexForX(10f, 100f, 0))
+    }
+
+    @Test
+    fun battery_mapsSeriesChargingMarkersThresholdAndStats() {
+        val readings = listOf(
+            BatteryReadingEntity("AA:BB:CC:DD:EE:FF", 1_796_436_000L, 20, false, "poll"),
+            BatteryReadingEntity("AA:BB:CC:DD:EE:FF", 1_796_439_600L, 55, true, "poll"),
+            BatteryReadingEntity("AA:BB:CC:DD:EE:FF", 1_796_443_200L, 84, false, "poll")
+        )
+        val content = MetricChartBuilder.build(
+            MetricType.BATTERY,
+            DetailRange.D1,
+            end,
+            DetailInputs(
+                batteryReadings = readings,
+                lowBatteryThresholdPct = 15,
+                zoneId = ZoneOffset.UTC
+            )
+        )
+        val spec = content.panels.single()
+        assertEquals(PanelTitle.BATTERY, spec.title)
+        assertEquals(ValueUnit.PERCENT, spec.unit)
+        assertEquals(15.0, spec.reference!!, 0.0)
+        assertEquals(3, spec.points.size)
+        assertEquals(ChartAccent.BATTERY, spec.points[0].accent)
+        assertEquals(ChartAccent.BATTERY_CHARGING, spec.points[1].accent)
+        assertTrue(spec.points[1].label.contains("Charging"))
+        assertEquals("84", content.stats.first { it.key == StatKey.CURRENT }.value)
+        assertEquals("20", content.stats.first { it.key == StatKey.LOWEST }.value)
+        assertEquals("84", content.stats.first { it.key == StatKey.PEAK }.value)
+        assertNotNull(content.stats.first { it.key == StatKey.LAST_CHARGED }.value)
     }
 }

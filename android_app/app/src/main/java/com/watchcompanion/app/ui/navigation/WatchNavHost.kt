@@ -6,9 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,10 +28,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.watchcompanion.app.R
+import com.watchcompanion.app.ble.BleSyncResult
+import com.watchcompanion.app.ble.BleSyncStatus
 import com.watchcompanion.app.core.AppContainer
 import com.watchcompanion.app.data.sync.SyncProgress
-import com.watchcompanion.app.ui.components.SyncStatusBottomSheet
-import com.watchcompanion.app.ui.components.SyncStatusDetails
 import com.watchcompanion.app.ui.components.WatchTopBar
 import com.watchcompanion.app.ui.detail.MetricDetailScreen
 import com.watchcompanion.app.ui.detail.MetricDetailViewModel
@@ -56,17 +59,18 @@ import com.watchcompanion.app.ui.today.TodayActions
 import com.watchcompanion.app.ui.today.TodayScreen
 import com.watchcompanion.app.ui.today.TodayViewModel
 import com.watchcompanion.app.ui.watch.BlePairingSheet
+import com.watchcompanion.app.ui.watch.LiveMeasurementBottomSheet
 import com.watchcompanion.app.ui.watch.WatchScreen
 import com.watchcompanion.app.ui.watch.WatchViewModel
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import java.io.File
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 /**
- * Root navigation shell hosting Onboarding, the 4 top-level tabs, persistent top bar +
- * [com.watchcompanion.app.ui.components.StatusPill], floating frosted [FloatingNavPill],
- * and [SyncStatusBottomSheet].
+ * Root navigation shell hosting Onboarding, the 4 top-level tabs, persistent top bar,
+ * and floating frosted [FloatingNavPill].
  */
 @Composable
 fun WatchAppShell(
@@ -75,11 +79,11 @@ fun WatchAppShell(
     modifier: Modifier = Modifier,
     container: AppContainer? = null,
     isSetupComplete: Boolean = true,
-    syncStatusDetails: SyncStatusDetails = SyncStatusDetails(),
-    onSyncNowClick: () -> Unit = {},
     profileInitials: String? = null,
     profileAvatarFile: File? = null,
-    enableBackdropBlur: Boolean = true
+    enableBackdropBlur: Boolean = true,
+    requestedTab: String? = null,
+    onConsumeRequestedTab: () -> Unit = {}
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -87,7 +91,6 @@ fun WatchAppShell(
     val activeTab = resolveActiveTab(currentDestination)
     val showChrome = shouldShowChrome(currentDestination, isSetupComplete)
 
-    var showSyncSheet by remember { mutableStateOf(false) }
     var requestedLogsSubTab by remember { mutableStateOf<LogsSubTab?>(null) }
     val hazeState = remember { HazeState() }
     val colors = WatchTheme.colors
@@ -97,6 +100,16 @@ fun WatchAppShell(
     }
 
     val viewModels = rememberShellViewModels(container)
+
+    val latestConsumeTab by rememberUpdatedState(onConsumeRequestedTab)
+    LaunchedEffect(requestedTab, isSetupComplete) {
+        if (isSetupComplete && requestedTab == "watch") {
+            navigateToTab(navController, TopLevelTab.WATCH)
+            latestConsumeTab()
+        } else if (requestedTab != null && isSetupComplete) {
+            latestConsumeTab()
+        }
+    }
 
     fun navigateToDashboardClearingOnboarding() {
         navController.navigate(WatchRoute.Today) {
@@ -118,8 +131,6 @@ fun WatchAppShell(
             if (showChrome) {
                 WatchTopBar(
                     title = stringResource(activeTab.labelRes),
-                    statusState = syncStatusDetails.statusState,
-                    onStatusPillClick = { showSyncSheet = true },
                     profileInitials = profileInitials,
                     profileAvatarFile = profileAvatarFile
                 )
@@ -158,7 +169,12 @@ fun WatchAppShell(
                     )
                 }
                 composable<WatchRoute.Watch> {
-                    WatchTabDestination(watchViewModel = viewModels.watch)
+                    WatchTabDestination(
+                        watchViewModel = viewModels.watch,
+                        onOpenBatteryHistory = {
+                            navController.navigate(WatchRoute.MetricDetail(MetricType.BATTERY.name, null))
+                        }
+                    )
                 }
                 composable<WatchRoute.Settings> {
                     SettingsTabDestination(
@@ -184,6 +200,7 @@ fun WatchAppShell(
                     MetricDetailDestination(
                         container = container,
                         route = route,
+                        watchViewModel = viewModels.watch,
                         onBackClick = { navController.popBackStack() }
                     )
                 }
@@ -198,17 +215,6 @@ fun WatchAppShell(
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
-    }
-
-    if (showSyncSheet) {
-        SyncStatusBottomSheet(
-            details = syncStatusDetails,
-            onDismiss = { showSyncSheet = false },
-            onSyncNowClick = {
-                onSyncNowClick()
-                showSyncSheet = false
-            }
-        )
     }
 }
 
@@ -261,6 +267,7 @@ private fun TodayTabDestination(
         uiState = state,
         actions = TodayActions(
             onStepDate = todayViewModel::stepDate,
+            onSelectDate = todayViewModel::selectDate,
             onJumpToToday = todayViewModel::jumpToToday,
             onRefresh = todayViewModel::refresh,
             onOpenMetric = onOpenMetric,
@@ -276,6 +283,7 @@ private fun TodayTabDestination(
 private fun MetricDetailDestination(
     container: AppContainer?,
     route: WatchRoute.MetricDetail,
+    watchViewModel: WatchViewModel?,
     onBackClick: () -> Unit,
     vm: MetricDetailViewModel? = container?.let {
         viewModel(key = "metric_${route.metricType}_${route.initialDate}") {
@@ -292,11 +300,33 @@ private fun MetricDetailDestination(
         return
     }
     val state by vm.uiState.collectAsStateWithLifecycle()
+    val watchState = watchViewModel?.uiState?.collectAsStateWithLifecycle()?.value
+    val isBleBusy = watchState != null &&
+        (
+            watchState.isActionBusy ||
+                watchState.bleSyncStatus is BleSyncStatus.Connecting ||
+                watchState.bleSyncStatus is BleSyncStatus.Syncing
+            )
     MetricDetailScreen(
         uiState = state,
         onBackClick = onBackClick,
-        onSelectRange = vm::selectRange
+        onSelectRange = vm::selectRange,
+        onStepDate = vm::stepDate,
+        onSelectDate = vm::selectDate,
+        isWatchPaired = watchState?.isWatchPaired == true,
+        isBleBusy = isBleBusy,
+        onStartLiveMeasurement = { metric -> watchViewModel?.startLiveMeasurement(metric) },
+        onBlePermissionDeny = { watchViewModel?.onBlePermissionDenied() }
     )
+    val activeLive = watchState?.activeLiveMetric
+    if (activeLive != null && watchViewModel != null) {
+        LiveMeasurementBottomSheet(
+            metricType = activeLive,
+            liveState = watchState.liveMeasurementState,
+            onStop = watchViewModel::stopLiveMeasurement,
+            onDismiss = watchViewModel::stopLiveMeasurement
+        )
+    }
 }
 
 private fun resolveActiveTab(destination: androidx.navigation.NavDestination?): TopLevelTab =
@@ -331,6 +361,10 @@ private fun SettingsTabDestination(
         onSelectRetentionDays = settingsViewModel::setRetentionDays,
         onSwitchProfile = settingsViewModel::switchProfile,
         onUpdateProfileDetails = settingsViewModel::updateActiveProfileDetails,
+        onCreateProfile = settingsViewModel::createProfile,
+        onRefreshProfiles = settingsViewModel::refreshProfiles,
+        onLinkOfflineProfile = settingsViewModel::linkOfflineProfileToServer,
+        onClearProfileActionError = settingsViewModel::clearProfileActionError,
         onPickAvatar = settingsViewModel::updateAvatarFromPickedUri,
         onRemoveAvatar = settingsViewModel::removeAvatar,
         onTestServerConnection = settingsViewModel::testServerConnection,
@@ -338,7 +372,7 @@ private fun SettingsTabDestination(
         onSaveServerConfig = settingsViewModel::saveServerConfig,
         onAddHomeWifiSsid = settingsViewModel::addHomeWifiSsid,
         onRemoveHomeWifiSsid = settingsViewModel::removeHomeWifiSsid,
-        onSyncWithServer = settingsViewModel::syncNow,
+        onRefreshCurrentWifi = settingsViewModel::refreshCurrentWifiSsid,
         onOpenLicensesClick = onOpenLicensesClick
     )
 }
@@ -358,12 +392,33 @@ private fun LogsTabDestination(
     val notesState by dailyNotesViewModel.uiState.collectAsStateWithLifecycle()
     val bodyState by bodyLogsViewModel.uiState.collectAsStateWithLifecycle()
     val syncProgress by container.syncCoordinator.syncProgress.collectAsStateWithLifecycle()
-    val isRefreshing = syncProgress is SyncProgress.Pushing || syncProgress is SyncProgress.Pulling
+    val bleSyncStatus by container.watchBleManager.bleSyncStatus.collectAsStateWithLifecycle()
+    var localRefreshing by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+    val isRefreshing = localRefreshing ||
+        syncProgress is SyncProgress.Pushing ||
+        syncProgress is SyncProgress.Pulling ||
+        bleSyncStatus is BleSyncStatus.Connecting ||
+        bleSyncStatus is BleSyncStatus.Syncing
     LogsScreen(
         notesState = notesState,
         bodyState = bodyState,
         isRefreshing = isRefreshing,
-        onRefresh = { container.syncCoordinator.triggerForegroundSync() },
+        onRefresh = {
+            if (!localRefreshing) {
+                coroutineScope.launch {
+                    localRefreshing = true
+                    try {
+                        val bleResult = container.watchBleManager.syncWatch(forceOverride = true)
+                        if (bleResult !is BleSyncResult.Completed) {
+                            container.syncCoordinator.syncNow()
+                        }
+                    } finally {
+                        localRefreshing = false
+                    }
+                }
+            }
+        },
         onStepNoteDate = dailyNotesViewModel::stepDate,
         onSelectNoteDate = dailyNotesViewModel::selectDate,
         onSetBedtime = dailyNotesViewModel::setBedtime,
@@ -394,7 +449,7 @@ private fun LogsTabDestination(
 }
 
 @Composable
-private fun WatchTabDestination(watchViewModel: WatchViewModel?) {
+private fun WatchTabDestination(watchViewModel: WatchViewModel?, onOpenBatteryHistory: () -> Unit) {
     if (watchViewModel == null) {
         WatchPlaceholderScreen()
         return
@@ -408,14 +463,13 @@ private fun WatchTabDestination(watchViewModel: WatchViewModel?) {
         onStopBleScan = watchViewModel::stopBleScan,
         onBlePermissionDeny = watchViewModel::onBlePermissionDenied,
         onPairWatch = watchViewModel::pairScannedWatch,
-        onSyncWatchNow = { watchViewModel.syncWatchNow(forceOverride = false) },
-        onForcePhoneBleSync = { watchViewModel.syncWatchNow(forceOverride = true) },
         onFindWatch = watchViewModel::findWatch,
         onUpdateHrConfig = watchViewModel::updateHrConfig,
         onUpdateSimpleConfig = watchViewModel::updateSimpleSensorConfig,
-        onStartLiveMeasurement = watchViewModel::startLiveMeasurement,
-        onStopLiveMeasurement = watchViewModel::stopLiveMeasurement,
-        onDismissFeedback = watchViewModel::dismissFeedback
+        onDismissFeedback = watchViewModel::dismissFeedback,
+        onToggleLowBatteryAlert = watchViewModel::setLowBatteryAlertEnabled,
+        onSetLowBatteryThresholdPct = watchViewModel::setLowBatteryThresholdPct,
+        onOpenBatteryHistory = onOpenBatteryHistory
     )
 }
 
@@ -457,6 +511,7 @@ private fun NavGraphBuilder.onboardingRoutes(
                 onCreateUnitSystemChange = onboardingViewModel::updateCreateProfileUnitSystem,
                 onCreateProfileOnServer = onboardingViewModel::createProfileOnServer,
                 onToggleCurrentWifi = onboardingViewModel::toggleCurrentWifiAsHome,
+                onRefreshCurrentWifi = onboardingViewModel::refreshCurrentWifiSsid,
                 onSelectRetentionDays = onboardingViewModel::selectRetentionDays,
                 onSyncAndOpenClick = {
                     navController.navigate(WatchRoute.InitialSync)

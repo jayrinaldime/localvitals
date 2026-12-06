@@ -102,24 +102,30 @@ class WatchBleManager(private val deps: WatchBleManagerDependencies) {
         device
     }
 
-    suspend fun syncWatch(forceOverride: Boolean = false): BleSyncResult = withContext(dispatchers.io) {
-        val handoff = bleHandoffController.evaluateHandoff()
-        if (handoff is BleHandoffState.AtHome && !forceOverride) {
-            _bleSyncStatus.value = BleSyncStatus.PausedAtHome
-            return@withContext BleSyncResult.SkippedAtHome
+    suspend fun syncWatch(forceOverride: Boolean = false, triggerServerSync: Boolean = true): BleSyncResult =
+        withContext(dispatchers.io) {
+            val handoff = bleHandoffController.evaluateHandoff()
+            if (handoff is BleHandoffState.AtHome && !forceOverride) {
+                _bleSyncStatus.value = BleSyncStatus.PausedAtHome
+                return@withContext BleSyncResult.SkippedAtHome
+            }
+
+            val (userId, device) = resolveActiveWatch() ?: run {
+                _bleSyncStatus.value = BleSyncStatus.Idle
+                return@withContext BleSyncResult.NoWatchPaired
+            }
+
+            bleMutex.withLock {
+                runBleSyncLocked(userId, device, handoff, triggerServerSync)
+            }
         }
 
-        val (userId, device) = resolveActiveWatch() ?: run {
-            _bleSyncStatus.value = BleSyncStatus.Idle
-            return@withContext BleSyncResult.NoWatchPaired
-        }
-
-        bleMutex.withLock {
-            runBleSyncLocked(userId, device, handoff)
-        }
-    }
-
-    private suspend fun runBleSyncLocked(userId: Long, device: DeviceEntity, handoff: BleHandoffState): BleSyncResult {
+    private suspend fun runBleSyncLocked(
+        userId: Long,
+        device: DeviceEntity,
+        handoff: BleHandoffState,
+        triggerServerSync: Boolean
+    ): BleSyncResult {
         val transport = transportFactory.create()
         val domainErrors = linkedMapOf<String, String>()
         var updatedRows = 0
@@ -178,7 +184,7 @@ class WatchBleManager(private val deps: WatchBleManagerDependencies) {
                 preferencesRepository.setLastWatchSyncUtc(nowUtc)
                 _bleSyncStatus.value = BleSyncStatus.Synced(syncedAtUtc = nowUtc, updatedRows = updatedRows)
 
-                if (handoff is BleHandoffState.AtHome || handoff is BleHandoffState.AwayOnline) {
+                if (triggerServerSync && (handoff is BleHandoffState.AtHome || handoff is BleHandoffState.AwayOnline)) {
                     syncCoordinator.triggerForegroundSync()
                 }
                 BleSyncResult.Completed(syncedAtUtc = nowUtc, updatedRows = updatedRows, domainErrors = domainErrors)
@@ -228,7 +234,10 @@ class WatchBleManager(private val deps: WatchBleManagerDependencies) {
             val resp = client.send16bSingle(BleConstants.CMD_BATTERY)
             val parsed = SystemCodecs.parseBatteryResponse(deviceMac, resp.payload14, nowUtc)
             val latest = database.bleSyncQueryDao().getLatestBattery(deviceMac)
-            if (latest != null && latest.levelPct == parsed.levelPct && latest.isCharging == parsed.isCharging) {
+            val savedRows = if (latest != null &&
+                latest.levelPct == parsed.levelPct &&
+                latest.isCharging == parsed.isCharging
+            ) {
                 0
             } else {
                 database.telemetryDao().upsertBatteryReadings(
@@ -245,6 +254,8 @@ class WatchBleManager(private val deps: WatchBleManagerDependencies) {
                 )
                 1
             }
+            deps.batteryAlertNotifier.onBatteryReading(parsed.levelPct, parsed.isCharging)
+            savedRows
         }.getOrElse { err ->
             if (err is CancellationException) throw err
             domainErrors["battery"] = err.message ?: "Battery read failed"

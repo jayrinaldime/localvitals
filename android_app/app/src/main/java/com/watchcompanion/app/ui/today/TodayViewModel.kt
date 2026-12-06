@@ -60,6 +60,7 @@ data class TodayUiState(
     val profileName: String? = null,
     val unitSystem: UnitSystem = UnitSystem.METRIC,
     val selectedDate: LocalDate = LocalDate.now(),
+    val todayDate: LocalDate = LocalDate.now(),
     val isToday: Boolean = true,
     val summary: DaySummary = DaySummary(),
     val isEmpty: Boolean = true,
@@ -96,7 +97,7 @@ data class TodayDependencies(
         pendingCountFlow = container.database.dashboardDao().getPendingCount(),
         handoffState = { container.bleHandoffController.handoffState.value },
         syncServer = { container.syncCoordinator.syncNow() },
-        syncWatch = { container.watchBleManager.syncWatch() },
+        syncWatch = { container.watchBleManager.syncWatch(forceOverride = true) },
         hasPairedWatch = container.preferencesRepository.preferencesFlow.flatMapLatest { p ->
             val uid = p.activeUserId
             if (uid == null) {
@@ -155,8 +156,16 @@ class TodayViewModel(private val deps: TodayDependencies) : ViewModel() {
         }.distinctUntilChanged()
 
         val contentFlow = profileFlow.flatMapLatest { (prefs, profile, _) ->
+            val currentToday = today()
             if (profile == null) {
-                flowOf(TodayUiState(loaded = true, selectedDate = selectedDate.value))
+                flowOf(
+                    TodayUiState(
+                        loaded = true,
+                        selectedDate = selectedDate.value,
+                        todayDate = currentToday,
+                        isToday = selectedDate.value == currentToday
+                    )
+                )
             } else {
                 selectedDate.flatMapLatest { date ->
                     dayStateFlow(
@@ -249,12 +258,14 @@ class TodayViewModel(private val deps: TodayDependencies) : ViewModel() {
                     delta30dKg = BodyMetricsCalculator.computeWeightDelta30dKg(weights)
                 )
             }
+            val currentToday = today()
             TodayUiState(
                 loaded = true,
                 profileName = name,
                 unitSystem = UnitSystem.fromDbValue(unitDb),
                 selectedDate = date,
-                isToday = date == today(),
+                todayDate = currentToday,
+                isToday = date == currentToday,
                 summary = summary,
                 isEmpty = !summary.hasTelemetry && preview == null && latest == null,
                 body = body,
@@ -278,24 +289,18 @@ class TodayViewModel(private val deps: TodayDependencies) : ViewModel() {
     }
 
     /**
-     * Home → server sync only (avoids BLE contention); Away/standalone → phone BLE sync first,
-     * falling back to a server sync when no watch is paired or BLE is skipped.
+     * Unified pull-to-refresh (Story 7.2): always runs phone Watch BLE sync first (regardless of
+     * Home vs. Away), falling back to a server sync when no watch is paired or BLE fails/skips.
+     * On a successful BLE sync, `WatchBleManager` triggers `SyncCoordinator` when reachable.
      */
     fun refresh() {
         if (refreshing.value) return
         viewModelScope.launch {
             refreshing.value = true
             try {
-                if (deps.handoffState() is BleHandoffState.AtHome) {
+                val result = deps.syncWatch()
+                if (result !is BleSyncResult.Completed) {
                     deps.syncServer()
-                } else {
-                    val result = deps.syncWatch()
-                    if (result is BleSyncResult.NoWatchPaired ||
-                        result is BleSyncResult.SkippedAtHome ||
-                        result is BleSyncResult.Failed
-                    ) {
-                        deps.syncServer()
-                    }
                 }
             } finally {
                 refreshing.value = false

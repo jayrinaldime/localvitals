@@ -196,15 +196,23 @@ class TodayViewModelTest {
     }
 
     @Test
-    fun refresh_atHome_syncsServerOnlyAndSkipsBle() = runTest {
+    fun refresh_atHome_runsWatchBleFirstAndFallsBackToServerIfUnpaired() = runTest {
         val calls = SyncCalls()
         val vm = createVm(handoff = BleHandoffState.AtHome(), calls = calls)
         vm.uiState.first { it.loaded }
         vm.refresh()
         advanceUntilIdle()
-        assertEquals(1, calls.server)
-        assertEquals(0, calls.watch)
+        assertEquals(1, calls.watch)
+        assertEquals(0, calls.server)
         assertFalse(vm.uiState.value.isRefreshing)
+
+        val fallbackCalls = SyncCalls().apply { watchResult = BleSyncResult.NoWatchPaired }
+        val fallbackVm = createVm(handoff = BleHandoffState.AtHome(), calls = fallbackCalls)
+        fallbackVm.uiState.first { it.loaded }
+        fallbackVm.refresh()
+        advanceUntilIdle()
+        assertEquals(1, fallbackCalls.watch)
+        assertEquals(1, fallbackCalls.server)
     }
 
     @Test

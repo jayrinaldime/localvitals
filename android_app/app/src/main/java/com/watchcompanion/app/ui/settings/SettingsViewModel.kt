@@ -11,6 +11,7 @@ import com.watchcompanion.app.core.Clock
 import com.watchcompanion.app.data.local.AvatarStorage
 import com.watchcompanion.app.data.local.WatchDatabase
 import com.watchcompanion.app.data.local.entity.AvatarSyncState
+import com.watchcompanion.app.data.local.entity.OFFLINE_USER_ID
 import com.watchcompanion.app.data.local.entity.SyncState
 import com.watchcompanion.app.data.local.entity.UserProfileEntity
 import com.watchcompanion.app.data.prefs.AppPreferences
@@ -24,6 +25,8 @@ import com.watchcompanion.app.data.sync.SyncCoordinator
 import com.watchcompanion.app.data.sync.SyncProgress
 import com.watchcompanion.app.ui.theme.ThemeMode
 import java.io.File
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -73,6 +76,13 @@ data class SettingsUiState(
     val localDbSizeBytes: Long = 0L,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val syncProgress: SyncProgress = SyncProgress.Idle,
+    val lastWatchSyncUtc: Long? = null,
+    val lastServerSyncUtc: Long? = null,
+    val nowEpochSeconds: Long = 0L,
+    val currentYear: Int = SettingsViewModel.DEFAULT_CURRENT_YEAR,
+    val isRefreshingProfiles: Boolean = false,
+    val isCreatingProfile: Boolean = false,
+    val profileActionError: String? = null,
     val isTestingServer: Boolean = false,
     val serverTestResult: ConnectionTestResult? = null
 )
@@ -112,7 +122,12 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
                     homeWifiSsids = prefs.homeWifiSsids,
                     handoffState = handoff,
                     retentionDays = prefs.retentionDays,
-                    themeMode = prefs.themeMode
+                    themeMode = prefs.themeMode,
+                    lastWatchSyncUtc = prefs.lastWatchSyncUtc,
+                    nowEpochSeconds = deps.clock.nowEpochSeconds(),
+                    currentYear = Instant.ofEpochSecond(deps.clock.nowEpochSeconds())
+                        .atZone(ZoneId.systemDefault())
+                        .year
                 )
             }.collect { next ->
                 _uiState.value = next
@@ -125,7 +140,14 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
         }
         viewModelScope.launch {
             deps.syncCoordinator.syncProgress.collect { progress ->
-                _uiState.update { it.copy(syncProgress = progress) }
+                _uiState.update { current ->
+                    current.copy(
+                        syncProgress = progress,
+                        lastServerSyncUtc = (progress as? SyncProgress.Synced)?.syncedAtUtc
+                            ?: current.lastServerSyncUtc,
+                        nowEpochSeconds = deps.clock.nowEpochSeconds()
+                    )
+                }
                 if (progress is SyncProgress.Synced) {
                     refreshDiagnostics()
                 }
@@ -156,27 +178,117 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
     }
 
     fun switchProfile(profile: UserProfileEntity) {
+        if (profile.userId == _uiState.value.activeProfile?.userId) return
         viewModelScope.launch {
+            _uiState.update { it.copy(profileActionError = null) }
+            val hasCursor = deps.database.profileDao().getSyncCursor(profile.userId) != null
             deps.preferencesRepository.setActiveProfile(profile.userId, profile.slug)
-            deps.syncCoordinator.triggerForegroundSync()
+            deps.syncCoordinator.triggerForegroundSync(forceFullBackfill = !hasCursor)
         }
     }
 
-    fun updateActiveProfileDetails(displayName: String, unitSystem: String, timezone: String) {
+    fun updateActiveProfileDetails(
+        displayName: String,
+        unitSystem: String,
+        timezone: String,
+        birthYear: Int? = null,
+        sex: String? = null
+    ) {
         val current = _uiState.value.activeProfile ?: return
         val trimmedName = displayName.trim()
         if (trimmedName.isEmpty()) return
+        if (birthYear != null && birthYear !in MIN_BIRTH_YEAR..MAX_BIRTH_YEAR) return
+        val normalizedSex = sex?.takeIf { it in ALLOWED_SEX_VALUES }
         viewModelScope.launch {
             val updated = current.copy(
                 displayName = trimmedName,
                 unitSystem = unitSystem,
                 timezone = timezone.trim().ifEmpty { current.timezone },
+                birthYear = birthYear,
+                sex = normalizedSex,
                 updatedUtc = deps.clock.nowEpochSeconds(),
                 profileSyncState = SyncState.PENDING_PUSH
             )
             deps.database.profileDao().upsertProfile(updated)
             deps.syncCoordinator.triggerForegroundSync()
         }
+    }
+
+    fun refreshProfiles(silent: Boolean = false) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRefreshingProfiles = true, profileActionError = null) }
+            val result = deps.syncCoordinator.refreshProfilesFromServer()
+            _uiState.update { current ->
+                current.copy(
+                    isRefreshingProfiles = false,
+                    profileActionError = if (!silent) {
+                        result.exceptionOrNull()?.message
+                    } else {
+                        current.profileActionError
+                    }
+                )
+            }
+        }
+    }
+
+    fun createProfile(
+        displayName: String,
+        unitSystem: String,
+        timezone: String,
+        birthYear: Int?,
+        sex: String?,
+        onSuccess: () -> Unit = {}
+    ) {
+        val trimmedName = displayName.trim()
+        if (trimmedName.isEmpty()) return
+        if (birthYear != null && birthYear !in MIN_BIRTH_YEAR..MAX_BIRTH_YEAR) return
+        val normalizedSex = sex?.takeIf { it in ALLOWED_SEX_VALUES }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isCreatingProfile = true, profileActionError = null) }
+            val result = deps.syncCoordinator.createProfileOnServer(
+                displayName = trimmedName,
+                unitSystem = unitSystem,
+                timezone = timezone,
+                birthYear = birthYear,
+                sex = normalizedSex
+            )
+            result.fold(
+                onSuccess = { created ->
+                    _uiState.update { it.copy(isCreatingProfile = false) }
+                    deps.preferencesRepository.setActiveProfile(created.userId, created.slug)
+                    deps.syncCoordinator.triggerForegroundSync(forceFullBackfill = true)
+                    onSuccess()
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            isCreatingProfile = false,
+                            profileActionError = err.message ?: "Failed to create profile."
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun linkOfflineProfileToServer(targetProfile: UserProfileEntity, onSuccess: () -> Unit = {}) {
+        if (_uiState.value.activeProfile?.userId != OFFLINE_USER_ID || targetProfile.userId <= 0L) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(profileActionError = null) }
+            if (deps.database.profileDao().getProfile(targetProfile.userId) != null) {
+                deps.database.userMigrationDao().deleteUser(OFFLINE_USER_ID)
+            }
+            deps.database.userMigrationDao().remapLocalUserId(OFFLINE_USER_ID, targetProfile.userId)
+            deps.avatarStorage.renameAvatar(OFFLINE_USER_ID, targetProfile.userId)
+            deps.database.profileDao().upsertProfile(targetProfile)
+            deps.preferencesRepository.setActiveProfile(targetProfile.userId, targetProfile.slug)
+            deps.syncCoordinator.triggerForegroundSync(forceFullBackfill = true)
+            onSuccess()
+        }
+    }
+
+    fun clearProfileActionError() {
+        _uiState.update { it.copy(profileActionError = null) }
     }
 
     fun updateAvatarFromPickedUri(contentResolver: ContentResolver, uri: Uri) {
@@ -261,6 +373,10 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
         }
     }
 
+    fun refreshCurrentWifiSsid() {
+        deps.bleHandoffController.refreshWifiSsid()
+    }
+
     fun removeHomeWifiSsid(ssid: String) {
         viewModelScope.launch {
             val current = deps.preferencesRepository.preferencesFlow.first().homeWifiSsids
@@ -274,5 +390,12 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
             deps.syncCoordinator.syncNow()
             refreshDiagnostics()
         }
+    }
+
+    companion object {
+        const val MIN_BIRTH_YEAR = 1900
+        const val MAX_BIRTH_YEAR = 2100
+        const val DEFAULT_CURRENT_YEAR = 2026
+        val ALLOWED_SEX_VALUES = setOf("male", "female", "other")
     }
 }

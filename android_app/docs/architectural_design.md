@@ -124,13 +124,15 @@ android_app/
         │   │   ├── transport/      # Android BluetoothGatt coroutine state machine (connect, MTU, CCCD, chunking)
         │   │   ├── WatchBleManager.kt  # Incremental sync, Find Device, Configs, Live 0x69/0x6A
         │   │   └── BleHandoffController.kt  # Home Wi-Fi / LAN reachability -> Home vs Away BLE ownership
+        │   ├── notifications/      # Pure-Kotlin LowBatteryAlertEvaluator + WatchBatteryNotifier
         │   ├── domain/             # Clean use-cases & UI models
         │   └── ui/
         │       ├── navigation/     # Bottom bar (Today, Logs, Watch, Settings)
-        │       ├── today/          # Daily KPIs, sync banner, offline status
+        │       ├── today/          # Pinned WatchDateHeader, Daily KPIs, uniform 2x2 vitals, pull-to-refresh
+        │       ├── detail/         # Interactive scrub charts, date switching, Measure Live, Battery history
         │       ├── logs/           # Daily Notes + Body Weight/Height screens
-        │       ├── watch/          # BLE status, Sync Now, Find Device, Live Measurement, Sensor Settings
-        │       └── settings/       # Server URLs, Token, Profile, Home Wi-Fi, Retention, Diagnostics
+        │       ├── watch/          # Unified Watch card, Find Device, Sensor Settings, Battery Alerts
+        │       └── settings/       # Server URLs, Sync Diagnostics, Profile, Home Wi-Fi, Retention
         └── test/                   # Pure JVM unit tests (BLE protocol parsers, CRC-16, sync merge, handoff)
 ```
 
@@ -146,6 +148,7 @@ android_app/
   3. Triggers a non-blocking foreground sync (`SyncCoordinator.triggerForegroundSync()` on `applicationScope`) when the app is open and the server is reachable; if offline, rows remain safely queued in Room as `PENDING_PUSH` until the next foreground sync (app open/resume, pull-to-refresh, or manual Sync tap — no background sync jobs in MVP v1 per `AD-005`).
 - **Retention Pruning:** After every successful pull, `RetentionPruner` deletes local **synced** intraday telemetry older than `today - retentionDays` (configured `30 | 90 | 180 | 365 | 730 | 1095`), while never deleting rows with `syncState = PENDING_PUSH`.
 - **Profile Avatar Storage & Sync:** Profile pictures are stored as **256×256 EXIF-stripped WebP files** in private internal storage (`context.filesDir/avatars/user_<id>.webp`, ~10–25 KB each—never as SQLite BLOBs and never in `cacheDir` so they stay available 100% offline). Room stores only `localAvatarPath`, `avatarUpdatedUtc`, and `avatarSyncState` (`SYNCED` | `PENDING_UPLOAD` | `PENDING_DELETE`). Sync compares `avatar_updated_utc` from `GET /api/v1/sync/mobile/pull` (`profile.avatar_updated_utc`) or `GET /api/v1/users` to pull newer avatars via `GET /api/v1/users/{id}/avatar`, and pushes local changes picked via Android's permissionless **Photo Picker** using `PUT`/`DELETE /api/v1/users/{id}/avatar`.
+- **Multi-Profile Directory Sync & Hardware Scoping (`AD-016`):** Both `OnboardingViewModel.startInitialServerSync()` and `SyncCoordinator` (`ProfileDirectorySync`) cache all server profiles from `GET /api/v1/users` in Room while preserving unsynced local `PENDING_PUSH` profile edits. `SyncCoordinator.upsertAssignedWatches()` reconciles stale `SYNCED` `DeviceAssignmentEntity` rows, and `collectPendingTelemetryByMac()` / `desired_device_configs` pushes are scoped to the active user's assigned watch MACs so offline BLE data never bleeds across profiles. Clearing `birth_year` or `sex` serializes explicit `JsonNull` in `PUT /api/v1/users/{userId}` to match FastAPI's `model_fields_set` semantics.
 
 ### 3.3 Home Wi-Fi & Server Reachability Handoff (`BleHandoffController`)
 
@@ -155,8 +158,8 @@ android_app/
 | Not on Home Wi-Fi + Optional Remote/VPN URL responds | **Away (Online)** | **Active** (phone syncs `HK13_XXXX`) | Active via Remote/VPN URL |
 | Not on Home Wi-Fi + No server URL responds | **Away (Offline)** | **Active** (phone syncs `HK13_XXXX`) | Queued locally in Room |
 
-- *Permission & API 35+ SSID Fallback:* Reading Wi-Fi SSID on Android 15–17 uses `ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO)` (`WifiManager.connectionInfo` is deprecated) and requires `ACCESS_FINE_LOCATION` (plus the OS Location toggle enabled). Returned SSIDs are stripped of surrounding quotes (`"MyHomeWiFi"` → `MyHomeWiFi`); if location permission/toggle is off or Android returns `"<unknown ssid>"`, `BleHandoffController` falls back gracefully to probing the **Local LAN URL** (with a short `1.5s` timeout) to detect home presence.
-- *Manual Override:* The Watch screen includes an explicit "Force Phone BLE Sync" action for edge cases (e.g., home server powered off).
+- *Permission & API 35+ SSID Fallback:* Reading Wi-Fi SSID on Android 15–17 uses `ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO)` (`WifiManager.connectionInfo` is deprecated) and requires `ACCESS_FINE_LOCATION` (plus the OS Location toggle enabled). Returned SSIDs are stripped of surrounding quotes (`"MyHomeWiFi"` → `MyHomeWiFi`). Opening `ManageHomeWifiSheet` or `OnboardingHomeWifiCard` automatically requests `ACCESS_FINE_LOCATION` if not yet granted, calls `BleHandoffController.refreshWifiSsid()`, and pre-fills the Settings SSID input when the detected Wi-Fi is not yet added (`AD-015`); if location permission/toggle is off or Android returns `"<unknown ssid>"`, `BleHandoffController` falls back gracefully to probing the **Local LAN URL** (with a short `1.5s` timeout) to detect home presence.
+- *Always-Available Watch Controls & Unified Pull-to-Refresh (`AD-014`):* Watch BLE controls (`Find Watch`, `Sensor Settings`, and in-detail `Measure Live`) are always available regardless of Home/Away state, and pull-to-refresh on `Today` and `Logs` runs Watch BLE sync (`forceOverride = true`) first, followed by Server sync when reachable.
 
 ### 3.4 Direct Android BLE Protocol Implementation
 - Clean Kotlin port of `core/src/core/protocol/` verified directly against `docs/bluetooth_spec.md` and shared golden hex test vectors from `core/tests/`:

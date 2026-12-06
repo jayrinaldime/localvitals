@@ -9,6 +9,7 @@ import com.watchcompanion.app.ble.WifiSsidProvider
 import com.watchcompanion.app.data.local.AvatarStorage
 import com.watchcompanion.app.data.local.WatchDatabase
 import com.watchcompanion.app.data.local.entity.AvatarSyncState
+import com.watchcompanion.app.data.local.entity.OFFLINE_USER_ID
 import com.watchcompanion.app.data.local.entity.SyncState
 import com.watchcompanion.app.data.local.entity.UserProfileEntity
 import com.watchcompanion.app.data.prefs.CipherProvider
@@ -25,6 +26,7 @@ import com.watchcompanion.app.testutil.FakeClock
 import com.watchcompanion.app.testutil.TestCoroutineDispatchers
 import com.watchcompanion.app.ui.theme.ThemeMode
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -76,9 +78,17 @@ class SettingsViewModelTest {
     }
 
     private class StubWifiProvider : WifiSsidProvider {
-        override val currentSsid: StateFlow<String?> = MutableStateFlow("HomeWiFi")
+        val mutableSsid = MutableStateFlow<String?>("HomeWiFi")
+        var refreshCalls = 0
+            private set
+
+        override val currentSsid: StateFlow<String?> = mutableSsid
         override fun start() = Unit
         override fun stop() = Unit
+        override fun refresh() {
+            refreshCalls++
+            mutableSsid.value = "DetectedHomeWiFi"
+        }
     }
 
     private fun buildSettingsFixture(
@@ -184,5 +194,77 @@ class SettingsViewModelTest {
         assertEquals(AvatarSyncState.PENDING_DELETE, deletedAvatarProfile?.avatarSyncState)
         tokenStore.hasTokenFlow.first { !it }
         assertNull(tokenStore.getToken())
+
+        vm.refreshCurrentWifiSsid()
+        val refreshedState = vm.uiState.first { it.currentWifiSsid == "DetectedHomeWiFi" }
+        assertEquals("DetectedHomeWiFi", refreshedState.currentWifiSsid)
+    }
+
+    @Test
+    fun settingsViewModel_updatesBirthYearSexAndSwitchesProfiles() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val (vm, prefs, _) = buildSettingsFixture(
+            CoroutineScope(SupervisorJob() + dispatcher),
+            TestCoroutineDispatchers(dispatcher)
+        )
+
+        val p1 =
+            UserProfileEntity(userId = 1L, slug = "alex", displayName = "Alex", createdUtc = 100L, updatedUtc = 100L)
+        val p2 = UserProfileEntity(userId = 2L, slug = "sam", displayName = "Sam", createdUtc = 100L, updatedUtc = 100L)
+        database.profileDao().upsertProfiles(listOf(p1, p2))
+        prefs.setActiveProfile(1L, "alex")
+        vm.uiState.first { it.activeProfile?.userId == 1L }
+
+        vm.updateActiveProfileDetails("Alex", "metric", "UTC", birthYear = 1991, sex = "male")
+        val withBirth = database.profileDao().observeProfile(1L).first { it?.birthYear == 1991 }
+        assertEquals(1991, withBirth?.birthYear)
+        assertEquals("male", withBirth?.sex)
+
+        vm.updateActiveProfileDetails("Alex", "metric", "UTC", birthYear = null, sex = null)
+        val cleared = database.profileDao().observeProfile(1L).first { it?.birthYear == null && it?.sex == null }
+        assertNull(cleared?.birthYear)
+        assertNull(cleared?.sex)
+
+        vm.switchProfile(p2)
+        val switchedPrefs = prefs.preferencesFlow.first { it.activeUserId == 2L }
+        assertEquals("sam", switchedPrefs.activeUserSlug)
+    }
+
+    @Test
+    fun settingsViewModel_linksOfflineProfileToServerProfile() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val (vm, prefs, _) = buildSettingsFixture(
+            CoroutineScope(SupervisorJob() + dispatcher),
+            TestCoroutineDispatchers(dispatcher)
+        )
+
+        val offline = UserProfileEntity(
+            userId = OFFLINE_USER_ID,
+            slug = "local",
+            displayName = "Local",
+            createdUtc = 100L,
+            updatedUtc = 100L
+        )
+        val serverProfile = UserProfileEntity(
+            userId = 9L,
+            slug = "alex",
+            displayName = "Alex",
+            birthYear = 1993,
+            sex = "female",
+            createdUtc = 100L,
+            updatedUtc = 100L
+        )
+        database.profileDao().upsertProfiles(listOf(offline, serverProfile))
+        prefs.setActiveProfile(OFFLINE_USER_ID, "local")
+        vm.uiState.first { it.activeProfile?.userId == OFFLINE_USER_ID }
+
+        val linked = CompletableDeferred<Unit>()
+        vm.linkOfflineProfileToServer(serverProfile) { linked.complete(Unit) }
+        linked.await()
+        val updatedPrefs = prefs.preferencesFlow.first { it.activeUserId == 9L }
+        assertEquals("alex", updatedPrefs.activeUserSlug)
+        assertNull(database.profileDao().getProfile(OFFLINE_USER_ID))
     }
 }

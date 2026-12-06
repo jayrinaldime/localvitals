@@ -76,6 +76,9 @@ import com.watchcompanion.app.data.remote.dto.UserProfileDto
 import com.watchcompanion.app.data.sync.SyncProgress
 import com.watchcompanion.app.data.sync.SyncStep
 import com.watchcompanion.app.ui.components.WatchCard
+import com.watchcompanion.app.ui.settings.AutoDetectWifiEffect
+import com.watchcompanion.app.ui.settings.hasFineLocationPermission
+import com.watchcompanion.app.ui.settings.unavailableWifiReasonResId
 import com.watchcompanion.app.ui.theme.WatchTheme
 import com.watchcompanion.app.ui.theme.tabularNumerals
 
@@ -446,14 +449,13 @@ fun ProfileAndWifiScreen(
     onCreateUnitSystemChange: (String) -> Unit,
     onCreateProfileOnServer: () -> Unit,
     onToggleCurrentWifi: () -> Unit,
+    onRefreshCurrentWifi: () -> Unit,
     onSelectRetentionDays: (Int) -> Unit,
     onSyncAndOpenClick: () -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = WatchTheme.colors
-    val currentSsid = uiState.currentWifiSsid
-    val isCurrentSsidSelected = currentSsid != null && currentSsid in uiState.homeWifiSsids
 
     Column(
         modifier = modifier
@@ -544,51 +546,12 @@ fun ProfileAndWifiScreen(
                 )
             }
 
-            WatchCard {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Wifi,
-                            contentDescription = null,
-                            tint = colors.metricEnergy,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = if (currentSsid != null) {
-                                stringResource(R.string.onboarding_current_wifi_format, currentSsid)
-                            } else {
-                                stringResource(R.string.onboarding_current_wifi_unavailable)
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.textPrimary
-                        )
-                    }
-                    if (currentSsid != null) {
-                        OutlinedButton(
-                            onClick = onToggleCurrentWifi,
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    if (isCurrentSsidSelected) {
-                                        R.string.onboarding_home_wifi_added
-                                    } else {
-                                        R.string.onboarding_use_current_wifi
-                                    }
-                                )
-                            )
-                        }
-                    }
-                    Text(
-                        text = stringResource(R.string.onboarding_home_wifi_helper),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary
-                    )
-                }
-            }
+            OnboardingHomeWifiCard(
+                currentSsid = uiState.currentWifiSsid,
+                homeWifiSsids = uiState.homeWifiSsids,
+                onToggleCurrentWifi = onToggleCurrentWifi,
+                onRefreshCurrentWifi = onRefreshCurrentWifi
+            )
 
             Text(
                 text = stringResource(R.string.onboarding_retention_title),
@@ -1034,6 +997,103 @@ internal fun RetentionChipRow(selectedDays: Int, onSelectDays: (Int) -> Unit, mo
                     selectedContainerColor = colors.metricEnergy.copy(alpha = 0.2f),
                     selectedLabelColor = colors.metricEnergy
                 )
+            )
+        }
+    }
+}
+
+@Composable
+private fun OnboardingHomeWifiCard(
+    currentSsid: String?,
+    homeWifiSsids: Set<String>,
+    onToggleCurrentWifi: () -> Unit,
+    onRefreshCurrentWifi: () -> Unit
+) {
+    val colors = WatchTheme.colors
+    val context = LocalContext.current
+    val isCurrentSsidSelected = currentSsid != null && currentSsid in homeWifiSsids
+    var detectFeedbackResId by remember { mutableStateOf<Int?>(null) }
+
+    AutoDetectWifiEffect(
+        currentWifiSsid = currentSsid,
+        onRefreshCurrentWifi = onRefreshCurrentWifi,
+        onFeedbackChange = { detectFeedbackResId = it }
+    )
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            onRefreshCurrentWifi()
+            detectFeedbackResId = unavailableWifiReasonResId(context)
+        } else {
+            detectFeedbackResId = R.string.settings_wifi_permission_denied
+        }
+    }
+
+    WatchCard {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Wifi,
+                    contentDescription = null,
+                    tint = colors.metricEnergy,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = if (currentSsid != null) {
+                        stringResource(R.string.onboarding_current_wifi_format, currentSsid)
+                    } else {
+                        stringResource(R.string.onboarding_current_wifi_unavailable)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textPrimary
+                )
+            }
+            if (currentSsid != null) {
+                OutlinedButton(
+                    onClick = onToggleCurrentWifi,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (isCurrentSsidSelected) {
+                                R.string.onboarding_home_wifi_added
+                            } else {
+                                R.string.onboarding_use_current_wifi
+                            }
+                        )
+                    )
+                }
+            } else {
+                OutlinedButton(
+                    onClick = {
+                        if (hasFineLocationPermission(context)) {
+                            onRefreshCurrentWifi()
+                            detectFeedbackResId = unavailableWifiReasonResId(context)
+                        } else {
+                            locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(text = stringResource(R.string.settings_wifi_detect_button))
+                }
+                detectFeedbackResId?.let { feedbackRes ->
+                    Text(
+                        text = stringResource(feedbackRes),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                }
+            }
+            Text(
+                text = stringResource(R.string.onboarding_home_wifi_helper),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
             )
         }
     }

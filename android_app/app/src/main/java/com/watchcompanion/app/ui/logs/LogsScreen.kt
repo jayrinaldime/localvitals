@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.watchcompanion.app.R
+import com.watchcompanion.app.ui.components.WatchDateHeader
 import java.time.LocalDate
 
 enum class LogsSubTab {
@@ -119,6 +120,20 @@ fun LogsScreen(
             }
         }
 
+        if (activeSubTab == LogsSubTab.DAILY_NOTES) {
+            WatchDateHeader(
+                selectedDate = notesState.selectedDate,
+                todayDate = notesState.todayDate,
+                onStepDate = onStepNoteDate,
+                onSelectDate = onSelectNoteDate,
+                allowFutureDates = true,
+                prevButtonTag = "notes_prev_day",
+                labelTag = "notes_date_label",
+                nextButtonTag = "notes_next_day",
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+        }
+
         PullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = onRefresh,
@@ -129,8 +144,6 @@ fun LogsScreen(
             when (activeSubTab) {
                 LogsSubTab.DAILY_NOTES -> DailyNotesContent(
                     uiState = notesState,
-                    onStepDate = onStepNoteDate,
-                    onSelectDate = onSelectNoteDate,
                     onSetBedtime = onSetBedtime,
                     onSetWakeTime = onSetWakeTime,
                     onClearSleepTimes = onClearSleepTimes,

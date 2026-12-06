@@ -1,6 +1,6 @@
 # Roadmap: Android App — Profile Switching, Creation & Core Profile Details
 
-**Status:** Planned  
+**Status:** Done (`AD-016`)  
 **Target Area:** `android_app/` (`SettingsScreen`, `SettingsViewModel`, `OnboardingViewModel`, `SyncCoordinator`, `ProfileDao`, `WatchBleManager`, `strings.xml`)
 
 ---

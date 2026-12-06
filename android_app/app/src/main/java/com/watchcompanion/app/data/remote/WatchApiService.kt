@@ -9,11 +9,11 @@ import com.watchcompanion.app.data.remote.dto.MobileSyncPushRequestDto
 import com.watchcompanion.app.data.remote.dto.MobileSyncPushResponseDto
 import com.watchcompanion.app.data.remote.dto.UserCreateRequestDto
 import com.watchcompanion.app.data.remote.dto.UserProfileDto
-import com.watchcompanion.app.data.remote.dto.UserUpdateRequestDto
 import com.watchcompanion.app.data.remote.dto.VersionResponseDto
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -45,7 +45,7 @@ interface WatchApiService {
     suspend fun createUser(@Body request: UserCreateRequestDto): UserProfileDto
 
     @PUT("api/v1/users/{userId}")
-    suspend fun updateUser(@Path("userId") userId: Long, @Body request: UserUpdateRequestDto): UserProfileDto
+    suspend fun updateUser(@Path("userId") userId: Long, @Body request: JsonObject): UserProfileDto
 
     @POST("api/v1/users/{userId}/devices")
     suspend fun assignDevice(

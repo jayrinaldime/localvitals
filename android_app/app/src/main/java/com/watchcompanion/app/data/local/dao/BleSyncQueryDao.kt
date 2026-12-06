@@ -106,4 +106,11 @@ interface BleSyncQueryDao {
             "ORDER BY priority ASC, assigned_at_utc DESC"
     )
     suspend fun getActiveAssignments(userId: Long): List<DeviceAssignmentEntity>
+
+    @Query(
+        "UPDATE device_assignments SET is_active = 0, unassigned_at_utc = :unassignedAtUtc " +
+            "WHERE user_id = :userId AND is_active = 1 AND sync_state = 'SYNCED' " +
+            "AND device_mac NOT IN (:activeMacs)"
+    )
+    suspend fun deactivateStaleSyncedAssignments(userId: Long, activeMacs: List<String>, unassignedAtUtc: Long)
 }

@@ -20,6 +20,10 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 | AD-010 | 2026-12-05 | Declare and request Android 17 (`targetSdk = 37`) `ACCESS_LOCAL_NETWORK` runtime permission before LAN server connection tests so RFC 1918 LAN HTTP requests are permitted | Accepted |
 | AD-011 | 2026-12-05 | Protect `DailyNotesViewModel` drafts via `baselineEntity` diffing against spurious Room invalidations and mirror `core.queries.body` (`BodyMetricsCalculator`/`UnitFormatter`) on-device with local `UserProfileEntity.heightCm` sync | Accepted |
 | AD-012 | 2026-12-05 | Keep `ble/protocol/` pure Kotlin (zero `android.*`), serialize native `BluetoothGatt` via `Mutex` + `CompletableDeferred`, run `0x01` time sync strictly after history pull, and guarantee `0x6A` live stop via `NonCancellable` + Compose lifecycle hooks | Accepted |
+| AD-013 | 2026-12-05 | Render all Level-2 Metric Detail charts via Compose `Canvas` (`InteractiveChart`), keep aggregation pure-Kotlin (`MetricChartBuilder`/`DaySummaryBuilder`), and route Home/Away pull-to-refresh (`TodayViewModel`) | Accepted |
+| AD-014 | 2026-12-06 | Decouple Watch BLE controls from `BleHandoffState`, unify pull-to-refresh, and remove persistent `StatusPill` | Accepted |
+| AD-015 | 2026-12-06 | Auto-detect current Wi-Fi SSID on display (requesting `ACCESS_FINE_LOCATION` if needed) and pre-fill `ManageHomeWifiSheet` SSID input | Accepted |
+| AD-016 | 2026-12-07 | Sync full server profile directory, scope pending device/battery pushes to active user's assigned MACs, and serialize explicit `JsonNull` for cleared `birth_year`/`sex` | Accepted |
 
 ---
 
@@ -87,3 +91,36 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 - **Date:** 2026-12-05
 - **Decision:** Render all 7 Level-2 Metric Detail charts (line / area / bars / min–max range / stacked sleep / hypnogram) with a single in-house `InteractiveChart` Compose `Canvas` composable (`ui/detail/MetricCharts.kt`) instead of mixing Vico (`vico-compose-m3` stays declared in `libs.versions.toml`). All range aggregation (`1D`/`7D`/`30D`, `30D`/`90D`/`1Y` for weight) lives in the pure-Kotlin `MetricChartBuilder` and all Today KPI resolution (intraday overlay → `DailyRollupEntity` fallback, `daily_notes` sleep override per `D-014`, steps priority `DailyActivitySummary` → rollup → `Activity15m` sum, resting HR = mean of lowest 3 five-minute samples) lives in `domain/DaySummaryBuilder`. `TodayViewModel.refresh()` routes `AtHome` → `SyncCoordinator.syncNow()` (never touches BLE) and `Away`/standalone → `WatchBleManager.syncWatch()`, falling back to `syncNow()` when no watch is paired or BLE is skipped/failed.
 - **Rationale:** One drawing path gives identical finger-drag scrubbing (fixed top readout pill), `null`-gap handling (never fabricated zeros), dashed goal/resting/dip reference lines and `WatchTheme.colors.*` token usage across every chart, avoids Vico 3.x marker/scroll API coupling, and keeps every aggregation 100% JVM unit-testable. `WatchBleManager` already pushes via `SyncCoordinator`, so Away refresh does not double-sync the server.
+
+---
+
+### `AD-014` — Decouple Watch BLE Controls from `BleHandoffState`, Unify Pull-to-Refresh, and Remove Persistent `StatusPill`
+- **Status:** Accepted (Epic 7, Story 7.2)
+- **Decision:**
+  1. `WatchScreen` always renders the unified paired-watch card (`Find Watch`, `Watch Sensor Settings`, and `Battery Alerts`) regardless of `BleHandoffState` (`AtHome`, `AwayOnline`, `AwayOffline`, `LocalOnly`).
+  2. Live measurement (`LiveMeasurementBottomSheet`) is moved into `MetricDetailScreen` (**"Measure Live"** for Heart Rate, SpO2, and Stress/HRV) and removed from `WatchScreen`.
+  3. Pull-to-refresh on `Today` and `Logs` always runs Watch BLE sync (`forceOverride = true`) first, followed by Server sync when reachable; manual `Sync Watch Now`, `Force Phone BLE Sync`, and `settings_sync_server_btn` buttons are removed.
+  4. The persistent top-bar `StatusPill` and `SyncStatusBottomSheet` are removed from `WatchTopBar`/`WatchAppShell`; sync diagnostics (connection mode, last watch/server sync timestamps, pending count) live in `Settings → Server & Sync`.
+- **Rationale:** Users expect direct watch controls and pull-to-refresh to "just work" without mode-switching surprises, while a cleaner top bar reduces visual clutter and keeps `Home Wi-Fi` focused solely on server sync routing.
+
+---
+
+### `AD-015` — Auto-Detect Current Wi-Fi SSID on Display & Pre-Fill Settings Input
+- **Date:** 2026-12-06
+- **Status:** Accepted
+- **Decision:**
+  1. Add `WifiSsidProvider.refresh()` / `BleHandoffController.refreshWifiSsid()` (re-reading active network capabilities and re-registering `ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO)` so newly granted location permissions immediately emit the current SSID).
+  2. Trigger `AutoDetectWifiEffect` automatically when `ManageHomeWifiSheet` (`SettingsScreen.kt`) or `OnboardingHomeWifiCard` (`OnboardingScreens.kt`) is displayed: if `ACCESS_FINE_LOCATION` is not yet granted, request it at runtime; if granted, refresh the SSID and surface clear localized feedback when device Location is disabled or Wi-Fi is disconnected.
+  3. In `ManageHomeWifiSheet`, automatically pre-fill the **Add Wi-Fi SSID** text field with `currentWifiSsid` whenever it is non-null, not already in `homeWifiSsids` (case-insensitive), and the user has not edited the field yet — allowing one-tap confirmation via **Add** without extra detection buttons. If the current SSID is already configured, display `Current Wi-Fi: <SSID> (added)`.
+- **Rationale:** Android 10–17 hides `WifiInfo.ssid` behind `ACCESS_FINE_LOCATION` and OS Location Services; requesting permission on display and pre-filling the input eliminates manual SSID typing while keeping manual entry and the automatic LAN probe fallback intact.
+
+---
+
+### `AD-016` — Multi-Profile Directory Sync, MAC-Scoped Telemetry Push & Explicit Null Profile Updates
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Decision:**
+  1. Cache all `GET /api/v1/users` profiles in Room during onboarding (`OnboardingViewModel.startInitialServerSync`) and foreground server syncs (`SyncCoordinator.refreshProfileDirectory`), preserving any local `PENDING_PUSH` edits and avatar state.
+  2. Reconcile stale `SYNCED` `DeviceAssignmentEntity` rows in `SyncCoordinator.upsertAssignedWatches` and filter `battery_readings`, `device_configs`, and `desired_device_configs` pushes in `SyncCoordinator` to the active user's assigned watch MACs so offline BLE data never bleeds across profiles when switching.
+  3. Send `PUT /api/v1/users/{userId}` as a `JsonObject` (`WatchApiService.updateUser`) so clearing `birth_year` or `sex` emits explicit `JsonNull` (matching FastAPI's `model_fields_set` semantics) while leaving untouched fields (`slug`, `height_cm`, `is_default`) omitted.
+- **Rationale:** `WatchApiClientFactory.json` configures `explicitNulls = false`, which would otherwise omit cleared optional fields from `UserUpdateRequestDto` and leave stale values on the server; scoping device-keyed pending rows to the active profile's assigned MACs prevents cross-profile telemetry attribution bugs.

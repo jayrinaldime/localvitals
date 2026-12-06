@@ -31,11 +31,18 @@ data class AppPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val onboardingCompleted: Boolean = false,
     val clientId: String = "",
-    val lastWatchSyncUtc: Long? = null
+    val lastWatchSyncUtc: Long? = null,
+    val lowBatteryAlertEnabled: Boolean = true,
+    val lowBatteryThresholdPct: Int = DEFAULT_LOW_BATTERY_THRESHOLD_PCT,
+    val lowBatteryNotifiedCycle: Boolean = false,
+    val lowBatteryNotifiedAtUtc: Long? = null
 ) {
     companion object {
         const val DEFAULT_RETENTION_DAYS = 30
         const val DEFAULT_DAILY_STEPS_GOAL = 10_000
+        const val DEFAULT_LOW_BATTERY_THRESHOLD_PCT = 15
+        const val MIN_LOW_BATTERY_THRESHOLD_PCT = 5
+        const val MAX_LOW_BATTERY_THRESHOLD_PCT = 50
         val ALLOWED_RETENTION_DAYS: Set<Int> = setOf(30, 90, 180, 365, 730, 1095)
     }
 }
@@ -64,7 +71,15 @@ class PreferencesRepository(
                 ?: ThemeMode.SYSTEM,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             clientId = prefs[Keys.CLIENT_ID].orEmpty(),
-            lastWatchSyncUtc = prefs[Keys.LAST_WATCH_SYNC_UTC]
+            lastWatchSyncUtc = prefs[Keys.LAST_WATCH_SYNC_UTC],
+            lowBatteryAlertEnabled = prefs[Keys.LOW_BATTERY_ALERT_ENABLED] ?: true,
+            lowBatteryThresholdPct = prefs[Keys.LOW_BATTERY_THRESHOLD_PCT]
+                ?.takeIf {
+                    it in AppPreferences.MIN_LOW_BATTERY_THRESHOLD_PCT..AppPreferences.MAX_LOW_BATTERY_THRESHOLD_PCT
+                }
+                ?: AppPreferences.DEFAULT_LOW_BATTERY_THRESHOLD_PCT,
+            lowBatteryNotifiedCycle = prefs[Keys.LOW_BATTERY_NOTIFIED_CYCLE] ?: false,
+            lowBatteryNotifiedAtUtc = prefs[Keys.LOW_BATTERY_NOTIFIED_AT_UTC]
         )
     }
 
@@ -169,6 +184,35 @@ class PreferencesRepository(
         }
     }
 
+    suspend fun setLowBatteryAlertEnabled(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[Keys.LOW_BATTERY_ALERT_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setLowBatteryThresholdPct(thresholdPct: Int) {
+        require(
+            thresholdPct in AppPreferences.MIN_LOW_BATTERY_THRESHOLD_PCT..AppPreferences.MAX_LOW_BATTERY_THRESHOLD_PCT
+        ) {
+            "lowBatteryThresholdPct=$thresholdPct must be in " +
+                "${AppPreferences.MIN_LOW_BATTERY_THRESHOLD_PCT}..${AppPreferences.MAX_LOW_BATTERY_THRESHOLD_PCT}"
+        }
+        dataStore.edit { prefs ->
+            prefs[Keys.LOW_BATTERY_THRESHOLD_PCT] = thresholdPct
+        }
+    }
+
+    suspend fun setLowBatteryNotifiedCycle(notified: Boolean, notifiedAtUtc: Long?) {
+        dataStore.edit { prefs ->
+            prefs[Keys.LOW_BATTERY_NOTIFIED_CYCLE] = notified
+            if (notifiedAtUtc == null) {
+                prefs.remove(Keys.LOW_BATTERY_NOTIFIED_AT_UTC)
+            } else {
+                prefs[Keys.LOW_BATTERY_NOTIFIED_AT_UTC] = notifiedAtUtc
+            }
+        }
+    }
+
     private object Keys {
         val LOCAL_SERVER_URL = stringPreferencesKey("local_server_url")
         val REMOTE_SERVER_URL = stringPreferencesKey("remote_server_url")
@@ -181,5 +225,9 @@ class PreferencesRepository(
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val CLIENT_ID = stringPreferencesKey("client_id")
         val LAST_WATCH_SYNC_UTC = longPreferencesKey("last_watch_sync_utc")
+        val LOW_BATTERY_ALERT_ENABLED = booleanPreferencesKey("low_battery_alert_enabled")
+        val LOW_BATTERY_THRESHOLD_PCT = intPreferencesKey("low_battery_threshold_pct")
+        val LOW_BATTERY_NOTIFIED_CYCLE = booleanPreferencesKey("low_battery_notified_cycle")
+        val LOW_BATTERY_NOTIFIED_AT_UTC = longPreferencesKey("low_battery_notified_at_utc")
     }
 }

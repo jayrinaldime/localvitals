@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 Polarity = Literal["positive", "negative", "neutral"]
 TrendDirection = Literal["improving", "stable", "declining", "insufficient_data"]
-RangePreset = Literal["7d", "30d", "1y"]
+RangePreset = Literal["7d", "30d", "90d", "1y"]
 TrendRangePreset = Literal["7d", "30d", "90d", "1y"]
 ConfigSyncState = Literal["synced", "pending", "drift", "unconfigured"]
 MergeStrategy = Literal["max", "priority", "average"]

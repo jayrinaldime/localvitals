@@ -71,6 +71,11 @@ def test_year_db_all_endpoints_and_csp_headers(year_client: TestClient) -> None:
     assert len(m30.json()["daily"]) == 30
     assert len(m30.json()["time_of_day_heatmap"]) > 0
 
+    d90 = year_client.get("/api/v1/dashboard/range?range=90d&anchor=2026-11-29")
+    assert d90.status_code == 200
+    assert len(d90.json()["daily"]) == 90
+    assert len(d90.json()["time_of_day_heatmap"]) > 0
+
     y1 = year_client.get("/api/v1/dashboard/range?range=1y&anchor=2026-11-29")
     assert y1.status_code == 200
     y_data = y1.json()

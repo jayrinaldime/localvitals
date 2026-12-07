@@ -22,6 +22,7 @@ describe("formatters and timeframe helpers", () => {
     expect(stepDaysForRange("1d")).toBe(1);
     expect(stepDaysForRange("7d")).toBe(7);
     expect(stepDaysForRange("30d")).toBe(30);
+    expect(stepDaysForRange("90d")).toBe(90);
     expect(stepDaysForRange("1y")).toBe(365);
   });
 });

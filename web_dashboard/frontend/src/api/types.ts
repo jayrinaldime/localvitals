@@ -1,7 +1,7 @@
 export type Polarity = "positive" | "negative" | "neutral";
 export type TrendDirection = "improving" | "stable" | "declining" | "insufficient_data";
-export type TimeframePreset = "1d" | "7d" | "30d" | "1y";
-export type RangePreset = "7d" | "30d" | "1y";
+export type TimeframePreset = "1d" | "7d" | "30d" | "90d" | "1y";
+export type RangePreset = "7d" | "30d" | "90d" | "1y";
 export type TrendRangePreset = "7d" | "30d" | "90d" | "1y";
 export type MergeStrategy = "max" | "priority" | "average";
 export type UnitSystem = "metric" | "imperial";

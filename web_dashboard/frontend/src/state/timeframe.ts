@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { TimeframePreset } from "../api/types";
 
-const VALID_RANGES: ReadonlySet<string> = new Set(["1d", "7d", "30d", "1y"]);
+const VALID_RANGES: ReadonlySet<string> = new Set(["1d", "7d", "30d", "90d", "1y"]);
 
 export function shiftIsoDate(isoDate: string, deltaDays: number): string {
   const parts = isoDate.split("-").map(Number);
@@ -21,6 +21,8 @@ export function stepDaysForRange(range: TimeframePreset): number {
       return 7;
     case "30d":
       return 30;
+    case "90d":
+      return 90;
     case "1y":
       return 365;
   }

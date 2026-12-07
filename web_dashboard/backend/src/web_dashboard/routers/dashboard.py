@@ -29,7 +29,7 @@ from web_dashboard.cache import SyncAwareCache
 
 router = APIRouter(prefix="/api/v1/dashboard", tags=["dashboard"])
 
-RANGE_DAYS: dict[RangePreset, int] = {"7d": 7, "30d": 30, "1y": 365}
+RANGE_DAYS: dict[RangePreset, int] = {"7d": 7, "30d": 30, "90d": 90, "1y": 365}
 
 
 def _parse_iso_date(value: str) -> dt.date:
@@ -317,7 +317,7 @@ def get_range_dashboard(
             )
             heatmap = (
                 query_time_of_day_heatmap(session, uid, start_str, anchor_str)
-                if range == "30d"
+                if range in ("30d", "90d")
                 else []
             )
 

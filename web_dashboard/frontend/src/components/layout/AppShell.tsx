@@ -3,8 +3,6 @@ import {
   Battery,
   BatteryCharging,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Cpu,
   Dumbbell,
   NotebookPen,
@@ -17,22 +15,13 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
-import { useMeta, usePrefetchRange, useSyncStatus, useTriggerSync } from "../../api/client";
-import type { TimeframePreset } from "../../api/types";
+import { useState } from "react";
+import { Link, NavLink } from "react-router-dom";
+import { useMeta, useSyncStatus, useTriggerSync } from "../../api/client";
 import { useAutoRefresh } from "../../state/autoRefresh";
 import { type AutoRefreshInterval, usePreferences } from "../../state/preferences";
-import { useTimeframeState } from "../../state/timeframe";
-import { formatFullDate, formatRelativeTime } from "../../utils/format";
+import { formatRelativeTime } from "../../utils/format";
 import { ProfileSwitcher } from "../profile/ProfileSwitcher";
-
-const PRESETS: Array<{ id: TimeframePreset; label: string; keyHint: string }> = [
-  { id: "1d", label: "Today", keyHint: "1" },
-  { id: "7d", label: "7D", keyHint: "2" },
-  { id: "30d", label: "30D", keyHint: "3" },
-  { id: "1y", label: "1Y", keyHint: "4" },
-];
 
 const AUTO_REFRESH_OPTIONS: Array<{ value: AutoRefreshInterval; label: string }> = [
   { value: 0, label: "Off" },
@@ -45,10 +34,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { data: meta } = useMeta();
   const { prefs, updatePrefs } = usePreferences();
   const autoRefresh = useAutoRefresh(prefs.autoRefreshMin, meta?.sync_version);
-  const location = useLocation();
-  const defaultDate = meta?.latest_date ?? new Date().toISOString().slice(0, 10);
-  const { range, anchorDate, setRange, setAnchorDate, stepWindow } = useTimeframeState(defaultDate);
-  const prefetchRange = usePrefetchRange();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const syncStatus = useSyncStatus();
   const triggerSync = useTriggerSync();
@@ -61,28 +46,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     activeJob.job_id > 0 &&
     activeJob.state !== "idle" &&
     (activeJob.state === "running" || activeJob.job_id !== dismissedJobId);
-
-  const isOverview = location.pathname === "/";
-  const isAtLatest = !anchorDate || anchorDate === defaultDate;
-
-  // Keyboard shortcuts: 1-4 timeframes, [ / ] step window, t jump to latest
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName)) return;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-
-      if (e.key === "1") setRange("1d");
-      else if (e.key === "2") setRange("7d");
-      else if (e.key === "3") setRange("30d");
-      else if (e.key === "4") setRange("1y");
-      else if (e.key === "[") stepWindow(-1);
-      else if (e.key === "]") stepWindow(1);
-      else if (e.key.toLowerCase() === "t") setAnchorDate(undefined);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [setAnchorDate, setRange, stepWindow]);
 
   const bat = meta?.latest_battery;
   const lastCheckedSec = autoRefresh.lastCheckedAtMs
@@ -137,75 +100,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               ))}
             </nav>
           </div>
-
-          {/* Center Timeframe Controls (shown on Overview) */}
-          {isOverview && (
-            <div className="flex items-center gap-2 overflow-x-auto">
-              <div
-                className="flex items-center p-0.5 rounded-lg viz-pill"
-                role="tablist"
-                aria-label="Relative timeframe"
-              >
-                {PRESETS.map((p) => {
-                  const active = range === p.id;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setRange(p.id)}
-                      onMouseEnter={() => {
-                        if (p.id !== "1d") {
-                          prefetchRange(p.id, anchorDate, prefs.includeIncomplete, prefs.stepGoal);
-                        }
-                      }}
-                      title={`${p.label} (shortcut: ${p.keyHint})`}
-                      className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
-                        active
-                          ? "bg-sky-500/20 text-sky-300"
-                          : "text-slate-400 hover:text-slate-200"
-                      }`}
-                    >
-                      {p.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="hidden md:flex items-center gap-1 viz-pill rounded-lg px-1.5 py-1">
-                <button
-                  type="button"
-                  onClick={() => stepWindow(-1)}
-                  aria-label="Previous period"
-                  className="p-0.5 rounded hover:bg-white/5 text-slate-400 hover:text-slate-200 cursor-pointer"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                </button>
-                <span className="text-xs font-medium px-1.5 tabular-nums whitespace-nowrap">
-                  {anchorDate ? formatFullDate(anchorDate) : "Latest"}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => stepWindow(1)}
-                  aria-label="Next period"
-                  className="p-0.5 rounded hover:bg-white/5 text-slate-400 hover:text-slate-200 cursor-pointer"
-                >
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              {!isAtLatest && (
-                <button
-                  type="button"
-                  onClick={() => setAnchorDate(undefined)}
-                  className="text-xs font-medium px-2 py-1 rounded-lg bg-sky-500/15 text-sky-300 hover:bg-sky-500/25 cursor-pointer"
-                >
-                  Today
-                </button>
-              )}
-            </div>
-          )}
 
           {/* Right Sync Button, Status Pill, Refresh & Settings */}
           <div className="flex items-center gap-2 relative">

@@ -564,15 +564,16 @@ export function RangeViews({ data, stepGoal, onDrillDay }: RangeViewsProps) {
     );
   }
 
-  if (data.range === "30d") {
+  if (data.range === "30d" || data.range === "90d") {
     const activeBase = data.baselines[focusMetric];
+    const rangeLabel = data.range === "90d" ? "90-Day" : "30-Day";
     return (
       <div className="space-y-4">
         <div className="viz-card p-5">
           <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
             <div>
               <h2 className="text-sm font-semibold">
-                30-Day Personal Baseline &amp; Rolling Trend
+                {rangeLabel} Personal Baseline &amp; Rolling Trend
               </h2>
               <p className="text-xs text-slate-400">
                 {activeBase
@@ -610,7 +611,7 @@ export function RangeViews({ data, stepGoal, onDrillDay }: RangeViewsProps) {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="viz-card p-5">
-            <h2 className="text-sm font-semibold mb-3">30-Day Activity &amp; Wear Grid</h2>
+            <h2 className="text-sm font-semibold mb-3">{rangeLabel} Activity &amp; Wear Grid</h2>
             <div className="grid grid-cols-7 gap-1.5">
               {data.daily.map((d) => {
                 const intensity = d.steps ? Math.min(1, d.steps / Math.max(1, stepGoal)) : 0;

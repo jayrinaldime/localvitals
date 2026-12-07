@@ -60,7 +60,7 @@ Every epic enforces two complementary verification gates before moving on:
 | **Epic 11:** Web Dashboard `/diet`, 24h Meal Markers & `watch-health` Skill | Phase 6 (Diet) | 3 | `[x]` Completed | [`epic-11-diet-web-dashboard-and-skill/README.md`](./epic-11-diet-web-dashboard-and-skill/README.md) |
 | **Epic 12:** Workout Core Schema, `0x77`/`0x78` BLE Protocol & Offline Data Layer | Phase 7 (Gym & Workouts) | 3 | `[~]` Ongoing | [`epic-12-workout-core-ble-and-sync/README.md`](./epic-12-workout-core-ble-and-sync/README.md) |
 | **Epic 13:** Android `Workout` Tab, Weekly Split Schedule & Active Session Checklist | Phase 7 (Gym & Workouts) | 3 | `[x]` Completed | [`epic-13-workout-android-schedule-and-checklist/README.md`](./epic-13-workout-android-schedule-and-checklist/README.md) |
-| **Epic 14:** Android Strength Per-Set UI & Cardio `0x77`/`0x78` Live HR UI | Phase 7 (Gym & Workouts) | 3 | `[ ]` Todo | [`epic-14-workout-android-strength-and-cardio-ui/README.md`](./epic-14-workout-android-strength-and-cardio-ui/README.md) |
+| **Epic 14:** Android Strength Per-Set UI & Cardio `0x77`/`0x78` Live HR UI | Phase 7 (Gym & Workouts) | 3 | `[x]` Completed | [`epic-14-workout-android-strength-and-cardio-ui/README.md`](./epic-14-workout-android-strength-and-cardio-ui/README.md) |
 | **Epic 15:** Web Dashboard `/workouts`, 24h Overlays & `watch-health` AI Planner | Phase 7 (Gym & Workouts) | 3 | `[ ]` Todo | [`epic-15-workout-web-dashboard-and-skill/README.md`](./epic-15-workout-web-dashboard-and-skill/README.md) |
 | **Epic 16:** Navigation Simplification — Top-Right Profile Header & Watch-in-Settings Consolidation | Phase 8 (Nav Polish) | 3 | `[ ]` Todo | [`epic-16-navigation-watch-settings-consolidation/README.md`](./epic-16-navigation-watch-settings-consolidation/README.md) |
 
@@ -101,9 +101,9 @@ Every epic enforces two complementary verification gates before moving on:
 - `[x]` **Story 13.3:** [Active Scheduled Workout Checklist (Non-Linear Execution, Remaining Counter & Session Save)](./epic-13-workout-android-schedule-and-checklist/story-13.3-active-workout-checklist-and-session-lifecycle.md)
 
 ### Epic 14 — Android Strength Per-Set UI & Cardio `0x77`/`0x78` Live HR UI
-- `[ ]` **Story 14.1:** [Strength Execution UI (Independent Per-Set Weight/Reps/Timed Holds, `form_cues`, Auto-Progression & YouTube Demo)](./epic-14-workout-android-strength-and-cardio-ui/story-14.1-strength-per-set-ui-and-auto-progression.md)
-- `[ ]` **Story 14.2:** [Per-Exercise Rest Timer & Foreground BLE Workout Service (`0x77`/`0x78`, 5s HR Cadence, Reconnect & Handoff Priority)](./epic-14-workout-android-strength-and-cardio-ui/story-14.2-rest-timer-and-foreground-ble-workout-service.md)
-- `[ ]` **Story 14.3:** [Cardio / Treadmill Live HR UI (Tanaka HR Zones, Rolling Sparkline, Target Zone Drift Alerts & Calories)](./epic-14-workout-android-strength-and-cardio-ui/story-14.3-cardio-treadmill-live-hr-zone-drift-and-calories.md)
+- `[x]` **Story 14.1:** [Strength Execution UI (Independent Per-Set Weight/Reps/Timed Holds, `form_cues`, Auto-Progression & YouTube Demo)](./epic-14-workout-android-strength-and-cardio-ui/story-14.1-strength-per-set-ui-and-auto-progression.md)
+- `[x]` **Story 14.2:** [Per-Exercise Rest Timer & Foreground BLE Workout Service (`0x77`/`0x78`, 5s HR Cadence, Reconnect & Handoff Priority)](./epic-14-workout-android-strength-and-cardio-ui/story-14.2-rest-timer-and-foreground-ble-workout-service.md)
+- `[x]` **Story 14.3:** [Cardio / Treadmill Live HR UI (Tanaka HR Zones, Rolling Sparkline, Target Zone Drift Alerts & Calories)](./epic-14-workout-android-strength-and-cardio-ui/story-14.3-cardio-treadmill-live-hr-zone-drift-and-calories.md)
 
 ### Epic 15 — Web Dashboard `/workouts`, 24h Overlays & `watch-health` AI Planner
 - `[ ]` **Story 15.1:** [Web `/workouts` Page: Session History, Per-Machine PRs & Weekly Muscle/Sub-Muscle Volume Charts](./epic-15-workout-web-dashboard-and-skill/story-15.1-web-workouts-history-prs-and-weekly-volume.md)

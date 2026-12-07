@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_INITIAL_TAB = "extra_initial_tab"
+        const val EXTRA_ACTIVE_SESSION_UUID = "extra_active_session_uuid"
     }
 }
 

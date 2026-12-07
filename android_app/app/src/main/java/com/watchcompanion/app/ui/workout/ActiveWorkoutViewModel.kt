@@ -62,14 +62,16 @@ data class ActiveWorkoutDependencies(
     val workoutDao: WorkoutDao,
     val clock: Clock,
     val dispatchers: CoroutineDispatchers,
-    val onTriggerSync: () -> Unit = {}
+    val onTriggerSync: () -> Unit = {},
+    val onStopWorkoutBle: suspend () -> Unit = {}
 ) {
     constructor(container: AppContainer) : this(
         profileDao = container.database.profileDao(),
         workoutDao = container.database.workoutDao(),
         clock = container.clock,
         dispatchers = container.dispatchers,
-        onTriggerSync = { container.syncCoordinator.triggerForegroundSync() }
+        onTriggerSync = { container.syncCoordinator.triggerForegroundSync() },
+        onStopWorkoutBle = { container.workoutBleSessionController.stopSession() }
     )
 }
 
@@ -285,6 +287,7 @@ class ActiveWorkoutViewModel(private val deps: ActiveWorkoutDependencies, privat
 
         isFinishingFlow.value = true
         viewModelScope.launch(deps.dispatchers.io) {
+            deps.onStopWorkoutBle()
             val now = deps.clock.nowEpochSeconds()
             val hrSamples = deps.workoutDao.getHrSamplesForSession(userId, sessionClientUuid)
             val bpms = hrSamples.map { it.bpm }.filter { it > 0 }

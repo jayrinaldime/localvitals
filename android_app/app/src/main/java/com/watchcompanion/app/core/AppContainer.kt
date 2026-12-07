@@ -7,6 +7,9 @@ import com.watchcompanion.app.ble.BleHandoffController
 import com.watchcompanion.app.ble.WatchBleManager
 import com.watchcompanion.app.ble.WatchBleManagerDependencies
 import com.watchcompanion.app.ble.WifiSsidProvider
+import com.watchcompanion.app.ble.WorkoutBleForegroundService
+import com.watchcompanion.app.ble.WorkoutBleSessionController
+import com.watchcompanion.app.ble.WorkoutBleSessionDependencies
 import com.watchcompanion.app.ble.transport.AndroidGattTransport
 import com.watchcompanion.app.ble.transport.BleScanner
 import com.watchcompanion.app.ble.transport.GattTransportFactory
@@ -53,6 +56,7 @@ interface AppContainer {
     val syncCoordinator: SyncCoordinator
     val watchScanner: WatchScanner
     val watchBleManager: WatchBleManager
+    val workoutBleSessionController: WorkoutBleSessionController
     val batteryAlertNotifier: BatteryAlertNotifier
     val barcodeLookupRepository: BarcodeLookupRepository
     val photoEstimateRepository: PhotoEstimateRepository
@@ -188,6 +192,28 @@ class DefaultAppContainer(
                 clock = clock,
                 dispatchers = dispatchers,
                 batteryAlertNotifier = batteryAlertNotifier
+            )
+        )
+    }
+
+    override val workoutBleSessionController: WorkoutBleSessionController by lazy {
+        WorkoutBleSessionController(
+            WorkoutBleSessionDependencies(
+                profileDao = database.profileDao(),
+                bleSyncQueryDao = database.bleSyncQueryDao(),
+                workoutDao = database.workoutDao(),
+                bleHandoffController = bleHandoffController,
+                transportFactory = GattTransportFactory { AndroidGattTransport(appContext) },
+                clock = clock,
+                dispatchers = dispatchers,
+                scope = applicationScope,
+                onServiceStateChange = { active ->
+                    if (active) {
+                        WorkoutBleForegroundService.start(appContext)
+                    } else {
+                        WorkoutBleForegroundService.stop(appContext)
+                    }
+                }
             )
         )
     }

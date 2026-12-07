@@ -29,6 +29,7 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 | AD-019 | 2026-12-07 | Unified `WatchRoute.DietScanner` (CameraX `1.5.2` + ML Kit Barcode & Japanese/Latin OCR), tiered Room-first barcode cache, pure-Kotlin `NutritionLabelParser`, and `<= 1024px` EXIF-stripped VLM photo fallback | Accepted |
 | AD-020 | 2026-12-07 | Workout `0x77`/`0x78` pure-Kotlin/Python codecs, 8-table Room `v3` (`MIGRATION_2_3`) keyed by `(user_id, client_uuid)` with `WorkoutHrSampleEntity` `user_id` scoping, and `WorkoutSyncHandler` / `mobile_workouts.py` | Accepted |
 | AD-021 | 2026-12-07 | 5th `Workout` nav tab, deterministic `uuid5` `beginner_exercises.json` seeding, `WorkoutScheduleResolver` (`date_override` > `weekly`), `ReadinessNudgeEvaluator`, and non-linear Room-backed `ActiveWorkoutChecklistScreen` | Accepted |
+| AD-022 | 2026-12-07 | `StrengthProgressionHelper`, `RestTimerController`, `WorkoutBleForegroundService` (`connectedDevice` + `BleHandoffController` active-workout override), and Tanaka `HrZoneCalculator` + `ZoneDriftMonitor` for `CardioExecutionScreen` | Accepted |
 
 ---
 
@@ -186,3 +187,14 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
   3. Implement pure-Kotlin `WorkoutScheduleResolver` (`date_override` precedence over `weekly` `day_of_week` `0..6` Mon–Sun, explicit `null` Rest Days) and `ReadinessNudgeEvaluator` (flagging sleep `< 300` min or `restingHr >= mean + 2.0 * stddev` with `>= 7` baseline days).
   4. Persist active workout sessions (`end_ts_utc = null`) and per-item `execution_order` / `status` directly in Room (`WorkoutDao.startSessionWithItems` + `ActiveWorkoutViewModel`) so non-linear execution survives app backgrounding or process death offline.
 - **Rationale:** Sharing deterministic `uuid5` `client_uuid`s prevents duplicate starter exercises when syncing between Android and the home server, while Room-backed checklist state guarantees zero lost workout progress offline.
+
+---
+
+### AD-022: Strength Per-Set Execution, `connectedDevice` Workout BLE Service & Tanaka Zone Drift Monitoring
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Decision:**
+  1. Keep strength volume (`per_hand` `×2`), `Last time` formatting, double-progression hints, Tanaka max HR (`208 - 0.7 × age`, `190` fallback), and `ZoneDriftMonitor` (`30s` debounce + `60s` cooldown) 100% pure Kotlin in `domain/`, matching `core/src/core/queries/workouts.py` 1:1.
+  2. Run `0x77`/`0x78` live workout BLE streaming through singleton `WorkoutBleSessionController` + `WorkoutBleForegroundService` (`foregroundServiceType="connectedDevice"`), persisting `WorkoutHrSampleEntity` at `≤ 1 sample / 5s`, granting temporary `BleHandoffController.setActiveWorkoutOverride(true)` priority even on Home Wi-Fi, and guaranteeing `0x77 [4, sportType]` stop inside `NonCancellable`.
+  3. Support independent per-set weight/reps/timed-hold editing in `StrengthExecutionScreen` (with `RestTimerController` auto-start and external `https://` `Intent.ACTION_VIEW` demo launch) and Watch/Treadmill/Manual/Estimated calorie override in `CardioExecutionScreen`.
+- **Rationale:** Separating pure-Kotlin workout math from Android's `connectedDevice` foreground service keeps all progression, zone-drift, and `0x77`/`0x78` protocol logic deterministically unit-testable on the JVM while guaranteeing screen-off HR continuity on the gym floor.

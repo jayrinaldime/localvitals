@@ -189,6 +189,13 @@ interface WorkoutDao {
     @Query("SELECT * FROM workout_sessions WHERE user_id = :userId AND client_uuid = :clientUuid LIMIT 1")
     suspend fun getSessionByUuid(userId: Long, clientUuid: String): WorkoutSessionEntity?
 
+    @Query(
+        "SELECT * FROM workout_sessions " +
+            "WHERE user_id = :userId AND end_ts_utc IS NOT NULL AND deleted_utc IS NULL " +
+            "ORDER BY start_ts_utc DESC"
+    )
+    suspend fun getCompletedSessions(userId: Long): List<WorkoutSessionEntity>
+
     @Transaction
     suspend fun startSessionWithItems(session: WorkoutSessionEntity, items: List<WorkoutSessionItemEntity>) {
         upsertSession(session)
@@ -257,6 +264,27 @@ interface WorkoutDao {
             "ORDER BY set_number ASC"
     )
     fun observeSetsForSession(userId: Long, sessionClientUuid: String): Flow<List<WorkoutSetEntity>>
+
+    @Query(
+        "SELECT * FROM workout_sets " +
+            "WHERE user_id = :userId AND session_item_client_uuid = :sessionItemClientUuid " +
+            "AND deleted_utc IS NULL ORDER BY set_number ASC"
+    )
+    fun observeSetsForSessionItem(userId: Long, sessionItemClientUuid: String): Flow<List<WorkoutSetEntity>>
+
+    @Query(
+        "SELECT * FROM workout_sets " +
+            "WHERE user_id = :userId AND session_item_client_uuid = :sessionItemClientUuid " +
+            "AND deleted_utc IS NULL ORDER BY set_number ASC"
+    )
+    suspend fun getSetsForSessionItem(userId: Long, sessionItemClientUuid: String): List<WorkoutSetEntity>
+
+    @Query(
+        "SELECT * FROM workout_sets " +
+            "WHERE user_id = :userId AND exercise_client_uuid = :exerciseClientUuid " +
+            "AND deleted_utc IS NULL ORDER BY created_utc DESC, set_number ASC"
+    )
+    suspend fun getSetsForExercise(userId: Long, exerciseClientUuid: String): List<WorkoutSetEntity>
 
     @Query("SELECT * FROM workout_sets WHERE user_id = :userId AND client_uuid = :clientUuid LIMIT 1")
     suspend fun getSetByUuid(userId: Long, clientUuid: String): WorkoutSetEntity?

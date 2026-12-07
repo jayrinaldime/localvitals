@@ -774,4 +774,65 @@
     <string name="checklist_status_in_progress">In Progress</string>
     <string name="checklist_status_skipped">Skipped</string>
     <string name="checklist_status_completed">Completed</string>
+
+    <!-- Epic 14: Strength Execution, Rest Timer & Cardio Live HR -->
+    <string name="strength_volume_label">Volume: %1$s %2$s</string>
+    <string name="strength_last_time_label">Last time: %1$s</string>
+    <string name="strength_progression_hint">Hit %1$d×%2$d last time → try +%3$s %4$s today</string>
+    <string name="strength_watch_demo_btn">▶ Watch Form Demo</string>
+    <string name="strength_form_cues_label">Form Cues</string>
+    <string name="strength_set_number">#%1$d</string>
+    <string name="strength_set_type_working">Working</string>
+    <string name="strength_set_type_warmup">Warmup</string>
+    <string name="strength_set_type_drop">Drop</string>
+    <string name="strength_set_type_failure">Failure</string>
+    <string name="strength_weight_per_hand">%1$s/hand</string>
+    <string name="strength_reps_label">Reps</string>
+    <string name="strength_duration_label">Hold (s)</string>
+    <string name="strength_mode_timed">Timed</string>
+    <string name="strength_mode_reps">Reps</string>
+    <string name="strength_rpe_label">RPE</string>
+    <string name="strength_note_label">Set note</string>
+    <string name="strength_add_set_btn">+ Add Set</string>
+    <string name="strength_mark_finished_btn">Mark Exercise Finished ✓</string>
+    <string name="strength_rest_timer_title">Rest Timer</string>
+    <string name="strength_rest_add_30s">+30s</string>
+    <string name="strength_rest_skip">Skip</string>
+
+    <!-- Epic 14.2: Foreground BLE Workout Service -->
+    <string name="notification_channel_workout_ble_name">Active Workout Live HR</string>
+    <string name="notification_channel_workout_ble_desc">Streams live heart rate from your smartwatch during workouts.</string>
+    <string name="notification_workout_active_title">Workout Active · %1$s · %2$s</string>
+    <string name="notification_workout_active_body">Tap to return to your workout</string>
+    <string name="workout_ble_status_connecting">Connecting watch…</string>
+    <string name="workout_ble_status_connected">Watch Live HR</string>
+    <string name="workout_ble_status_reconnecting">Reconnecting…</string>
+    <string name="workout_ble_status_disconnected">Watch Offline</string>
+
+    <!-- Epic 14.3: Cardio / Treadmill Live HR -->
+    <string name="cardio_title_fallback">Cardio Session</string>
+    <string name="cardio_start_live_hr">Start Watch HR</string>
+    <string name="cardio_pause_btn">Pause</string>
+    <string name="cardio_resume_btn">Resume</string>
+    <string name="cardio_finish_save_btn">Finish &amp; Save ✓</string>
+    <string name="cardio_hr_zone_label">Zone %1$d</string>
+    <string name="cardio_avg_max_hr_label">Avg / Max HR</string>
+    <string name="cardio_avg_max_hr_value">%1$s / %2$s</string>
+    <string name="cardio_steps_label">Steps</string>
+    <string name="cardio_distance_label">Distance</string>
+    <string name="cardio_zone_drift_title">Target HR Zone Alert</string>
+    <string name="cardio_zone_drift_in_zone">In Target Zone %1$d (%2$d–%3$d bpm)</string>
+    <string name="cardio_zone_drift_too_low">HR below Zone %1$d (%2$d bpm) — pick up pace</string>
+    <string name="cardio_zone_drift_too_high">HR above Zone %1$d (%2$d bpm) — ease pace</string>
+    <string name="cardio_zone_drift_waiting">Target Zone %1$d (%2$d–%3$d bpm)</string>
+    <string name="cardio_calories_title">Calories Burned</string>
+    <string name="cardio_calories_source_watch">Watch</string>
+    <string name="cardio_calories_source_treadmill">Treadmill / Machine</string>
+    <string name="cardio_calories_source_manual">Manual</string>
+    <string name="cardio_calories_source_estimated">Estimated</string>
+    <string name="cardio_calories_input_label">Calories (kcal)</string>
+    <string name="cardio_treadmill_metrics_title">Machine Metrics (Optional)</string>
+    <string name="cardio_distance_m_label">Distance (m)</string>
+    <string name="cardio_speed_kmh_label">Avg Speed (km/h)</string>
+    <string name="cardio_incline_pct_label">Avg Incline (%)</string>
 </resources>

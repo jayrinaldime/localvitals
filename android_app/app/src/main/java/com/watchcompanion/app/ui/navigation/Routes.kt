@@ -63,6 +63,13 @@ sealed interface WatchRoute {
 
     @Serializable
     data class ActiveWorkoutChecklist(val sessionClientUuid: String) : WatchRoute
+
+    // Strength & Cardio Workout Execution (wired in Epic 14)
+    @Serializable
+    data class StrengthExecution(val sessionClientUuid: String, val sessionItemClientUuid: String) : WatchRoute
+
+    @Serializable
+    data class CardioExecution(val sessionClientUuid: String, val sessionItemClientUuid: String) : WatchRoute
 }
 
 enum class TopLevelTab(val route: WatchRoute, @StringRes val labelRes: Int) {

@@ -15,6 +15,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -76,8 +78,12 @@ import com.watchcompanion.app.ui.watch.WatchScreen
 import com.watchcompanion.app.ui.watch.WatchViewModel
 import com.watchcompanion.app.ui.workout.ActiveWorkoutChecklistScreen
 import com.watchcompanion.app.ui.workout.ActiveWorkoutViewModel
+import com.watchcompanion.app.ui.workout.CardioExecutionScreen
+import com.watchcompanion.app.ui.workout.CardioExecutionViewModel
 import com.watchcompanion.app.ui.workout.ExerciseManagerSheet
 import com.watchcompanion.app.ui.workout.ExerciseManagerViewModel
+import com.watchcompanion.app.ui.workout.StrengthExecutionScreen
+import com.watchcompanion.app.ui.workout.StrengthExecutionViewModel
 import com.watchcompanion.app.ui.workout.WorkoutHomeScreen
 import com.watchcompanion.app.ui.workout.WorkoutHomeViewModel
 import com.watchcompanion.app.ui.workout.WorkoutPlanBuilderScreen
@@ -303,6 +309,30 @@ fun WatchAppShell(
                         container = container,
                         route = route,
                         watchViewModel = viewModels.watch,
+                        onOpenItem = { item ->
+                            val targetRoute = if (item.itemType == "cardio") {
+                                WatchRoute.CardioExecution(route.sessionClientUuid, item.clientUuid)
+                            } else {
+                                WatchRoute.StrengthExecution(route.sessionClientUuid, item.clientUuid)
+                            }
+                            navController.navigate(targetRoute)
+                        },
+                        onBackClick = { navController.popBackStack() }
+                    )
+                }
+                composable<WatchRoute.StrengthExecution> { entry ->
+                    val route = entry.toRoute<WatchRoute.StrengthExecution>()
+                    StrengthExecutionDestination(
+                        container = container,
+                        route = route,
+                        onBackClick = { navController.popBackStack() }
+                    )
+                }
+                composable<WatchRoute.CardioExecution> { entry ->
+                    val route = entry.toRoute<WatchRoute.CardioExecution>()
+                    CardioExecutionDestination(
+                        container = container,
+                        route = route,
                         onBackClick = { navController.popBackStack() }
                     )
                 }
@@ -894,6 +924,7 @@ private fun ActiveWorkoutDestination(
     container: AppContainer?,
     route: WatchRoute.ActiveWorkoutChecklist,
     watchViewModel: WatchViewModel?,
+    onOpenItem: (com.watchcompanion.app.data.local.entity.WorkoutSessionItemEntity) -> Unit,
     onBackClick: () -> Unit,
     vm: ActiveWorkoutViewModel? = container?.let {
         viewModel(key = "active_workout_${route.sessionClientUuid}") {
@@ -906,15 +937,17 @@ private fun ActiveWorkoutDestination(
         return
     }
     val state by vm.uiState.collectAsStateWithLifecycle()
+    val bleWorkoutState = container?.workoutBleSessionController?.state?.collectAsStateWithLifecycle()?.value
     val liveState = watchViewModel?.uiState?.collectAsStateWithLifecycle()?.value?.liveMeasurementState
-    val liveBpm = (liveState as? LiveMeasurementState.Reading)
-        ?.takeIf { it.metricType == LiveMetricType.HR }
-        ?.value
+    val liveBpm = bleWorkoutState?.bpm
+        ?: (liveState as? LiveMeasurementState.Reading)
+            ?.takeIf { it.metricType == LiveMetricType.HR }
+            ?.value
     ActiveWorkoutChecklistScreen(
         uiState = state,
         liveWatchBpm = liveBpm,
         onBackClick = onBackClick,
-        onSelectItem = { item -> vm.selectItem(item) },
+        onSelectItem = { item -> vm.selectItem(item, onReady = onOpenItem) },
         onCompleteItem = vm::markItemCompleted,
         onSkipItem = vm::skipItem,
         onReopenItem = vm::reopenItem,
@@ -922,5 +955,91 @@ private fun ActiveWorkoutDestination(
         onAddAdHocExercise = vm::addAdHocExercise,
         onCaloriesInputChange = vm::updateCaloriesInput,
         onFinishSession = { vm.finishSession(onFinished = onBackClick) }
+    )
+}
+
+@Composable
+private fun StrengthExecutionDestination(
+    container: AppContainer?,
+    route: WatchRoute.StrengthExecution,
+    onBackClick: () -> Unit,
+    haptics: androidx.compose.ui.hapticfeedback.HapticFeedback = LocalHapticFeedback.current,
+    vm: StrengthExecutionViewModel? = container?.let {
+        viewModel(key = "strength_exec_${route.sessionClientUuid}_${route.sessionItemClientUuid}") {
+            StrengthExecutionViewModel(
+                container = it,
+                sessionClientUuid = route.sessionClientUuid,
+                sessionItemClientUuid = route.sessionItemClientUuid,
+                onRestTimerComplete = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
+            )
+        }
+    }
+) {
+    if (container == null || vm == null) {
+        onBackClick()
+        return
+    }
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    val bleWorkoutState by container.workoutBleSessionController.state.collectAsStateWithLifecycle()
+
+    StrengthExecutionScreen(
+        uiState = state,
+        liveWatchBpm = bleWorkoutState.bpm,
+        onBackClick = onBackClick,
+        onCycleSetType = vm::cycleSetType,
+        onStepSetWeight = vm::stepSetWeight,
+        onUpdateSetWeightDisplay = vm::updateSetWeightDisplay,
+        onStepSetReps = vm::stepSetReps,
+        onUpdateSetReps = vm::updateSetReps,
+        onStepSetDuration = vm::stepSetDuration,
+        onToggleTimedMode = vm::toggleTimedMode,
+        onUpdateSetRpe = vm::updateSetRpe,
+        onUpdateSetNotes = vm::updateSetNotes,
+        onToggleSetComplete = vm::toggleSetCompleted,
+        onDeleteSet = vm::deleteSet,
+        onAddSet = vm::addSet,
+        onAddRest30s = { vm.addRestSeconds() },
+        onSkipRest = vm::skipRestTimer,
+        onMarkFinish = { vm.markExerciseFinished(onFinished = onBackClick) }
+    )
+}
+
+@Composable
+private fun CardioExecutionDestination(
+    container: AppContainer?,
+    route: WatchRoute.CardioExecution,
+    onBackClick: () -> Unit,
+    haptics: androidx.compose.ui.hapticfeedback.HapticFeedback = LocalHapticFeedback.current,
+    vm: CardioExecutionViewModel? = container?.let {
+        viewModel(key = "cardio_exec_${route.sessionClientUuid}_${route.sessionItemClientUuid}") {
+            CardioExecutionViewModel(
+                container = it,
+                sessionClientUuid = route.sessionClientUuid,
+                sessionItemClientUuid = route.sessionItemClientUuid,
+                onDriftAlert = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
+            )
+        }
+    }
+) {
+    if (vm == null) {
+        onBackClick()
+        return
+    }
+    val state by vm.uiState.collectAsStateWithLifecycle()
+
+    CardioExecutionScreen(
+        uiState = state,
+        onBackClick = onBackClick,
+        onStartLiveHr = vm::startLiveHr,
+        onTogglePauseResume = vm::togglePauseResume,
+        onSelectTargetZone = vm::setTargetHrZone,
+        onToggleDriftAlerts = vm::setDriftAlertsEnabled,
+        onSelectCaloriesSource = vm::selectCaloriesSource,
+        onCaloriesInputChange = vm::updateCaloriesInput,
+        onStepCalories = vm::stepCalories,
+        onDistanceInputChange = vm::updateDistanceInput,
+        onAvgSpeedInputChange = vm::updateAvgSpeedInput,
+        onAvgInclineInputChange = vm::updateAvgInclineInput,
+        onFinishAndSave = { vm.finishAndSave(onFinished = onBackClick) }
     )
 }

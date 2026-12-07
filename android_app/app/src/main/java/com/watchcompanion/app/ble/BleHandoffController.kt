@@ -125,7 +125,14 @@ class BleHandoffController(
     private val _handoffState = MutableStateFlow<BleHandoffState>(BleHandoffState.LocalOnly)
     val handoffState: StateFlow<BleHandoffState> = _handoffState.asStateFlow()
 
+    private val _activeWorkoutOverride = MutableStateFlow(false)
+    val activeWorkoutOverride: StateFlow<Boolean> = _activeWorkoutOverride.asStateFlow()
+
     val currentWifiSsid: StateFlow<String?> = wifiSsidProvider.currentSsid
+
+    fun setActiveWorkoutOverride(active: Boolean) {
+        _activeWorkoutOverride.value = active
+    }
 
     fun startMonitoring() {
         wifiSsidProvider.start()
@@ -176,5 +183,6 @@ class BleHandoffController(
         return state
     }
 
-    fun isPhoneBlePausedByHomeServer(): Boolean = _handoffState.value is BleHandoffState.AtHome
+    fun isPhoneBlePausedByHomeServer(): Boolean =
+        !_activeWorkoutOverride.value && _handoffState.value is BleHandoffState.AtHome
 }

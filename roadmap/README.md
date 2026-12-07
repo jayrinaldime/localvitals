@@ -30,6 +30,7 @@ Today, the platform runs as a local-first Python & Web monorepo:
 
 | Feature | Status | Summary | Spec |
 | --- | --- | --- | --- |
+| **Device Digital Twin & Hexagonal Multi-Device Architecture** | Planned (Foundational) | Clean + Hexagonal (Ports & Adapters) Device Twin layer, `BleRadioArbiter`, pluggable device/wearable drivers (scales, BP cuffs, tape measures, Amazfit/Fitbit), and executable virtual twins for zero-regression CI | [`device_digital_twin_architecture.md`](./device_digital_twin_architecture.md) |
 | **Satellite Bluetooth Scanners (Remote BLE Proxies)** | Planned | Distributed Raspberry Pi / Linux BLE satellites (extensible to ESPHome) that extend home coverage and automatically route presence, syncs, and commands via the nearest scanner | [`satellite_ble_scanners.md`](./satellite_ble_scanners.md) |
 | **Deeper Home Assistant Integration** | Exploratory | Expand MQTT entities (Energy Score, HRV, anomalies), HA→watch commands (`sync_now`, live measurements, haptic patterns), automation blueprints, and room-level BLE presence | [`home_assistant_integration.md`](./home_assistant_integration.md) |
 | **Body Measurements, Weight & Blood Pressure** | In Progress (Weight & Height Done — `D-019`) | Manual dated weight & height tracking, BMI, trends, and `watch-health` integration implemented (`D-019`); circumference body measurements & external blood pressure logging still planned | [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md) |

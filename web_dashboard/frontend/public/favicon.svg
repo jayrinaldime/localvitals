@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <defs>
+    <radialGradient id="ovBg" cx="50%" cy="44%" r="65%">
+      <stop offset="0%" stop-color="#14233C" />
+      <stop offset="100%" stop-color="#080B11" />
+    </radialGradient>
+    <linearGradient id="ovRing" x1="15%" y1="15%" x2="85%" y2="85%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#2DD4BF" />
+    </linearGradient>
+    <linearGradient id="ovPulse" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="50%" stop-color="#E0F2FE" />
+      <stop offset="100%" stop-color="#2DD4BF" />
+    </linearGradient>
+  </defs>
+  <rect width="108" height="108" rx="24" fill="url(#ovBg)" />
+  <circle cx="54" cy="54" r="34" fill="none" stroke="#38BDF8" stroke-opacity="0.18" stroke-width="8" />
+  <circle cx="54" cy="54" r="34" fill="#0E1626" stroke="url(#ovRing)" stroke-width="5.5" />
+  <path d="M27,55 L39,55 L44.5,47 L51,36 L57,72 L63,48 L67.5,55 L81,55" fill="none" stroke="url(#ovPulse)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

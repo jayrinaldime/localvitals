@@ -2,6 +2,7 @@
 name = "watch-ble-tools"
 version = "0.2.0"
 description = "Workspace root for shared watch core library, CLI, web dashboard, and home sync server"
+license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = [
     "cli",

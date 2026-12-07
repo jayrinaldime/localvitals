@@ -1,6 +1,6 @@
-# Project Roadmap & Future Scope
+# OpenVitals — Project Roadmap & Future Scope
 
-This directory tracks planned features and future scope for the **VWAR Air Ultra Smart Band (`HK13_XXXX`) Local-First Companion Platform**. Each planned feature lives in its own Markdown file so it can be refined independently before turning into a full subproject PRD/implementation.
+This directory tracks planned features and future scope for **OpenVitals** (the local-first, multi-device personal health platform, starting with the `HK13_XXXX` smartwatch). Each planned feature lives in its own Markdown file so it can be refined independently before turning into a full subproject PRD/implementation.
 
 ---
 

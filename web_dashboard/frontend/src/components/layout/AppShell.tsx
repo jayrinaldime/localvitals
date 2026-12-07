@@ -68,8 +68,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* Brand + Nav */}
           <div className="flex items-center gap-5">
             <Link to="/" className="flex items-center gap-2 font-semibold text-sm tracking-tight">
-              <span className="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]" />
-              <span>watch-viz</span>
+              <img src="/favicon.svg" alt="" className="w-5 h-5 rounded-md" />
+              <span>OpenVitals</span>
             </Link>
 
             <nav aria-label="Primary navigation" className="flex items-center gap-1">

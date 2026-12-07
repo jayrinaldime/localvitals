@@ -23,5 +23,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "WatchCompanion"
+rootProject.name = "OpenVitals"
 include(":app")

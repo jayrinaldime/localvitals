@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Watch Companion</string>
+    <string name="app_name">OpenVitals</string>
 
     <!-- Bottom Navigation & Top Bar Titles -->
     <string name="nav_today">Today</string>
@@ -69,8 +69,8 @@
     <string name="retention_3y">3Y</string>
 
     <!-- Onboarding: Welcome -->
-    <string name="onboarding_welcome_title">Watch Companion</string>
-    <string name="onboarding_welcome_subtitle">Private, local-first health tracking for your smartwatch.</string>
+    <string name="onboarding_welcome_title">OpenVitals</string>
+    <string name="onboarding_welcome_subtitle">Private, local-first health tracking for your Bluetooth health devices.</string>
     <string name="onboarding_bullet_offline">Works 100% offline</string>
     <string name="onboarding_bullet_server">Syncs with your home server</string>
     <string name="onboarding_bullet_privacy">Zero cloud accounts</string>

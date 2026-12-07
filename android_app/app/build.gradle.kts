@@ -43,7 +43,7 @@ android {
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
-        applicationId = "com.watchcompanion.app"
+        applicationId = "io.github.jayrinaldime.openvitals"
         minSdk = 35
         targetSdk = 37
         versionCode = injectedVersionCode

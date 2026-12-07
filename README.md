@@ -1,47 +1,131 @@
-# VWAR Air Ultra Smart Band — Local-First Companion Platform
+# OpenVitals — Local-First Multi-Device Personal Health Platform
 
-A **100% offline, zero-telemetry** Python & Web companion platform for the **VWAR Air Ultra Smart Band** *(Fitbit Air clone / `HK13` hardware, QCWireless / Oudmon BLE protocol)*.
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
 
-## Project Goal
+**OpenVitals** is a **100% offline, zero-telemetry, self-hosted personal health platform** designed to free everyday Bluetooth health devices from proprietary cloud silos and give you permanent ownership of your own health data.
 
-The official companion app (**QWatch Pro**) bundles third-party cloud telemetry, Baidu LBS location tracking, and fabricated health metrics (e.g., randomized SpO2/fatigue values in One-Key Measurement).
+## What Is OpenVitals All About?
 
-This project replaces the official app end-to-end with a **local-first, privacy-respecting alternative** built directly against the watch's verified BLE GATT protocol:
-- **Zero cloud calls & zero trackers** — all biometric data stays in your own local SQLite (or PostgreSQL/MySQL) database.
-- **Only real, hardware-verified metrics** — Heart Rate, Sleep & Naps, Steps/Calories/Distance, SpO2, Stress, HRV, Battery/Charging, and transparent host-computed Energy Score.
-- **Modular architecture** — one shared Python library (`core`) powering a CLI (`watchctl`), diagnostic BLE scripts (`scripts/`), an offline web dashboard (`web_dashboard/`), and an always-on Docker home sync server with Home Assistant MQTT integration (`sync_server/`).
+Most consumer Bluetooth health devices — smartwatches, smart scales, body tape measures, blood pressure cuffs, pulse oximeters, and blood glucose meters — lock your personal biometrics behind vendor apps, cloud accounts, third-party trackers, and sometimes even fabricated metrics.
 
-## Stack
-- **BLE:** `bleak==3.1.0` (16-byte command channel + `0xBC` BigData CRC-16/MODBUS)
-- **ORM / Storage:** `sqlalchemy==2.1.9` (typed table classes; SQLite default at `data/watch_health.db`, switchable to PostgreSQL/MySQL via `--db-url` or `WATCH_DB_URL`)
-- **Validation:** `pydantic==2.14.4` (strict schema validation for all parsed packets, configs, and write accounting)
-- **Analytics & Export:** `pandas==3.1.1` (Energy Score / Body Battery, daily summaries, CSV/JSON exports)
-- **Quality:** `black==26.10.1` + `pytest==9.2.0`
+**OpenVitals** replaces vendor cloud apps with a **single, local-first personal health hub** that speaks directly to your devices over local Bluetooth Low Energy (BLE):
+
+- **Your data belongs to you** — zero cloud accounts, zero trackers, zero vendor lock-in; everything is stored in your own local SQLite (or PostgreSQL/MySQL) database.
+- **Only real, hardware-verified metrics** — built directly against verified local BLE protocols, omitting cloud telemetry and fabricated readings.
+- **Multi-device vision, starting today** — currently supports the **VWAR Air Ultra Smart Band** *(Fitbit Air clone / `HK13` hardware, QCWireless / Oudmon BLE protocol)* end-to-end, with a clean **Device Digital Twin** architecture on the roadmap to onboard everyday Bluetooth smart scales, body tape measures, blood pressure monitors, pulse oximeters, glucose meters, and thermometers.
+- **Multi-user & multi-watch ready** — health history belongs permanently to user profiles (not hardware MACs), with overlap-aware multi-device merging.
+- **Works at home and on the go** — automatic home syncing via Linux BlueZ + Home Assistant MQTT, plus an offline-first Android app with bidirectional server sync and away-from-home BLE handoff.
+
+---
+
+## Current State & What It Can Do
+
+OpenVitals is actively used and implemented as a monorepo with six integrated components:
+
+### 1. Shared Core Library (`core/`)
+- **Verified BLE GATT Protocol (currently `HK13` / QCWireless):** 16-byte command channel + `0xBC` BigData CRC-16/MODBUS framing for Heart Rate (`0x15`), Sleep & Naps (`0x27`/`0x44`), Steps/Calories/Distance (`0x43`), Hourly & Manual SpO2 (`0x2A`/`0x49`), Stress (`0x37`), HRV (`0x39`), Battery/Charging (`0x03`), Live On-Demand Measurements (`0x69`/`0x6A`), Live Workout HR (`0x77`/`0x78`), Find Device (`0x50`), Sensor Configs (`0x16`/`0x2C`/`0x36`/`0x38`), and `0xFF` Factory Reset + history probe.
+- **Multi-User Database (`v2` ORM):** SQLAlchemy 2.x schema (SQLite WAL default, PostgreSQL/MySQL compatible) with schema-enforced deduplication, ORM-driven `v1 → v2` migration (`watchctl db migrate`), and overlap-aware multi-watch merging.
+- **Transparent Analytics:** Host-computed 288×5-min **Energy Score (Body Battery)**, period trends & correlations, Weekly Adaptive TDEE, gym PRs/volume/calorie reconciliation, and a compact LLM health report builder.
+
+### 2. Web Dashboard (`web_dashboard/`)
+Offline FastAPI + React/TypeScript/ECharts SPA served locally (default `http://127.0.0.1:8765`):
+- **Overview & 24h Timeline:** Synchronized 6-chart intraday timeline (with meal markers and workout HR overlays) plus `7D` / `30D` / `90D` / `1Y` trend and correlation views.
+- **Body (`/body`):** Unit-aware (`metric` / `imperial`) dated weight, body fat %, and height tracking with BMI and trend charts.
+- **Diet (`/diet`):** Daily calorie & macro budgets, goal modes (`fat_loss`, `lean_bulk`, `recomp`, `maintenance`, `performance`), Weekly Adaptive TDEE, and a personal Food Library.
+- **Workouts (`/workouts`):** 8-week muscle volume analytics, personal records (PRs), split & workout plan builder, and 24h workout HR overlays.
+- **Daily Notes (`/notes`):** Daily context journaling and ground-truth sleep window overrides (automatically reflected across KPIs and charts without mutating raw watch telemetry).
+- **Profiles & Devices (`/device`):** Multi-user profile switching (age, sex, local `256×256` WebP avatars), 2-step onboarding wizard, multi-watch assignment, and Watch Sensor Settings UI with desired-vs-actual config sync status.
+- **Live Freshness & API Auth:** Active-tab change-aware auto-refresh (`GET /api/v1/version`), optional `WATCH_API_TOKEN` Bearer authentication, and interactive Swagger docs at `/api/docs`.
+
+### 3. Android Companion App (`android_app/`)
+Offline-first **Native Kotlin + Jetpack Compose + Room** app (`minSdk 35` / Android 15+):
+- **5-Tab Layout:** `Today · Workout · Diet · Body · Notes` plus a top-right Profile/Watch/Settings header.
+- **Bidirectional Server Sync & BLE Handoff:** Syncs with your home server over Local LAN or optional remote/VPN URL with configurable `1M–3Y` offline retention, automatically handing off BLE sync when away from home.
+- **Direct Watch Control:** BLE sync, 8 interactive metric detail charts (including Battery history and in-detail **Measure Live** for HR/SpO2/HRV/Stress), sensor settings, Find Device, and configurable low-battery notifications (`5%–50%`).
+- **Diet & Smart Capture:** 1-tap Smart Picker plus CameraX Barcode scanning, EN/JP Nutrition Facts OCR, and VLM photo estimation.
+- **Gym & Cardio Tracking:** Split schedule, non-linear exercise checklist, per-set strength progression, and live HR cardio foreground tracking (`0x77`/`0x78`).
+- **OTA Distribution:** Automated APK builds published to **GitHub Releases** for zero-account automatic updates via **Obtainium**.
+
+### 4. Home Sync Server (`sync_server/`)
+Always-on Dockerized Linux BlueZ daemon (`uv run sync-server` or `docker compose up -d`):
+- Dynamic multi-user active-assignment discovery and passive BLE presence scanning (zero extra device battery drain).
+- Automatic 30-minute incremental `SyncEngine` syncs and sensor config drift repair.
+- Per-profile **Home Assistant MQTT** auto-discovery (presence, battery, worn state, HR, SpO2, stress, sleep/activity) and bidirectional HA → Watch `find_device` / `vibrate` commands.
+- Prebuilt container images published to **GitHub Container Registry (`ghcr.io`)**.
+
+### 5. CLI (`cli/` — `watchctl`) & Diagnostic Scripts (`scripts/`)
+- Terminal interface for manual BLE sync, live sensor streaming, sensor config, profile/device management, body & diet logging, DB migrations, integrity verification, and CSV/JSON exports.
+- Thin standalone BLE diagnostic scripts in [`scripts/`](./scripts/README.md).
+
+### 6. AI Health Skill (`skills/watch-health/`)
+- Backend-only Antigravity skill talking exclusively to the `web_dashboard` REST API (`WATCH_API_URL`, optional `WATCH_API_TOKEN`, optional `WATCH_PROFILE_SLUG` / `--user`) using Python stdlib only.
+- Provides grounded health insights (biometrics, sleep, body weight/BMI, diet, workout volume/PRs), remote watch/body/diet/notes logging, and AI-assisted workout plan authoring.
+
+---
+
+## Tech Stack
+
+| Layer | Technologies |
+| --- | --- |
+| **Core & CLI (Python)** | Python 3.11+, `uv`, `bleak`, `SQLAlchemy 2.x`, `Pydantic v2`, `Pandas`, `paho-mqtt` |
+| **Web Dashboard** | FastAPI + Uvicorn (backend), React + TypeScript + Vite + Tailwind CSS + Apache ECharts + TanStack Query (frontend) |
+| **Android App** | Native Kotlin, Jetpack Compose, Room (SQLite), Native `BluetoothGatt`, Retrofit/OkHttp, CameraX, Vico |
+| **Deployment & CI/CD** | Docker Compose, GHCR (`ghcr.io`), GitHub Actions, GitHub Releases + Obtainium |
+| **Quality** | `pytest`, `ruff`, `black`, `mypy`, Biome, `tsc`, JUnit 5, `ktlint` |
+
+---
 
 ## Quick Start
 
+### 1. Local CLI & Web Dashboard
+
 ```bash
-# 1. Install dependencies
+# Install workspace dependencies
 uv sync
 
-# 2. Sync all health data from watch into local SQLite (auto-bridges unworn gaps, zero duplicates)
+# Sync health data from your watch into local SQLite (zero duplicates)
 uv run watchctl sync
 
-# 3. Verify database integrity, foreign keys, and zero duplicates
+# Verify database integrity, foreign keys, and zero duplicates
 uv run watchctl verify
 
-# 4. View today's offline summary (steps, HR, sleep, SpO2, stress, HRV, Energy Score, battery)
+# View today's offline summary
 uv run watchctl summary
+
+# Start the local web dashboard (API + built React/ECharts SPA)
+uv run web-dashboard
+# -> UI:   http://127.0.0.1:8765
+# -> Docs: http://127.0.0.1:8765/api/docs
 ```
 
-## `watchctl` Commands
+> **Note:** `uv run watch-viz` is also supported as an alias for `uv run web-dashboard`. If editing `web_dashboard/frontend/`, rebuild the SPA with `cd web_dashboard/frontend && bun install && bun run build`.
+
+### 2. Self-Hosted Home Server (Docker Compose + GHCR)
+
+Run both `sync-server` and `web-dashboard` on a Linux host with BlueZ:
+
+```bash
+cp .env.template .env
+# Edit .env with your watch MAC, MQTT broker, timezone, and optional WATCH_API_TOKEN
+docker compose up -d
+```
+
+See [`sync_server/README.md`](./sync_server/README.md) for BlueZ D-Bus, BLE adapter pinning (`BLE_ADAPTER`), and Home Assistant MQTT setup.
+
+### 3. Android Companion App
+
+Download the latest signed APK from **GitHub Releases** (or track this repository in **Obtainium** for automatic updates), then point the app to your `web_dashboard` LAN / VPN URL in Settings. See [`android_app/docs/prd.md`](./android_app/docs/prd.md) for full details.
+
+---
+
+## `watchctl` CLI Reference
 
 | Command | Description |
 | --- | --- |
 | `watchctl db migrate [--dry-run]` | Upgrade a legacy `v1` database to `v2` multi-user schema (ORM copy/swap + SHA-256 backup) |
 | `watchctl profile <create\|list\|edit\|use\|delete>` | Manage user profiles (display name, slug, timezone, merge strategy, default profile) |
 | `watchctl device <list\|add\|remove>` | Assign/unassign watches per profile (`>1d` history probe on add, BLE `0xFF` reset on remove) |
-| `watchctl [--user SLUG] sync [--days N] [--only ...] [--save-raw]` | Pull health history into DB with zero duplicates (default: auto incremental sync bridging unworn gaps) |
+| `watchctl [--user SLUG] sync [--days N] [--only ...] [--save-raw]` | Pull health history into DB with zero duplicates (auto incremental sync bridging unworn gaps) |
 | `watchctl info` | Read Firmware/Hardware revisions, sync clock, decode `0x01`/`0x3C` capability bitmasks |
 | `watchctl battery` | Read battery % & charging state (`0x03`) and evaluate Low Battery alert (`<= 10%`) |
 | `watchctl sync-time` | Sync host local clock & timezone to watch (`0x01`) |
@@ -52,48 +136,44 @@ uv run watchctl summary
 | `watchctl energy [--date YYYY-MM-DD]` | Compute/recompute 288×5-min Energy Score (`BodyBattery`) from DB via Pandas |
 | `watchctl summary [--date YYYY-MM-DD]` | Print offline daily health summary JSON from DB |
 | `watchctl history <hr\|steps\|sleep\|spo2\|stress\|hrv\|energy\|battery>` | Query stored metric history offline |
-| `watchctl [--user SLUG] body <weight\|height> <add\|list\|delete>` | Log, list, or delete dated body weight (`kg`, optional body fat %) and height (`cm`) entries per profile |
+| `watchctl [--user SLUG] body <weight\|height> <add\|list\|delete>` | Log, list, or delete dated body weight (`kg`, optional body fat %) and height (`cm`) entries |
+| `watchctl [--user SLUG] diet <summary\|log\|goals\|foods>` | Inspect diet summaries, log meals, update nutrition goals, or search the food library |
 | `watchctl verify` | Run integrity check, foreign-key check, duplicate audit, and sync run coverage report |
 | `watchctl export <table\|all> --format csv\|json --out <path>` | Export tables via Pandas |
 
-> **Connection behavior:** `watchctl` automatically tries the cached CoreBluetooth UUID first (10s timeout) and falls back to a 60s BLE scan if unreachable. Use `--address <UUID>` to force a specific address or `--no-cache` to force a fresh scan.
+> **Connection behavior:** `watchctl` automatically tries the cached OS BLE address/UUID first (10s timeout) and falls back to a 60s BLE scan if unreachable. Use `--address <ADDR>` to force a specific address or `--no-cache` to force a fresh scan.
 
-## Running the Web Dashboard (`web_dashboard/`)
+---
 
-```bash
-# Start the local web dashboard (serves API + built React/ECharts SPA on http://127.0.0.1:8765)
-uv run web-dashboard
+## Roadmap (What's Next)
 
-# Optional flags: custom host, port, DB URL, or backend auto-reload
-uv run web-dashboard --host 0.0.0.0 --port 8765 --db-url sqlite:///data/watch_health.db --reload
-```
+Planned enhancements are tracked in [`roadmap/README.md`](./roadmap/README.md), including:
+- **Device Digital Twin & Hexagonal Multi-Device BLE Architecture** — pluggable local BLE drivers and virtual digital twins to onboard additional hardware with zero regressions ([`roadmap/device_digital_twin_architecture.md`](./roadmap/device_digital_twin_architecture.md)).
+- **Additional Direct-BLE Home Health Devices** — Smart Scale, Smart Body Tape Measure, Blood Pressure Monitor, Pulse Oximeter, Blood Glucose Monitor (BGM/CGM), and Real-Time Body Temperature Monitor.
+- **Satellite Bluetooth Scanners** — distributed Raspberry Pi / Linux BLE proxies for whole-home coverage.
+- **3D Body Measurement Visualization & Fit Advisor** — metrically accurate 3D body view (prototype on branch `prototype/body-3d-visualization`).
+- **Recurring Measurement & Medication/Supplement Reminders** and deeper Home Assistant MQTT entities/blueprints.
 
-- **Dashboard UI:** `http://127.0.0.1:8765`
-- **API Docs (Swagger):** `http://127.0.0.1:8765/api/docs`
-- **Alias:** `uv run watch-viz` is also supported as an alias for `uv run web-dashboard`.
-- **Rebuilding the Frontend SPA (if editing `web_dashboard/frontend/`):**
-  ```bash
-  cd web_dashboard/frontend
-  bun install && bun run build
-  ```
-
-## Workspace Packages & Applications
-- **Shared Core Library (`core/`):** Installable Python library (`core`) providing BLE protocol codecs (including `0xFF` factory reset & history probe), transport, passive presence scanning, SQLAlchemy 2.x `v2` multi-user ORM + ORM copy/swap migration + WAL/RO/app-write engines, overlap-aware multi-watch merging, `SyncEngine`, read-only queries, Energy Score, trends/correlations, and offline state evaluation.
-- **CLI & Diagnostic Scripts (`cli/` + `scripts/`):** `uv run watchctl` CLI (`cli`, with `db migrate`, `profile`, `device`, and `--user` scoping) and thin standalone BLE scripts in [`scripts/`](./scripts/README.md) delegating to `core`.
-- **Web Dashboard (`web_dashboard/`):** `uv run web-dashboard` (alias `uv run watch-viz`) serves the offline React + ECharts dashboard on `http://127.0.0.1:8765` with multi-user profile switching (including birth year/age, sex, and local `256×256` WebP avatars), onboarding wizard, multi-watch management, and unit-aware `/body` weight & height tracking with BMI and trend charts (docs in [`web_dashboard/`](./web_dashboard/prd.md)).
-- **Home Sync Server (`sync_server/`):** `uv run sync-server` or root [`docker-compose.yml`](./docker-compose.yml) (`cp .env.template .env && docker compose up -d --build`) to run both `sync-server` (with dynamic active-assignment multi-user discovery & per-profile HA MQTT) and `web-dashboard` on a Linux home server (docs in [`sync_server/README.md`](./sync_server/README.md)).
-- **Antigravity Skill (`skills/watch-health/`):** [`watch-health`](./skills/watch-health/README.md) for AI health insights (incorporating profile age/sex and body weight/height/BMI trends), daily note/sleep logging, body weight/height logging, sensor config updates, and remote watch actions — connects exclusively to the `web_dashboard` REST API (`WATCH_API_URL`, optional `WATCH_API_TOKEN`, optional `WATCH_PROFILE_SLUG` / `--user`) using Python stdlib only.
+---
 
 ## Documentation & Tests
-- **Roadmap & Future Scope:** [`roadmap/`](./roadmap/README.md) (per-feature roadmap specs, starting with [`android_mobile_app.md`](./roadmap/done/android_mobile_app.md))
+
+- **Roadmap & Future Scope:** [`roadmap/README.md`](./roadmap/README.md)
 - **Unified Architectural Design:** [`architectural_design.md`](./architectural_design.md)
-- **PRDs:** [`prd.md`](./prd.md) · [`web_dashboard/prd.md`](./web_dashboard/prd.md) · [`sync_server/prd.md`](./sync_server/prd.md)
+- **PRDs:** [`prd.md`](./prd.md) · [`web_dashboard/prd.md`](./web_dashboard/prd.md) · [`sync_server/prd.md`](./sync_server/prd.md) · [`android_app/docs/prd.md`](./android_app/docs/prd.md)
 - **Decisions Log:** [`decisions.md`](./decisions.md)
 - **Standalone Feature Scripts:** [`scripts/README.md`](./scripts/README.md)
 - **BLE Protocol & Security Analysis:** [`docs/bluetooth_spec.md`](./docs/bluetooth_spec.md) · [`docs/watch_capability_investigation.md`](./docs/watch_capability_investigation.md) · [`docs/security_analysis.md`](./docs/security_analysis.md)
-- **Run Tests & Linter:**
-  ```bash
-  uv run pytest -v
-  uv run ruff check core cli web_dashboard/backend sync_server scripts/_ble_common.py skills/watch-health/scripts
-  uv run black --check core cli web_dashboard/backend sync_server scripts/_ble_common.py skills/watch-health/scripts
-  ```
+
+```bash
+# Run Python test suite and linters
+uv run pytest -v
+uv run ruff check core cli web_dashboard/backend sync_server scripts/_ble_common.py skills/watch-health/scripts
+uv run black --check core cli web_dashboard/backend sync_server scripts/_ble_common.py skills/watch-health/scripts
+```
+
+---
+
+## License
+
+This project is licensed under the **Apache License 2.0** — see the [`LICENSE`](./LICENSE) file for details.

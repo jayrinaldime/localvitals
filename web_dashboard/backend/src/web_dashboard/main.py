@@ -62,7 +62,7 @@ def create_app(
         avatars_dir = Path("data/avatars").resolve()
 
     app = FastAPI(
-        title="Watch Health Visualization API",
+        title="OpenVitals Health API",
         version="2.0.0",
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",

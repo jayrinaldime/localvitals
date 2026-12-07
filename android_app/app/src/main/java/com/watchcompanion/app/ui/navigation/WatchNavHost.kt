@@ -49,17 +49,20 @@ import com.watchcompanion.app.ui.diet.FoodPickerTab
 import com.watchcompanion.app.ui.diet.FoodPickerViewModel
 import com.watchcompanion.app.ui.diet.ScannerMode
 import com.watchcompanion.app.ui.logs.BodyLogsViewModel
+import com.watchcompanion.app.ui.logs.BodyScreen
 import com.watchcompanion.app.ui.logs.DailyNotesViewModel
+import com.watchcompanion.app.ui.logs.DietScreen
 import com.watchcompanion.app.ui.logs.DietTodayActions
-import com.watchcompanion.app.ui.logs.LogsScreen
-import com.watchcompanion.app.ui.logs.LogsSubTab
+import com.watchcompanion.app.ui.logs.NotesScreen
 import com.watchcompanion.app.ui.onboarding.InitialSyncOverlay
 import com.watchcompanion.app.ui.onboarding.LocalProfileSetupScreen
 import com.watchcompanion.app.ui.onboarding.OnboardingViewModel
 import com.watchcompanion.app.ui.onboarding.ProfileAndWifiScreen
 import com.watchcompanion.app.ui.onboarding.ServerSetupScreen
 import com.watchcompanion.app.ui.onboarding.WelcomeScreen
-import com.watchcompanion.app.ui.screens.LogsPlaceholderScreen
+import com.watchcompanion.app.ui.screens.BodyPlaceholderScreen
+import com.watchcompanion.app.ui.screens.DietPlaceholderScreen
+import com.watchcompanion.app.ui.screens.NotesPlaceholderScreen
 import com.watchcompanion.app.ui.screens.SettingsPlaceholderScreen
 import com.watchcompanion.app.ui.screens.TodayPlaceholderScreen
 import com.watchcompanion.app.ui.screens.WorkoutPlaceholderScreen
@@ -117,7 +120,6 @@ fun WatchAppShell(
     val activeTab = resolveActiveTab(currentDestination)
     val showChrome = shouldShowChrome(currentDestination, isSetupComplete)
 
-    var requestedLogsSubTab by remember { mutableStateOf<LogsSubTab?>(null) }
     val hazeState = remember { HazeState() }
     val colors = WatchTheme.colors
 
@@ -178,12 +180,10 @@ fun WatchAppShell(
                         },
                         onOpenNotes = { date ->
                             viewModels.dailyNotes?.selectDate(date)
-                            requestedLogsSubTab = LogsSubTab.DAILY_NOTES
-                            navigateToTab(navController, TopLevelTab.LOGS)
+                            navigateToTab(navController, TopLevelTab.NOTES)
                         },
                         onOpenWeightLog = {
-                            requestedLogsSubTab = LogsSubTab.BODY
-                            navigateToTab(navController, TopLevelTab.LOGS)
+                            navigateToTab(navController, TopLevelTab.BODY)
                         },
                         onOpenSettings = {
                             navController.navigate(WatchRoute.Settings) { launchSingleTop = true }
@@ -201,14 +201,11 @@ fun WatchAppShell(
                         }
                     )
                 }
-                composable<WatchRoute.Logs> {
-                    LogsTabDestination(
+                composable<WatchRoute.Diet> {
+                    DietTabDestination(
                         container = container,
                         dietTodayViewModel = viewModels.dietToday,
                         dailyNotesViewModel = viewModels.dailyNotes,
-                        bodyLogsViewModel = viewModels.bodyLogs,
-                        requestedSubTab = requestedLogsSubTab,
-                        onConsumeRequestedSubTab = { requestedLogsSubTab = null },
                         onOpenFoodPicker = { slot, tab, date ->
                             navController.navigate(
                                 WatchRoute.FoodPicker(
@@ -227,6 +224,19 @@ fun WatchAppShell(
                                 )
                             )
                         }
+                    )
+                }
+                composable<WatchRoute.Notes> {
+                    NotesTabDestination(
+                        container = container,
+                        dailyNotesViewModel = viewModels.dailyNotes,
+                        dietTodayViewModel = viewModels.dietToday
+                    )
+                }
+                composable<WatchRoute.Body> {
+                    BodyTabDestination(
+                        container = container,
+                        bodyLogsViewModel = viewModels.bodyLogs
                     )
                 }
                 composable<WatchRoute.Settings> {
@@ -571,25 +581,7 @@ private fun SettingsTabDestination(
 }
 
 @Composable
-private fun LogsTabDestination(
-    container: AppContainer?,
-    dietTodayViewModel: DietTodayViewModel?,
-    dailyNotesViewModel: DailyNotesViewModel?,
-    bodyLogsViewModel: BodyLogsViewModel?,
-    requestedSubTab: LogsSubTab? = null,
-    onConsumeRequestedSubTab: () -> Unit = {},
-    onOpenFoodPicker: (MealSlot, FoodPickerTab, LocalDate) -> Unit = { _, _, _ -> },
-    onOpenScanner: (MealSlot, ScannerMode, LocalDate) -> Unit = { _, _, _ -> }
-) {
-    val missingViewModel =
-        container == null || dietTodayViewModel == null || dailyNotesViewModel == null
-    if (missingViewModel || bodyLogsViewModel == null) {
-        LogsPlaceholderScreen()
-        return
-    }
-    val dietState by dietTodayViewModel.uiState.collectAsStateWithLifecycle()
-    val notesState by dailyNotesViewModel.uiState.collectAsStateWithLifecycle()
-    val bodyState by bodyLogsViewModel.uiState.collectAsStateWithLifecycle()
+private fun rememberBleFirstRefreshState(container: AppContainer): Pair<Boolean, () -> Unit> {
     val syncProgress by container.syncCoordinator.syncProgress.collectAsStateWithLifecycle()
     val bleSyncStatus by container.watchBleManager.bleSyncStatus.collectAsStateWithLifecycle()
     var localRefreshing by remember { mutableStateOf(false) }
@@ -599,49 +591,39 @@ private fun LogsTabDestination(
         syncProgress is SyncProgress.Pulling ||
         bleSyncStatus is BleSyncStatus.Connecting ||
         bleSyncStatus is BleSyncStatus.Syncing
-    LogsScreen(
-        notesState = notesState,
-        bodyState = bodyState,
-        isRefreshing = isRefreshing,
-        onRefresh = {
-            if (!localRefreshing) {
-                coroutineScope.launch {
-                    localRefreshing = true
-                    try {
-                        val bleResult = container.watchBleManager.syncWatch(forceOverride = true)
-                        if (bleResult !is BleSyncResult.Completed) {
-                            container.syncCoordinator.syncNow()
-                        }
-                    } finally {
-                        localRefreshing = false
+    val triggerRefresh: () -> Unit = {
+        if (!localRefreshing) {
+            coroutineScope.launch {
+                localRefreshing = true
+                try {
+                    val bleResult = container.watchBleManager.syncWatch(forceOverride = true)
+                    if (bleResult !is BleSyncResult.Completed) {
+                        container.syncCoordinator.syncNow()
                     }
+                } finally {
+                    localRefreshing = false
                 }
             }
-        },
-        onStepNoteDate = dailyNotesViewModel::stepDate,
-        onSelectNoteDate = dailyNotesViewModel::selectDate,
-        onSetBedtime = dailyNotesViewModel::setBedtime,
-        onSetWakeTime = dailyNotesViewModel::setWakeTime,
-        onClearSleepTimes = dailyNotesViewModel::clearSleepTimes,
-        onToggleSleepQuality = dailyNotesViewModel::toggleSleepQuality,
-        onSetHadNap = dailyNotesViewModel::setHadNap,
-        onAddNapWindow = { dailyNotesViewModel.addNapWindow() },
-        onUpdateNapWindow = { idx, start, end ->
-            dailyNotesViewModel.updateNapWindow(idx, start, end)
-        },
-        onRemoveNapWindow = dailyNotesViewModel::removeNapWindow,
-        onToggleTag = dailyNotesViewModel::toggleTag,
-        onAddCustomTag = dailyNotesViewModel::addCustomTag,
-        onNotesTextChange = dailyNotesViewModel::updateNotesText,
-        onReloadRemoteNote = dailyNotesViewModel::reloadFromPersisted,
-        onSaveNote = dailyNotesViewModel::saveNote,
-        onDeleteNote = dailyNotesViewModel::deleteNote,
-        onSelectBodyFilter = bodyLogsViewModel::setFilter,
-        onSaveWeight = bodyLogsViewModel::saveWeight,
-        onDeleteWeight = bodyLogsViewModel::deleteWeight,
-        onSaveHeightMetric = bodyLogsViewModel::saveHeightMetric,
-        onSaveHeightImperial = bodyLogsViewModel::saveHeightImperial,
-        onDeleteHeight = bodyLogsViewModel::deleteHeight,
+        }
+    }
+    return isRefreshing to triggerRefresh
+}
+
+@Composable
+private fun DietTabDestination(
+    container: AppContainer?,
+    dietTodayViewModel: DietTodayViewModel?,
+    dailyNotesViewModel: DailyNotesViewModel?,
+    onOpenFoodPicker: (MealSlot, FoodPickerTab, LocalDate) -> Unit,
+    onOpenScanner: (MealSlot, ScannerMode, LocalDate) -> Unit
+) {
+    if (container == null || dietTodayViewModel == null) {
+        DietPlaceholderScreen()
+        return
+    }
+    val dietState by dietTodayViewModel.uiState.collectAsStateWithLifecycle()
+    val (isRefreshing, onRefresh) = rememberBleFirstRefreshState(container)
+    DietScreen(
         dietState = dietState,
         dietActions = DietTodayActions(
             onStepDate = dietTodayViewModel::stepDate,
@@ -656,9 +638,68 @@ private fun LogsTabDestination(
             onSaveMealAsCombo = dietTodayViewModel::saveMealAsCombo,
             onSaveNutritionGoal = dietTodayViewModel::saveNutritionGoal
         ),
-        initialSubTab = LogsSubTab.DIET,
-        requestedSubTab = requestedSubTab,
-        onConsumeRequestedSubTab = onConsumeRequestedSubTab
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        onStepOtherDate = { delta -> dailyNotesViewModel?.stepDate(delta) },
+        onSelectOtherDate = { date -> dailyNotesViewModel?.selectDate(date) }
+    )
+}
+
+@Composable
+private fun NotesTabDestination(
+    container: AppContainer?,
+    dailyNotesViewModel: DailyNotesViewModel?,
+    dietTodayViewModel: DietTodayViewModel?
+) {
+    if (container == null || dailyNotesViewModel == null) {
+        NotesPlaceholderScreen()
+        return
+    }
+    val notesState by dailyNotesViewModel.uiState.collectAsStateWithLifecycle()
+    val (isRefreshing, onRefresh) = rememberBleFirstRefreshState(container)
+    NotesScreen(
+        notesState = notesState,
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        onStepNoteDate = dailyNotesViewModel::stepDate,
+        onSelectNoteDate = dailyNotesViewModel::selectDate,
+        onSetBedtime = dailyNotesViewModel::setBedtime,
+        onSetWakeTime = dailyNotesViewModel::setWakeTime,
+        onClearSleepTimes = dailyNotesViewModel::clearSleepTimes,
+        onToggleSleepQuality = dailyNotesViewModel::toggleSleepQuality,
+        onSetHadNap = dailyNotesViewModel::setHadNap,
+        onAddNapWindow = { dailyNotesViewModel.addNapWindow() },
+        onUpdateNapWindow = { idx, start, end -> dailyNotesViewModel.updateNapWindow(idx, start, end) },
+        onRemoveNapWindow = dailyNotesViewModel::removeNapWindow,
+        onToggleTag = dailyNotesViewModel::toggleTag,
+        onAddCustomTag = dailyNotesViewModel::addCustomTag,
+        onNotesTextChange = dailyNotesViewModel::updateNotesText,
+        onReloadRemoteNote = dailyNotesViewModel::reloadFromPersisted,
+        onSaveNote = dailyNotesViewModel::saveNote,
+        onDeleteNote = dailyNotesViewModel::deleteNote,
+        onStepOtherDate = { delta -> dietTodayViewModel?.stepDate(delta) },
+        onSelectOtherDate = { date -> dietTodayViewModel?.selectDate(date) }
+    )
+}
+
+@Composable
+private fun BodyTabDestination(container: AppContainer?, bodyLogsViewModel: BodyLogsViewModel?) {
+    if (container == null || bodyLogsViewModel == null) {
+        BodyPlaceholderScreen()
+        return
+    }
+    val bodyState by bodyLogsViewModel.uiState.collectAsStateWithLifecycle()
+    val (isRefreshing, onRefresh) = rememberBleFirstRefreshState(container)
+    BodyScreen(
+        bodyState = bodyState,
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        onSelectBodyFilter = bodyLogsViewModel::setFilter,
+        onSaveWeight = bodyLogsViewModel::saveWeight,
+        onDeleteWeight = bodyLogsViewModel::deleteWeight,
+        onSaveHeightMetric = bodyLogsViewModel::saveHeightMetric,
+        onSaveHeightImperial = bodyLogsViewModel::saveHeightImperial,
+        onDeleteHeight = bodyLogsViewModel::deleteHeight
     )
 }
 

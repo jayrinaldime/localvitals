@@ -33,7 +33,13 @@ sealed interface WatchRoute {
     data object Workout : WatchRoute
 
     @Serializable
-    data object Logs : WatchRoute
+    data object Diet : WatchRoute
+
+    @Serializable
+    data object Notes : WatchRoute
+
+    @Serializable
+    data object Body : WatchRoute
 
     // Pushed Profile, Watch & Settings Hub (opened from top-right avatar)
     @Serializable
@@ -73,5 +79,7 @@ sealed interface WatchRoute {
 enum class TopLevelTab(val route: WatchRoute, @StringRes val labelRes: Int) {
     TODAY(WatchRoute.Today, R.string.nav_today),
     WORKOUT(WatchRoute.Workout, R.string.nav_workout),
-    LOGS(WatchRoute.Logs, R.string.nav_logs)
+    DIET(WatchRoute.Diet, R.string.nav_diet),
+    BODY(WatchRoute.Body, R.string.nav_body),
+    NOTES(WatchRoute.Notes, R.string.nav_notes)
 }

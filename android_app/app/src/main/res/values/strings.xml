@@ -5,7 +5,9 @@
     <!-- Bottom Navigation & Top Bar Titles -->
     <string name="nav_today">Today</string>
     <string name="nav_workout">Workout</string>
-    <string name="nav_logs">Logs</string>
+    <string name="nav_diet">Diet</string>
+    <string name="nav_notes">Notes</string>
+    <string name="nav_body">Body</string>
     <string name="nav_settings">Settings</string>
     <string name="action_back">Back</string>
     <string name="action_cancel">Cancel</string>

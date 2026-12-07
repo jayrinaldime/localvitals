@@ -17,9 +17,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.MonitorWeight
+import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.MonitorWeight
+import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -164,5 +168,7 @@ private fun NavPillItem(tab: TopLevelTab, selected: Boolean, onClick: () -> Unit
 private fun TopLevelTab.icon(selected: Boolean): ImageVector = when (this) {
     TopLevelTab.TODAY -> if (selected) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder
     TopLevelTab.WORKOUT -> if (selected) Icons.Rounded.FitnessCenter else Icons.Outlined.FitnessCenter
-    TopLevelTab.LOGS -> if (selected) Icons.Rounded.EditNote else Icons.Outlined.EditNote
+    TopLevelTab.DIET -> if (selected) Icons.Rounded.Restaurant else Icons.Outlined.Restaurant
+    TopLevelTab.NOTES -> if (selected) Icons.Rounded.EditNote else Icons.Outlined.EditNote
+    TopLevelTab.BODY -> if (selected) Icons.Rounded.MonitorWeight else Icons.Outlined.MonitorWeight
 }

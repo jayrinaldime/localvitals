@@ -147,22 +147,46 @@ fun WorkoutPlaceholderScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun LogsPlaceholderScreen(modifier: Modifier = Modifier) {
+fun DietPlaceholderScreen(modifier: Modifier = Modifier) {
+    SimpleTabPlaceholder(
+        titleRes = R.string.nav_diet,
+        tag = "screen_diet",
+        modifier = modifier
+    )
+}
+
+@Composable
+fun NotesPlaceholderScreen(modifier: Modifier = Modifier) {
+    SimpleTabPlaceholder(
+        titleRes = R.string.nav_notes,
+        tag = "screen_notes",
+        modifier = modifier
+    )
+}
+
+@Composable
+fun BodyPlaceholderScreen(modifier: Modifier = Modifier) {
+    SimpleTabPlaceholder(
+        titleRes = R.string.nav_body,
+        tag = "screen_body",
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun SimpleTabPlaceholder(titleRes: Int, tag: String, modifier: Modifier = Modifier) {
     val colors = WatchTheme.colors
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .testTag("screen_logs"),
+            .testTag(tag),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = NavBarClearance),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            SectionHeader(title = stringResource(R.string.logs_section_offline))
-        }
-        item {
             WatchCard {
                 Text(
-                    text = stringResource(R.string.logs_placeholder_title),
+                    text = stringResource(titleRes),
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.textPrimary
                 )

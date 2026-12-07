@@ -33,12 +33,19 @@ class WatchAppShellTest {
         composeRule.onNodeWithTag("screen_today").assertIsDisplayed()
         composeRule.onNodeWithTag("nav_tab_watch").assertDoesNotExist()
         composeRule.onNodeWithTag("nav_tab_settings").assertDoesNotExist()
+        composeRule.onNodeWithTag("nav_tab_logs").assertDoesNotExist()
 
         composeRule.onNodeWithTag("nav_tab_workout").performClick()
         composeRule.onNodeWithTag("screen_workout").assertIsDisplayed()
 
-        composeRule.onNodeWithTag("nav_tab_logs").performClick()
-        composeRule.onNodeWithTag("screen_logs").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav_tab_diet").performClick()
+        composeRule.onNodeWithTag("screen_diet").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("nav_tab_notes").performClick()
+        composeRule.onNodeWithTag("screen_notes").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("nav_tab_body").performClick()
+        composeRule.onNodeWithTag("screen_body").assertIsDisplayed()
 
         composeRule.onNodeWithTag("nav_tab_today").performClick()
         composeRule.onNodeWithTag("screen_today").assertIsDisplayed()
@@ -62,8 +69,8 @@ class WatchAppShellTest {
         composeRule.onNodeWithTag("status_pill").assertDoesNotExist()
         composeRule.onNodeWithTag("floating_nav_pill").assertIsDisplayed()
 
-        composeRule.onNodeWithTag("nav_tab_logs").performClick()
-        composeRule.onNodeWithTag("screen_logs").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav_tab_notes").performClick()
+        composeRule.onNodeWithTag("screen_notes").assertIsDisplayed()
 
         composeRule.onNodeWithTag("top_bar_profile_avatar").assertIsDisplayed().performClick()
         composeRule.onNodeWithTag("screen_settings").assertIsDisplayed()
@@ -71,7 +78,7 @@ class WatchAppShellTest {
         composeRule.onNodeWithTag("floating_nav_pill").assertDoesNotExist()
 
         composeRule.onNodeWithTag("settings_back_btn").performClick()
-        composeRule.onNodeWithTag("screen_logs").assertIsDisplayed()
+        composeRule.onNodeWithTag("screen_notes").assertIsDisplayed()
         composeRule.onNodeWithTag("floating_nav_pill").assertIsDisplayed()
     }
 

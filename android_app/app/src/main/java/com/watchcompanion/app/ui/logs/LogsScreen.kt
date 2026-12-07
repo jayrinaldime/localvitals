@@ -7,23 +7,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.watchcompanion.app.R
 import com.watchcompanion.app.domain.GoalType
 import com.watchcompanion.app.domain.MealSlot
 import com.watchcompanion.app.ui.components.WatchDateHeader
@@ -32,12 +20,6 @@ import com.watchcompanion.app.ui.diet.DietTodayUiState
 import com.watchcompanion.app.ui.diet.FoodPickerTab
 import com.watchcompanion.app.ui.diet.ScannerMode
 import java.time.LocalDate
-
-enum class LogsSubTab {
-    DIET,
-    DAILY_NOTES,
-    BODY
-}
 
 data class DietTodayActions(
     val onStepDate: (Long) -> Unit = {},
@@ -66,9 +48,64 @@ data class DietTodayActions(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LogsScreen(
+fun DietScreen(
+    dietState: DietTodayUiState,
+    dietActions: DietTodayActions,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+    onStepOtherDate: (Long) -> Unit = {},
+    onSelectOtherDate: (LocalDate) -> Unit = {}
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("screen_diet")
+    ) {
+        WatchDateHeader(
+            selectedDate = dietState.selectedDate,
+            todayDate = dietState.todayDate,
+            onStepDate = { delta ->
+                dietActions.onStepDate(delta)
+                onStepOtherDate(delta)
+            },
+            onSelectDate = { date ->
+                dietActions.onSelectDate(date)
+                onSelectOtherDate(date)
+            },
+            allowFutureDates = true,
+            prevButtonTag = "diet_prev_day",
+            labelTag = "diet_date_label",
+            nextButtonTag = "diet_next_day",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+        )
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
+            DietTodayContent(
+                uiState = dietState,
+                onToggleEatback = dietActions.onToggleEatback,
+                onAddWater = dietActions.onAddWater,
+                onCopyYesterday = dietActions.onCopyYesterday,
+                onOpenFoodPicker = dietActions.onOpenFoodPicker,
+                onOpenScanner = dietActions.onOpenScanner,
+                onUpdateMealEntry = dietActions.onUpdateMealEntry,
+                onDeleteMealEntry = dietActions.onDeleteMealEntry,
+                onSaveMealAsCombo = dietActions.onSaveMealAsCombo,
+                onSaveNutritionGoal = dietActions.onSaveNutritionGoal
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NotesScreen(
     notesState: DailyNotesUiState,
-    bodyState: BodyLogsUiState,
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
     onStepNoteDate: (Long) -> Unit,
@@ -87,6 +124,66 @@ fun LogsScreen(
     onReloadRemoteNote: () -> Unit,
     onSaveNote: () -> Unit,
     onDeleteNote: () -> Unit,
+    modifier: Modifier = Modifier,
+    onStepOtherDate: (Long) -> Unit = {},
+    onSelectOtherDate: (LocalDate) -> Unit = {}
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("screen_notes")
+    ) {
+        WatchDateHeader(
+            selectedDate = notesState.selectedDate,
+            todayDate = notesState.todayDate,
+            onStepDate = { delta ->
+                onStepNoteDate(delta)
+                onStepOtherDate(delta)
+            },
+            onSelectDate = { date ->
+                onSelectNoteDate(date)
+                onSelectOtherDate(date)
+            },
+            allowFutureDates = true,
+            prevButtonTag = "notes_prev_day",
+            labelTag = "notes_date_label",
+            nextButtonTag = "notes_next_day",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+        )
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
+            DailyNotesContent(
+                uiState = notesState,
+                onSetBedtime = onSetBedtime,
+                onSetWakeTime = onSetWakeTime,
+                onClearSleepTimes = onClearSleepTimes,
+                onToggleSleepQuality = onToggleSleepQuality,
+                onSetHadNap = onSetHadNap,
+                onAddNapWindow = onAddNapWindow,
+                onUpdateNapWindow = onUpdateNapWindow,
+                onRemoveNapWindow = onRemoveNapWindow,
+                onToggleTag = onToggleTag,
+                onAddCustomTag = onAddCustomTag,
+                onNotesTextChange = onNotesTextChange,
+                onReloadRemote = onReloadRemoteNote,
+                onSaveNote = onSaveNote,
+                onDeleteNote = onDeleteNote
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BodyScreen(
+    bodyState: BodyLogsUiState,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
     onSelectBodyFilter: (BodyHistoryFilter) -> Unit,
     onSaveWeight: (
         existingClientUuid: String?,
@@ -110,128 +207,23 @@ fun LogsScreen(
         notes: String
     ) -> BodyValidationError?,
     onDeleteHeight: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    dietState: DietTodayUiState = DietTodayUiState(),
-    dietActions: DietTodayActions = DietTodayActions(),
-    initialSubTab: LogsSubTab = LogsSubTab.DAILY_NOTES,
-    requestedSubTab: LogsSubTab? = null,
-    onConsumeRequestedSubTab: () -> Unit = {}
+    modifier: Modifier = Modifier
 ) {
-    var activeSubTab by rememberSaveable { mutableStateOf(initialSubTab) }
-    val latestConsume by rememberUpdatedState(onConsumeRequestedSubTab)
-    LaunchedEffect(requestedSubTab) {
-        if (requestedSubTab != null) {
-            activeSubTab = requestedSubTab
-            latestConsume()
-        }
-    }
-
-    Column(
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
         modifier = modifier
             .fillMaxSize()
-            .testTag("screen_logs")
+            .testTag("screen_body")
     ) {
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-        ) {
-            SegmentedButton(
-                selected = activeSubTab == LogsSubTab.DIET,
-                onClick = { activeSubTab = LogsSubTab.DIET },
-                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3),
-                modifier = Modifier.testTag("logs_tab_diet")
-            ) {
-                Text(text = stringResource(R.string.logs_segment_diet))
-            }
-            SegmentedButton(
-                selected = activeSubTab == LogsSubTab.DAILY_NOTES,
-                onClick = { activeSubTab = LogsSubTab.DAILY_NOTES },
-                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3),
-                modifier = Modifier.testTag("logs_tab_daily_notes")
-            ) {
-                Text(text = stringResource(R.string.logs_segment_notes))
-            }
-            SegmentedButton(
-                selected = activeSubTab == LogsSubTab.BODY,
-                onClick = { activeSubTab = LogsSubTab.BODY },
-                shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
-                modifier = Modifier.testTag("logs_tab_body")
-            ) {
-                Text(text = stringResource(R.string.logs_segment_body))
-            }
-        }
-
-        if (activeSubTab == LogsSubTab.DIET || activeSubTab == LogsSubTab.DAILY_NOTES) {
-            val isDiet = activeSubTab == LogsSubTab.DIET
-            WatchDateHeader(
-                selectedDate = if (isDiet) dietState.selectedDate else notesState.selectedDate,
-                todayDate = if (isDiet) dietState.todayDate else notesState.todayDate,
-                onStepDate = { delta ->
-                    onStepNoteDate(delta)
-                    dietActions.onStepDate(delta)
-                },
-                onSelectDate = { date ->
-                    onSelectNoteDate(date)
-                    dietActions.onSelectDate(date)
-                },
-                allowFutureDates = true,
-                prevButtonTag = if (isDiet) "diet_prev_day" else "notes_prev_day",
-                labelTag = if (isDiet) "diet_date_label" else "notes_date_label",
-                nextButtonTag = if (isDiet) "diet_next_day" else "notes_next_day",
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-            )
-        }
-
-        PullToRefreshBox(
-            isRefreshing = isRefreshing,
-            onRefresh = onRefresh,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-        ) {
-            when (activeSubTab) {
-                LogsSubTab.DIET -> DietTodayContent(
-                    uiState = dietState,
-                    onToggleEatback = dietActions.onToggleEatback,
-                    onAddWater = dietActions.onAddWater,
-                    onCopyYesterday = dietActions.onCopyYesterday,
-                    onOpenFoodPicker = dietActions.onOpenFoodPicker,
-                    onOpenScanner = dietActions.onOpenScanner,
-                    onUpdateMealEntry = dietActions.onUpdateMealEntry,
-                    onDeleteMealEntry = dietActions.onDeleteMealEntry,
-                    onSaveMealAsCombo = dietActions.onSaveMealAsCombo,
-                    onSaveNutritionGoal = dietActions.onSaveNutritionGoal
-                )
-
-                LogsSubTab.DAILY_NOTES -> DailyNotesContent(
-                    uiState = notesState,
-                    onSetBedtime = onSetBedtime,
-                    onSetWakeTime = onSetWakeTime,
-                    onClearSleepTimes = onClearSleepTimes,
-                    onToggleSleepQuality = onToggleSleepQuality,
-                    onSetHadNap = onSetHadNap,
-                    onAddNapWindow = onAddNapWindow,
-                    onUpdateNapWindow = onUpdateNapWindow,
-                    onRemoveNapWindow = onRemoveNapWindow,
-                    onToggleTag = onToggleTag,
-                    onAddCustomTag = onAddCustomTag,
-                    onNotesTextChange = onNotesTextChange,
-                    onReloadRemote = onReloadRemoteNote,
-                    onSaveNote = onSaveNote,
-                    onDeleteNote = onDeleteNote
-                )
-
-                LogsSubTab.BODY -> BodyLogsContent(
-                    uiState = bodyState,
-                    onSelectFilter = onSelectBodyFilter,
-                    onSaveWeight = onSaveWeight,
-                    onDeleteWeight = onDeleteWeight,
-                    onSaveHeightMetric = onSaveHeightMetric,
-                    onSaveHeightImperial = onSaveHeightImperial,
-                    onDeleteHeight = onDeleteHeight
-                )
-            }
-        }
+        BodyLogsContent(
+            uiState = bodyState,
+            onSelectFilter = onSelectBodyFilter,
+            onSaveWeight = onSaveWeight,
+            onDeleteWeight = onDeleteWeight,
+            onSaveHeightMetric = onSaveHeightMetric,
+            onSaveHeightImperial = onSaveHeightImperial,
+            onDeleteHeight = onDeleteHeight
+        )
     }
 }

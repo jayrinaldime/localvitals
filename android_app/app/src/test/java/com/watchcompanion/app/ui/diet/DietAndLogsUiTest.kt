@@ -15,11 +15,8 @@ import com.watchcompanion.app.domain.DietDayTotals
 import com.watchcompanion.app.domain.GoalType
 import com.watchcompanion.app.domain.MealSlot
 import com.watchcompanion.app.domain.RankedFoodItem
-import com.watchcompanion.app.ui.logs.BodyLogsUiState
-import com.watchcompanion.app.ui.logs.DailyNotesUiState
+import com.watchcompanion.app.ui.logs.DietScreen
 import com.watchcompanion.app.ui.logs.DietTodayActions
-import com.watchcompanion.app.ui.logs.LogsScreen
-import com.watchcompanion.app.ui.logs.LogsSubTab
 import com.watchcompanion.app.ui.theme.ThemeMode
 import com.watchcompanion.app.ui.theme.WatchTheme
 import java.time.LocalDate
@@ -38,54 +35,26 @@ class DietAndLogsUiTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun logsThreeWayToggle_preservesNotesDraftWhenSwitchingTabs() {
+    fun dietScreen_displaysDateStepperAndTodayList() {
         val today = LocalDate.of(2026, 12, 7)
+        var steppedBy = 0L
         composeRule.setContent {
             WatchTheme(themeMode = ThemeMode.DARK) {
-                LogsScreen(
-                    notesState = DailyNotesUiState(
-                        activeUserId = 1L,
-                        selectedDate = today,
-                        todayDate = today,
-                        notesText = "Unsaved sleep draft",
-                        hasUnsavedChanges = true
-                    ),
-                    bodyState = BodyLogsUiState(activeUserId = 1L, todayDate = today),
+                DietScreen(
                     dietState = DietTodayUiState(activeUserId = 1L, selectedDate = today, todayDate = today),
-                    initialSubTab = LogsSubTab.DIET,
+                    dietActions = DietTodayActions(
+                        onStepDate = { steppedBy = it }
+                    ),
                     isRefreshing = false,
-                    onRefresh = {},
-                    onStepNoteDate = {},
-                    onSelectNoteDate = {},
-                    onSetBedtime = {},
-                    onSetWakeTime = {},
-                    onClearSleepTimes = {},
-                    onToggleSleepQuality = {},
-                    onSetHadNap = {},
-                    onAddNapWindow = {},
-                    onUpdateNapWindow = { _, _, _ -> },
-                    onRemoveNapWindow = {},
-                    onToggleTag = {},
-                    onAddCustomTag = {},
-                    onNotesTextChange = {},
-                    onReloadRemoteNote = {},
-                    onSaveNote = {},
-                    onDeleteNote = {},
-                    onSelectBodyFilter = {},
-                    onSaveWeight = { _, _, _, _, _ -> null },
-                    onDeleteWeight = {},
-                    onSaveHeightMetric = { _, _, _, _ -> null },
-                    onSaveHeightImperial = { _, _, _, _, _ -> null },
-                    onDeleteHeight = {}
+                    onRefresh = {}
                 )
             }
         }
 
+        composeRule.onNodeWithTag("screen_diet").assertIsDisplayed()
         composeRule.onNodeWithTag("diet_today_list").assertIsDisplayed()
-        composeRule.onNodeWithTag("logs_tab_daily_notes").performClick()
-        composeRule.onNodeWithTag("notes_content").assertIsDisplayed()
-        composeRule.onNodeWithTag("logs_tab_diet").performClick()
-        composeRule.onNodeWithTag("diet_today_list").assertIsDisplayed()
+        composeRule.onNodeWithTag("diet_prev_day").performClick()
+        assertEquals(-1L, steppedBy)
     }
 
     @Test
@@ -95,9 +64,7 @@ class DietAndLogsUiTest {
         var copiedSlot: MealSlot? = null
         composeRule.setContent {
             WatchTheme(themeMode = ThemeMode.DARK) {
-                LogsScreen(
-                    notesState = DailyNotesUiState(activeUserId = 1L, selectedDate = today, todayDate = today),
-                    bodyState = BodyLogsUiState(activeUserId = 1L, todayDate = today),
+                DietScreen(
                     dietState = DietTodayUiState(
                         activeUserId = 1L,
                         selectedDate = today,
@@ -122,31 +89,8 @@ class DietAndLogsUiTest {
                         onAddWater = { waterClicked = true },
                         onCopyYesterday = { copiedSlot = it }
                     ),
-                    initialSubTab = LogsSubTab.DIET,
                     isRefreshing = false,
-                    onRefresh = {},
-                    onStepNoteDate = {},
-                    onSelectNoteDate = {},
-                    onSetBedtime = {},
-                    onSetWakeTime = {},
-                    onClearSleepTimes = {},
-                    onToggleSleepQuality = {},
-                    onSetHadNap = {},
-                    onAddNapWindow = {},
-                    onUpdateNapWindow = { _, _, _ -> },
-                    onRemoveNapWindow = {},
-                    onToggleTag = {},
-                    onAddCustomTag = {},
-                    onNotesTextChange = {},
-                    onReloadRemoteNote = {},
-                    onSaveNote = {},
-                    onDeleteNote = {},
-                    onSelectBodyFilter = {},
-                    onSaveWeight = { _, _, _, _, _ -> null },
-                    onDeleteWeight = {},
-                    onSaveHeightMetric = { _, _, _, _ -> null },
-                    onSaveHeightImperial = { _, _, _, _, _ -> null },
-                    onDeleteHeight = {}
+                    onRefresh = {}
                 )
             }
         }

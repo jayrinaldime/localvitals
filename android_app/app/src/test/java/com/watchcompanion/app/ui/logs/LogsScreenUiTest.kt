@@ -32,31 +32,14 @@ class LogsScreenUiTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun logsScreen_switchesBetweenDailyNotesAndBodyTabs() {
+    fun bodyScreen_rendersEmptyStateWithoutFabricatedZeros() {
         val today = LocalDate.of(2026, 12, 5)
         composeRule.setContent {
             WatchTheme(themeMode = ThemeMode.DARK) {
-                LogsScreen(
-                    notesState = DailyNotesUiState(activeUserId = 1L, selectedDate = today, todayDate = today),
+                BodyScreen(
                     bodyState = BodyLogsUiState(activeUserId = 1L, todayDate = today),
                     isRefreshing = false,
                     onRefresh = {},
-                    onStepNoteDate = {},
-                    onSelectNoteDate = {},
-                    onSetBedtime = {},
-                    onSetWakeTime = {},
-                    onClearSleepTimes = {},
-                    onToggleSleepQuality = {},
-                    onSetHadNap = {},
-                    onAddNapWindow = {},
-                    onUpdateNapWindow = { _, _, _ -> },
-                    onRemoveNapWindow = {},
-                    onToggleTag = {},
-                    onAddCustomTag = {},
-                    onNotesTextChange = {},
-                    onReloadRemoteNote = {},
-                    onSaveNote = {},
-                    onDeleteNote = {},
                     onSelectBodyFilter = {},
                     onSaveWeight = { _, _, _, _, _ -> null },
                     onDeleteWeight = {},
@@ -67,8 +50,7 @@ class LogsScreenUiTest {
             }
         }
 
-        composeRule.onNodeWithTag("notes_content").assertIsDisplayed()
-        composeRule.onNodeWithTag("logs_tab_body").performClick()
+        composeRule.onNodeWithTag("screen_body").assertIsDisplayed()
         composeRule.onNodeWithTag("body_content").assertIsDisplayed()
         composeRule.onNodeWithTag("body_empty_state").assertIsDisplayed()
         composeRule.onNodeWithText("0.0 kg").assertDoesNotExist()
@@ -83,7 +65,7 @@ class LogsScreenUiTest {
         var saved = false
         composeRule.setContent {
             WatchTheme(themeMode = ThemeMode.LIGHT) {
-                LogsScreen(
+                NotesScreen(
                     notesState = DailyNotesUiState(
                         activeUserId = 1L,
                         selectedDate = today,
@@ -91,7 +73,6 @@ class LogsScreenUiTest {
                         hasPersistedNote = true,
                         persistedSyncState = SyncState.PENDING_PUSH
                     ),
-                    bodyState = BodyLogsUiState(activeUserId = 1L, todayDate = today),
                     isRefreshing = false,
                     onRefresh = {},
                     onStepNoteDate = { steppedBy = it },
@@ -109,13 +90,7 @@ class LogsScreenUiTest {
                     onNotesTextChange = {},
                     onReloadRemoteNote = {},
                     onSaveNote = { saved = true },
-                    onDeleteNote = {},
-                    onSelectBodyFilter = {},
-                    onSaveWeight = { _, _, _, _, _ -> null },
-                    onDeleteWeight = {},
-                    onSaveHeightMetric = { _, _, _, _ -> null },
-                    onSaveHeightImperial = { _, _, _, _, _ -> null },
-                    onDeleteHeight = {}
+                    onDeleteNote = {}
                 )
             }
         }

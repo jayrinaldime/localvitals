@@ -30,22 +30,21 @@ Run with --info for a stacktrace.
 > Task :app:ktlintTestFixturesSourceSetCheck SKIPPED
 > Task :app:runKtlintCheckOverTestReleaseSourceSet NO-SOURCE
 > Task :app:ktlintTestReleaseSourceSetCheck SKIPPED
-> Task :app:runKtlintCheckOverTestSourceSet UP-TO-DATE
-> Task :app:ktlintTestSourceSetCheck UP-TO-DATE
+> Task :app:runKtlintCheckOverTestSourceSet
 > Task :app:detekt
 > Task :app:preBuild UP-TO-DATE
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :app:generateDebugBuildConfig UP-TO-DATE
 > Task :app:generateDebugResources
+> Task :app:ktlintTestSourceSetCheck
 > Task :app:prepareLibraryDefinitionsDebug UP-TO-DATE
 > Task :app:packageDebugResources
 > Task :app:processDebugNavigationResources
 > Task :app:javaPreCompileDebug UP-TO-DATE
-> Task :app:parseDebugLocalResources
 > Task :app:checkDebugAarMetadata UP-TO-DATE
 > Task :app:mapDebugSourceSetPaths
 > Task :app:compileDebugNavigationResources UP-TO-DATE
-> Task :app:generateDebugRFile
+> Task :app:parseDebugLocalResources
 > Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
 > Task :app:extractDeepLinksDebug UP-TO-DATE
 > Task :app:processDebugMainManifest UP-TO-DATE
@@ -54,8 +53,8 @@ Run with --info for a stacktrace.
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
 > Task :app:javaPreCompileDebugUnitTest UP-TO-DATE
 > Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:generateDebugRFile
 > Task :app:mergeDebugAssets UP-TO-DATE
-> Task :app:mergeDebugResources
 > Task :app:mergeDebugUnitTestManifest UP-TO-DATE
 > Task :app:processDebugUnitTestManifest UP-TO-DATE
 > Task :app:prepareRobolectricSdk UP-TO-DATE
@@ -69,6 +68,7 @@ Run with --info for a stacktrace.
 > Task :app:mergeExtDexDebug UP-TO-DATE
 > Task :app:mergeLibDexDebug UP-TO-DATE
 > Task :app:mergeDebugJniLibFolders UP-TO-DATE
+> Task :app:mergeDebugResources
 > Task :app:mergeDebugNativeLibs UP-TO-DATE
 > Task :app:stripDebugDebugSymbols UP-TO-DATE
 > Task :app:validateSigningDebug UP-TO-DATE
@@ -76,25 +76,27 @@ Run with --info for a stacktrace.
 > Task :app:writeDebugSigningConfigVersions UP-TO-DATE
 > Task :app:processDebugResources
 > Task :app:packageDebugUnitTestForUnitTest
-> Task :app:kspDebugKotlin
 > Task :app:runKtlintCheckOverMainSourceSet
 > Task :app:ktlintMainSourceSetCheck
 > Task :app:ktlintCheck
+> Task :app:kspDebugKotlin
 
 > Task :app:compileDebugKotlin
-w: file:///Users/jr/Documents/watch_apk/android_app/app/src/main/java/com/watchcompanion/app/ui/navigation/WatchNavHost.kt:488:31 Condition is always 'true'.
+w: file:///Users/jr/Documents/watch_apk/android_app/app/src/main/java/com/watchcompanion/app/ui/navigation/WatchNavHost.kt:498:31 Condition is always 'true'.
 
 > Task :app:compileDebugJavaWithJavac UP-TO-DATE
-> Task :app:compressDebugJavaRes
+> Task :app:compressDebugJavaRes UP-TO-DATE
+> Task :app:generateDebugLintReportModel
 > Task :app:bundleDebugClassesToCompileJar
 > Task :app:bundleDebugClassesToRuntimeJar
-> Task :app:generateDebugLintReportModel
 > Task :app:kspDebugUnitTestKotlin
 > Task :app:generateDebugAndroidTestLintModel
 > Task :app:generateDebugUnitTestLintModel
 > Task :app:mergeDebugJavaResource UP-TO-DATE
 
 > Task :app:compileDebugUnitTestKotlin
+w: file:///Users/jr/Documents/watch_apk/android_app/app/src/test/java/com/watchcompanion/app/ui/diet/DietAndLogsUiTest.kt:35:23 'fun createComposeRule(effectContext: CoroutineContext = ...): ComposeContentTestRule' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///Users/jr/Documents/watch_apk/android_app/app/src/test/java/com/watchcompanion/app/ui/logs/LogsScreenUiTest.kt:32:23 'fun createComposeRule(effectContext: CoroutineContext = ...): ComposeContentTestRule' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
 w: file:///Users/jr/Documents/watch_apk/android_app/app/src/test/java/com/watchcompanion/app/ui/navigation/WatchAppShellTest.kt:19:23 'fun createComposeRule(effectContext: CoroutineContext = ...): ComposeContentTestRule' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
 
 > Task :app:dexBuilderDebug
@@ -125,6 +127,6 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD SUCCESSFUL in 2m 57s
-70 actionable tasks: 32 executed, 38 up-to-date
+BUILD SUCCESSFUL in 3m 2s
+70 actionable tasks: 33 executed, 37 up-to-date
 Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html

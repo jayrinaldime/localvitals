@@ -2,7 +2,7 @@
 
 > **Status:** Planned  
 > **Target Components:** `core/` (shared DB) + `web_dashboard/` + `android_app/` + optional `sync_server/` (Home Assistant / watch vibration) + `watch-health` skill  
-> **Related Roadmap:** [`measurement_reminders.md`](./measurement_reminders.md) · [`done/diet_and_calorie_tracking.md`](./done/diet_and_calorie_tracking.md) · [`android_mobile_app.md`](./done/android_mobile_app.md) · [`home_assistant_integration.md`](./home_assistant_integration.md) · [`done/watch_health_skill_remote_api.md`](./done/watch_health_skill_remote_api.md)
+> **Related Roadmap:** [`measurement_reminders.md`](./measurement_reminders.md) · [`done/diet_and_calorie_tracking.md`](./done/diet_and_calorie_tracking.md) · [`done/android_mobile_app.md`](./done/android_mobile_app.md) · [`home_assistant_integration.md`](./home_assistant_integration.md) · [`done/watch_health_skill_remote_api.md`](./done/watch_health_skill_remote_api.md)
 
 ---
 
@@ -18,7 +18,7 @@ Provide a local-first **medication and supplement scheduling & reminder system**
    - Manage medications and supplements with name, dosage/strength & unit (e.g., `500 mg`, `1 tablet`), intake instructions (e.g., *with food*, *empty stomach*, *before bed*), optional start/end dates (for short-term courses vs. ongoing prescriptions), and active/paused state.
 2. **Flexible Dosing Schedules & Next-Dose Tracking:**
    - Support common real-world dosing patterns:
-     - **Fixed times per day** (e.g., `08:00` and `20:00` daily)
+     - **Time of day & frequency per day (MVP core):** Specify a preferred time of day and number of times per day (e.g., *1×/day at 08:00*, *2×/day at 08:00 & 20:00*, or *3×/day starting at 08:00* with auto-spaced or custom times)
      - **Interval-based / rolling schedules** (e.g., every *N* hours such as 6h/8h/12h—optionally recalculating the next due time dynamically from the *actual* last intake timestamp rather than a rigid clock)
      - **Specific weekdays / cyclic schedules** (e.g., Mon/Wed/Fri, weekly, or every *N* days)
      - **Routine- or meal-anchored schedules** (e.g., after breakfast/dinner, before sleep)
@@ -45,5 +45,5 @@ Provide a local-first **medication and supplement scheduling & reminder system**
 - **Shared Reminder Engine:** Should medication reminders share the delivery/notification scheduling infrastructure with [`measurement_reminders.md`](./measurement_reminders.md) while keeping dedicated medication catalog and intake tables?
 - **Schema Design (`core/`):**
   - `medications` (`id`, `name`, `dosage`, `unit`, `instructions`, `start_date`, `end_date`, `active`, `stock_remaining`, `refill_threshold`)
-  - `medication_schedules` (`id`, `medication_id`, `schedule_type`, `times_of_day_json`, `interval_hours`, `days_of_week`, `anchor_type`, `rolling_from_last_intake`, `min_cooldown_hours`, `grace_window_min`, `delivery_channels`, `enabled`)
+  - `medication_schedules` (`id`, `medication_id`, `schedule_type`, `times_per_day`, `times_of_day_json`, `interval_hours`, `days_of_week`, `anchor_type`, `rolling_from_last_intake`, `min_cooldown_hours`, `grace_window_min`, `delivery_channels`, `enabled`)
   - `medication_logs` (`id`, `medication_id`, `schedule_id`, `scheduled_ts_utc`, `taken_ts_utc`, `status`, `dosage_taken`, `notes`)

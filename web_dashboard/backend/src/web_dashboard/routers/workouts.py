@@ -819,33 +819,51 @@ def replace_schedule(
     now_utc = int(time.time())
     with repo.session() as sess, sess.begin():
         uid = _resolve_uid_or_404(sess, user)
-        existing = sess.scalars(
-            select(WorkoutSchedule).where(
-                WorkoutSchedule.user_id == uid,
-                WorkoutSchedule.deleted_utc.is_(None),
-            )
-        ).all()
-        for old in existing:
-            old.deleted_utc = now_utc
-            old.updated_utc = now_utc
+        all_rows = sess.scalars(select(WorkoutSchedule).where(WorkoutSchedule.user_id == uid)).all()
+        by_uuid: dict[str, WorkoutSchedule] = {
+            r.client_uuid: r for r in all_rows if r.client_uuid is not None
+        }
+        for old in all_rows:
+            if old.deleted_utc is None:
+                old.deleted_utc = now_utc
+                old.updated_utc = now_utc
 
-        created: list[WorkoutSchedule] = []
+        result_rows: list[WorkoutSchedule] = []
+        seen_uuids: set[str] = set()
         for entry in entries:
-            row = WorkoutSchedule(
-                user_id=uid,
-                client_uuid=entry.client_uuid or str(uuid.uuid4()),
-                schedule_type=entry.schedule_type,
-                day_of_week=entry.day_of_week,
-                local_date=entry.local_date,
-                plan_id=entry.plan_id,
-                slot_order=entry.slot_order,
-                is_active=1 if entry.is_active else 0,
-                notes=entry.notes,
-                created_utc=now_utc,
-                updated_utc=now_utc,
-            )
-            sess.add(row)
-            created.append(row)
+            cid = entry.client_uuid
+            if cid is not None and cid in seen_uuids:
+                cid = str(uuid.uuid4())
+            if cid is not None and cid in by_uuid:
+                row = by_uuid[cid]
+                row.schedule_type = entry.schedule_type
+                row.day_of_week = entry.day_of_week
+                row.local_date = entry.local_date
+                row.plan_id = entry.plan_id
+                row.slot_order = entry.slot_order
+                row.is_active = 1 if entry.is_active else 0
+                row.notes = entry.notes
+                row.deleted_utc = None
+                row.updated_utc = now_utc
+            else:
+                cid = cid or str(uuid.uuid4())
+                row = WorkoutSchedule(
+                    user_id=uid,
+                    client_uuid=cid,
+                    schedule_type=entry.schedule_type,
+                    day_of_week=entry.day_of_week,
+                    local_date=entry.local_date,
+                    plan_id=entry.plan_id,
+                    slot_order=entry.slot_order,
+                    is_active=1 if entry.is_active else 0,
+                    notes=entry.notes,
+                    created_utc=now_utc,
+                    updated_utc=now_utc,
+                )
+                sess.add(row)
+                by_uuid[cid] = row
+            seen_uuids.add(cid)
+            result_rows.append(row)
         sess.flush()
         return [
             ScheduleResponse(
@@ -861,7 +879,7 @@ def replace_schedule(
                 notes=r.notes,
                 updated_utc=r.updated_utc,
             )
-            for r in created
+            for r in result_rows
         ]
 
 

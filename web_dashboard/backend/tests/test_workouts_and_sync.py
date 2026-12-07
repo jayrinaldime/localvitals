@@ -413,7 +413,8 @@ def test_epic15_weekly_series_today_overlay_health_report_and_skill_cli(
     ) -> object:
         res = year_client.request(method, path, params=params, json=body)
         assert res.status_code < 400, res.text
-        return res.json()
+        parsed = res.json()
+        return parsed if isinstance(parsed, dict) else {"data": parsed}
 
     monkeypatch.setattr(watch_api, "api_request", _fake_api_request)  # type: ignore[attr-defined]
     monkeypatch.setattr(  # type: ignore[attr-defined]
@@ -470,3 +471,26 @@ def test_epic15_weekly_series_today_overlay_health_report_and_skill_cli(
     assert watch_api.main(["workouts", "volume", "--weeks", "8"]) == 0
     assert watch_api.main(["workouts", "plans"]) == 0
     assert watch_api.main(["workouts", "schedule"]) == 0
+
+    # 5. Regression: workouts schedule --date / --day and PUT preserving client_uuid
+    assert watch_api.main(["workouts", "schedule", "--date", "2026-12-07", "--notes", "Rest"]) == 0
+    assert (
+        watch_api.main(
+            ["workouts", "schedule", "--date", "2026-12-07", "--notes", "Active Recovery"]
+        )
+        == 0
+    )
+    assert watch_api.main(["workouts", "schedule", "--day", "2", "--notes", "Rest"]) == 0
+
+    sched_after = year_client.get("/api/v1/workouts/schedule").json()
+    assert any(
+        s["schedule_type"] == "date_override"
+        and s["local_date"] == "2026-12-07"
+        and s["plan_id"] is None
+        and s["notes"] == "Active Recovery"
+        for s in sched_after
+    )
+    assert any(
+        s["schedule_type"] == "weekly" and s["day_of_week"] == 2 and s["notes"] == "Rest"
+        for s in sched_after
+    )

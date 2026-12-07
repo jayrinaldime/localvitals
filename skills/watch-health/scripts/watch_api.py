@@ -622,6 +622,15 @@ def _cmd_workouts_plans(args: argparse.Namespace) -> dict[str, Any]:
     return {"plans": plans}
 
 
+def _unwrap_list(resp: Any) -> list[dict[str, Any]]:
+    """Unwrap list responses that `api_request` wraps in `{"data": [...]}`."""
+    if isinstance(resp, list):
+        return cast(list[dict[str, Any]], resp)
+    if isinstance(resp, dict) and isinstance(resp.get("data"), list):
+        return cast(list[dict[str, Any]], resp["data"])
+    return []
+
+
 def _cmd_workouts_exercises(args: argparse.Namespace) -> Any:
     url, token, user = _require_url(args)
     params = _workout_params(user)
@@ -634,9 +643,8 @@ def _cmd_workouts_exercises(args: argparse.Namespace) -> Any:
             params=params,
         )
     if args.update is not None:
-        existing = cast(
-            list[dict[str, Any]],
-            api_request(url, "/api/v1/workouts/exercises", token=token, params=params),
+        existing = _unwrap_list(
+            api_request(url, "/api/v1/workouts/exercises", token=token, params=params)
         )
         match = next((e for e in existing if e.get("exercise_id") == args.update), None)
         if match is None:
@@ -690,7 +698,11 @@ def _cmd_workouts_exercises(args: argparse.Namespace) -> Any:
             params=params,
             body=payload,
         )
-    return {"exercises": api_request(url, "/api/v1/workouts/exercises", token=token, params=params)}
+    return {
+        "exercises": _unwrap_list(
+            api_request(url, "/api/v1/workouts/exercises", token=token, params=params)
+        )
+    }
 
 
 def _cmd_workouts_save_plan(args: argparse.Namespace) -> dict[str, Any]:
@@ -700,9 +712,8 @@ def _cmd_workouts_save_plan(args: argparse.Namespace) -> dict[str, Any]:
     if not isinstance(spec, dict):
         raise WatchApiError("save-plan JSON must be an object")
 
-    existing_ex = cast(
-        list[dict[str, Any]],
-        api_request(url, "/api/v1/workouts/exercises", token=token, params=params),
+    existing_ex = _unwrap_list(
+        api_request(url, "/api/v1/workouts/exercises", token=token, params=params)
     )
     ex_by_name: dict[str, dict[str, Any]] = {str(e["name"]).strip().lower(): e for e in existing_ex}
 
@@ -823,9 +834,8 @@ def _cmd_workouts_schedule(args: argparse.Namespace) -> Any:
             body=entries,
         )
     if args.day is not None or args.date is not None:
-        current = cast(
-            list[dict[str, Any]],
-            api_request(url, "/api/v1/workouts/schedule", token=token, params=params),
+        current = _unwrap_list(
+            api_request(url, "/api/v1/workouts/schedule", token=token, params=params)
         )
         cleaned = [
             {
@@ -871,7 +881,11 @@ def _cmd_workouts_schedule(args: argparse.Namespace) -> Any:
             params=params,
             body=cleaned,
         )
-    return {"schedule": api_request(url, "/api/v1/workouts/schedule", token=token, params=params)}
+    return {
+        "schedule": _unwrap_list(
+            api_request(url, "/api/v1/workouts/schedule", token=token, params=params)
+        )
+    }
 
 
 def build_parser() -> argparse.ArgumentParser:

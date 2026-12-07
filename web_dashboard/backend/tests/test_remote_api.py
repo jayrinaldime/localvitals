@@ -127,3 +127,104 @@ def test_optional_bearer_api_token_auth(tmp_path: Path) -> None:
     assert client.get("/api/v1/meta", headers=auth_headers).status_code == 200
     assert client.get("/api/v1/health-report", headers=auth_headers).status_code == 200
     assert client.post("/api/v1/device/find", headers=auth_headers).status_code == 200
+
+
+def test_watch_api_diet_cli_commands(monkeypatch: object, capsys: object) -> None:
+    import importlib.util
+
+    script_path = (
+        Path(__file__).resolve().parents[3] / "skills" / "watch-health" / "scripts" / "watch_api.py"
+    )
+    spec = importlib.util.spec_from_file_location("watch_api_mod", script_path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    calls: list[tuple[str, str, dict[str, object] | None, dict[str, object] | None]] = []
+
+    def fake_api_request(
+        base_url: str,
+        path: str,
+        *,
+        method: str = "GET",
+        token: str | None = None,
+        params: dict[str, object] | None = None,
+        body: dict[str, object] | None = None,
+        timeout: float = 30.0,
+    ) -> dict[str, object]:
+        calls.append((method, path, params, body))
+        if path == "/api/v1/diet/goals" and method == "GET":
+            return {"goal_type": "maintenance", "target_kcal": 2200.0, "target_protein_g": 150.0}
+        return {"ok": True, "path": path}
+
+    monkeypatch.setattr(mod, "api_request", fake_api_request)  # type: ignore[attr-defined]
+
+    rc1 = mod.main(
+        [
+            "--api-url",
+            "http://127.0.0.1:8765",
+            "--user",
+            "alex",
+            "diet",
+            "summary",
+            "--days",
+            "7",
+            "--date",
+            "2026-12-07",
+        ]
+    )
+    assert rc1 == 0
+    assert calls[0][1] == "/api/v1/diet/day"
+    assert calls[0][2] == {"user_id": "alex", "date": "2026-12-07"}
+    assert calls[1][1] == "/api/v1/diet/range"
+    assert calls[1][2] == {"user_id": "alex", "from": "2026-12-01", "to": "2026-12-07"}
+
+    rc2 = mod.main(
+        [
+            "--api-url",
+            "http://127.0.0.1:8765",
+            "diet",
+            "log",
+            "--meal",
+            "lunch",
+            "--name",
+            "Salmon Bowl",
+            "--kcal",
+            "520",
+            "--protein",
+            "40",
+            "--date",
+            "2026-12-07",
+        ]
+    )
+    assert rc2 == 0
+    assert calls[2][0] == "POST"
+    assert calls[2][1] == "/api/v1/diet/entries"
+    assert calls[2][3] is not None
+    assert calls[2][3]["name"] == "Salmon Bowl"
+    assert calls[2][3]["protein_g"] == 40.0
+
+    rc3 = mod.main(
+        [
+            "--api-url",
+            "http://127.0.0.1:8765",
+            "diet",
+            "goals",
+            "--goal-type",
+            "fat_loss",
+            "--kcal",
+            "2000",
+            "--protein",
+            "155",
+        ]
+    )
+    assert rc3 == 0
+    assert calls[4][0] == "PUT"
+    assert calls[4][1] == "/api/v1/diet/goals"
+    assert calls[4][3] is not None
+    assert calls[4][3]["goal_type"] == "fat_loss"
+    assert calls[4][3]["target_kcal"] == 2000.0
+    out = capsys.readouterr().out  # type: ignore[attr-defined]
+    assert '"/api/v1/diet/day"' in out
+    assert '"/api/v1/diet/entries"' in out
+    assert '"/api/v1/diet/goals"' in out

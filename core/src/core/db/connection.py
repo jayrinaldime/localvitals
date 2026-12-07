@@ -183,6 +183,17 @@ def get_sync_version_token(session: Session, user_id: int | None = None) -> str:
             ),
             {"uid": user_id},
         ).first()
+        diet_row = session.execute(
+            text(
+                "SELECT "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM food_items WHERE user_id = :uid), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM meal_combos WHERE user_id = :uid), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM nutrition_goals WHERE user_id = :uid), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM meal_entries WHERE user_id = :uid), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM water_logs WHERE user_id = :uid)"
+            ),
+            {"uid": user_id},
+        ).first()
     else:
         energy_row = session.execute(
             text("SELECT COALESCE(MAX(computed_utc), 0) FROM energy_scores_5m")
@@ -203,6 +214,16 @@ def get_sync_version_token(session: Session, user_id: int | None = None) -> str:
             text(
                 "SELECT SUM(CASE WHEN deleted_utc IS NULL THEN 1 ELSE 0 END), "
                 "COALESCE(MAX(updated_utc), 0), COALESCE(MAX(deleted_utc), 0) FROM body_height_logs"
+            )
+        ).first()
+        diet_row = session.execute(
+            text(
+                "SELECT "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM food_items), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM meal_combos), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM nutrition_goals), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM meal_entries), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM water_logs)"
             )
         ).first()
 
@@ -251,6 +272,7 @@ def get_sync_version_token(session: Session, user_id: int | None = None) -> str:
         int(assign_row[0]) if assign_row else 0,
         int(assign_row[1]) if assign_row else 0,
         int(assign_row[2]) if assign_row else 0,
+        *(int(v or 0) for v in (diet_row or (0, 0, 0, 0, 0))),
     ]
     return ":".join(str(p) for p in parts)
 

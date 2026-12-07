@@ -11,6 +11,8 @@ import com.watchcompanion.app.ble.transport.AndroidGattTransport
 import com.watchcompanion.app.ble.transport.BleScanner
 import com.watchcompanion.app.ble.transport.GattTransportFactory
 import com.watchcompanion.app.ble.transport.WatchScanner
+import com.watchcompanion.app.data.diet.BarcodeLookupRepository
+import com.watchcompanion.app.data.diet.PhotoEstimateRepository
 import com.watchcompanion.app.data.local.AvatarStorage
 import com.watchcompanion.app.data.local.WatchDatabase
 import com.watchcompanion.app.data.prefs.PreferencesRepository
@@ -51,6 +53,8 @@ interface AppContainer {
     val watchScanner: WatchScanner
     val watchBleManager: WatchBleManager
     val batteryAlertNotifier: BatteryAlertNotifier
+    val barcodeLookupRepository: BarcodeLookupRepository
+    val photoEstimateRepository: PhotoEstimateRepository
 }
 
 class DefaultAppContainer(
@@ -120,6 +124,22 @@ class DefaultAppContainer(
             context = appContext,
             preferencesRepository = preferencesRepository,
             clock = clock
+        )
+    }
+
+    override val barcodeLookupRepository: BarcodeLookupRepository by lazy {
+        BarcodeLookupRepository(
+            dietDao = database.dietDao(),
+            endpointResolver = endpointResolver,
+            apiClientFactory = apiClientFactory,
+            clock = clock
+        )
+    }
+
+    override val photoEstimateRepository: PhotoEstimateRepository by lazy {
+        PhotoEstimateRepository(
+            endpointResolver = endpointResolver,
+            apiClientFactory = apiClientFactory
         )
     }
 

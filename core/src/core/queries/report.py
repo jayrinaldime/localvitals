@@ -26,6 +26,7 @@ from core.queries.device import (
     query_meta,
     query_watch_config,
 )
+from core.queries.diet import query_diet_day, query_diet_range
 from core.queries.intraday import query_today_dashboard
 from core.queries.merge import resolve_user_in_session
 from core.queries.rollups import query_daily_rollups
@@ -398,5 +399,72 @@ def build_health_report(
         }
     except Exception:
         report["body_metrics"] = None
+
+    # 5. Diet & nutrition summary (goal, today, 7d/30d adherence, Adaptive TDEE)
+    try:
+        diet_anchor = anchor_str
+        diet_anchor_dt = anchor_dt
+        diet_day = query_diet_day(session, user.user_id, diet_anchor)
+        diet_7d = query_diet_range(
+            session,
+            user.user_id,
+            from_date=(diet_anchor_dt - dt.timedelta(days=6)).isoformat(),
+            to_date=diet_anchor,
+        )
+        diet_30d = query_diet_range(
+            session,
+            user.user_id,
+            from_date=(diet_anchor_dt - dt.timedelta(days=29)).isoformat(),
+            to_date=diet_anchor,
+        )
+        alcohol_days_7d = sum(1 for d in diet_7d.days if d.alcohol_kcal > 0)
+        alcohol_days_30d = sum(1 for d in diet_30d.days if d.alcohol_kcal > 0)
+        report["diet_summary"] = {
+            "goal": {
+                "goal_type": diet_day.goal.goal_type,
+                "target_kcal": diet_day.goal.target_kcal,
+                "target_protein_g": diet_day.goal.target_protein_g,
+                "target_rate_kg_per_week": diet_day.goal.target_rate_kg_per_week,
+                "target_body_fat_pct": diet_day.goal.target_body_fat_pct,
+                "workout_eatback_pct": diet_day.goal.workout_eatback_pct,
+                "water_goal_ml": diet_day.goal.water_goal_ml,
+            },
+            "today": {
+                "local_date": diet_day.local_date,
+                "kcal": diet_day.totals.kcal,
+                "protein_g": diet_day.totals.protein_g,
+                "carbs_g": diet_day.totals.carbs_g,
+                "fat_g": diet_day.totals.fat_g,
+                "water_ml": diet_day.totals.water_ml,
+                "remaining_kcal": diet_day.goal_summary.remaining_kcal,
+                "alert_polarity": diet_day.goal_summary.alert_polarity,
+                "meal_count": diet_day.totals.meal_count,
+                "recent_meals": [
+                    {
+                        "meal_type": e.meal_type,
+                        "name": e.name,
+                        "kcal": e.kcal,
+                        "protein_g": e.protein_g,
+                    }
+                    for e in diet_day.entries[:8]
+                ],
+            },
+            "avg_7d": {
+                "avg_kcal": diet_7d.avg_kcal,
+                "avg_protein_g": diet_7d.avg_protein_g,
+                "avg_water_ml": diet_7d.avg_water_ml,
+                "logged_days": diet_7d.logged_days,
+                "alcohol_days": alcohol_days_7d,
+            },
+            "avg_30d": {
+                "avg_kcal": diet_30d.avg_kcal,
+                "avg_protein_g": diet_30d.avg_protein_g,
+                "logged_days": diet_30d.logged_days,
+                "alcohol_days": alcohol_days_30d,
+            },
+            "adaptive_tdee": diet_30d.adaptive_tdee.model_dump(),
+        }
+    except Exception:
+        report["diet_summary"] = None
 
     return report

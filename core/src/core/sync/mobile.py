@@ -13,6 +13,7 @@ Provides conflict-safe push/pull synchronization for:
 from __future__ import annotations
 
 import datetime as dt
+import json
 import time
 from typing import Literal, TypeVar
 
@@ -34,15 +35,21 @@ from core.db.models import (
     DeviceAssignment,
     DeviceConfig,
     EnergyScore5m,
+    FoodItem,
     HeartRate5m,
     HRV30m,
+    MealCombo,
+    MealComboItem,
+    MealEntry,
     MobileSyncClient,
+    NutritionGoal,
     SleepSegment,
     SleepSession,
     SpO2Hourly,
     Stress30m,
     SyncRun,
     User,
+    WaterLog,
 )
 from core.db.repository import WatchRepository
 from core.queries.rollups import query_daily_rollups
@@ -118,6 +125,106 @@ class MobileDesiredConfigItem(_SyncModel):
     deleted_utc: int | None = None
 
 
+class MobileFoodItem(_SyncModel):
+    client_uuid: str = Field(min_length=8, max_length=36)
+    name: str = Field(min_length=1, max_length=200)
+    brand: str = ""
+    barcode: str | None = None
+    serving_size_label: str = "1 serving"
+    serving_grams: float | None = Field(default=None, gt=0.0)
+    kcal: float = Field(ge=0.0)
+    protein_g: float | None = Field(default=None, ge=0.0)
+    carbs_g: float | None = Field(default=None, ge=0.0)
+    fat_g: float | None = Field(default=None, ge=0.0)
+    fiber_g: float | None = Field(default=None, ge=0.0)
+    sugar_g: float | None = Field(default=None, ge=0.0)
+    sodium_mg: float | None = Field(default=None, ge=0.0)
+    alcohol_kcal: float | None = Field(default=None, ge=0.0)
+    is_favorite: bool = False
+    source: Literal["manual", "open_food_facts", "ocr", "vision_ai"] = "manual"
+    created_utc: int
+    updated_utc: int
+    deleted_utc: int | None = None
+
+
+class MobileMealComboItem(_SyncModel):
+    client_uuid: str = Field(min_length=8, max_length=36)
+    name: str = Field(min_length=1, max_length=200)
+    default_meal_type: (
+        Literal["breakfast", "lunch", "dinner", "snack", "pre_workout", "post_workout"] | None
+    ) = None
+    notes: str = ""
+    created_utc: int
+    updated_utc: int
+    deleted_utc: int | None = None
+
+
+class MobileMealComboEntryItem(_SyncModel):
+    client_uuid: str = Field(min_length=8, max_length=36)
+    combo_client_uuid: str = Field(min_length=8, max_length=36)
+    food_client_uuid: str = Field(min_length=8, max_length=36)
+    quantity_mult: float = Field(gt=0.0)
+    sort_order: int = 0
+    created_utc: int
+    updated_utc: int
+    deleted_utc: int | None = None
+
+
+class MobileNutritionGoalItem(_SyncModel):
+    client_uuid: str = Field(min_length=8, max_length=36)
+    goal_type: Literal["fat_loss", "lean_bulk", "recomp", "maintenance", "performance"] = (
+        "maintenance"
+    )
+    target_rate_kg_per_week: float = 0.0
+    target_body_fat_pct: float | None = Field(default=None, gt=0.0, lt=100.0)
+    target_kcal: float = Field(gt=0.0)
+    target_protein_g: float = Field(ge=0.0)
+    target_carbs_g: float | None = Field(default=None, ge=0.0)
+    target_fat_g: float | None = Field(default=None, ge=0.0)
+    workout_eatback_pct: int = Field(default=0, ge=0, le=100)
+    water_goal_ml: int = Field(default=2000, gt=0)
+    is_active: bool = True
+    created_utc: int
+    updated_utc: int
+    deleted_utc: int | None = None
+
+
+class MobileMealEntryItem(_SyncModel):
+    client_uuid: str = Field(min_length=8, max_length=36)
+    local_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    logged_ts_utc: int
+    meal_type: Literal["breakfast", "lunch", "dinner", "snack", "pre_workout", "post_workout"] = (
+        "snack"
+    )
+    food_client_uuid: str | None = None
+    name: str = Field(min_length=1, max_length=200)
+    quantity_mult: float = Field(gt=0.0)
+    serving_label: str = "1 serving"
+    kcal: float = Field(ge=0.0)
+    protein_g: float | None = Field(default=None, ge=0.0)
+    carbs_g: float | None = Field(default=None, ge=0.0)
+    fat_g: float | None = Field(default=None, ge=0.0)
+    fiber_g: float | None = Field(default=None, ge=0.0)
+    sugar_g: float | None = Field(default=None, ge=0.0)
+    sodium_mg: float | None = Field(default=None, ge=0.0)
+    alcohol_kcal: float | None = Field(default=None, ge=0.0)
+    source: Literal["manual", "open_food_facts", "ocr", "vision_ai"] = "manual"
+    notes: str = ""
+    created_utc: int
+    updated_utc: int
+    deleted_utc: int | None = None
+
+
+class MobileWaterLogItem(_SyncModel):
+    client_uuid: str = Field(min_length=8, max_length=36)
+    local_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    logged_ts_utc: int
+    amount_ml: int = Field(gt=0, le=10000)
+    created_utc: int
+    updated_utc: int
+    deleted_utc: int | None = None
+
+
 class MobileDeviceConfigItem(_SyncModel):
     device_mac: str
     config_key: str
@@ -150,6 +257,12 @@ class MobileSyncPushRequest(_SyncModel):
     body_weight_logs: list[MobileBodyWeightItem] = Field(default_factory=list)
     body_height_logs: list[MobileBodyHeightItem] = Field(default_factory=list)
     desired_device_configs: list[MobileDesiredConfigItem] = Field(default_factory=list)
+    food_items: list[MobileFoodItem] = Field(default_factory=list)
+    meal_combos: list[MobileMealComboItem] = Field(default_factory=list)
+    meal_combo_items: list[MobileMealComboEntryItem] = Field(default_factory=list)
+    nutrition_goals: list[MobileNutritionGoalItem] = Field(default_factory=list)
+    meal_entries: list[MobileMealEntryItem] = Field(default_factory=list)
+    water_logs: list[MobileWaterLogItem] = Field(default_factory=list)
     telemetry: MobileTelemetryPush | None = None
 
 
@@ -287,6 +400,12 @@ class MobileSyncPullResponse(_SyncModel):
     body_height_logs: list[MobileBodyHeightItem] = Field(default_factory=list)
     desired_device_configs: list[MobileDesiredConfigItem] = Field(default_factory=list)
     device_configs: list[MobileDeviceConfigItem] = Field(default_factory=list)
+    food_items: list[MobileFoodItem] = Field(default_factory=list)
+    meal_combos: list[MobileMealComboItem] = Field(default_factory=list)
+    meal_combo_items: list[MobileMealComboEntryItem] = Field(default_factory=list)
+    nutrition_goals: list[MobileNutritionGoalItem] = Field(default_factory=list)
+    meal_entries: list[MobileMealEntryItem] = Field(default_factory=list)
+    water_logs: list[MobileWaterLogItem] = Field(default_factory=list)
     daily_rollups: list[DailyMetricRow] = Field(default_factory=list)
     energy_scores_5m: list[MobileEnergyScoreItem] = Field(default_factory=list)
     heart_rate_5m: list[MobileHeartRateItem] = Field(default_factory=list)
@@ -413,6 +532,43 @@ def _merge_daily_note(existing: DailyNote, incoming: MobileDailyNoteItem) -> int
     return conflicts
 
 
+def ensure_alcohol_daily_note_tag(
+    sess: Session,
+    *,
+    user_id: int,
+    local_date: str,
+    now_utc: int,
+) -> None:
+    """Idempotently append 'alcohol' to daily_notes.tags_json for the given date."""
+    note = sess.get(DailyNote, (user_id, local_date))
+    if note is None:
+        sess.add(
+            DailyNote(
+                user_id=user_id,
+                local_date=local_date,
+                tags_json=json.dumps(["alcohol"]),
+                notes="",
+                created_utc=now_utc,
+                updated_utc=now_utc,
+            )
+        )
+        return
+    if note.deleted_utc is not None:
+        return
+    tags: list[str] = []
+    if note.tags_json:
+        try:
+            parsed = json.loads(note.tags_json)
+            if isinstance(parsed, list):
+                tags = [str(t) for t in parsed]
+        except ValueError:
+            tags = []
+    if "alcohol" not in {t.lower() for t in tags}:
+        tags.append("alcohol")
+        note.tags_json = json.dumps(tags)
+        note.updated_utc = max(note.updated_utc, now_utc)
+
+
 # ------------------------------------------------------------------
 # Push & Pull Execution
 # ------------------------------------------------------------------
@@ -432,6 +588,12 @@ def apply_mobile_push(
         "body_weight_logs": 0,
         "body_height_logs": 0,
         "desired_device_configs": 0,
+        "food_items": 0,
+        "meal_combos": 0,
+        "meal_combo_items": 0,
+        "nutrition_goals": 0,
+        "meal_entries": 0,
+        "water_logs": 0,
         "telemetry_rows": 0,
     }
     conflicts = 0
@@ -581,6 +743,319 @@ def apply_mobile_push(
                 existing_cfg.updated_utc = cfg.updated_utc
                 existing_cfg.deleted_utc = cfg.deleted_utc
                 accepted["desired_device_configs"] += 1
+            else:
+                conflicts += 1
+
+        # 4b. Diet: Food Items (keyed by user_id + client_uuid, LWW + tombstones)
+        food_uuid_to_id: dict[str, int] = {}
+        for f_item in payload.food_items:
+            existing_f = sess.execute(
+                select(FoodItem).where(
+                    FoodItem.user_id == user_id,
+                    FoodItem.client_uuid == f_item.client_uuid,
+                )
+            ).scalar_one_or_none()
+            if existing_f is None:
+                new_f = FoodItem(
+                    user_id=user_id,
+                    client_uuid=f_item.client_uuid,
+                    name=f_item.name.strip(),
+                    brand=f_item.brand.strip(),
+                    barcode=f_item.barcode,
+                    serving_size_label=f_item.serving_size_label.strip() or "1 serving",
+                    serving_grams=f_item.serving_grams,
+                    kcal=float(f_item.kcal),
+                    protein_g=f_item.protein_g,
+                    carbs_g=f_item.carbs_g,
+                    fat_g=f_item.fat_g,
+                    fiber_g=f_item.fiber_g,
+                    sugar_g=f_item.sugar_g,
+                    sodium_mg=f_item.sodium_mg,
+                    alcohol_kcal=f_item.alcohol_kcal,
+                    is_favorite=1 if f_item.is_favorite else 0,
+                    source=f_item.source,
+                    created_utc=f_item.created_utc,
+                    updated_utc=f_item.updated_utc,
+                    deleted_utc=f_item.deleted_utc,
+                )
+                sess.add(new_f)
+                sess.flush()
+                food_uuid_to_id[f_item.client_uuid] = new_f.food_id
+                accepted["food_items"] += 1
+            else:
+                food_uuid_to_id[f_item.client_uuid] = existing_f.food_id
+                if f_item.updated_utc >= existing_f.updated_utc:
+                    existing_f.name = f_item.name.strip()
+                    existing_f.brand = f_item.brand.strip()
+                    existing_f.barcode = f_item.barcode
+                    existing_f.serving_size_label = f_item.serving_size_label.strip() or "1 serving"
+                    existing_f.serving_grams = f_item.serving_grams
+                    existing_f.kcal = float(f_item.kcal)
+                    existing_f.protein_g = f_item.protein_g
+                    existing_f.carbs_g = f_item.carbs_g
+                    existing_f.fat_g = f_item.fat_g
+                    existing_f.fiber_g = f_item.fiber_g
+                    existing_f.sugar_g = f_item.sugar_g
+                    existing_f.sodium_mg = f_item.sodium_mg
+                    existing_f.alcohol_kcal = f_item.alcohol_kcal
+                    existing_f.is_favorite = 1 if f_item.is_favorite else 0
+                    existing_f.source = f_item.source
+                    existing_f.updated_utc = f_item.updated_utc
+                    existing_f.deleted_utc = f_item.deleted_utc
+                    accepted["food_items"] += 1
+                else:
+                    conflicts += 1
+
+        # 4c. Diet: Meal Combos
+        combo_uuid_to_id: dict[str, int] = {}
+        for c_item in payload.meal_combos:
+            existing_c = sess.execute(
+                select(MealCombo).where(
+                    MealCombo.user_id == user_id,
+                    MealCombo.client_uuid == c_item.client_uuid,
+                )
+            ).scalar_one_or_none()
+            if existing_c is None:
+                new_c = MealCombo(
+                    user_id=user_id,
+                    client_uuid=c_item.client_uuid,
+                    name=c_item.name.strip(),
+                    default_meal_type=c_item.default_meal_type,
+                    notes=c_item.notes.strip(),
+                    created_utc=c_item.created_utc,
+                    updated_utc=c_item.updated_utc,
+                    deleted_utc=c_item.deleted_utc,
+                )
+                sess.add(new_c)
+                sess.flush()
+                combo_uuid_to_id[c_item.client_uuid] = new_c.combo_id
+                accepted["meal_combos"] += 1
+            else:
+                combo_uuid_to_id[c_item.client_uuid] = existing_c.combo_id
+                if c_item.updated_utc >= existing_c.updated_utc:
+                    existing_c.name = c_item.name.strip()
+                    existing_c.default_meal_type = c_item.default_meal_type
+                    existing_c.notes = c_item.notes.strip()
+                    existing_c.updated_utc = c_item.updated_utc
+                    existing_c.deleted_utc = c_item.deleted_utc
+                    accepted["meal_combos"] += 1
+                else:
+                    conflicts += 1
+
+        def _resolve_food_id(food_uuid: str | None) -> int | None:
+            if not food_uuid:
+                return None
+            if food_uuid in food_uuid_to_id:
+                return food_uuid_to_id[food_uuid]
+            found = sess.execute(
+                select(FoodItem.food_id).where(
+                    FoodItem.user_id == user_id,
+                    FoodItem.client_uuid == food_uuid,
+                )
+            ).scalar_one_or_none()
+            if found is not None:
+                food_uuid_to_id[food_uuid] = int(found)
+                return int(found)
+            return None
+
+        def _resolve_combo_id(combo_uuid: str) -> int | None:
+            if combo_uuid in combo_uuid_to_id:
+                return combo_uuid_to_id[combo_uuid]
+            found = sess.execute(
+                select(MealCombo.combo_id).where(
+                    MealCombo.user_id == user_id,
+                    MealCombo.client_uuid == combo_uuid,
+                )
+            ).scalar_one_or_none()
+            if found is not None:
+                combo_uuid_to_id[combo_uuid] = int(found)
+                return int(found)
+            return None
+
+        # 4d. Diet: Meal Combo Items
+        for ci_item in payload.meal_combo_items:
+            cid = _resolve_combo_id(ci_item.combo_client_uuid)
+            fid = _resolve_food_id(ci_item.food_client_uuid)
+            if cid is None or fid is None:
+                continue
+            existing_ci = sess.execute(
+                select(MealComboItem).where(
+                    MealComboItem.user_id == user_id,
+                    MealComboItem.client_uuid == ci_item.client_uuid,
+                )
+            ).scalar_one_or_none()
+            if existing_ci is None:
+                sess.add(
+                    MealComboItem(
+                        user_id=user_id,
+                        client_uuid=ci_item.client_uuid,
+                        combo_id=cid,
+                        food_item_id=fid,
+                        quantity_mult=ci_item.quantity_mult,
+                        sort_order=ci_item.sort_order,
+                        created_utc=ci_item.created_utc,
+                        updated_utc=ci_item.updated_utc,
+                        deleted_utc=ci_item.deleted_utc,
+                    )
+                )
+                accepted["meal_combo_items"] += 1
+            elif ci_item.updated_utc >= existing_ci.updated_utc:
+                existing_ci.combo_id = cid
+                existing_ci.food_item_id = fid
+                existing_ci.quantity_mult = ci_item.quantity_mult
+                existing_ci.sort_order = ci_item.sort_order
+                existing_ci.updated_utc = ci_item.updated_utc
+                existing_ci.deleted_utc = ci_item.deleted_utc
+                accepted["meal_combo_items"] += 1
+            else:
+                conflicts += 1
+
+        # 4e. Diet: Nutrition Goals
+        for g_item in payload.nutrition_goals:
+            existing_g = sess.execute(
+                select(NutritionGoal).where(
+                    NutritionGoal.user_id == user_id,
+                    NutritionGoal.client_uuid == g_item.client_uuid,
+                )
+            ).scalar_one_or_none()
+            if existing_g is None:
+                sess.add(
+                    NutritionGoal(
+                        user_id=user_id,
+                        client_uuid=g_item.client_uuid,
+                        goal_type=g_item.goal_type,
+                        target_rate_kg_per_week=g_item.target_rate_kg_per_week,
+                        target_body_fat_pct=g_item.target_body_fat_pct,
+                        target_kcal=g_item.target_kcal,
+                        target_protein_g=g_item.target_protein_g,
+                        target_carbs_g=g_item.target_carbs_g,
+                        target_fat_g=g_item.target_fat_g,
+                        workout_eatback_pct=g_item.workout_eatback_pct,
+                        water_goal_ml=g_item.water_goal_ml,
+                        is_active=1 if g_item.is_active else 0,
+                        created_utc=g_item.created_utc,
+                        updated_utc=g_item.updated_utc,
+                        deleted_utc=g_item.deleted_utc,
+                    )
+                )
+                accepted["nutrition_goals"] += 1
+            elif g_item.updated_utc >= existing_g.updated_utc:
+                existing_g.goal_type = g_item.goal_type
+                existing_g.target_rate_kg_per_week = g_item.target_rate_kg_per_week
+                existing_g.target_body_fat_pct = g_item.target_body_fat_pct
+                existing_g.target_kcal = g_item.target_kcal
+                existing_g.target_protein_g = g_item.target_protein_g
+                existing_g.target_carbs_g = g_item.target_carbs_g
+                existing_g.target_fat_g = g_item.target_fat_g
+                existing_g.workout_eatback_pct = g_item.workout_eatback_pct
+                existing_g.water_goal_ml = g_item.water_goal_ml
+                existing_g.is_active = 1 if g_item.is_active else 0
+                existing_g.updated_utc = g_item.updated_utc
+                existing_g.deleted_utc = g_item.deleted_utc
+                accepted["nutrition_goals"] += 1
+            else:
+                conflicts += 1
+
+        # 4f. Diet: Meal Entries
+        alcohol_dates: set[str] = set()
+        for m_item in payload.meal_entries:
+            fid = _resolve_food_id(m_item.food_client_uuid)
+            existing_m = sess.execute(
+                select(MealEntry).where(
+                    MealEntry.user_id == user_id,
+                    MealEntry.client_uuid == m_item.client_uuid,
+                )
+            ).scalar_one_or_none()
+            if existing_m is None:
+                sess.add(
+                    MealEntry(
+                        user_id=user_id,
+                        client_uuid=m_item.client_uuid,
+                        local_date=m_item.local_date,
+                        logged_ts_utc=m_item.logged_ts_utc,
+                        meal_type=m_item.meal_type,
+                        food_item_id=fid,
+                        name=m_item.name.strip(),
+                        quantity_mult=m_item.quantity_mult,
+                        serving_label=m_item.serving_label.strip() or "1 serving",
+                        kcal=float(m_item.kcal),
+                        protein_g=m_item.protein_g,
+                        carbs_g=m_item.carbs_g,
+                        fat_g=m_item.fat_g,
+                        fiber_g=m_item.fiber_g,
+                        sugar_g=m_item.sugar_g,
+                        sodium_mg=m_item.sodium_mg,
+                        alcohol_kcal=m_item.alcohol_kcal,
+                        source=m_item.source,
+                        notes=m_item.notes.strip(),
+                        created_utc=m_item.created_utc,
+                        updated_utc=m_item.updated_utc,
+                        deleted_utc=m_item.deleted_utc,
+                    )
+                )
+                accepted["meal_entries"] += 1
+                if m_item.deleted_utc is None and (m_item.alcohol_kcal or 0.0) > 0:
+                    alcohol_dates.add(m_item.local_date)
+            elif m_item.updated_utc >= existing_m.updated_utc:
+                existing_m.local_date = m_item.local_date
+                existing_m.logged_ts_utc = m_item.logged_ts_utc
+                existing_m.meal_type = m_item.meal_type
+                existing_m.food_item_id = fid
+                existing_m.name = m_item.name.strip()
+                existing_m.quantity_mult = m_item.quantity_mult
+                existing_m.serving_label = m_item.serving_label.strip() or "1 serving"
+                existing_m.kcal = float(m_item.kcal)
+                existing_m.protein_g = m_item.protein_g
+                existing_m.carbs_g = m_item.carbs_g
+                existing_m.fat_g = m_item.fat_g
+                existing_m.fiber_g = m_item.fiber_g
+                existing_m.sugar_g = m_item.sugar_g
+                existing_m.sodium_mg = m_item.sodium_mg
+                existing_m.alcohol_kcal = m_item.alcohol_kcal
+                existing_m.source = m_item.source
+                existing_m.notes = m_item.notes.strip()
+                existing_m.updated_utc = m_item.updated_utc
+                existing_m.deleted_utc = m_item.deleted_utc
+                accepted["meal_entries"] += 1
+                if m_item.deleted_utc is None and (m_item.alcohol_kcal or 0.0) > 0:
+                    alcohol_dates.add(m_item.local_date)
+            else:
+                conflicts += 1
+
+        for alc_date in alcohol_dates:
+            ensure_alcohol_daily_note_tag(
+                sess, user_id=user_id, local_date=alc_date, now_utc=server_utc
+            )
+
+        # 4g. Diet: Water Logs
+        for water_item in payload.water_logs:
+            existing_water = sess.execute(
+                select(WaterLog).where(
+                    WaterLog.user_id == user_id,
+                    WaterLog.client_uuid == water_item.client_uuid,
+                )
+            ).scalar_one_or_none()
+            if existing_water is None:
+                sess.add(
+                    WaterLog(
+                        user_id=user_id,
+                        client_uuid=water_item.client_uuid,
+                        local_date=water_item.local_date,
+                        logged_ts_utc=water_item.logged_ts_utc,
+                        amount_ml=water_item.amount_ml,
+                        created_utc=water_item.created_utc,
+                        updated_utc=water_item.updated_utc,
+                        deleted_utc=water_item.deleted_utc,
+                    )
+                )
+                accepted["water_logs"] += 1
+            elif water_item.updated_utc >= existing_water.updated_utc:
+                existing_water.local_date = water_item.local_date
+                existing_water.logged_ts_utc = water_item.logged_ts_utc
+                existing_water.amount_ml = water_item.amount_ml
+                existing_water.updated_utc = water_item.updated_utc
+                existing_water.deleted_utc = water_item.deleted_utc
+                accepted["water_logs"] += 1
             else:
                 conflicts += 1
 
@@ -823,6 +1298,12 @@ def build_mobile_pull(
     body_height_logs: list[MobileBodyHeightItem] = []
     desired_configs: list[MobileDesiredConfigItem] = []
     actual_configs: list[MobileDeviceConfigItem] = []
+    food_items_pull: list[MobileFoodItem] = []
+    meal_combos_pull: list[MobileMealComboItem] = []
+    meal_combo_items_pull: list[MobileMealComboEntryItem] = []
+    nutrition_goals_pull: list[MobileNutritionGoalItem] = []
+    meal_entries_pull: list[MobileMealEntryItem] = []
+    water_logs_pull: list[MobileWaterLogItem] = []
     daily_rollups: list[DailyMetricRow] = []
 
     if not is_continuation_page:
@@ -932,6 +1413,188 @@ def build_mobile_pull(
         daily_rollups = query_daily_rollups(
             session, user_id=user_id, start_date=start_date, end_date=end_date
         )
+
+        # Diet records (LWW + tombstones)
+        food_rows = session.scalars(
+            select(FoodItem).where(
+                FoodItem.user_id == user_id,
+                FoodItem.updated_utc > since_utc,
+                FoodItem.client_uuid.is_not(None),
+            )
+        ).all()
+        food_items_pull = [
+            MobileFoodItem(
+                client_uuid=r.client_uuid or "",
+                name=r.name,
+                brand=r.brand,
+                barcode=r.barcode,
+                serving_size_label=r.serving_size_label,
+                serving_grams=r.serving_grams,
+                kcal=r.kcal,
+                protein_g=r.protein_g,
+                carbs_g=r.carbs_g,
+                fat_g=r.fat_g,
+                fiber_g=r.fiber_g,
+                sugar_g=r.sugar_g,
+                sodium_mg=r.sodium_mg,
+                alcohol_kcal=r.alcohol_kcal,
+                is_favorite=bool(r.is_favorite),
+                source=r.source,  # type: ignore[arg-type]
+                created_utc=r.created_utc,
+                updated_utc=r.updated_utc,
+                deleted_utc=r.deleted_utc,
+            )
+            for r in food_rows
+        ]
+
+        # Build id -> client_uuid lookup maps for relational links
+        food_id_to_uuid = {
+            int(fid): str(cu)
+            for fid, cu in session.execute(
+                select(FoodItem.food_id, FoodItem.client_uuid).where(
+                    FoodItem.user_id == user_id,
+                    FoodItem.client_uuid.is_not(None),
+                )
+            ).all()
+        }
+        combo_id_to_uuid = {
+            int(cid): str(cu)
+            for cid, cu in session.execute(
+                select(MealCombo.combo_id, MealCombo.client_uuid).where(
+                    MealCombo.user_id == user_id,
+                    MealCombo.client_uuid.is_not(None),
+                )
+            ).all()
+        }
+
+        combo_rows = session.scalars(
+            select(MealCombo).where(
+                MealCombo.user_id == user_id,
+                MealCombo.updated_utc > since_utc,
+                MealCombo.client_uuid.is_not(None),
+            )
+        ).all()
+        meal_combos_pull = [
+            MobileMealComboItem(
+                client_uuid=r.client_uuid or "",
+                name=r.name,
+                default_meal_type=r.default_meal_type,  # type: ignore[arg-type]
+                notes=r.notes,
+                created_utc=r.created_utc,
+                updated_utc=r.updated_utc,
+                deleted_utc=r.deleted_utc,
+            )
+            for r in combo_rows
+        ]
+
+        combo_item_rows = session.scalars(
+            select(MealComboItem).where(
+                MealComboItem.user_id == user_id,
+                MealComboItem.updated_utc > since_utc,
+                MealComboItem.client_uuid.is_not(None),
+            )
+        ).all()
+        meal_combo_items_pull = [
+            MobileMealComboEntryItem(
+                client_uuid=r.client_uuid or "",
+                combo_client_uuid=combo_id_to_uuid[r.combo_id],
+                food_client_uuid=food_id_to_uuid[r.food_item_id],
+                quantity_mult=r.quantity_mult,
+                sort_order=r.sort_order,
+                created_utc=r.created_utc,
+                updated_utc=r.updated_utc,
+                deleted_utc=r.deleted_utc,
+            )
+            for r in combo_item_rows
+            if r.combo_id in combo_id_to_uuid and r.food_item_id in food_id_to_uuid
+        ]
+
+        goal_rows = session.scalars(
+            select(NutritionGoal).where(
+                NutritionGoal.user_id == user_id,
+                NutritionGoal.updated_utc > since_utc,
+                NutritionGoal.client_uuid.is_not(None),
+            )
+        ).all()
+        nutrition_goals_pull = [
+            MobileNutritionGoalItem(
+                client_uuid=r.client_uuid or "",
+                goal_type=r.goal_type,  # type: ignore[arg-type]
+                target_rate_kg_per_week=r.target_rate_kg_per_week,
+                target_body_fat_pct=r.target_body_fat_pct,
+                target_kcal=r.target_kcal,
+                target_protein_g=r.target_protein_g,
+                target_carbs_g=r.target_carbs_g,
+                target_fat_g=r.target_fat_g,
+                workout_eatback_pct=r.workout_eatback_pct,
+                water_goal_ml=r.water_goal_ml,
+                is_active=bool(r.is_active),
+                created_utc=r.created_utc,
+                updated_utc=r.updated_utc,
+                deleted_utc=r.deleted_utc,
+            )
+            for r in goal_rows
+        ]
+
+        meal_rows = session.scalars(
+            select(MealEntry).where(
+                MealEntry.user_id == user_id,
+                MealEntry.updated_utc > since_utc,
+                MealEntry.client_uuid.is_not(None),
+                MealEntry.local_date >= start_date,
+                MealEntry.local_date <= end_date,
+            )
+        ).all()
+        meal_entries_pull = [
+            MobileMealEntryItem(
+                client_uuid=r.client_uuid or "",
+                local_date=r.local_date,
+                logged_ts_utc=r.logged_ts_utc,
+                meal_type=r.meal_type,  # type: ignore[arg-type]
+                food_client_uuid=(
+                    food_id_to_uuid.get(r.food_item_id) if r.food_item_id is not None else None
+                ),
+                name=r.name,
+                quantity_mult=r.quantity_mult,
+                serving_label=r.serving_label,
+                kcal=r.kcal,
+                protein_g=r.protein_g,
+                carbs_g=r.carbs_g,
+                fat_g=r.fat_g,
+                fiber_g=r.fiber_g,
+                sugar_g=r.sugar_g,
+                sodium_mg=r.sodium_mg,
+                alcohol_kcal=r.alcohol_kcal,
+                source=r.source,  # type: ignore[arg-type]
+                notes=r.notes,
+                created_utc=r.created_utc,
+                updated_utc=r.updated_utc,
+                deleted_utc=r.deleted_utc,
+            )
+            for r in meal_rows
+        ]
+
+        water_rows = session.scalars(
+            select(WaterLog).where(
+                WaterLog.user_id == user_id,
+                WaterLog.updated_utc > since_utc,
+                WaterLog.client_uuid.is_not(None),
+                WaterLog.local_date >= start_date,
+                WaterLog.local_date <= end_date,
+            )
+        ).all()
+        water_logs_pull = [
+            MobileWaterLogItem(
+                client_uuid=r.client_uuid or "",
+                local_date=r.local_date,
+                logged_ts_utc=r.logged_ts_utc,
+                amount_ml=r.amount_ml,
+                created_utc=r.created_utc,
+                updated_utc=r.updated_utc,
+                deleted_utc=r.deleted_utc,
+            )
+            for r in water_rows
+        ]
 
     energy_rows = session.scalars(
         select(EnergyScore5m).where(
@@ -1166,6 +1829,12 @@ def build_mobile_pull(
         body_height_logs=body_height_logs,
         desired_device_configs=desired_configs,
         device_configs=actual_configs,
+        food_items=food_items_pull,
+        meal_combos=meal_combos_pull,
+        meal_combo_items=meal_combo_items_pull,
+        nutrition_goals=nutrition_goals_pull,
+        meal_entries=meal_entries_pull,
+        water_logs=water_logs_pull,
         daily_rollups=daily_rollups,
         energy_scores_5m=energy_scores_5m,
         heart_rate_5m=hr_items,

@@ -17,6 +17,11 @@ export const DASHBOARD_QUERY_KEYS: ReadonlyArray<readonly [string]> = [
   ["watch-config"],
   ["daily-note"],
   ["notes-list"],
+  ["diet-day"],
+  ["diet-range"],
+  ["diet-goals"],
+  ["diet-foods"],
+  ["diet-combos"],
 ];
 
 /** Return local calendar date formatted as YYYY-MM-DD (used to detect midnight rollover). */

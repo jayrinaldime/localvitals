@@ -24,6 +24,9 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 | AD-014 | 2026-12-06 | Decouple Watch BLE controls from `BleHandoffState`, unify pull-to-refresh, and remove persistent `StatusPill` | Accepted |
 | AD-015 | 2026-12-06 | Auto-detect current Wi-Fi SSID on display (requesting `ACCESS_FINE_LOCATION` if needed) and pre-fill `ManageHomeWifiSheet` SSID input | Accepted |
 | AD-016 | 2026-12-07 | Sync full server profile directory, scope pending device/battery pushes to active user's assigned MACs, and serialize explicit `JsonNull` for cleared `birth_year`/`sex` | Accepted |
+| AD-017 | 2026-12-07 | Room `v2` (`MIGRATION_1_2`) for 6 diet tables keyed by `(user_id, client_uuid)` with `food_client_uuid`/`combo_client_uuid` sync resolution and `DietSyncHandler` extraction | Accepted |
+| AD-018 | 2026-12-07 | Host Diet Today inside `Logs` 3-way `[ Diet | Notes | Body ]` toggle, extract `WatchRoute.FoodPicker` full-screen destination, and store `dietAutoTagAlcohol` in `PreferencesRepository` | Accepted |
+| AD-019 | 2026-12-07 | Unified `WatchRoute.DietScanner` (CameraX `1.5.2` + ML Kit Barcode & Japanese/Latin OCR), tiered Room-first barcode cache, pure-Kotlin `NutritionLabelParser`, and `<= 1024px` EXIF-stripped VLM photo fallback | Accepted |
 
 ---
 
@@ -124,3 +127,36 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
   2. Reconcile stale `SYNCED` `DeviceAssignmentEntity` rows in `SyncCoordinator.upsertAssignedWatches` and filter `battery_readings`, `device_configs`, and `desired_device_configs` pushes in `SyncCoordinator` to the active user's assigned watch MACs so offline BLE data never bleeds across profiles when switching.
   3. Send `PUT /api/v1/users/{userId}` as a `JsonObject` (`WatchApiService.updateUser`) so clearing `birth_year` or `sex` emits explicit `JsonNull` (matching FastAPI's `model_fields_set` semantics) while leaving untouched fields (`slug`, `height_cm`, `is_default`) omitted.
 - **Rationale:** `WatchApiClientFactory.json` configures `explicitNulls = false`, which would otherwise omit cleared optional fields from `UserUpdateRequestDto` and leave stale values on the server; scoping device-keyed pending rows to the active profile's assigned MACs prevents cross-profile telemetry attribution bugs.
+
+---
+
+### `AD-017` — Room `v2` Diet Schema (`MIGRATION_1_2`), `client_uuid` Foreign Links & `DietSyncHandler`
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Decision:**
+  1. Upgrade `WatchDatabase` from `version = 1` to `version = 2` with explicit `MIGRATION_1_2` creating `food_items`, `meal_combos`, `meal_combo_items`, `nutrition_goals`, `meal_entries`, and `water_logs` keyed by `(user_id, client_uuid)` (exporting `2.json` schema).
+  2. Link `MealComboItemEntity` (`comboClientUuid`, `foodClientUuid`) and `MealEntryEntity` (`foodClientUuid`) by `clientUuid` rather than server autoincrement IDs so offline creation and edits never require a server round-trip; `core/src/core/sync/mobile.py` resolves `client_uuid` ↔ server integer PKs transparently during push/pull.
+  3. Isolate diet sync collection, marking, LWW merging, and `#alcohol` `daily_notes` auto-tagging in `DietSyncHandler` + `DietSyncMappers` to keep `SyncCoordinator` modular.
+- **Rationale:** Preserves 100% offline-first CRUD and existing v1 user data across app upgrades while guaranteeing conflict-free convergence with the server's relational SQLAlchemy schema.
+
+---
+
+### `AD-018` — `Logs` 3-Way Toggle (`Diet | Notes | Body`), `WatchRoute.FoodPicker` & Alcohol Auto-Tag Preference
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Decision:**
+  1. Upgrade `LogsScreen` to a 3-way `[ Diet | Notes | Body ]` segmented toggle (`initialSubTab = LogsSubTab.DIET` in `WatchNavHost`, while keeping `LogsSubTab.DAILY_NOTES` as the default parameter in `LogsScreen` for existing UI test compatibility) and synchronize `< Date >` stepping/selection between `DietTodayViewModel` and `DailyNotesViewModel`.
+  2. Host the 4-tab `FoodPickerScreen` (`Smart`, `Combos`, `AI Text`, `Manual`) on a dedicated `WatchRoute.FoodPicker(mealType, initialTab, localDate)` destination rather than a nested modal sheet so keyboard input, search filtering, and back navigation work without colliding with `FloatingNavPill`.
+  3. Persist the `dietAutoTagAlcohol` toggle in `PreferencesRepository` (default `true`) alongside `NutritionGoalEntity` so users can control `#alcohol` `daily_notes` auto-tagging from `NutritionGoalsSheet`.
+- **Rationale:** Keeps Daily Notes and Body tracking untouched while making Diet the primary 1-tap logging surface inside `Logs`.
+
+---
+
+### `AD-019` — Unified CameraX Diet Scanner, Tiered Barcode Cache & Pure-Kotlin EN/JP Nutrition Label Parser
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Decision:**
+  1. Host `Barcode` (`UPC-A`/`UPC-E`/`EAN-8`/`EAN-13`/`JAN-13`), `Photo / VLM`, and `Label OCR` on a single `WatchRoute.DietScanner` destination (`DietScannerScreen` + `DietScannerCameraPreview` + `DietScannerConfirmationCard`) using CameraX `1.5.2` (`Preview` + `ImageCapture` + `ImageAnalysis`) and ML Kit (`barcode-scanning:17.3.0`, `text-recognition-japanese:16.0.1` handling both Japanese and Latin scripts).
+  2. Resolve barcodes via `BarcodeLookupRepository` (Room `food_items` → `GET /api/v1/diet/barcode/{code}` → Room cache with `SyncState.SYNCED`) and allow 1-tap handoff to `Label OCR` with `pendingBarcode` pre-attached on misses.
+  3. Keep `NutritionLabelParser` (English + Japanese `栄養成分表示`, full-width numerals, `食塩相当量 × 393.4` sodium conversion, `kJ → kcal`) and `FrontOfPackMatcher` 100% pure Kotlin under `domain/`, and compress VLM photos via `ImageCompressor` (`<= 1024px` JPEG from in-memory `Bitmap`, stripping EXIF) before calling `POST /api/v1/diet/estimate-photo`.
+- **Rationale:** Keeps all label parsing, brand/volume matching, and image dimension logic deterministically unit-testable on the JVM while delivering zero-friction offline barcode and EN/JP label scanning on-device.

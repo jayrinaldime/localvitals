@@ -11,6 +11,7 @@ export interface UserPreferences {
   theme: "dark" | "light";
   includeIncomplete: boolean;
   autoRefreshMin: AutoRefreshInterval;
+  showMealMarkers: boolean;
 }
 
 const STORAGE_KEY = "watch-viz-preferences-v1";
@@ -22,6 +23,7 @@ const DEFAULT_PREFS: UserPreferences = {
   theme: "dark",
   includeIncomplete: false,
   autoRefreshMin: 20,
+  showMealMarkers: true,
 };
 
 function loadPreferences(): UserPreferences {

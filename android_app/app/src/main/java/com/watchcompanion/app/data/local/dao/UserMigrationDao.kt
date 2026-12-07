@@ -8,6 +8,7 @@ import androidx.room.Transaction
  * Atomically remaps an offline-created sentinel profile (`userId = -1L`) to a server-assigned
  * positive user ID across every user-owned Room table when the user links to a server.
  */
+@Suppress("TooManyFunctions")
 @Dao
 interface UserMigrationDao {
     @Query("UPDATE users SET user_id = :toUserId WHERE user_id = :fromUserId")
@@ -65,6 +66,24 @@ interface UserMigrationDao {
     @Query("UPDATE daily_rollups SET user_id = :toUserId WHERE user_id = :fromUserId")
     suspend fun remapDailyRollups(fromUserId: Long, toUserId: Long)
 
+    @Query("UPDATE food_items SET user_id = :toUserId WHERE user_id = :fromUserId")
+    suspend fun remapFoodItems(fromUserId: Long, toUserId: Long)
+
+    @Query("UPDATE meal_combos SET user_id = :toUserId WHERE user_id = :fromUserId")
+    suspend fun remapMealCombos(fromUserId: Long, toUserId: Long)
+
+    @Query("UPDATE meal_combo_items SET user_id = :toUserId WHERE user_id = :fromUserId")
+    suspend fun remapMealComboItems(fromUserId: Long, toUserId: Long)
+
+    @Query("UPDATE nutrition_goals SET user_id = :toUserId WHERE user_id = :fromUserId")
+    suspend fun remapNutritionGoals(fromUserId: Long, toUserId: Long)
+
+    @Query("UPDATE meal_entries SET user_id = :toUserId WHERE user_id = :fromUserId")
+    suspend fun remapMealEntries(fromUserId: Long, toUserId: Long)
+
+    @Query("UPDATE water_logs SET user_id = :toUserId WHERE user_id = :fromUserId")
+    suspend fun remapWaterLogs(fromUserId: Long, toUserId: Long)
+
     @Transaction
     suspend fun remapLocalUserId(fromUserId: Long, toUserId: Long) {
         if (fromUserId == toUserId) return
@@ -84,5 +103,11 @@ interface UserMigrationDao {
         remapPointMeasurements(fromUserId, toUserId)
         remapEnergyScores(fromUserId, toUserId)
         remapDailyRollups(fromUserId, toUserId)
+        remapFoodItems(fromUserId, toUserId)
+        remapMealCombos(fromUserId, toUserId)
+        remapMealComboItems(fromUserId, toUserId)
+        remapNutritionGoals(fromUserId, toUserId)
+        remapMealEntries(fromUserId, toUserId)
+        remapWaterLogs(fromUserId, toUserId)
     }
 }

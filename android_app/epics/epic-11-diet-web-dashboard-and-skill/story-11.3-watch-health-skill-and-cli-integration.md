@@ -1,7 +1,7 @@
 # Story 11.3: `watch-health` Skill Integration, Health Report & `watchctl diet` CLI
 
 **Epic:** [Epic 11 — Web Dashboard `/diet`, 24h Meal Markers & `watch-health` Skill](./README.md)  
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Scope
 Expose diet summaries, macro adherence, and Weekly Adaptive TDEE in `core.queries.report.build_health_report`, add backend-only diet commands to `skills/watch-health/scripts/watch_api.py`, and add `watchctl diet` CLI commands in `cli/`.
@@ -21,4 +21,4 @@ Expose diet summaries, macro adherence, and Weekly Adaptive TDEE in `core.querie
 - `watchctl diet` operates cleanly on the local DB with `--user` scoping.
 
 ## Evidence & Artifacts
-- *(To be linked upon completion)*
+- [`artifacts/story-11.3-python-checks.txt`](./artifacts/story-11.3-python-checks.txt) — `black --check`, `ruff check`, `mypy`, and `pytest` (`91/91` tests passing).

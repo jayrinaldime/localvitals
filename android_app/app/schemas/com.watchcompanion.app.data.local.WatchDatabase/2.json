@@ -1,0 +1,2806 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "7c660295bb82479466e2b24d0cde30df",
+    "entities": [
+      {
+        "tableName": "users",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` INTEGER NOT NULL, `slug` TEXT NOT NULL, `display_name` TEXT NOT NULL, `timezone` TEXT NOT NULL, `unit_system` TEXT NOT NULL, `merge_strategy` TEXT NOT NULL, `birth_year` INTEGER, `sex` TEXT, `height_cm` REAL, `local_avatar_path` TEXT, `avatar_updated_utc` INTEGER, `avatar_sync_state` TEXT NOT NULL, `is_default` INTEGER NOT NULL, `created_utc` INTEGER NOT NULL, `updated_utc` INTEGER NOT NULL, `profile_sync_state` TEXT NOT NULL, PRIMARY KEY(`user_id`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slug",
+            "columnName": "slug",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "displayName",
+            "columnName": "display_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timezone",
+            "columnName": "timezone",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "unitSystem",
+            "columnName": "unit_system",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mergeStrategy",
+            "columnName": "merge_strategy",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "birthYear",
+            "columnName": "birth_year",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sex",
+            "columnName": "sex",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "heightCm",
+            "columnName": "height_cm",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "localAvatarPath",
+            "columnName": "local_avatar_path",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "avatarUpdatedUtc",
+            "columnName": "avatar_updated_utc",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "avatarSyncState",
+            "columnName": "avatar_sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isDefault",
+            "columnName": "is_default",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdUtc",
+            "columnName": "created_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedUtc",
+            "columnName": "updated_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "profileSyncState",
+            "columnName": "profile_sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_users_slug",
+            "unique": true,
+            "columnNames": [
+              "slug"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_users_slug` ON `${TABLE_NAME}` (`slug`)"
+          },
+          {
+            "name": "index_users_profile_sync_state",
+            "unique": false,
+            "columnNames": [
+              "profile_sync_state"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_users_profile_sync_state` ON `${TABLE_NAME}` (`profile_sync_state`)"
+          }
+        ]
+      },
+      {
+        "tableName": "devices",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`device_mac` TEXT NOT NULL, `name` TEXT, `os_ble_address` TEXT, `firmware_rev` TEXT, `hardware_rev` TEXT, `cap_primary_hex` TEXT, `cap_extended_hex` TEXT, `capabilities_json` TEXT, `is_archived` INTEGER NOT NULL, `first_seen_utc` INTEGER NOT NULL, `last_seen_utc` INTEGER NOT NULL, `last_server_watch_sync_utc` INTEGER, PRIMARY KEY(`device_mac`))",
+        "fields": [
+          {
+            "fieldPath": "deviceMac",
+            "columnName": "device_mac",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "osBleAddress",
+            "columnName": "os_ble_address",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "firmwareRev",
+            "columnName": "firmware_rev",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "hardwareRev",
+            "columnName": "hardware_rev",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "capPrimaryHex",
+            "columnName": "cap_primary_hex",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "capExtendedHex",
+            "columnName": "cap_extended_hex",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "capabilitiesJson",
+            "columnName": "capabilities_json",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isArchived",
+            "columnName": "is_archived",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "firstSeenUtc",
+            "columnName": "first_seen_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastSeenUtc",
+            "columnName": "last_seen_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastServerWatchSyncUtc",
+            "columnName": "last_server_watch_sync_utc",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "device_mac"
+          ]
+        }
+      },
+      {
+        "tableName": "device_assignments",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` INTEGER NOT NULL, `device_mac` TEXT NOT NULL, `label` TEXT, `priority` INTEGER NOT NULL, `preferred_roles_json` TEXT, `assigned_at_utc` INTEGER NOT NULL, `unassigned_at_utc` INTEGER, `is_active` INTEGER NOT NULL, `sync_state` TEXT NOT NULL, PRIMARY KEY(`user_id`, `device_mac`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deviceMac",
+            "columnName": "device_mac",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "label",
+            "columnName": "label",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "priority",
+            "columnName": "priority",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "preferredRolesJson",
+            "columnName": "preferred_roles_json",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "assignedAtUtc",
+            "columnName": "assigned_at_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "unassignedAtUtc",
+            "columnName": "unassigned_at_utc",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isActive",
+            "columnName": "is_active",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id",
+            "device_mac"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_device_assignments_user_id_is_active",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "is_active"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_device_assignments_user_id_is_active` ON `${TABLE_NAME}` (`user_id`, `is_active`)"
+          },
+          {
+            "name": "index_device_assignments_device_mac",
+            "unique": false,
+            "columnNames": [
+              "device_mac"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_device_assignments_device_mac` ON `${TABLE_NAME}` (`device_mac`)"
+          },
+          {
+            "name": "index_device_assignments_sync_state",
+            "unique": false,
+            "columnNames": [
+              "sync_state"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_device_assignments_sync_state` ON `${TABLE_NAME}` (`sync_state`)"
+          }
+        ]
+      },
+      {
+        "tableName": "sync_cursors",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` INTEGER NOT NULL, `since_utc` INTEGER NOT NULL, `last_server_sync_utc` INTEGER, `last_sync_version` TEXT, `last_pull_cursor` TEXT, PRIMARY KEY(`user_id`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sinceUtc",
+            "columnName": "since_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastServerSyncUtc",
+            "columnName": "last_server_sync_utc",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lastSyncVersion",
+            "columnName": "last_sync_version",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "lastPullCursor",
+            "columnName": "last_pull_cursor",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id"
+          ]
+        }
+      },
+      {
+        "tableName": "daily_notes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` INTEGER NOT NULL, `local_date` TEXT NOT NULL, `actual_sleep_start` TEXT, `actual_sleep_end` TEXT, `actual_sleep_quality` INTEGER, `nap_windows_json` TEXT, `tags_json` TEXT, `notes` TEXT NOT NULL, `created_utc` INTEGER NOT NULL, `updated_utc` INTEGER NOT NULL, `deleted_utc` INTEGER, `sync_state` TEXT NOT NULL, PRIMARY KEY(`user_id`, `local_date`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localDate",
+            "columnName": "local_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "actualSleepStart",
+            "columnName": "actual_sleep_start",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "actualSleepEnd",
+            "columnName": "actual_sleep_end",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "actualSleepQuality",
+            "columnName": "actual_sleep_quality",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "napWindowsJson",
+            "columnName": "nap_windows_json",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tagsJson",
+            "columnName": "tags_json",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "notes",
+            "columnName": "notes",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdUtc",
+            "columnName": "created_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedUtc",
+            "columnName": "updated_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedUtc",
+            "columnName": "deleted_utc",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id",
+            "local_date"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_daily_notes_user_id_deleted_utc",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "deleted_utc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_daily_notes_user_id_deleted_utc` ON `${TABLE_NAME}` (`user_id`, `deleted_utc`)"
+          },
+          {
+            "name": "index_daily_notes_sync_state",
+            "unique": false,
+            "columnNames": [
+              "sync_state"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_daily_notes_sync_state` ON `${TABLE_NAME}` (`sync_state`)"
+          }
+        ]
+      },
+      {
+        "tableName": "body_weight_logs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`client_uuid` TEXT NOT NULL, `user_id` INTEGER NOT NULL, `local_date` TEXT NOT NULL, `measured_ts_utc` INTEGER NOT NULL, `weight_kg` REAL NOT NULL, `body_fat_pct` REAL, `source` TEXT NOT NULL, `notes` TEXT NOT NULL, `created_utc` INTEGER NOT NULL, `updated_utc` INTEGER NOT NULL, `deleted_utc` INTEGER, `sync_state` TEXT NOT NULL, PRIMARY KEY(`user_id`, `client_uuid`))",
+        "fields": [
+          {
+            "fieldPath": "clientUuid",
+            "columnName": "client_uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localDate",
+            "columnName": "local_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "measuredTsUtc",
+            "columnName": "measured_ts_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "weightKg",
+            "columnName": "weight_kg",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bodyFatPct",
+            "columnName": "body_fat_pct",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notes",
+            "columnName": "notes",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdUtc",
+            "columnName": "created_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedUtc",
+            "columnName": "updated_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedUtc",
+            "columnName": "deleted_utc",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id",
+            "client_uuid"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_body_weight_logs_user_id_local_date_measured_ts_utc",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "local_date",
+              "measured_ts_utc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_body_weight_logs_user_id_local_date_measured_ts_utc` ON `${TABLE_NAME}` (`user_id`, `local_date`, `measured_ts_utc`)"
+          },
+          {
+            "name": "index_body_weight_logs_user_id_deleted_utc",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "deleted_utc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_body_weight_logs_user_id_deleted_utc` ON `${TABLE_NAME}` (`user_id`, `deleted_utc`)"
+          },
+          {
+            "name": "index_body_weight_logs_sync_state",
+            "unique": false,
+            "columnNames": [
+              "sync_state"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_body_weight_logs_sync_state` ON `${TABLE_NAME}` (`sync_state`)"
+          }
+        ]
+      },
+      {
+        "tableName": "body_height_logs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`client_uuid` TEXT NOT NULL, `user_id` INTEGER NOT NULL, `local_date` TEXT NOT NULL, `measured_ts_utc` INTEGER NOT NULL, `height_cm` REAL NOT NULL, `source` TEXT NOT NULL, `notes` TEXT NOT NULL, `created_utc` INTEGER NOT NULL, `updated_utc` INTEGER NOT NULL, `deleted_utc` INTEGER, `sync_state` TEXT NOT NULL, PRIMARY KEY(`user_id`, `client_uuid`))",
+        "fields": [
+          {
+            "fieldPath": "clientUuid",
+            "columnName": "client_uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localDate",
+            "columnName": "local_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "measuredTsUtc",
+            "columnName": "measured_ts_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "heightCm",
+            "columnName": "height_cm",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notes",
+            "columnName": "notes",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdUtc",
+            "columnName": "created_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedUtc",
+            "columnName": "updated_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedUtc",
+            "columnName": "deleted_utc",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id",
+            "client_uuid"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_body_height_logs_user_id_local_date_measured_ts_utc",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "local_date",
+              "measured_ts_utc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_body_height_logs_user_id_local_date_measured_ts_utc` ON `${TABLE_NAME}` (`user_id`, `local_date`, `measured_ts_utc`)"
+          },
+          {
+            "name": "index_body_height_logs_user_id_deleted_utc",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "deleted_utc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_body_height_logs_user_id_deleted_utc` ON `${TABLE_NAME}` (`user_id`, `deleted_utc`)"
+          },
+          {
+            "name": "index_body_height_logs_sync_state",
+            "unique": false,
+            "columnNames": [
+              "sync_state"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_body_height_logs_sync_state` ON `${TABLE_NAME}` (`sync_state`)"
+          }
+        ]
+      },
+      {
+        "tableName": "desired_device_configs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`device_mac` TEXT NOT NULL, `config_key` TEXT NOT NULL, `config_json` TEXT NOT NULL, `applied_utc` INTEGER, `updated_utc` INTEGER NOT NULL, `deleted_utc` INTEGER, `sync_state` TEXT NOT NULL, PRIMARY KEY(`device_mac`, `config_key`))",
+        "fields": [
+          {
+            "fieldPath": "deviceMac",
+            "columnName": "device_mac",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "configKey",
+            "columnName": "config_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "configJson",
+            "columnName": "config_json",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "appliedUtc",
+            "columnName": "applied_utc",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "updatedUtc",
+            "columnName": "updated_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedUtc",
+            "columnName": "deleted_utc",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "device_mac",
+            "config_key"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_desired_device_configs_device_mac_deleted_utc",
+            "unique": false,
+            "columnNames": [
+              "device_mac",
+              "deleted_utc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_desired_device_configs_device_mac_deleted_utc` ON `${TABLE_NAME}` (`device_mac`, `deleted_utc`)"
+          },
+          {
+            "name": "index_desired_device_configs_sync_state",
+            "unique": false,
+            "columnNames": [
+              "sync_state"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_desired_device_configs_sync_state` ON `${TABLE_NAME}` (`sync_state`)"
+          }
+        ]
+      },
+      {
+        "tableName": "heart_rate_5m",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` INTEGER NOT NULL, `source_device_mac` TEXT NOT NULL, `local_date` TEXT NOT NULL, `slot_index` INTEGER NOT NULL, `bucket_ts_utc` INTEGER NOT NULL, `tz_offset_min` INTEGER NOT NULL, `bpm` INTEGER NOT NULL, `sync_state` TEXT NOT NULL, PRIMARY KEY(`user_id`, `source_device_mac`, `local_date`, `slot_index`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceDeviceMac",
+            "columnName": "source_device_mac",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localDate",
+            "columnName": "local_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slotIndex",
+            "columnName": "slot_index",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bucketTsUtc",
+            "columnName": "bucket_ts_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tzOffsetMin",
+            "columnName": "tz_offset_min",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bpm",
+            "columnName": "bpm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id",
+            "source_device_mac",
+            "local_date",
+            "slot_index"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_heart_rate_5m_user_id_local_date_slot_index",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "local_date",
+              "slot_index"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_heart_rate_5m_user_id_local_date_slot_index` ON `${TABLE_NAME}` (`user_id`, `local_date`, `slot_index`)"
+          },
+          {
+            "name": "index_heart_rate_5m_user_id_bucket_ts_utc",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "bucket_ts_utc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_heart_rate_5m_user_id_bucket_ts_utc` ON `${TABLE_NAME}` (`user_id`, `bucket_ts_utc`)"
+          },
+          {
+            "name": "index_heart_rate_5m_sync_state",
+            "unique": false,
+            "columnNames": [
+              "sync_state"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_heart_rate_5m_sync_state` ON `${TABLE_NAME}` (`sync_state`)"
+          }
+        ]
+      },
+      {
+        "tableName": "activity_15m",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` INTEGER NOT NULL, `source_device_mac` TEXT NOT NULL, `local_date` TEXT NOT NULL, `slot_index` INTEGER NOT NULL, `bucket_ts_utc` INTEGER NOT NULL, `tz_offset_min` INTEGER NOT NULL, `steps` INTEGER NOT NULL, `calories` INTEGER NOT NULL, `distance_m` INTEGER NOT NULL, `sync_state` TEXT NOT NULL, PRIMARY KEY(`user_id`, `source_device_mac`, `local_date`, `slot_index`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceDeviceMac",
+            "columnName": "source_device_mac",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localDate",
+            "columnName": "local_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slotIndex",
+            "columnName": "slot_index",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bucketTsUtc",
+            "columnName": "bucket_ts_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tzOffsetMin",
+            "columnName": "tz_offset_min",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "steps",
+            "columnName": "steps",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "calories",
+            "columnName": "calories",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "distanceM",
+            "columnName": "distance_m",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id",
+            "source_device_mac",
+            "local_date",
+            "slot_index"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_activity_15m_user_id_local_date_slot_index",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "local_date",
+              "slot_index"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_activity_15m_user_id_local_date_slot_index` ON `${TABLE_NAME}` (`user_id`, `local_date`, `slot_index`)"
+          },
+          {
+            "name": "index_activity_15m_user_id_bucket_ts_utc",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "bucket_ts_utc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_activity_15m_user_id_bucket_ts_utc` ON `${TABLE_NAME}` (`user_id`, `bucket_ts_utc`)"
+          },
+          {
+            "name": "index_activity_15m_sync_state",
+            "unique": false,
+            "columnNames": [
+              "sync_state"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_activity_15m_sync_state` ON `${TABLE_NAME}` (`sync_state`)"
+          }
+        ]
+      },
+      {
+        "tableName": "daily_activity_summary",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` INTEGER NOT NULL, `source_device_mac` TEXT NOT NULL, `local_date` TEXT NOT NULL, `total_steps` INTEGER NOT NULL, `running_steps` INTEGER NOT NULL, `calories` INTEGER NOT NULL, `distance_m` INTEGER NOT NULL, `active_seconds` INTEGER NOT NULL, `updated_utc` INTEGER NOT NULL, `sync_state` TEXT NOT NULL, PRIMARY KEY(`user_id`, `source_device_mac`, `local_date`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceDeviceMac",
+            "columnName": "source_device_mac",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localDate",
+            "columnName": "local_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalSteps",
+            "columnName": "total_steps",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "runningSteps",
+            "columnName": "running_steps",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "calories",
+            "columnName": "calories",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "distanceM",
+            "columnName": "distance_m",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "activeSeconds",
+            "columnName": "active_seconds",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedUtc",
+            "columnName": "updated_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id",
+            "source_device_mac",
+            "local_date"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_daily_activity_summary_user_id_local_date",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "local_date"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_daily_activity_summary_user_id_local_date` ON `${TABLE_NAME}` (`user_id`, `local_date`)"
+          },
+          {
+            "name": "index_daily_activity_summary_sync_state",
+            "unique": false,
+            "columnNames": [
+              "sync_state"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_daily_activity_summary_sync_state` ON `${TABLE_NAME}` (`sync_state`)"
+          }
+        ]
+      },
+      {
+        "tableName": "spo2_hourly",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` INTEGER NOT NULL, `source_device_mac` TEXT NOT NULL, `local_date` TEXT NOT NULL, `hour_index` INTEGER NOT NULL, `bucket_ts_utc` INTEGER NOT NULL, `tz_offset_min` INTEGER NOT NULL, `min_spo2` INTEGER NOT NULL, `max_spo2` INTEGER NOT NULL, `sync_state` TEXT NOT NULL, PRIMARY KEY(`user_id`, `source_device_mac`, `local_date`, `hour_index`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceDeviceMac",
+            "columnName": "source_device_mac",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localDate",
+            "columnName": "local_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hourIndex",
+            "columnName": "hour_index",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bucketTsUtc",
+            "columnName": "bucket_ts_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tzOffsetMin",
+            "columnName": "tz_offset_min",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "minSpo2",
+            "columnName": "min_spo2",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "maxSpo2",
+            "columnName": "max_spo2",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id",
+            "source_device_mac",
+            "local_date",
+            "hour_index"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_spo2_hourly_user_id_local_date",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "local_date"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_spo2_hourly_user_id_local_date` ON `${TABLE_NAME}` (`user_id`, `local_date`)"
+          },
+          {
+            "name": "index_spo2_hourly_user_id_bucket_ts_utc",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "bucket_ts_utc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_spo2_hourly_user_id_bucket_ts_utc` ON `${TABLE_NAME}` (`user_id`, `bucket_ts_utc`)"
+          },
+          {
+            "name": "index_spo2_hourly_sync_state",
+            "unique": false,
+            "columnNames": [
+              "sync_state"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_spo2_hourly_sync_state` ON `${TABLE_NAME}` (`sync_state`)"
+          }
+        ]
+      },
+      {
+        "tableName": "stress_30m",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` INTEGER NOT NULL, `source_device_mac` TEXT NOT NULL, `local_date` TEXT NOT NULL, `slot_index` INTEGER NOT NULL, `bucket_ts_utc` INTEGER NOT NULL, `tz_offset_min` INTEGER NOT NULL, `stress_value` INTEGER NOT NULL, `sync_state` TEXT NOT NULL, PRIMARY KEY(`user_id`, `source_device_mac`, `local_date`, `slot_index`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceDeviceMac",
+            "columnName": "source_device_mac",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localDate",
+            "columnName": "local_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slotIndex",
+            "columnName": "slot_index",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bucketTsUtc",
+            "columnName": "bucket_ts_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tzOffsetMin",
+            "columnName": "tz_offset_min",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stressValue",
+            "columnName": "stress_value",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id",
+            "source_device_mac",
+            "local_date",
+            "slot_index"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_stress_30m_user_id_local_date",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "local_date"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_stress_30m_user_id_local_date` ON `${TABLE_NAME}` (`user_id`, `local_date`)"
+          },
+          {
+            "name": "index_stress_30m_user_id_bucket_ts_utc",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "bucket_ts_utc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_stress_30m_user_id_bucket_ts_utc` ON `${TABLE_NAME}` (`user_id`, `bucket_ts_utc`)"
+          },
+          {
+            "name": "index_stress_30m_sync_state",
+            "unique": false,
+            "columnNames": [
+              "sync_state"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_stress_30m_sync_state` ON `${TABLE_NAME}` (`sync_state`)"
+          }
+        ]
+      },
+      {
+        "tableName": "hrv_30m",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` INTEGER NOT NULL, `source_device_mac` TEXT NOT NULL, `local_date` TEXT NOT NULL, `slot_index` INTEGER NOT NULL, `bucket_ts_utc` INTEGER NOT NULL, `tz_offset_min` INTEGER NOT NULL, `hrv_ms` INTEGER NOT NULL, `sync_state` TEXT NOT NULL, PRIMARY KEY(`user_id`, `source_device_mac`, `local_date`, `slot_index`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceDeviceMac",
+            "columnName": "source_device_mac",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localDate",
+            "columnName": "local_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slotIndex",
+            "columnName": "slot_index",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bucketTsUtc",
+            "columnName": "bucket_ts_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tzOffsetMin",
+            "columnName": "tz_offset_min",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hrvMs",
+            "columnName": "hrv_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id",
+            "source_device_mac",
+            "local_date",
+            "slot_index"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_hrv_30m_user_id_local_date",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "local_date"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_hrv_30m_user_id_local_date` ON `${TABLE_NAME}` (`user_id`, `local_date`)"
+          },
+          {
+            "name": "index_hrv_30m_user_id_bucket_ts_utc",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "bucket_ts_utc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_hrv_30m_user_id_bucket_ts_utc` ON `${TABLE_NAME}` (`user_id`, `bucket_ts_utc`)"
+          },
+          {
+            "name": "index_hrv_30m_sync_state",
+            "unique": false,
+            "columnNames": [
+              "sync_state"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_hrv_30m_sync_state` ON `${TABLE_NAME}` (`sync_state`)"
+          }
+        ]
+      },
+      {
+        "tableName": "sleep_sessions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`session_key` TEXT NOT NULL, `user_id` INTEGER NOT NULL, `source_device_mac` TEXT NOT NULL, `local_date` TEXT NOT NULL, `is_nap` INTEGER NOT NULL, `start_ts_utc` INTEGER NOT NULL, `end_ts_utc` INTEGER NOT NULL, `tz_offset_min` INTEGER NOT NULL, `total_min` INTEGER NOT NULL, `deep_min` INTEGER NOT NULL, `light_min` INTEGER NOT NULL, `rem_min` INTEGER NOT NULL, `awake_min` INTEGER NOT NULL, `protocol_version` TEXT, `segments_sha256` TEXT, `sync_state` TEXT NOT NULL, PRIMARY KEY(`session_key`))",
+        "fields": [
+          {
+            "fieldPath": "sessionKey",
+            "columnName": "session_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceDeviceMac",
+            "columnName": "source_device_mac",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localDate",
+            "columnName": "local_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isNap",
+            "columnName": "is_nap",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startTsUtc",
+            "columnName": "start_ts_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endTsUtc",
+            "columnName": "end_ts_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tzOffsetMin",
+            "columnName": "tz_offset_min",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalMin",
+            "columnName": "total_min",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deepMin",
+            "columnName": "deep_min",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lightMin",
+            "columnName": "light_min",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "remMin",
+            "columnName": "rem_min",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "awakeMin",
+            "columnName": "awake_min",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "protocolVersion",
+            "columnName": "protocol_version",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "segmentsSha256",
+            "columnName": "segments_sha256",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "session_key"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_sleep_sessions_user_id_source_device_mac_is_nap_start_ts_utc",
+            "unique": true,
+            "columnNames": [
+              "user_id",
+              "source_device_mac",
+              "is_nap",
+              "start_ts_utc"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_sleep_sessions_user_id_source_device_mac_is_nap_start_ts_utc` ON `${TABLE_NAME}` (`user_id`, `source_device_mac`, `is_nap`, `start_ts_utc`)"
+          },
+          {
+            "name": "index_sleep_sessions_user_id_local_date",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "local_date"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_sleep_sessions_user_id_local_date` ON `${TABLE_NAME}` (`user_id`, `local_date`)"
+          },
+          {
+            "name": "index_sleep_sessions_sync_state",
+            "unique": false,
+            "columnNames": [
+              "sync_state"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_sleep_sessions_sync_state` ON `${TABLE_NAME}` (`sync_state`)"
+          }
+        ]
+      },
+      {
+        "tableName": "sleep_segments",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`session_key` TEXT NOT NULL, `seq_index` INTEGER NOT NULL, `stage` TEXT NOT NULL, `raw_stage_code` INTEGER NOT NULL, `start_ts_utc` INTEGER NOT NULL, `duration_min` INTEGER NOT NULL, PRIMARY KEY(`session_key`, `seq_index`), FOREIGN KEY(`session_key`) REFERENCES `sleep_sessions`(`session_key`) ON UPDATE CASCADE ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "sessionKey",
+            "columnName": "session_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "seqIndex",
+            "columnName": "seq_index",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stage",
+            "columnName": "stage",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rawStageCode",
+            "columnName": "raw_stage_code",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startTsUtc",
+            "columnName": "start_ts_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "durationMin",
+            "columnName": "duration_min",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "session_key",
+            "seq_index"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_sleep_segments_session_key",
+            "unique": false,
+            "columnNames": [
+              "session_key"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_sleep_segments_session_key` ON `${TABLE_NAME}` (`session_key`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "sleep_sessions",
+            "onDelete": "CASCADE",
+            "onUpdate": "CASCADE",
+            "columns": [
+              "session_key"
+            ],
+            "referencedColumns": [
+              "session_key"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "point_measurements",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` INTEGER NOT NULL, `source_device_mac` TEXT NOT NULL, `metric_type` TEXT NOT NULL, `measured_ts_utc` INTEGER NOT NULL, `source` TEXT NOT NULL, `local_date` TEXT NOT NULL, `tz_offset_min` INTEGER NOT NULL, `value` REAL NOT NULL, `sync_state` TEXT NOT NULL, PRIMARY KEY(`user_id`, `source_device_mac`, `metric_type`, `measured_ts_utc`, `source`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceDeviceMac",
+            "columnName": "source_device_mac",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "metricType",
+            "columnName": "metric_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "measuredTsUtc",
+            "columnName": "measured_ts_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localDate",
+            "columnName": "local_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tzOffsetMin",
+            "columnName": "tz_offset_min",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value",
+            "columnName": "value",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id",
+            "source_device_mac",
+            "metric_type",
+            "measured_ts_utc",
+            "source"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_point_measurements_user_id_metric_type_measured_ts_utc",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "metric_type",
+              "measured_ts_utc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_point_measurements_user_id_metric_type_measured_ts_utc` ON `${TABLE_NAME}` (`user_id`, `metric_type`, `measured_ts_utc`)"
+          },
+          {
+            "name": "index_point_measurements_user_id_local_date",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "local_date"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_point_measurements_user_id_local_date` ON `${TABLE_NAME}` (`user_id`, `local_date`)"
+          },
+          {
+            "name": "index_point_measurements_sync_state",
+            "unique": false,
+            "columnNames": [
+              "sync_state"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_point_measurements_sync_state` ON `${TABLE_NAME}` (`sync_state`)"
+          }
+        ]
+      },
+      {
+        "tableName": "battery_readings",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`device_mac` TEXT NOT NULL, `recorded_ts_utc` INTEGER NOT NULL, `level_pct` INTEGER NOT NULL, `is_charging` INTEGER NOT NULL, `source` TEXT NOT NULL, `sync_state` TEXT NOT NULL, PRIMARY KEY(`device_mac`, `recorded_ts_utc`))",
+        "fields": [
+          {
+            "fieldPath": "deviceMac",
+            "columnName": "device_mac",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recordedTsUtc",
+            "columnName": "recorded_ts_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "levelPct",
+            "columnName": "level_pct",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isCharging",
+            "columnName": "is_charging",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "device_mac",
+            "recorded_ts_utc"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_battery_readings_device_mac_recorded_ts_utc",
+            "unique": false,
+            "columnNames": [
+              "device_mac",
+              "recorded_ts_utc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_battery_readings_device_mac_recorded_ts_utc` ON `${TABLE_NAME}` (`device_mac`, `recorded_ts_utc`)"
+          },
+          {
+            "name": "index_battery_readings_sync_state",
+            "unique": false,
+            "columnNames": [
+              "sync_state"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_battery_readings_sync_state` ON `${TABLE_NAME}` (`sync_state`)"
+          }
+        ]
+      },
+      {
+        "tableName": "device_configs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`device_mac` TEXT NOT NULL, `config_key` TEXT NOT NULL, `config_json` TEXT NOT NULL, `raw_hex` TEXT, `updated_utc` INTEGER NOT NULL, `sync_state` TEXT NOT NULL, PRIMARY KEY(`device_mac`, `config_key`))",
+        "fields": [
+          {
+            "fieldPath": "deviceMac",
+            "columnName": "device_mac",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "configKey",
+            "columnName": "config_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "configJson",
+            "columnName": "config_json",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rawHex",
+            "columnName": "raw_hex",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "updatedUtc",
+            "columnName": "updated_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "device_mac",
+            "config_key"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_device_configs_sync_state",
+            "unique": false,
+            "columnNames": [
+              "sync_state"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_device_configs_sync_state` ON `${TABLE_NAME}` (`sync_state`)"
+          }
+        ]
+      },
+      {
+        "tableName": "energy_scores_5m",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` INTEGER NOT NULL, `local_date` TEXT NOT NULL, `slot_index` INTEGER NOT NULL, `score` INTEGER NOT NULL, `delta` REAL NOT NULL, `driver` TEXT NOT NULL, `computed_utc` INTEGER NOT NULL, PRIMARY KEY(`user_id`, `local_date`, `slot_index`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localDate",
+            "columnName": "local_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slotIndex",
+            "columnName": "slot_index",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "score",
+            "columnName": "score",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "delta",
+            "columnName": "delta",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "driver",
+            "columnName": "driver",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "computedUtc",
+            "columnName": "computed_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id",
+            "local_date",
+            "slot_index"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_energy_scores_5m_user_id_local_date",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "local_date"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_energy_scores_5m_user_id_local_date` ON `${TABLE_NAME}` (`user_id`, `local_date`)"
+          }
+        ]
+      },
+      {
+        "tableName": "daily_rollups",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` INTEGER NOT NULL, `local_date` TEXT NOT NULL, `wear_coverage_pct` REAL NOT NULL, `is_complete` INTEGER NOT NULL, `steps` INTEGER, `running_steps` INTEGER, `calories` INTEGER, `distance_m` INTEGER, `active_seconds` INTEGER, `hr_min` INTEGER, `hr_avg` REAL, `hr_max` INTEGER, `resting_hr` REAL, `hrv_avg` REAL, `overnight_hrv` REAL, `stress_avg` REAL, `stress_relaxed_pct` REAL NOT NULL, `stress_normal_pct` REAL NOT NULL, `stress_medium_pct` REAL NOT NULL, `stress_high_pct` REAL NOT NULL, `spo2_min` INTEGER, `spo2_max` INTEGER, `sleep_total_min` INTEGER, `sleep_deep_min` INTEGER, `sleep_light_min` INTEGER, `sleep_rem_min` INTEGER, `sleep_awake_min` INTEGER, `sleep_efficiency_pct` REAL, `sleep_source` TEXT, `watch_sleep_total_min` INTEGER, `bedtime_hour` REAL, `waketime_hour` REAL, `energy_peak` INTEGER, `energy_min` INTEGER, `energy_end` INTEGER, PRIMARY KEY(`user_id`, `local_date`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localDate",
+            "columnName": "local_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wearCoveragePct",
+            "columnName": "wear_coverage_pct",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isComplete",
+            "columnName": "is_complete",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "steps",
+            "columnName": "steps",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "runningSteps",
+            "columnName": "running_steps",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "calories",
+            "columnName": "calories",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "distanceM",
+            "columnName": "distance_m",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "activeSeconds",
+            "columnName": "active_seconds",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "hrMin",
+            "columnName": "hr_min",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "hrAvg",
+            "columnName": "hr_avg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "hrMax",
+            "columnName": "hr_max",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "restingHr",
+            "columnName": "resting_hr",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "hrvAvg",
+            "columnName": "hrv_avg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "overnightHrv",
+            "columnName": "overnight_hrv",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "stressAvg",
+            "columnName": "stress_avg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "stressRelaxedPct",
+            "columnName": "stress_relaxed_pct",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stressNormalPct",
+            "columnName": "stress_normal_pct",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stressMediumPct",
+            "columnName": "stress_medium_pct",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stressHighPct",
+            "columnName": "stress_high_pct",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "spo2Min",
+            "columnName": "spo2_min",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "spo2Max",
+            "columnName": "spo2_max",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sleepTotalMin",
+            "columnName": "sleep_total_min",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sleepDeepMin",
+            "columnName": "sleep_deep_min",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sleepLightMin",
+            "columnName": "sleep_light_min",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sleepRemMin",
+            "columnName": "sleep_rem_min",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sleepAwakeMin",
+            "columnName": "sleep_awake_min",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sleepEfficiencyPct",
+            "columnName": "sleep_efficiency_pct",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "sleepSource",
+            "columnName": "sleep_source",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "watchSleepTotalMin",
+            "columnName": "watch_sleep_total_min",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "bedtimeHour",
+            "columnName": "bedtime_hour",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "waketimeHour",
+            "columnName": "waketime_hour",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "energyPeak",
+            "columnName": "energy_peak",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "energyMin",
+            "columnName": "energy_min",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "energyEnd",
+            "columnName": "energy_end",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id",
+            "local_date"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_daily_rollups_user_id_local_date",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "local_date"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_daily_rollups_user_id_local_date` ON `${TABLE_NAME}` (`user_id`, `local_date`)"
+          }
+        ]
+      },
+      {
+        "tableName": "food_items",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` INTEGER NOT NULL, `client_uuid` TEXT NOT NULL, `name` TEXT NOT NULL, `brand` TEXT NOT NULL, `barcode` TEXT, `serving_size_label` TEXT NOT NULL, `serving_grams` REAL, `kcal` REAL NOT NULL, `protein_g` REAL, `carbs_g` REAL, `fat_g` REAL, `fiber_g` REAL, `sugar_g` REAL, `sodium_mg` REAL, `alcohol_kcal` REAL, `is_favorite` INTEGER NOT NULL, `source` TEXT NOT NULL, `created_utc` INTEGER NOT NULL, `updated_utc` INTEGER NOT NULL, `deleted_utc` INTEGER, `sync_state` TEXT NOT NULL, PRIMARY KEY(`user_id`, `client_uuid`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clientUuid",
+            "columnName": "client_uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "brand",
+            "columnName": "brand",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "barcode",
+            "columnName": "barcode",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "servingSizeLabel",
+            "columnName": "serving_size_label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "servingGrams",
+            "columnName": "serving_grams",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "kcal",
+            "columnName": "kcal",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "proteinG",
+            "columnName": "protein_g",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "carbsG",
+            "columnName": "carbs_g",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "fatG",
+            "columnName": "fat_g",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "fiberG",
+            "columnName": "fiber_g",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "sugarG",
+            "columnName": "sugar_g",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "sodiumMg",
+            "columnName": "sodium_mg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "alcoholKcal",
+            "columnName": "alcohol_kcal",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "isFavorite",
+            "columnName": "is_favorite",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdUtc",
+            "columnName": "created_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedUtc",
+            "columnName": "updated_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedUtc",
+            "columnName": "deleted_utc",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id",
+            "client_uuid"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_food_items_user_id_name",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "name"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_food_items_user_id_name` ON `${TABLE_NAME}` (`user_id`, `name`)"
+          },
+          {
+            "name": "index_food_items_user_id_barcode",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "barcode"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_food_items_user_id_barcode` ON `${TABLE_NAME}` (`user_id`, `barcode`)"
+          },
+          {
+            "name": "index_food_items_user_id_deleted_utc",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "deleted_utc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_food_items_user_id_deleted_utc` ON `${TABLE_NAME}` (`user_id`, `deleted_utc`)"
+          },
+          {
+            "name": "index_food_items_sync_state",
+            "unique": false,
+            "columnNames": [
+              "sync_state"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_food_items_sync_state` ON `${TABLE_NAME}` (`sync_state`)"
+          }
+        ]
+      },
+      {
+        "tableName": "meal_combos",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` INTEGER NOT NULL, `client_uuid` TEXT NOT NULL, `name` TEXT NOT NULL, `default_meal_type` TEXT, `notes` TEXT NOT NULL, `created_utc` INTEGER NOT NULL, `updated_utc` INTEGER NOT NULL, `deleted_utc` INTEGER, `sync_state` TEXT NOT NULL, PRIMARY KEY(`user_id`, `client_uuid`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clientUuid",
+            "columnName": "client_uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "defaultMealType",
+            "columnName": "default_meal_type",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "notes",
+            "columnName": "notes",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdUtc",
+            "columnName": "created_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedUtc",
+            "columnName": "updated_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedUtc",
+            "columnName": "deleted_utc",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id",
+            "client_uuid"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_meal_combos_user_id_deleted_utc",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "deleted_utc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_meal_combos_user_id_deleted_utc` ON `${TABLE_NAME}` (`user_id`, `deleted_utc`)"
+          },
+          {
+            "name": "index_meal_combos_sync_state",
+            "unique": false,
+            "columnNames": [
+              "sync_state"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_meal_combos_sync_state` ON `${TABLE_NAME}` (`sync_state`)"
+          }
+        ]
+      },
+      {
+        "tableName": "meal_combo_items",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` INTEGER NOT NULL, `client_uuid` TEXT NOT NULL, `combo_client_uuid` TEXT NOT NULL, `food_client_uuid` TEXT NOT NULL, `quantity_mult` REAL NOT NULL, `sort_order` INTEGER NOT NULL, `created_utc` INTEGER NOT NULL, `updated_utc` INTEGER NOT NULL, `deleted_utc` INTEGER, `sync_state` TEXT NOT NULL, PRIMARY KEY(`user_id`, `client_uuid`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clientUuid",
+            "columnName": "client_uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "comboClientUuid",
+            "columnName": "combo_client_uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "foodClientUuid",
+            "columnName": "food_client_uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "quantityMult",
+            "columnName": "quantity_mult",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sortOrder",
+            "columnName": "sort_order",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdUtc",
+            "columnName": "created_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedUtc",
+            "columnName": "updated_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedUtc",
+            "columnName": "deleted_utc",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id",
+            "client_uuid"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_meal_combo_items_user_id_combo_client_uuid",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "combo_client_uuid"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_meal_combo_items_user_id_combo_client_uuid` ON `${TABLE_NAME}` (`user_id`, `combo_client_uuid`)"
+          },
+          {
+            "name": "index_meal_combo_items_user_id_deleted_utc",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "deleted_utc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_meal_combo_items_user_id_deleted_utc` ON `${TABLE_NAME}` (`user_id`, `deleted_utc`)"
+          },
+          {
+            "name": "index_meal_combo_items_sync_state",
+            "unique": false,
+            "columnNames": [
+              "sync_state"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_meal_combo_items_sync_state` ON `${TABLE_NAME}` (`sync_state`)"
+          }
+        ]
+      },
+      {
+        "tableName": "nutrition_goals",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` INTEGER NOT NULL, `client_uuid` TEXT NOT NULL, `goal_type` TEXT NOT NULL, `target_rate_kg_per_week` REAL NOT NULL, `target_body_fat_pct` REAL, `target_kcal` REAL NOT NULL, `target_protein_g` REAL NOT NULL, `target_carbs_g` REAL, `target_fat_g` REAL, `workout_eatback_pct` INTEGER NOT NULL, `water_goal_ml` INTEGER NOT NULL, `is_active` INTEGER NOT NULL, `created_utc` INTEGER NOT NULL, `updated_utc` INTEGER NOT NULL, `deleted_utc` INTEGER, `sync_state` TEXT NOT NULL, PRIMARY KEY(`user_id`, `client_uuid`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clientUuid",
+            "columnName": "client_uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "goalType",
+            "columnName": "goal_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetRateKgPerWeek",
+            "columnName": "target_rate_kg_per_week",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetBodyFatPct",
+            "columnName": "target_body_fat_pct",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "targetKcal",
+            "columnName": "target_kcal",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetProteinG",
+            "columnName": "target_protein_g",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetCarbsG",
+            "columnName": "target_carbs_g",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "targetFatG",
+            "columnName": "target_fat_g",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "workoutEatbackPct",
+            "columnName": "workout_eatback_pct",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "waterGoalMl",
+            "columnName": "water_goal_ml",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isActive",
+            "columnName": "is_active",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdUtc",
+            "columnName": "created_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedUtc",
+            "columnName": "updated_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedUtc",
+            "columnName": "deleted_utc",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id",
+            "client_uuid"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_nutrition_goals_user_id_is_active_deleted_utc",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "is_active",
+              "deleted_utc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_nutrition_goals_user_id_is_active_deleted_utc` ON `${TABLE_NAME}` (`user_id`, `is_active`, `deleted_utc`)"
+          },
+          {
+            "name": "index_nutrition_goals_sync_state",
+            "unique": false,
+            "columnNames": [
+              "sync_state"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_nutrition_goals_sync_state` ON `${TABLE_NAME}` (`sync_state`)"
+          }
+        ]
+      },
+      {
+        "tableName": "meal_entries",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` INTEGER NOT NULL, `client_uuid` TEXT NOT NULL, `local_date` TEXT NOT NULL, `logged_ts_utc` INTEGER NOT NULL, `meal_type` TEXT NOT NULL, `food_client_uuid` TEXT, `name` TEXT NOT NULL, `quantity_mult` REAL NOT NULL, `serving_label` TEXT NOT NULL, `kcal` REAL NOT NULL, `protein_g` REAL, `carbs_g` REAL, `fat_g` REAL, `fiber_g` REAL, `sugar_g` REAL, `sodium_mg` REAL, `alcohol_kcal` REAL, `source` TEXT NOT NULL, `notes` TEXT NOT NULL, `created_utc` INTEGER NOT NULL, `updated_utc` INTEGER NOT NULL, `deleted_utc` INTEGER, `sync_state` TEXT NOT NULL, PRIMARY KEY(`user_id`, `client_uuid`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clientUuid",
+            "columnName": "client_uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localDate",
+            "columnName": "local_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "loggedTsUtc",
+            "columnName": "logged_ts_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mealType",
+            "columnName": "meal_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "foodClientUuid",
+            "columnName": "food_client_uuid",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "quantityMult",
+            "columnName": "quantity_mult",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "servingLabel",
+            "columnName": "serving_label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kcal",
+            "columnName": "kcal",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "proteinG",
+            "columnName": "protein_g",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "carbsG",
+            "columnName": "carbs_g",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "fatG",
+            "columnName": "fat_g",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "fiberG",
+            "columnName": "fiber_g",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "sugarG",
+            "columnName": "sugar_g",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "sodiumMg",
+            "columnName": "sodium_mg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "alcoholKcal",
+            "columnName": "alcohol_kcal",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notes",
+            "columnName": "notes",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdUtc",
+            "columnName": "created_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedUtc",
+            "columnName": "updated_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedUtc",
+            "columnName": "deleted_utc",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id",
+            "client_uuid"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_meal_entries_user_id_local_date_logged_ts_utc",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "local_date",
+              "logged_ts_utc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_meal_entries_user_id_local_date_logged_ts_utc` ON `${TABLE_NAME}` (`user_id`, `local_date`, `logged_ts_utc`)"
+          },
+          {
+            "name": "index_meal_entries_user_id_deleted_utc",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "deleted_utc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_meal_entries_user_id_deleted_utc` ON `${TABLE_NAME}` (`user_id`, `deleted_utc`)"
+          },
+          {
+            "name": "index_meal_entries_sync_state",
+            "unique": false,
+            "columnNames": [
+              "sync_state"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_meal_entries_sync_state` ON `${TABLE_NAME}` (`sync_state`)"
+          }
+        ]
+      },
+      {
+        "tableName": "water_logs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` INTEGER NOT NULL, `client_uuid` TEXT NOT NULL, `local_date` TEXT NOT NULL, `logged_ts_utc` INTEGER NOT NULL, `amount_ml` INTEGER NOT NULL, `created_utc` INTEGER NOT NULL, `updated_utc` INTEGER NOT NULL, `deleted_utc` INTEGER, `sync_state` TEXT NOT NULL, PRIMARY KEY(`user_id`, `client_uuid`))",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clientUuid",
+            "columnName": "client_uuid",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localDate",
+            "columnName": "local_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "loggedTsUtc",
+            "columnName": "logged_ts_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "amountMl",
+            "columnName": "amount_ml",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdUtc",
+            "columnName": "created_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedUtc",
+            "columnName": "updated_utc",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedUtc",
+            "columnName": "deleted_utc",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "syncState",
+            "columnName": "sync_state",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id",
+            "client_uuid"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_water_logs_user_id_local_date_logged_ts_utc",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "local_date",
+              "logged_ts_utc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_water_logs_user_id_local_date_logged_ts_utc` ON `${TABLE_NAME}` (`user_id`, `local_date`, `logged_ts_utc`)"
+          },
+          {
+            "name": "index_water_logs_user_id_deleted_utc",
+            "unique": false,
+            "columnNames": [
+              "user_id",
+              "deleted_utc"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_water_logs_user_id_deleted_utc` ON `${TABLE_NAME}` (`user_id`, `deleted_utc`)"
+          },
+          {
+            "name": "index_water_logs_sync_state",
+            "unique": false,
+            "columnNames": [
+              "sync_state"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_water_logs_sync_state` ON `${TABLE_NAME}` (`sync_state`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7c660295bb82479466e2b24d0cde30df')"
+    ]
+  }
+}

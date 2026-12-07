@@ -1,14 +1,14 @@
-# OpenVitals — Local-First Multi-Device Personal Health Platform
+# LocalVitals — Local-First Multi-Device Personal Health Platform
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
 
-**OpenVitals** is a **100% offline, zero-telemetry, self-hosted personal health platform** designed to free everyday Bluetooth health devices from proprietary cloud silos and give you permanent ownership of your own health data.
+**LocalVitals** is a **100% offline, zero-telemetry, self-hosted personal health platform** designed to free everyday Bluetooth health devices from proprietary cloud silos and give you permanent ownership of your own health data.
 
-## What Is OpenVitals All About?
+## What Is LocalVitals All About?
 
 Most consumer Bluetooth health devices — smartwatches, smart scales, body tape measures, blood pressure cuffs, pulse oximeters, and blood glucose meters — lock your personal biometrics behind vendor apps, cloud accounts, third-party trackers, and sometimes even fabricated metrics.
 
-**OpenVitals** replaces vendor cloud apps with a **single, local-first personal health hub** that speaks directly to your devices over local Bluetooth Low Energy (BLE):
+**LocalVitals** replaces vendor cloud apps with a **single, local-first personal health hub** that speaks directly to your devices over local Bluetooth Low Energy (BLE):
 
 - **Your data belongs to you** — zero cloud accounts, zero trackers, zero vendor lock-in; everything is stored in your own local SQLite (or PostgreSQL/MySQL) database.
 - **Only real, hardware-verified metrics** — built directly against verified local BLE protocols, omitting cloud telemetry and fabricated readings.
@@ -20,7 +20,7 @@ Most consumer Bluetooth health devices — smartwatches, smart scales, body tape
 
 ## Current State & What It Can Do
 
-OpenVitals is actively used and implemented as a monorepo with six integrated components:
+LocalVitals is actively used and implemented as a monorepo with six integrated components:
 
 ### 1. Shared Core Library (`core/`)
 - **Verified BLE GATT Protocol (currently `HK13` / QCWireless):** 16-byte command channel + `0xBC` BigData CRC-16/MODBUS framing for Heart Rate (`0x15`), Sleep & Naps (`0x27`/`0x44`), Steps/Calories/Distance (`0x43`), Hourly & Manual SpO2 (`0x2A`/`0x49`), Stress (`0x37`), HRV (`0x39`), Battery/Charging (`0x03`), Live On-Demand Measurements (`0x69`/`0x6A`), Live Workout HR (`0x77`/`0x78`), Find Device (`0x50`), Sensor Configs (`0x16`/`0x2C`/`0x36`/`0x38`), and `0xFF` Factory Reset + history probe.

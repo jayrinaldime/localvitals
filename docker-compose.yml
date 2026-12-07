@@ -1,6 +1,6 @@
 services:
   sync-server:
-    image: ghcr.io/jayrinaldime/openvitals-sync-server:latest
+    image: ghcr.io/jayrinaldime/localvitals-sync-server:latest
     # build:
     #   context: .
     #   dockerfile: sync_server/Dockerfile
@@ -24,7 +24,7 @@ services:
       - ./data:/app/data
 
   web-dashboard:
-    image: ghcr.io/jayrinaldime/openvitals-web-dashboard:latest
+    image: ghcr.io/jayrinaldime/localvitals-web-dashboard:latest
     # build:
     #   context: .
     #   dockerfile: web_dashboard/Dockerfile

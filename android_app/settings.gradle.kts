@@ -23,5 +23,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "OpenVitals"
+rootProject.name = "LocalVitals"
 include(":app")

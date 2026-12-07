@@ -43,7 +43,7 @@ android {
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
-        applicationId = "io.github.jayrinaldime.openvitals"
+        applicationId = "io.github.jayrinaldime.localvitals"
         minSdk = 35
         targetSdk = 37
         versionCode = injectedVersionCode

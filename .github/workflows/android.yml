@@ -97,15 +97,15 @@ jobs:
 
           rm -f "${RUNNER_TEMP}/release.keystore"
           BUILT_APK="$(ls android_app/${APK_GLOB} | head -n 1)"
-          cp "${BUILT_APK}" "${RUNNER_TEMP}/openvitals.apk"
-          echo "APK_PATH=${RUNNER_TEMP}/openvitals.apk" >> "$GITHUB_ENV"
+          cp "${BUILT_APK}" "${RUNNER_TEMP}/localvitals.apk"
+          echo "APK_PATH=${RUNNER_TEMP}/localvitals.apk" >> "$GITHUB_ENV"
           echo "Built APK: ${BUILT_APK}"
 
       - name: Upload APK artifact
         if: steps.scaffold.outputs.ready == 'true' && env.APK_PATH != ''
         uses: actions/upload-artifact@v4
         with:
-          name: openvitals-apk-${{ github.sha }}
+          name: localvitals-apk-${{ github.sha }}
           path: ${{ env.APK_PATH }}
           retention-days: 14
 
@@ -128,7 +128,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-latest
-          name: "OpenVitals Android (Latest — ${{ github.sha }})"
+          name: "LocalVitals Android (Latest — ${{ github.sha }})"
           prerelease: true
           make_latest: false
           files: ${{ env.APK_PATH }}

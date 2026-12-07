@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">OpenVitals</string>
+    <string name="app_name">LocalVitals</string>
 
     <!-- Bottom Navigation & Top Bar Titles -->
     <string name="nav_today">Today</string>
@@ -69,7 +69,7 @@
     <string name="retention_3y">3Y</string>
 
     <!-- Onboarding: Welcome -->
-    <string name="onboarding_welcome_title">OpenVitals</string>
+    <string name="onboarding_welcome_title">LocalVitals</string>
     <string name="onboarding_welcome_subtitle">Private, local-first health tracking for your Bluetooth health devices.</string>
     <string name="onboarding_bullet_offline">Works 100% offline</string>
     <string name="onboarding_bullet_server">Syncs with your home server</string>

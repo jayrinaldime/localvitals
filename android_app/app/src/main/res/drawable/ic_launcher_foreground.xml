@@ -11,7 +11,7 @@
         android:strokeColor="#2938BDF8"
         android:strokeWidth="7.5"
         android:pathData="M54,24 A30,30 0 1,0 54,84 A30,30 0 1,0 54,24 Z" />
-    <!-- OpenVitals ring ("O") with subtle sky-to-teal gradient -->
+    <!-- LocalVitals ring with subtle sky-to-teal gradient -->
     <path
         android:fillColor="#FF0E1626"
         android:strokeWidth="3.6"

@@ -69,7 +69,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-5">
             <Link to="/" className="flex items-center gap-2 font-semibold text-sm tracking-tight">
               <img src="/favicon.svg" alt="" className="w-5 h-5 rounded-md" />
-              <span>OpenVitals</span>
+              <span>LocalVitals</span>
             </Link>
 
             <nav aria-label="Primary navigation" className="flex items-center gap-1">

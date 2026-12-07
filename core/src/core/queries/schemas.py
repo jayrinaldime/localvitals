@@ -304,6 +304,28 @@ class StressZoneBreakdown(BaseModel):
     high_pct: float = 0.0
 
 
+class WorkoutOverlayHrSample(BaseModel):
+    ts_utc: int
+    bpm: int
+    hr_zone: int | None = None
+
+
+class WorkoutOverlaySession(BaseModel):
+    session_id: int
+    title: str
+    workout_type: str
+    workout_subtype: str
+    start_ts_utc: int
+    end_ts_utc: int | None = None
+    tz_offset_min: int = 0
+    active_duration_sec: int = 0
+    calories_burned: float | None = None
+    calories_source: str = "estimated"
+    avg_hr_bpm: int | None = None
+    max_hr_bpm: int | None = None
+    hr_samples: list[WorkoutOverlayHrSample] = Field(default_factory=list)
+
+
 class TodayDashboardResponse(BaseModel):
     date: str
     user_id: int | None = None
@@ -326,6 +348,7 @@ class TodayDashboardResponse(BaseModel):
     alerts: list[AlertData]
     hr_zones: HrZoneBreakdown
     stress_zones: StressZoneBreakdown
+    workouts: list[WorkoutOverlaySession] = Field(default_factory=list)
 
 
 class DailyMetricRow(BaseModel):

@@ -282,6 +282,28 @@ export interface StressZoneBreakdown {
   high_pct: number;
 }
 
+export interface WorkoutOverlayHrSample {
+  ts_utc: number;
+  bpm: number;
+  hr_zone: number | null;
+}
+
+export interface WorkoutOverlaySession {
+  session_id: number;
+  title: string;
+  workout_type: string;
+  workout_subtype: string;
+  start_ts_utc: number;
+  end_ts_utc: number | null;
+  tz_offset_min: number;
+  active_duration_sec: number;
+  calories_burned: number | null;
+  calories_source: string;
+  avg_hr_bpm: number | null;
+  max_hr_bpm: number | null;
+  hr_samples: WorkoutOverlayHrSample[];
+}
+
 export interface TodayDashboardResponse {
   date: string;
   user_id: number | null;
@@ -304,6 +326,7 @@ export interface TodayDashboardResponse {
   alerts: AlertData[];
   hr_zones: HrZoneBreakdown;
   stress_zones: StressZoneBreakdown;
+  workouts?: WorkoutOverlaySession[];
 }
 
 export interface DailyMetricRow {
@@ -1018,4 +1041,258 @@ export interface DietRangeResponse {
 export interface DietDeleteResponse {
   id: number;
   deleted: boolean;
+}
+
+// =========================================================================
+// Workouts & Gym Types (Epic 15)
+// =========================================================================
+
+export type WeightBasis = "total" | "per_hand" | "bodyweight";
+export type WorkoutType = "cardio" | "strength" | "mixed";
+export type WorkoutGoal = "strength" | "hypertrophy" | "fat_loss" | "endurance" | "general_fitness";
+export type WorkoutSetType = "warmup" | "working" | "drop" | "failure";
+export type CaloriesSource = "watch" | "machine" | "manual" | "estimated";
+
+export interface WorkoutExerciseDto {
+  exercise_id: number;
+  user_id: number;
+  client_uuid: string | null;
+  name: string;
+  muscle_group: string;
+  target_muscle: string | null;
+  equipment_type: string;
+  weight_basis: WeightBasis | string;
+  machine_notes: string;
+  form_cues: string;
+  demo_video_url: string | null;
+  is_archived: boolean;
+  created_utc: number;
+  updated_utc: number;
+}
+
+export interface WorkoutExerciseUpsertRequest {
+  client_uuid?: string | null;
+  name: string;
+  muscle_group: string;
+  target_muscle?: string | null;
+  equipment_type: string;
+  weight_basis: WeightBasis;
+  machine_notes?: string;
+  form_cues?: string;
+  demo_video_url?: string | null;
+  is_archived?: boolean;
+}
+
+export interface ExercisePrDto {
+  max_weight_kg: number;
+  max_reps_at_max_weight: number;
+  best_epley_1rm_kg: number;
+  total_working_sets: number;
+  total_volume_kg: number;
+}
+
+export interface ExerciseSetHistoryPointDto {
+  session_id: number;
+  local_date: string;
+  set_number: number;
+  set_type: string;
+  weight_kg: number;
+  reps: number | null;
+  duration_sec: number | null;
+  epley_1rm_kg: number;
+  volume_kg: number;
+}
+
+export interface ExerciseHistoryDto {
+  exercise_id: number;
+  name: string;
+  weight_basis: string;
+  prs: ExercisePrDto;
+  ready_to_progress: boolean;
+  target_reps_max: number | null;
+  recent_sets: ExerciseSetHistoryPointDto[];
+}
+
+export interface MuscleVolumeBucketDto {
+  muscle_group: string;
+  target_muscle: string | null;
+  working_sets: number;
+  total_volume_kg: number;
+}
+
+export interface WeeklyVolumeWeekDto {
+  week_start: string;
+  week_end: string;
+  total_working_sets: number;
+  total_volume_kg: number;
+  by_muscle_group: MuscleVolumeBucketDto[];
+  by_target_muscle: MuscleVolumeBucketDto[];
+}
+
+export interface WeeklyVolumeDto {
+  start_date: string;
+  end_date: string;
+  total_working_sets: number;
+  total_volume_kg: number;
+  by_muscle_group: MuscleVolumeBucketDto[];
+  by_target_muscle: MuscleVolumeBucketDto[];
+  weeks_breakdown: WeeklyVolumeWeekDto[];
+}
+
+export interface WorkoutPlanItemDto {
+  plan_item_id: number;
+  client_uuid: string | null;
+  plan_id: number;
+  exercise_id: number;
+  exercise_order: number;
+  purpose: string;
+  target_sets: number | null;
+  target_reps_min: number | null;
+  target_reps_max: number | null;
+  target_weight_kg: number | null;
+  rest_sec: number | null;
+  target_duration_sec: number | null;
+  target_distance_m: number | null;
+  target_hr_zone: number | null;
+  notes: string;
+}
+
+export interface WorkoutPlanItemUpsertRequest {
+  client_uuid?: string | null;
+  exercise_id: number;
+  exercise_order: number;
+  purpose?: string;
+  target_sets?: number | null;
+  target_reps_min?: number | null;
+  target_reps_max?: number | null;
+  target_weight_kg?: number | null;
+  rest_sec?: number | null;
+  target_duration_sec?: number | null;
+  target_distance_m?: number | null;
+  target_hr_zone?: number | null;
+  notes?: string;
+}
+
+export interface WorkoutPlanDto {
+  plan_id: number;
+  user_id: number;
+  client_uuid: string | null;
+  name: string;
+  workout_type: WorkoutType | string;
+  goal: WorkoutGoal | string;
+  goal_description: string;
+  source: "manual" | "ai_generated" | string;
+  is_active: boolean;
+  notes: string;
+  created_utc: number;
+  updated_utc: number;
+  items: WorkoutPlanItemDto[];
+}
+
+export interface WorkoutPlanUpsertRequest {
+  client_uuid?: string | null;
+  name: string;
+  workout_type: WorkoutType;
+  goal: WorkoutGoal;
+  goal_description?: string;
+  source?: "manual" | "ai_generated";
+  is_active?: boolean;
+  notes?: string;
+  items: WorkoutPlanItemUpsertRequest[];
+}
+
+export interface WorkoutScheduleDto {
+  schedule_id: number;
+  user_id: number;
+  client_uuid: string | null;
+  schedule_type: "weekly" | "date_override" | string;
+  day_of_week: number | null;
+  local_date: string | null;
+  plan_id: number | null;
+  slot_order: number;
+  is_active: boolean;
+  notes: string;
+  updated_utc: number;
+}
+
+export interface WorkoutScheduleEntryRequest {
+  client_uuid?: string | null;
+  schedule_type: "weekly" | "date_override";
+  day_of_week?: number | null;
+  local_date?: string | null;
+  plan_id: number | null;
+  slot_order?: number;
+  is_active?: boolean;
+  notes?: string;
+}
+
+export interface WorkoutSessionSummaryDto {
+  session_id: number;
+  user_id: number;
+  client_uuid: string | null;
+  plan_id: number | null;
+  source_device_mac: string | null;
+  local_date: string;
+  tz_offset_min: number;
+  workout_type: WorkoutType | string;
+  workout_subtype: string;
+  title: string;
+  start_ts_utc: number;
+  end_ts_utc: number | null;
+  active_duration_sec: number;
+  calories_burned: number | null;
+  calories_source: CaloriesSource | string;
+  distance_m: number | null;
+  avg_speed_kmh: number | null;
+  avg_incline_pct: number | null;
+  avg_hr_bpm: number | null;
+  max_hr_bpm: number | null;
+  min_hr_bpm: number | null;
+  notes: string;
+  item_count: number;
+  completed_item_count: number;
+  created_utc: number;
+  updated_utc: number;
+}
+
+export interface WorkoutSetDto {
+  set_id: number;
+  client_uuid: string | null;
+  exercise_id: number;
+  set_number: number;
+  set_type: WorkoutSetType | string;
+  weight_kg: number;
+  reps: number | null;
+  duration_sec: number | null;
+  rpe: number | null;
+  rest_sec: number | null;
+  completed_ts_utc: number | null;
+  notes: string;
+}
+
+export interface WorkoutSessionItemDto {
+  session_item_id: number;
+  client_uuid: string | null;
+  exercise_id: number;
+  plan_item_id: number | null;
+  item_type: string;
+  status: string;
+  planned_order: number;
+  execution_order: number | null;
+  started_ts_utc: number | null;
+  completed_ts_utc: number | null;
+  duration_sec: number | null;
+  distance_m: number | null;
+  calories_burned: number | null;
+  avg_speed_kmh: number | null;
+  avg_incline_pct: number | null;
+  avg_hr_bpm: number | null;
+  max_hr_bpm: number | null;
+  notes: string;
+  sets: WorkoutSetDto[];
+}
+
+export interface WorkoutSessionDetailDto extends WorkoutSessionSummaryDto {
+  items: WorkoutSessionItemDto[];
+  hr_samples: Array<{ measured_ts_utc: number; bpm: number; hr_zone: number | null }>;
 }

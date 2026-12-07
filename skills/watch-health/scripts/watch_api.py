@@ -21,7 +21,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_SKILL_ENV_FILE = SKILL_DIR / ".env"
@@ -106,7 +106,7 @@ def api_request(
     method: str = "GET",
     token: str | None = None,
     params: dict[str, Any] | None = None,
-    body: dict[str, Any] | None = None,
+    body: Any = None,
     timeout: float = 30.0,
 ) -> dict[str, Any]:
     """Perform a JSON HTTP request against the Watch Health backend API."""
@@ -582,6 +582,298 @@ def _cmd_diet_goals(args: argparse.Namespace) -> dict[str, Any]:
     )
 
 
+def _workout_params(user: str | None) -> dict[str, Any]:
+    return {"user": user} if user else {}
+
+
+def _load_json_arg(path_or_dash: str) -> Any:
+    if path_or_dash == "-":
+        return json.loads(sys.stdin.read())
+    with open(path_or_dash, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def _cmd_workouts_summary(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    params = _workout_params(user)
+    params["limit"] = args.limit
+    if args.start:
+        params["start"] = args.start
+    if args.end:
+        params["end"] = args.end
+    sessions = api_request(url, "/api/v1/workouts/sessions", token=token, params=params)
+    return {"sessions": sessions}
+
+
+def _cmd_workouts_volume(args: argparse.Namespace) -> Any:
+    url, token, user = _require_url(args)
+    params = _workout_params(user)
+    if args.start and args.end:
+        params["start"] = args.start
+        params["end"] = args.end
+    else:
+        params["weeks"] = args.weeks
+    return api_request(url, "/api/v1/workouts/volume/weekly", token=token, params=params)
+
+
+def _cmd_workouts_plans(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    plans = api_request(url, "/api/v1/workouts/plans", token=token, params=_workout_params(user))
+    return {"plans": plans}
+
+
+def _cmd_workouts_exercises(args: argparse.Namespace) -> Any:
+    url, token, user = _require_url(args)
+    params = _workout_params(user)
+    if args.seed:
+        return api_request(
+            url,
+            "/api/v1/workouts/exercises/seed-starter",
+            method="POST",
+            token=token,
+            params=params,
+        )
+    if args.update is not None:
+        existing = cast(
+            list[dict[str, Any]],
+            api_request(url, "/api/v1/workouts/exercises", token=token, params=params),
+        )
+        match = next((e for e in existing if e.get("exercise_id") == args.update), None)
+        if match is None:
+            raise WatchApiError(f"Exercise {args.update} not found", status_code=404)
+        payload = {
+            "name": args.name or match["name"],
+            "muscle_group": args.muscle_group or match["muscle_group"],
+            "target_muscle": (
+                args.target_muscle if args.target_muscle is not None else match.get("target_muscle")
+            ),
+            "equipment_type": args.equipment or match["equipment_type"],
+            "weight_basis": args.weight_basis or match["weight_basis"],
+            "machine_notes": (
+                args.machine_notes
+                if args.machine_notes is not None
+                else match.get("machine_notes", "")
+            ),
+            "form_cues": (
+                args.form_cues if args.form_cues is not None else match.get("form_cues", "")
+            ),
+            "demo_video_url": (
+                args.demo_url if args.demo_url is not None else match.get("demo_video_url")
+            ),
+        }
+        return api_request(
+            url,
+            f"/api/v1/workouts/exercises/{args.update}",
+            method="PUT",
+            token=token,
+            params=params,
+            body=payload,
+        )
+    if args.add:
+        if not args.name or not args.muscle_group:
+            raise WatchApiError("--name and --muscle-group are required with --add")
+        payload = {
+            "name": args.name,
+            "muscle_group": args.muscle_group,
+            "target_muscle": args.target_muscle,
+            "equipment_type": args.equipment or "machine",
+            "weight_basis": args.weight_basis or "total",
+            "machine_notes": args.machine_notes or "",
+            "form_cues": args.form_cues or "",
+            "demo_video_url": args.demo_url,
+        }
+        return api_request(
+            url,
+            "/api/v1/workouts/exercises",
+            method="POST",
+            token=token,
+            params=params,
+            body=payload,
+        )
+    return {"exercises": api_request(url, "/api/v1/workouts/exercises", token=token, params=params)}
+
+
+def _cmd_workouts_save_plan(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    params = _workout_params(user)
+    spec = _load_json_arg(args.json_input)
+    if not isinstance(spec, dict):
+        raise WatchApiError("save-plan JSON must be an object")
+
+    existing_ex = cast(
+        list[dict[str, Any]],
+        api_request(url, "/api/v1/workouts/exercises", token=token, params=params),
+    )
+    ex_by_name: dict[str, dict[str, Any]] = {str(e["name"]).strip().lower(): e for e in existing_ex}
+
+    for ex_spec in spec.get("exercises", []):
+        ex_name = str(ex_spec["name"]).strip()
+        key = ex_name.lower()
+        found = ex_by_name.get(key)
+        if found is None:
+            created = api_request(
+                url,
+                "/api/v1/workouts/exercises",
+                method="POST",
+                token=token,
+                params=params,
+                body=ex_spec,
+            )
+            ex_by_name[key] = created
+        elif (
+            ex_spec.get("form_cues")
+            or ex_spec.get("demo_video_url")
+            or ex_spec.get("machine_notes")
+        ):
+            merged = {
+                "name": found["name"],
+                "muscle_group": ex_spec.get("muscle_group", found["muscle_group"]),
+                "target_muscle": ex_spec.get("target_muscle", found.get("target_muscle")),
+                "equipment_type": ex_spec.get("equipment_type", found["equipment_type"]),
+                "weight_basis": ex_spec.get("weight_basis", found["weight_basis"]),
+                "machine_notes": ex_spec.get("machine_notes", found.get("machine_notes", "")),
+                "form_cues": ex_spec.get("form_cues", found.get("form_cues", "")),
+                "demo_video_url": ex_spec.get("demo_video_url", found.get("demo_video_url")),
+            }
+            updated = api_request(
+                url,
+                f"/api/v1/workouts/exercises/{found['exercise_id']}",
+                method="PUT",
+                token=token,
+                params=params,
+                body=merged,
+            )
+            ex_by_name[key] = updated
+
+    plan_spec = dict(spec.get("plan", spec))
+    plan_spec.setdefault("source", "ai_generated")
+    resolved_items: list[dict[str, Any]] = []
+    for idx, raw_item in enumerate(plan_spec.get("items", [])):
+        item = dict(raw_item)
+        ex_id = item.get("exercise_id")
+        if ex_id is None:
+            ex_name = str(item.pop("exercise_name", "")).strip().lower()
+            if ex_name not in ex_by_name:
+                raise WatchApiError(f"Unknown exercise_name in plan item: {ex_name}")
+            ex_id = ex_by_name[ex_name]["exercise_id"]
+        else:
+            item.pop("exercise_name", None)
+        item["exercise_id"] = ex_id
+        item.setdefault("exercise_order", idx)
+        resolved_items.append(item)
+    plan_spec["items"] = resolved_items
+
+    plan_id = plan_spec.pop("plan_id", None)
+    if plan_id is not None:
+        saved_plan = api_request(
+            url,
+            f"/api/v1/workouts/plans/{plan_id}",
+            method="PUT",
+            token=token,
+            params=params,
+            body=plan_spec,
+        )
+    else:
+        saved_plan = api_request(
+            url,
+            "/api/v1/workouts/plans",
+            method="POST",
+            token=token,
+            params=params,
+            body=plan_spec,
+        )
+
+    saved_schedule = None
+    if isinstance(spec.get("schedule"), list):
+        sched_entries = []
+        for entry in spec["schedule"]:
+            row = dict(entry)
+            if row.get("plan_id") == "$PLAN_ID" or (
+                row.get("plan_id") is None and row.get("use_saved_plan")
+            ):
+                row["plan_id"] = saved_plan["plan_id"]
+            row.pop("use_saved_plan", None)
+            sched_entries.append(row)
+        saved_schedule = api_request(
+            url,
+            "/api/v1/workouts/schedule",
+            method="PUT",
+            token=token,
+            params=params,
+            body=sched_entries,
+        )
+
+    result: dict[str, Any] = {"plan": saved_plan}
+    if saved_schedule is not None:
+        result["schedule"] = saved_schedule
+    return result
+
+
+def _cmd_workouts_schedule(args: argparse.Namespace) -> Any:
+    url, token, user = _require_url(args)
+    params = _workout_params(user)
+    if args.set_json:
+        entries = _load_json_arg(args.set_json)
+        return api_request(
+            url,
+            "/api/v1/workouts/schedule",
+            method="PUT",
+            token=token,
+            params=params,
+            body=entries,
+        )
+    if args.day is not None or args.date is not None:
+        current = cast(
+            list[dict[str, Any]],
+            api_request(url, "/api/v1/workouts/schedule", token=token, params=params),
+        )
+        cleaned = [
+            {
+                "client_uuid": e.get("client_uuid"),
+                "schedule_type": e["schedule_type"],
+                "day_of_week": e.get("day_of_week"),
+                "local_date": e.get("local_date"),
+                "plan_id": e.get("plan_id"),
+                "slot_order": e.get("slot_order", 0),
+                "is_active": e.get("is_active", True),
+                "notes": e.get("notes", ""),
+            }
+            for e in current
+            if not (
+                (
+                    args.day is not None
+                    and e.get("schedule_type") == "weekly"
+                    and e.get("day_of_week") == args.day
+                )
+                or (
+                    args.date is not None
+                    and e.get("schedule_type") == "date_override"
+                    and e.get("local_date") == args.date
+                )
+            )
+        ]
+        cleaned.append(
+            {
+                "schedule_type": "date_override" if args.date is not None else "weekly",
+                "day_of_week": args.day,
+                "local_date": args.date,
+                "plan_id": args.plan_id,
+                "slot_order": 0,
+                "is_active": True,
+                "notes": args.notes or "",
+            }
+        )
+        return api_request(
+            url,
+            "/api/v1/workouts/schedule",
+            method="PUT",
+            token=token,
+            params=params,
+            body=cleaned,
+        )
+    return {"schedule": api_request(url, "/api/v1/workouts/schedule", token=token, params=params)}
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Remote HTTP API client for the Watch Health backend."
@@ -742,6 +1034,55 @@ def build_parser() -> argparse.ArgumentParser:
     p_dg.add_argument("--eatback", type=int, choices=[0, 50], default=None)
     p_dg.add_argument("--water-goal", type=int, default=None, help="Daily water goal in ml")
     p_dg.set_defaults(handler=_cmd_diet_goals)
+
+    p_wo = sub.add_parser("workouts", help="Inspect workouts, PRs, volume, plans, and schedules")
+    wo_sub = p_wo.add_subparsers(dest="workouts_action", required=True)
+
+    p_ws = wo_sub.add_parser("summary", help="List recent workout sessions")
+    p_ws.add_argument("--limit", type=int, default=14)
+    p_ws.add_argument("--start", default=None, help="YYYY-MM-DD")
+    p_ws.add_argument("--end", default=None, help="YYYY-MM-DD")
+    p_ws.set_defaults(handler=_cmd_workouts_summary)
+
+    p_wv = wo_sub.add_parser("volume", help="Weekly working sets & tonnage by muscle group")
+    p_wv.add_argument("--weeks", type=int, default=8)
+    p_wv.add_argument("--start", default=None, help="YYYY-MM-DD")
+    p_wv.add_argument("--end", default=None, help="YYYY-MM-DD")
+    p_wv.set_defaults(handler=_cmd_workouts_volume)
+
+    p_wp = wo_sub.add_parser("plans", help="List saved workout plans")
+    p_wp.set_defaults(handler=_cmd_workouts_plans)
+
+    p_we = wo_sub.add_parser("exercises", help="List, seed, add, or update exercises")
+    p_we.add_argument("--seed", action="store_true", help="Seed starter ~27 beginner exercises")
+    p_we.add_argument("--add", action="store_true", help="Create a new exercise")
+    p_we.add_argument("--update", type=int, default=None, help="Exercise ID to update")
+    p_we.add_argument("--name", default=None)
+    p_we.add_argument("--muscle-group", default=None)
+    p_we.add_argument("--target-muscle", default=None)
+    p_we.add_argument("--equipment", default=None)
+    p_we.add_argument("--weight-basis", choices=["total", "per_hand", "bodyweight"], default=None)
+    p_we.add_argument("--machine-notes", default=None)
+    p_we.add_argument("--form-cues", default=None)
+    p_we.add_argument("--demo-url", default=None, help="https:// YouTube form demo URL")
+    p_we.set_defaults(handler=_cmd_workouts_exercises)
+
+    p_wsp = wo_sub.add_parser("save-plan", help="Create/update an AI-generated workout plan")
+    p_wsp.add_argument(
+        "--json",
+        dest="json_input",
+        required=True,
+        help="Path to JSON file or '-' for stdin",
+    )
+    p_wsp.set_defaults(handler=_cmd_workouts_save_plan)
+
+    p_wsc = wo_sub.add_parser("schedule", help="View or update weekly split / date overrides")
+    p_wsc.add_argument("--set-json", default=None, help="JSON file or '-' of schedule entries")
+    p_wsc.add_argument("--day", type=int, choices=range(7), default=None, help="0=Mon..6=Sun")
+    p_wsc.add_argument("--date", default=None, help="YYYY-MM-DD date override")
+    p_wsc.add_argument("--plan-id", type=int, default=None, help="Plan ID (omit for Rest Day)")
+    p_wsc.add_argument("--notes", default="")
+    p_wsc.set_defaults(handler=_cmd_workouts_schedule)
 
     return parser
 

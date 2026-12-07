@@ -1,0 +1,37 @@
+Checked 45 files in 72ms. No fixes applied.
+
+> watch-viz-frontend@1.0.0 test
+> vitest run --run
+
+
+ RUN  v3.2.7 /Users/jr/Documents/watch_apk/web_dashboard/frontend
+
+ ✓ src/utils/dietCharts.test.ts (2 tests) 7ms
+ ✓ src/utils/workoutCharts.test.ts (5 tests) 5ms
+ ✓ src/utils/format.test.ts (3 tests) 4ms
+ ✓ src/state/autoRefresh.test.ts (3 tests) 2ms
+ ✓ src/utils/sleepTimeline.test.ts (2 tests) 3ms
+
+ Test Files  5 passed (5)
+      Tests  15 passed (15)
+   Start at  11:22:08
+   Duration  360ms (transform 146ms, setup 0ms, collect 313ms, tests 22ms, environment 1ms, prepare 303ms)
+
+
+> watch-viz-frontend@1.0.0 build
+> tsc --noEmit && vite build
+
+vite v6.4.6 building for production...
+transforming...
+✓ 2277 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.52 kB │ gzip:   0.34 kB
+dist/assets/index-_8hYszKp.css     52.32 kB │ gzip:   8.99 kB
+dist/assets/index-BnuJ34Bz.js   1,645.56 kB │ gzip: 505.18 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 2.87s

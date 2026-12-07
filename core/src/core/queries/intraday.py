@@ -36,6 +36,8 @@ from core.db.models import (
     SleepSession,
     SpO2Hourly,
     Stress30m,
+    WorkoutHrSample,
+    WorkoutSession,
 )
 from core.queries.device import get_primary_device
 from core.queries.merge import (
@@ -64,6 +66,8 @@ from core.queries.schemas import (
     SpO2Point,
     StressPoint,
     TodayDashboardResponse,
+    WorkoutOverlayHrSample,
+    WorkoutOverlaySession,
 )
 
 
@@ -254,6 +258,34 @@ def query_today_dashboard(
         if active_macs
         else []
     )
+
+    workout_rows = (
+        session.execute(
+            select(WorkoutSession)
+            .where(
+                WorkoutSession.user_id == uid,
+                WorkoutSession.local_date == target_date,
+                WorkoutSession.deleted_utc.is_(None),
+            )
+            .order_by(WorkoutSession.start_ts_utc.asc())
+        )
+        .scalars()
+        .all()
+    )
+    hr_samples_by_sid: dict[int, list[WorkoutHrSample]] = {}
+    if workout_rows:
+        sids = [w.session_id for w in workout_rows]
+        sample_rows = (
+            session.execute(
+                select(WorkoutHrSample)
+                .where(WorkoutHrSample.session_id.in_(sids))
+                .order_by(WorkoutHrSample.measured_ts_utc.asc())
+            )
+            .scalars()
+            .all()
+        )
+        for smp in sample_rows:
+            hr_samples_by_sid.setdefault(smp.session_id, []).append(smp)
 
     daily_note = session.get(DailyNote, (uid, target_date))
     if daily_note is not None and daily_note.deleted_utc is not None:
@@ -589,4 +621,29 @@ def query_today_dashboard(
         ],
         hr_zones=hr_zones,
         stress_zones=stress_zones,
+        workouts=[
+            WorkoutOverlaySession(
+                session_id=w.session_id,
+                title=w.title or w.workout_subtype.title(),
+                workout_type=w.workout_type,
+                workout_subtype=w.workout_subtype,
+                start_ts_utc=w.start_ts_utc,
+                end_ts_utc=w.end_ts_utc,
+                tz_offset_min=w.tz_offset_min,
+                active_duration_sec=w.active_duration_sec,
+                calories_burned=w.calories_burned,
+                calories_source=w.calories_source,
+                avg_hr_bpm=w.avg_hr_bpm,
+                max_hr_bpm=w.max_hr_bpm,
+                hr_samples=[
+                    WorkoutOverlayHrSample(
+                        ts_utc=smp.measured_ts_utc,
+                        bpm=smp.bpm,
+                        hr_zone=smp.hr_zone,
+                    )
+                    for smp in hr_samples_by_sid.get(w.session_id, [])
+                ],
+            )
+            for w in workout_rows
+        ],
     )

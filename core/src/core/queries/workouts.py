@@ -7,7 +7,7 @@ import uuid
 from collections import defaultdict
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -324,6 +324,15 @@ class MuscleVolumeBucketDto(BaseModel):
     total_volume_kg: float
 
 
+class WeeklyVolumeWeekDto(BaseModel):
+    week_start: str
+    week_end: str
+    total_working_sets: int
+    total_volume_kg: float
+    by_muscle_group: list[MuscleVolumeBucketDto]
+    by_target_muscle: list[MuscleVolumeBucketDto]
+
+
 class WeeklyVolumeDto(BaseModel):
     start_date: str
     end_date: str
@@ -331,6 +340,7 @@ class WeeklyVolumeDto(BaseModel):
     total_volume_kg: float
     by_muscle_group: list[MuscleVolumeBucketDto]
     by_target_muscle: list[MuscleVolumeBucketDto]
+    weeks_breakdown: list[WeeklyVolumeWeekDto] = Field(default_factory=list)
 
 
 class DailyCalorieReconciliationDto(BaseModel):
@@ -613,6 +623,37 @@ def query_weekly_volume(
         by_muscle_group=by_group,
         by_target_muscle=by_target,
     )
+
+
+def query_weekly_volume_series(
+    session: Session,
+    user_id: int,
+    weeks: int = 8,
+    end_date: str | None = None,
+) -> WeeklyVolumeDto:
+    """Aggregate completed working sets & tonnage across `weeks` Mon-Sun weeks."""
+    end_dt = dt.date.fromisoformat(end_date) if end_date else dt.date.today()
+    current_monday = end_dt - dt.timedelta(days=end_dt.weekday())
+    first_monday = current_monday - dt.timedelta(weeks=max(1, weeks) - 1)
+
+    overall = query_weekly_volume(session, user_id, first_monday.isoformat(), end_dt.isoformat())
+    breakdown: list[WeeklyVolumeWeekDto] = []
+    for idx in range(max(1, weeks)):
+        w_start = first_monday + dt.timedelta(weeks=idx)
+        w_end = min(end_dt, w_start + dt.timedelta(days=6))
+        w_dto = query_weekly_volume(session, user_id, w_start.isoformat(), w_end.isoformat())
+        breakdown.append(
+            WeeklyVolumeWeekDto(
+                week_start=w_start.isoformat(),
+                week_end=w_end.isoformat(),
+                total_working_sets=w_dto.total_working_sets,
+                total_volume_kg=w_dto.total_volume_kg,
+                by_muscle_group=w_dto.by_muscle_group,
+                by_target_muscle=w_dto.by_target_muscle,
+            )
+        )
+    overall.weeks_breakdown = breakdown
+    return overall
 
 
 def reconcile_daily_workout_calories(

@@ -8,6 +8,7 @@ import { DietPage } from "./pages/DietPage";
 import { NotesPage } from "./pages/NotesPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { TrendsPage } from "./pages/TrendsPage";
+import { WorkoutsPage } from "./pages/WorkoutsPage";
 import { PreferencesContext, usePreferencesProvider } from "./state/preferences";
 import { ProfileProvider, useProfile } from "./state/profile";
 
@@ -34,6 +35,7 @@ function AppContent() {
         <Route path="/" element={<OverviewPage />} />
         <Route path="/trends" element={<TrendsPage />} />
         <Route path="/diet" element={<DietPage />} />
+        <Route path="/workouts" element={<WorkoutsPage />} />
         <Route path="/body" element={<BodyPage />} />
         <Route path="/notes" element={<NotesPage />} />
         <Route path="/device" element={<DevicePage />} />

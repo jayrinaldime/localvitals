@@ -29,6 +29,7 @@ from core.queries.workouts import (
     WeeklyVolumeDto,
     query_exercise_history_and_prs,
     query_weekly_volume,
+    query_weekly_volume_series,
     seed_beginner_exercises,
 )
 
@@ -165,6 +166,8 @@ class PlanResponse(BaseModel):
     source: str
     is_active: bool
     notes: str
+    item_count: int = 0
+    completed_item_count: int = 0
     created_utc: int
     updated_utc: int
     items: list[PlanItemResponse]
@@ -283,6 +286,8 @@ class SessionSummaryResponse(BaseModel):
     max_hr_bpm: int | None
     min_hr_bpm: int | None
     notes: str
+    item_count: int = 0
+    completed_item_count: int = 0
     created_utc: int
     updated_utc: int
 
@@ -398,7 +403,12 @@ def _serialize_plan(sess: Session, plan: WorkoutPlan) -> PlanResponse:
     )
 
 
-def _serialize_session_summary(r: WorkoutSession) -> SessionSummaryResponse:
+def _serialize_session_summary(
+    r: WorkoutSession,
+    *,
+    item_count: int = 0,
+    completed_item_count: int = 0,
+) -> SessionSummaryResponse:
     return SessionSummaryResponse(
         session_id=r.session_id,
         user_id=r.user_id,
@@ -422,6 +432,8 @@ def _serialize_session_summary(r: WorkoutSession) -> SessionSummaryResponse:
         max_hr_bpm=r.max_hr_bpm,
         min_hr_bpm=r.min_hr_bpm,
         notes=r.notes,
+        item_count=item_count,
+        completed_item_count=completed_item_count,
         created_utc=r.created_utc,
         updated_utc=r.updated_utc,
     )
@@ -574,15 +586,23 @@ def seed_starter_exercises(
 @router.get("/volume/weekly", response_model=WeeklyVolumeDto)
 def get_weekly_volume(
     request: Request,
-    start: Annotated[str, Query()],
-    end: Annotated[str, Query()],
+    start: Annotated[str | None, Query()] = None,
+    end: Annotated[str | None, Query()] = None,
+    weeks: Annotated[int | None, Query(ge=1, le=52)] = None,
     user: Annotated[str | None, Query()] = None,
 ) -> WeeklyVolumeDto:
-    start_iso = _validate_iso_date(start)
-    end_iso = _validate_iso_date(end)
+    start_iso = _validate_iso_date(start) if start else None
+    end_iso = _validate_iso_date(end) if end else None
     repo = _get_repo(request)
     with repo.session() as sess:
         uid = _resolve_uid_or_404(sess, user)
+        if weeks is not None or not (start_iso and end_iso):
+            return query_weekly_volume_series(
+                sess,
+                uid,
+                weeks=weeks or 8,
+                end_date=end_iso,
+            )
         return query_weekly_volume(sess, uid, start_iso, end_iso)
 
 
@@ -870,7 +890,29 @@ def list_sessions(
         if end:
             stmt = stmt.where(WorkoutSession.local_date <= _validate_iso_date(end))
         rows = sess.scalars(stmt.order_by(WorkoutSession.start_ts_utc.desc()).limit(limit)).all()
-        return [_serialize_session_summary(r) for r in rows]
+        if not rows:
+            return []
+        session_ids = [r.session_id for r in rows]
+        item_rows = sess.execute(
+            select(WorkoutSessionItem.session_id, WorkoutSessionItem.status).where(
+                WorkoutSessionItem.session_id.in_(session_ids),
+                WorkoutSessionItem.deleted_utc.is_(None),
+            )
+        ).all()
+        total_by_sid: dict[int, int] = {}
+        done_by_sid: dict[int, int] = {}
+        for sid, status in item_rows:
+            total_by_sid[sid] = total_by_sid.get(sid, 0) + 1
+            if status == "completed":
+                done_by_sid[sid] = done_by_sid.get(sid, 0) + 1
+        return [
+            _serialize_session_summary(
+                r,
+                item_count=total_by_sid.get(r.session_id, 0),
+                completed_item_count=done_by_sid.get(r.session_id, 0),
+            )
+            for r in rows
+        ]
 
 
 @router.post("/sessions", response_model=SessionDetailResponse)

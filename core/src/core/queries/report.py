@@ -19,7 +19,12 @@ from core.analytics.trends import (
     detect_anomalies,
 )
 from core.db.connection import get_sync_version_token
-from core.db.models import DailyNote
+from core.db.models import (
+    DailyNote,
+    WorkoutExercise,
+    WorkoutSchedule,
+    WorkoutSession,
+)
 from core.queries.body import query_body_metrics_summary
 from core.queries.device import (
     query_device_status,
@@ -31,6 +36,7 @@ from core.queries.intraday import query_today_dashboard
 from core.queries.merge import resolve_user_in_session
 from core.queries.rollups import query_daily_rollups
 from core.queries.schemas import DailyMetricRow, TrendRangePreset
+from core.queries.workouts import query_exercise_history_and_prs, query_weekly_volume
 
 REPORT_RANGE_DAYS: dict[TrendRangePreset, int] = {"7d": 7, "30d": 30, "90d": 90, "1y": 365}
 
@@ -466,5 +472,128 @@ def build_health_report(
         }
     except Exception:
         report["diet_summary"] = None
+
+    # 6. Workouts & training load summary (recent sessions, adherence, weekly volume, PRs)
+    try:
+        w_anchor_dt = anchor_dt
+        w_week_start_dt = w_anchor_dt - dt.timedelta(days=6)
+        w_week_start_str = w_week_start_dt.isoformat()
+
+        recent_sess_rows = (
+            session.execute(
+                select(WorkoutSession)
+                .where(
+                    WorkoutSession.user_id == user.user_id,
+                    WorkoutSession.deleted_utc.is_(None),
+                    WorkoutSession.local_date >= start_str,
+                    WorkoutSession.local_date <= anchor_str,
+                )
+                .order_by(WorkoutSession.start_ts_utc.desc())
+                .limit(10)
+            )
+            .scalars()
+            .all()
+        )
+        sess_dates_7d = {
+            s.local_date for s in recent_sess_rows if w_week_start_str <= s.local_date <= anchor_str
+        }
+        sess_count_7d = sum(
+            1 for s in recent_sess_rows if w_week_start_str <= s.local_date <= anchor_str
+        )
+
+        sched_rows = (
+            session.execute(
+                select(WorkoutSchedule).where(
+                    WorkoutSchedule.user_id == user.user_id,
+                    WorkoutSchedule.deleted_utc.is_(None),
+                    WorkoutSchedule.is_active == 1,
+                )
+            )
+            .scalars()
+            .all()
+        )
+        weekly_map = {
+            s.day_of_week: s.plan_id
+            for s in sched_rows
+            if s.schedule_type == "weekly" and s.day_of_week is not None
+        }
+        override_map = {
+            s.local_date: s.plan_id
+            for s in sched_rows
+            if s.schedule_type == "date_override" and s.local_date
+        }
+        scheduled_days = 0
+        completed_scheduled = 0
+        for offset in range(7):
+            d = w_week_start_dt + dt.timedelta(days=offset)
+            d_iso = d.isoformat()
+            pid = override_map[d_iso] if d_iso in override_map else weekly_map.get(d.weekday())
+            if pid is not None:
+                scheduled_days += 1
+                if d_iso in sess_dates_7d:
+                    completed_scheduled += 1
+
+        weekly_vol = query_weekly_volume(session, user.user_id, w_week_start_str, anchor_str)
+
+        ex_rows = (
+            session.execute(
+                select(WorkoutExercise).where(
+                    WorkoutExercise.user_id == user.user_id,
+                    WorkoutExercise.deleted_utc.is_(None),
+                    WorkoutExercise.is_archived == 0,
+                    WorkoutExercise.muscle_group != "cardio",
+                )
+            )
+            .scalars()
+            .all()
+        )
+        exercise_prs: list[dict[str, Any]] = []
+        for ex in ex_rows[:30]:
+            hist = query_exercise_history_and_prs(session, user.user_id, ex.exercise_id, limit=15)
+            if hist.prs.total_working_sets > 0:
+                exercise_prs.append(
+                    {
+                        "exercise_id": ex.exercise_id,
+                        "name": ex.name,
+                        "muscle_group": ex.muscle_group,
+                        "max_weight_kg": hist.prs.max_weight_kg,
+                        "max_reps_at_max_weight": hist.prs.max_reps_at_max_weight,
+                        "best_epley_1rm_kg": hist.prs.best_epley_1rm_kg,
+                        "ready_to_progress": hist.ready_to_progress,
+                    }
+                )
+        exercise_prs.sort(key=lambda x: x["best_epley_1rm_kg"], reverse=True)
+
+        report["workouts"] = {
+            "recent_sessions": [
+                {
+                    "session_id": s.session_id,
+                    "local_date": s.local_date,
+                    "title": s.title or s.workout_subtype,
+                    "workout_type": s.workout_type,
+                    "workout_subtype": s.workout_subtype,
+                    "active_duration_min": round(s.active_duration_sec / 60.0, 1),
+                    "calories_burned": s.calories_burned,
+                    "calories_source": s.calories_source,
+                    "avg_hr_bpm": s.avg_hr_bpm,
+                    "max_hr_bpm": s.max_hr_bpm,
+                }
+                for s in recent_sess_rows
+            ],
+            "weekly_adherence": {
+                "scheduled_days": scheduled_days,
+                "completed_scheduled_days": completed_scheduled,
+                "total_sessions_7d": sess_count_7d,
+                "adherence_pct": (
+                    round((completed_scheduled / scheduled_days) * 100, 1)
+                    if scheduled_days > 0
+                    else None
+                ),
+            },
+            "weekly_volume": weekly_vol.model_dump(),
+            "exercise_prs": exercise_prs[:10],
+        }
+    except Exception:
+        report["workouts"] = None
 
     return report

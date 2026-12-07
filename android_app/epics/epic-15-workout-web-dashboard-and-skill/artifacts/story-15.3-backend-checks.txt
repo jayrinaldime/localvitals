@@ -1,0 +1,41 @@
+All done! ✨ 🍰 ✨
+95 files would be left unchanged.
+All checks passed!
+Success: no issues found in 6 source files
+============================= test session starts ==============================
+platform darwin -- Python 3.14.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/jr/Documents/watch_apk
+configfile: pyproject.toml
+plugins: platformdirs-4.14.9, anyio-4.16.0
+collected 87 items
+
+core/tests/test_config_sync.py .                                         [  1%]
+core/tests/test_db_engines.py .                                          [  2%]
+core/tests/test_dedup.py ....                                            [  6%]
+core/tests/test_diet.py .....                                            [ 12%]
+core/tests/test_energy_score.py ...                                      [ 16%]
+core/tests/test_framer.py .....                                          [ 21%]
+core/tests/test_multi_user_and_migration.py ....                         [ 26%]
+core/tests/test_notifications_and_presence.py ....                       [ 31%]
+core/tests/test_parsers.py .......                                       [ 39%]
+core/tests/test_state_evaluator.py ...                                   [ 42%]
+core/tests/test_sync_integrity.py ...                                    [ 45%]
+core/tests/test_trends_math.py ......                                    [ 52%]
+core/tests/test_workouts.py ...                                          [ 56%]
+web_dashboard/backend/tests/test_api_and_perf.py ......                  [ 63%]
+web_dashboard/backend/tests/test_body_metrics_api.py ....                [ 67%]
+web_dashboard/backend/tests/test_device_config_api.py ...                [ 71%]
+web_dashboard/backend/tests/test_diet_api.py ....                        [ 75%]
+web_dashboard/backend/tests/test_mobile_sync.py ....                     [ 80%]
+web_dashboard/backend/tests/test_multi_user_api.py ..                    [ 82%]
+web_dashboard/backend/tests/test_notes_api.py .......                    [ 90%]
+web_dashboard/backend/tests/test_remote_api.py .....                     [ 96%]
+web_dashboard/backend/tests/test_workouts_and_sync.py ...                [100%]
+
+=============================== warnings summary ===============================
+.venv/lib/python3.14/site-packages/fastapi/testclient.py:1
+  /Users/jr/Documents/watch_apk/.venv/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 87 passed, 1 warning in 8.46s =========================

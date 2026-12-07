@@ -4,10 +4,11 @@ description: >-
   Retrieves and analyzes personal health data from the user's smartwatch
   backend (the source of truth) to provide grounded health insights, trend
   analysis, and wellness advice, and manages the watch through the backend
-  (sync, find/vibrate, sensor settings, daily notes, body weight & height). Use
-  whenever the user asks about their health, sleep, heart rate, HRV, stress,
-  SpO2, steps, energy score, recovery, weight, height, BMI, or wants to sync,
-  locate, or configure their smartwatch.
+  (sync, find/vibrate, sensor settings, daily notes, body weight & height,
+  diet, and gym workouts/plans). Use whenever the user asks about their health,
+  sleep, heart rate, HRV, stress, SpO2, steps, energy score, recovery, weight,
+  height, BMI, diet/nutrition, workouts, gym splits, PRs, muscle volume, or
+  wants to sync, locate, or configure their smartwatch.
 ---
 
 # Watch Health Advisor & Device Controller
@@ -42,7 +43,7 @@ Ground every point in the JSON numbers, prioritizing signal over noise:
 2. **Personal & Body Context:** Factor in `profile` (`age_years` / `birth_year`, `sex`, `unit_system`) and `body_metrics` (`latest_weight_kg`, `latest_height_cm`, `bmi`, `bmi_category`, `latest_body_fat_pct`, `weight_delta_30d_kg`, `height_delta_total_cm`, and recent logs) when interpreting HR zones (`max_hr ≈ 220 - age_years`), HRV norms, sleep targets, calorie/activity load, and body-composition trends. Compare biometrics against 30-day baselines ($\mu_{30} \pm \sigma_{30}$) and `scorecards`. If `complete_days < 5`, note baselines are still calibrating.
 3. **Evaluate 3 Tiers:**
    - **Recovery & Readiness:** Energy Score (current, wake peak, overnight recharge, `energy_top_drivers`), Sleep (duration, efficiency %, Deep/REM/Light/Awake, regularity, naps), Resting HR, Overnight HRV.
-   - **Activity, Body, Diet & Load:** Steps vs. goal, running steps, active minutes, Stress average & % in Medium (`60–79`) / High (`≥80`), body weight/height/BMI trends, and `diet_summary` (goal mode, calorie/protein adherence, Weekly Adaptive TDEE, alcohol days).
+   - **Activity, Body, Diet & Load:** Steps vs. goal, running steps, active minutes, Stress average & % in Medium (`60–79`) / High (`≥80`), body weight/height/BMI trends, `diet_summary` (goal mode, calorie/protein adherence, Weekly Adaptive TDEE, alcohol days), and `workouts` (recent sessions, weekly schedule adherence, 7D muscle working sets, PRs & progression readiness).
    - **Oxygenation & Device:** SpO2 min–max & dips (`<95%` / `<90%`), HR/low-battery alerts (`<=10%`), `device_health.config_status`.
 4. **Compound Patterns:**
    - **Recovery Strain:** High RHR + low HRV → lighter load, hydration, stress reduction, earlier bedtime.
@@ -80,3 +81,7 @@ Global optional flags (before subcommand): `--user SLUG`, `--api-url URL`, `--ap
 | **Diet summary** | `python3 scripts/watch_api.py diet summary --days 7` | Optional `--days N` (default `7`), `--date YYYY-MM-DD`. |
 | **Log meal** | `python3 scripts/watch_api.py diet log --meal lunch --name "..." --kcal 520` | Optional `--protein N`, `--carbs N`, `--fat N`, `--alcohol-kcal N`, `--serving "..."`, `--date YYYY-MM-DD`, `--notes "..."`. |
 | **Nutrition goals** | `python3 scripts/watch_api.py diet goals` | View active goal, or update with `--goal-type`, `--kcal N`, `--protein N`, `--carbs N`, `--fat N`, `--rate N`, `--body-fat N`, `--eatback 0\|50`, `--water-goal N`. |
+| **Workout summary** | `python3 scripts/watch_api.py workouts summary --limit 14` | Recent sessions (`--start`, `--end`, `--limit`). Also `workouts volume --weeks 8` for muscle sets/tonnage. |
+| **Workout exercises & plans** | `python3 scripts/watch_api.py workouts plans` | `workouts exercises [--seed \| --add \| --update ID]` manages `form_cues` & `https://` YouTube `demo_video_url`. |
+| **Save AI workout plan** | `python3 scripts/watch_api.py workouts save-plan --json -` | Creates/updates exercises, saves `ai_generated` plan (`goal_description`, `purpose`, targets), and optional weekly `schedule`. |
+| **Workout schedule** | `python3 scripts/watch_api.py workouts schedule` | View split, or update via `--day 0..6 --plan-id ID` or `--date YYYY-MM-DD --plan-id ID` (omit `--plan-id` for Rest). |

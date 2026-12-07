@@ -30,6 +30,7 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 | AD-020 | 2026-12-07 | Workout `0x77`/`0x78` pure-Kotlin/Python codecs, 8-table Room `v3` (`MIGRATION_2_3`) keyed by `(user_id, client_uuid)` with `WorkoutHrSampleEntity` `user_id` scoping, and `WorkoutSyncHandler` / `mobile_workouts.py` | Accepted |
 | AD-021 | 2026-12-07 | 5th `Workout` nav tab, deterministic `uuid5` `beginner_exercises.json` seeding, `WorkoutScheduleResolver` (`date_override` > `weekly`), `ReadinessNudgeEvaluator`, and non-linear Room-backed `ActiveWorkoutChecklistScreen` | Accepted |
 | AD-022 | 2026-12-07 | `StrengthProgressionHelper`, `RestTimerController`, `WorkoutBleForegroundService` (`connectedDevice` + `BleHandoffController` active-workout override), and Tanaka `HrZoneCalculator` + `ZoneDriftMonitor` for `CardioExecutionScreen` | Accepted |
+| AD-023 | 2026-12-07 | Web `/workouts` analytics & draft-protected split builder (`api/workouts.ts`), `TodayDashboardResponse.workouts` 24h HR/band overlay, `build_health_report()` workout summary, and `watch_api.py workouts save-plan` AI planner | Accepted |
 
 ---
 

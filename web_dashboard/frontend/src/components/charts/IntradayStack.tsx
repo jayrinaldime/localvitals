@@ -11,6 +11,7 @@ import {
   buildSleep5mTimeline,
   buildSleepSwimlaneRuns,
 } from "../../utils/sleepTimeline";
+import { buildTimelineWorkoutOverlays, formatDurationSec } from "../../utils/workoutCharts";
 import { EChartBox } from "./EChartBox";
 
 const GROUP_ID = "intraday-sync";
@@ -80,6 +81,10 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
   );
   const sleepRuns = useMemo(() => buildSleepSwimlaneRuns(sleepSlots), [sleepSlots]);
   const loggedSleepBands = useMemo(() => buildLoggedSleepBands(dailyNote), [dailyNote]);
+  const workoutOverlays = useMemo(
+    () => buildTimelineWorkoutOverlays(data.workouts ?? []),
+    [data.workouts],
+  );
 
   const sleepOption = useMemo<EChartsCoreOption>(() => {
     const hrMap = new Map<number, number>();
@@ -360,6 +365,18 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
             const pin = mealPinBySlot.get(idx);
             if (pin) lines.push(formatMealPinTooltipHtml(pin));
           }
+          const activeWorkouts = workoutOverlays.bands.filter(
+            (b) => idx >= b.startSlot && idx <= b.endSlot,
+          );
+          for (const w of activeWorkouts) {
+            const calStr =
+              w.caloriesBurned !== null
+                ? `${Math.round(w.caloriesBurned)} kcal (${w.caloriesSource})`
+                : "—";
+            lines.push(
+              `<div style="margin-top:4px;padding-top:4px;border-top:1px solid rgba(148,163,184,0.2)"><b style="color:#fb923c">${w.title}</b> · ${formatDurationSec(w.durationSec)}<br/>Avg/Max HR: ${w.avgHrBpm ?? "—"}/${w.maxHrBpm ?? "—"} bpm · ${calStr}</div>`,
+            );
+          }
           return lines.join("");
         },
       },
@@ -393,10 +410,47 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
                   data: markLineItems,
                 }
               : undefined,
+          markArea:
+            workoutOverlays.bands.length > 0
+              ? {
+                  silent: true,
+                  itemStyle: { color: "rgba(249, 115, 22, 0.14)" },
+                  label: {
+                    color: "#fb923c",
+                    fontSize: 10,
+                    position: "insideTopLeft",
+                  },
+                  data: workoutOverlays.bands.map((b) => [
+                    { name: b.title, xAxis: SLOTS_5M[b.startSlot] },
+                    { xAxis: SLOTS_5M[b.endSlot] },
+                  ]),
+                }
+              : undefined,
         },
+        ...(workoutOverlays.hrBySlot.some((v) => v !== null)
+          ? [
+              {
+                name: "Workout Live HR (5s)",
+                type: "line",
+                data: workoutOverlays.hrBySlot,
+                showSymbol: false,
+                connectNulls: false,
+                smooth: 0.15,
+                z: 4,
+                lineStyle: { color: "#f97316", width: 2.5 },
+              },
+            ]
+          : []),
       ],
     };
-  }, [data.heart_rate, data.resting_hr_bpm, mealPinBySlot, mealPins, prefs.showMealMarkers]);
+  }, [
+    data.heart_rate,
+    data.resting_hr_bpm,
+    mealPinBySlot,
+    mealPins,
+    prefs.showMealMarkers,
+    workoutOverlays,
+  ]);
 
   const energyOption = useMemo<EChartsCoreOption>(() => {
     const arr: Array<number | null> = Array(288).fill(null);

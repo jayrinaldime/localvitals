@@ -184,7 +184,7 @@ class FoodPickerViewModelTest {
         vm.logFoodItem(banana)
         advanceUntilIdle()
 
-        val logged = db.dietDao().getMealEntriesForDate(1L, "2026-12-07")
+        val logged = db.dietDao().observeMealEntriesForDate(1L, "2026-12-07").first { it.size == 1 }
         assertEquals(1, logged.size)
         assertEquals(157.5, logged.first().kcal, 0.1)
     }
@@ -233,7 +233,7 @@ class FoodPickerViewModelTest {
         vm.logCombo(combo)
         advanceUntilIdle()
 
-        val logged = db.dietDao().getMealEntriesForDate(1L, "2026-12-07")
+        val logged = db.dietDao().observeMealEntriesForDate(1L, "2026-12-07").first { it.size == 2 }
         assertEquals(2, logged.size)
         assertEquals("combo", logged.first().source)
     }
@@ -259,9 +259,10 @@ class FoodPickerViewModelTest {
             saveToPersonalFoods = true
         )
         vm.uiState.first { it.allFoods.size == 3 }
+        advanceUntilIdle()
 
         assertEquals(3, vm.uiState.value.allFoods.size)
-        val entries = db.dietDao().getMealEntriesForDate(1L, "2026-12-07")
+        val entries = db.dietDao().observeMealEntriesForDate(1L, "2026-12-07").first { it.size == 1 }
         assertEquals(1, entries.size)
         assertNotNull(entries.first().foodClientUuid)
     }

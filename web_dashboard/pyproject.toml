@@ -7,6 +7,7 @@ dependencies = [
     "cli",
     "core",
     "fastapi==0.165.0",
+    "httpx==0.29.0",
     "pillow>=11.0.0",
     "python-multipart>=0.0.20",
     "uvicorn==0.55.0",

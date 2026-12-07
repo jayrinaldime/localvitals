@@ -57,7 +57,7 @@ The app supports **Light** and **Dark** themes with 3 clean user-selectable opti
   4. **Home Wi-Fi** — Home Wi-Fi SSID management for LAN server sync routing.
   5. **Offline Storage** — Local retention window (`1M`–`3Y`) and local DB size.
   6. **Theme & About** — `System` / `Light` / `Dark` selector, app version, and Open-Source Licenses.
-- **Pinned Shared Date Header (`WatchDateHeader`):** **Today**, **Logs → Daily Notes**, and **MetricDetailScreen** share a pinned pill-style date stepper with calendar picker and quick **Today** shortcut.
+- **Pinned Shared Date Header (`WatchDateHeader`):** **Today**, **Workout**, **Diet**, **Notes**, and **MetricDetailScreen** share a pinned pill-style date stepper with calendar picker and quick **Today** shortcut (`allowFutureDates = true` on Workout, Diet, and Notes).
 
 ---
 
@@ -597,9 +597,9 @@ While `web_dashboard/` renders a 6-chart desktop stack with **Apache ECharts**, 
 ## 7. Interaction & Edge-Case Rules
 
 1. **Instant Optimistic UI:** Every note, weight, height, or sensor setting change writes to Room first and updates the UI immediately—never blocking on network requests.
-2. **Unified Pull-to-Refresh (`Today` & `Logs`):** Swiping down on `Today` or `Logs` always attempts direct Watch BLE sync (`forceOverride = true`) first when a watch is paired, followed by Server sync (`SyncCoordinator.syncNow()`) whenever the server is reachable (Home LAN or VPN), regardless of Home vs. Away state (`AD-014`). Sync timestamps and pending counts are surfaced in **Settings → Server & Sync**.
+2. **Unified Pull-to-Refresh (`Today`, `Diet`, `Body`, `Notes`):** Swiping down on `Today`, `Diet`, `Body`, or `Notes` always attempts direct Watch BLE sync (`forceOverride = true`) first when a watch is paired, followed by Server sync (`SyncCoordinator.syncNow()`) whenever the server is reachable (Home LAN or VPN), regardless of Home vs. Away state (`AD-014`). Sync timestamps and pending counts are surfaced in **Settings → Server & Sync**.
 3. **Conflict Transparency:** Because `daily_notes` uses non-destructive field-level merge and other tables use LWW by `updated_utc`, conflicts resolve silently without modal interruptions; if a server pull updates the currently viewed date, Room `Flow` smoothly refreshes the screen.
 4. **Live Measurement Safety (`0x6A`):** Navigating back, dismissing the Live Measurement bottom sheet, or backgrounding the app automatically sends `0x6A` stop to `HK13_XXXX` so the watch LED does not stay stuck on.
 5. **Profile Picture (Offline-First Avatar):** Displayed on the Profile Picker, `Settings → Profile` card, and top bar (falling back to initials when unset). Stored as a private 256×256 EXIF-stripped WebP file in `context.filesDir/avatars/user_<id>.webp` (never as a SQLite BLOB), updated via Android's built-in **Photo Picker** (zero storage permissions needed on Android 15–17), and synced bidirectionally with `/api/v1/users/{id}/avatar` using `avatar_updated_utc`.
 6. **App Version & Open-Source Licenses:** `Settings → Theme & About` displays `BuildConfig.VERSION_NAME` + `VERSION_CODE` (also exposed in Android OS App Info) and includes an **Open-Source Licenses** screen auto-generated at build time via `AboutLibraries` (100% offline, tap any library to view its full license text).
-7. **Room for Future Roadmap Features:** Keeping the bottom bar at 4 clean tabs (`Today`, `Logs`, `Watch`, `Settings`) ensures future modules (**Gym Workouts**, **Diet/Calories**, **Blood Pressure**, **Body Circumferences**) plug cleanly into `Logs` (as category pills/hub cards) and a quick-log `+` FAB on `Today` without crowding navigation.
+7. **Navigation Structure (`AD-024`, `AD-025`):** `FloatingNavPill` holds the 5 daily-use tabs (`Today`, `Workout`, `Diet`, `Body`, `Notes`), while **Profile**, **Watch** hardware/settings, and **Server/App Settings** live behind the top-right **Profile Avatar** in `WatchTopBar`. Future modules (**Blood Pressure**, **Body Circumferences**, **Blood Glucose/CGM**) can plug into `Body` or quick-log sheets without crowding navigation.

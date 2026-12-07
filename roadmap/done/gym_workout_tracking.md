@@ -1,9 +1,10 @@
 # Feature: Gym & Workout Tracking + AI Workout Planning
 
-> **Status:** Planned  
-> **Design Doc:** [`docs/gym_workout_tracking/design.md`](../docs/gym_workout_tracking/design.md)  
+> **Status:** Completed (Epics 12–15, `AD-020`–`AD-023`)  
+> **Design Doc:** [`docs/gym_workout_tracking/design.md`](../../docs/gym_workout_tracking/design.md)  
+> **Implementation Epics:** [`android_app/epics/done/README.md`](../../android_app/epics/done/README.md) (Epics 12–15)  
 > **Target Components:** `android_app/` + `web_dashboard/` + `core/` (shared DB) + `watch-health` skill  
-> **Related Roadmap:** [`android_mobile_app.md`](./done/android_mobile_app.md) · [`done/watch_health_skill_remote_api.md`](./done/watch_health_skill_remote_api.md) · [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md)
+> **Related Roadmap:** [`android_mobile_app.md`](./android_mobile_app.md) · [`watch_health_skill_remote_api.md`](./watch_health_skill_remote_api.md) · [`body_metrics_and_blood_pressure.md`](../body_metrics_and_blood_pressure.md)
 
 ---
 
@@ -76,7 +77,7 @@ Each workout category gets a purpose-built live tracking UI tailored to how that
 
 ## Architecture & Database Summary
 
-Full UI flows, BLE `0x77`/`0x78` lifecycle, API contracts, and column-level schemas for both **Server (`core/` SQLAlchemy)** and **Local Phone (`android_app/` Room)** live in [`docs/gym_workout_tracking/design.md`](../docs/gym_workout_tracking/design.md) (single source of truth).
+Full UI flows, BLE `0x77`/`0x78` lifecycle, API contracts, and column-level schemas for both **Server (`core/` SQLAlchemy)** and **Local Phone (`android_app/` Room)** live in [`docs/gym_workout_tracking/design.md`](../../docs/gym_workout_tracking/design.md) (single source of truth).
 
 At a glance, the feature introduces **8 normalized, bidirectionally synced tables** (`client_uuid` + `deleted_utc` tombstones + local `sync_state`):
 1. `workout_exercises` — Exercise & gym machine catalog (`muscle_group`, optional `target_muscle`, `equipment_type`, `weight_basis`, `machine_notes`, `form_cues`, `demo_video_url`).

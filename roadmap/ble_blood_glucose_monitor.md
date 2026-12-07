@@ -2,7 +2,7 @@
 
 > **Status:** Planned (hardware selection in progress — evaluating BLE-capable blood glucose monitors)  
 > **Target Components:** `core/` (BLE driver + shared DB) + `sync_server/` + `cli/` (`watchctl`) + `web_dashboard/` + `android_app/` + `watch-health` skill  
-> **Related Roadmap:** [`blood_glucose_and_cgm.md`](./blood_glucose_and_cgm.md) · [`diet_and_calorie_tracking.md`](./diet_and_calorie_tracking.md) · [`ble_spo2_sensor.md`](./ble_spo2_sensor.md) · [`ble_blood_pressure_monitor.md`](./ble_blood_pressure_monitor.md) · [`ble_body_weight_scale.md`](./ble_body_weight_scale.md) · [`measurement_reminders.md`](./measurement_reminders.md)
+> **Related Roadmap:** [`blood_glucose_and_cgm.md`](./blood_glucose_and_cgm.md) · [`done/diet_and_calorie_tracking.md`](./done/diet_and_calorie_tracking.md) · [`ble_spo2_sensor.md`](./ble_spo2_sensor.md) · [`ble_blood_pressure_monitor.md`](./ble_blood_pressure_monitor.md) · [`ble_body_weight_scale.md`](./ble_body_weight_scale.md) · [`measurement_reminders.md`](./measurement_reminders.md)
 
 ---
 
@@ -46,7 +46,7 @@ Before purchasing and integrating a Bluetooth BGM, prioritize meters that suppor
    - **`android_app/` & `cli/` (`watchctl`):** Handle BLE bonding/pairing and instant sync right after a finger-prick test when away from home.
    - Automatically mark scheduled glucose test reminders in [`measurement_reminders.md`](./measurement_reminders.md) as completed.
 4. **Timeline Correlation & AI Insights (`web_dashboard/` & `watch-health`):**
-   - Overlay synced BGM readings on the **24h synchronized timeline** alongside meals ([`diet_and_calorie_tracking.md`](./diet_and_calorie_tracking.md)), workouts, sleep, HR, stress, and `daily_notes`.
+   - Overlay synced BGM readings on the **24h synchronized timeline** alongside meals ([`done/diet_and_calorie_tracking.md`](./done/diet_and_calorie_tracking.md)), workouts, sleep, HR, stress, and `daily_notes`.
    - Compute fasting vs. post-meal summaries, target-range percentages, and trends in `web_dashboard` and expose them via `/api/v1/health-report` for `watch-health` (clearly labeled informational only, not for clinical dosing decisions).
 
 ---

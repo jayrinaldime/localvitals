@@ -68,25 +68,34 @@ MVP v1 delivers the complete offline-first mobile foundation, bidirectional sync
   - Live on-demand measurements (`0x69` / `0x6A`): Heart Rate, SpO2, Stress, HRV
 - **Home Wi-Fi & Seamless Sync:**
   - `BleHandoffController` detects Home LAN vs. Remote/VPN vs. Offline to route **server sync** automatically (`ON_RESUME`, post-write, and pull-to-refresh).
-  - Pull-to-refresh on `Today` and `Logs` always runs **Watch BLE sync first** when a watch is paired, followed by **Server sync** when reachable, regardless of Home vs. Away state (`AD-014`). No background BLE or server sync daemons run (`AD-005`).
+  - Pull-to-refresh on `Today`, `Diet`, `Body`, and `Notes` always runs **Watch BLE sync first** when a watch is paired, followed by **Server sync** when reachable, regardless of Home vs. Away state (`AD-014`). No periodic background BLE or server sync daemons run (`AD-005`), except the user-initiated `connectedDevice` foreground service during active `0x77`/`0x78` cardio/strength workouts (`AD-022`).
 
-### 3.4 Mobile UI Screens (MVP v1 + Epic 7)
+### 3.4 Mobile UI Screens (Epics 1–16 Complete)
+- **Top-Level Navigation (`FloatingNavPill` + Top-Right Profile Header, `AD-024`, `AD-025`):**
+  - 5 daily-use tabs in the frosted `FloatingNavPill`: **`Today · Workout · Diet · Body · Notes`**.
+  - Tapping the **Profile Avatar** (with optional low-battery dot) in the top-right of `WatchTopBar` pushes **Settings** as a full-screen destination (`← Settings`, hiding `FloatingNavPill`).
 1. **Today Dashboard:** Pinned shared date header (`WatchDateHeader`), daily KPIs (Energy Score, Sleep, uniform 2×2 vitals grid for Resting HR, Steps, SpO2, HRV/Stress), Body snapshot, Note preview, **pull-to-refresh** (Watch BLE → Server sync), and quick-action buttons.
-2. **Logs (Notes & Body):**
-   - Daily Notes & Sleep Ground-Truth editor (pinned `WatchDateHeader`, bedtime/wake time, sleep quality 1–5, tags, notes) — works 100% offline.
-   - Body Weight & Height tracker (unit-aware `kg`/`lb`, `cm`/`ft'in"`, BMI readout, recent history list with add/edit/delete) — works 100% offline.
-3. **Metric Detail (`MetricDetailScreen`):** Interactive `Canvas` charts + touch scrub readout for Energy, Sleep, Heart Rate, Steps, Stress/HRV, SpO2, Body Weight, and **Watch Battery** (`MetricType.BATTERY`, `1D`/`7D`/`30D` with charging markers), with pinned `WatchDateHeader` date switching and **"Measure Live"** (`0x69`/`0x6A`) directly inside Heart Rate, SpO2, and Stress/HRV views.
-4. **Watch:** Always-available unified paired-watch card (tappable battery pill → `MetricType.BATTERY`, last sync age, `Find Watch`), Watch Sensor Settings (`0x16`/`0x2C`/`0x36`/`0x38`), and configurable Low-Battery Alerts (`5%–50%` threshold, 1x per discharge cycle, auto-dismiss on charge).
-5. **Settings (`Server` & `Local Wi-Fi`):** Local & optional Remote/VPN URLs, API token, sync diagnostics (Connection mode: `Local LAN` / `Remote / VPN` / `Offline` / `Local Only`, Last Watch Sync, Last Server Sync, Pending count), active profile management (`ProfileEditorSheet` with Avatar, Display Name, Units, Timezone, Birth Year + `~Age` preview, Sex selector, multi-profile switcher with per-profile watch/data isolation, **Add Profile**, and offline-to-server linking per `AD-016`), Local Wi-Fi SSIDs (with automatic current-SSID detection and input pre-fill in `ManageHomeWifiSheet`), offline retention window (`1M`/`3M`/`6M`/`1Y`/`2Y`/`3Y`), Theme (`System`, `Light`, `Dark`), and local DB diagnostics.
+2. **Workout (`WorkoutHomeScreen` + Execution Flows, Epics 12–14):**
+   - Pinned `WatchDateHeader` (`allowFutureDates = true`), Mon–Sun weekly split strip (`Edit Split` mode + date overrides), Plan Goal/Why card, dismissible Readiness Nudge, Resume Active Session banner, Quick Start (`Cardio` / `Strength`), Exercise Manager (`beginner_exercises.json` seed + custom CRUD), and `WorkoutPlanBuilderScreen`.
+   - `ActiveWorkoutChecklistScreen` (non-linear execution, Room persistence), `StrengthExecutionScreen` (per-set weight/reps/timed holds, `Last time`, double-progression hint, rest timer, YouTube form demo), and `CardioExecutionScreen` (`WorkoutBleForegroundService` streaming `0x77`/`0x78` live HR, Tanaka zones, zone drift alerts, calorie source override).
+3. **Diet (`DietScreen` + `FoodPickerScreen` + `DietScannerScreen`, Epics 8–10):**
+   - Pinned `WatchDateHeader` (`allowFutureDates = true`), Compose `Canvas` calorie ring with 5 goal-mode polarity colors, `0%`/`50%` eat-back toggle, P/C/F + optional Fiber/Sugar/Sodium/BF%, `#alcohol` `daily_notes` auto-tagging, `+250ml` hydration bar, `Copy Yesterday`, `Save as Combo`, and `NutritionGoalsSheet`.
+   - `FoodPickerScreen` (`Smart` `★ Favorites` + multipliers, `Combos`, `AI Text`, `Manual`) and `DietScannerScreen` (CameraX Barcode `UPC`/`EAN`/`JAN-13`, EN/JP Nutrition Facts OCR, Photo/VLM fallback).
+4. **Body (`BodyScreen`):** Unit-aware (`kg`/`lb`, `cm`/`ft'in"`) Body Weight & Height tracker with BMI readout, 30-day sparkline, and offline add/edit/delete history.
+5. **Notes (`NotesScreen`):** Pinned `WatchDateHeader` (`allowFutureDates = true`), Daily Notes & Sleep Ground-Truth editor (bedtime/wake time, sleep quality 1–5, naps, tags, notes) — 100% offline with draft protection.
+6. **Metric Detail (`MetricDetailScreen`):** Interactive `Canvas` charts + touch scrub readout for Energy, Sleep, Heart Rate, Steps, Stress/HRV, SpO2, Body Weight, and **Watch Battery** (`MetricType.BATTERY`, `1D`/`7D`/`30D` with charging markers), with pinned `WatchDateHeader` date switching and **"Measure Live"** (`0x69`/`0x6A`) directly inside Heart Rate, SpO2, and Stress/HRV views.
+7. **Settings & Watch (`SettingsScreen`, pushed from Top-Right Profile Avatar):**
+   - **Profile:** Multi-profile switcher with per-profile watch/data isolation, **Add Profile**, offline-to-server linking (`AD-016`), and `ProfileEditorSheet` (Avatar, Display Name, Units, Timezone, Birth Year + `~Age` preview, Sex).
+   - **Watch (`WatchSectionCallbacks.kt`):** Always-available unified paired-watch card (tappable battery pill → `MetricType.BATTERY`, last sync age, `Find Watch`), Watch Sensor Settings (`0x16`/`0x2C`/`0x36`/`0x38`), and configurable Low-Battery Alerts (`5%–50%` threshold, 1x per discharge cycle, auto-dismiss on charge).
+   - **Server & App:** Local & optional Remote/VPN URLs, API token, sync diagnostics, Local Wi-Fi SSIDs (auto-detected), offline retention window (`1M`–`3Y`), Theme (`System`, `Light`, `Dark`), and open-source licenses.
 
 ---
 
-## 4. Extensibility for Future Roadmap Phases (Post-MVP)
+## 4. Extensibility for Future Roadmap Phases
 
-The Room database, sync envelope, and Compose navigation are intentionally structured so upcoming features plug in cleanly across both `android_app/` and `web_dashboard/`:
-- **Phase 2 — Gym & Workout Tracking:** Offline gym logger, live `0x69(type=1)` HR overlay, per-machine PRs, and bidirectional sync of `workout_plans` / `workout_sessions` / `workout_sets`.
-- **Phase 3 — Body Circumferences & Blood Pressure:** Offline manual entry + future direct BLE cuff/scale/tape ingestion.
-- **Phase 4 — Diet & Calorie Tracking, Blood Glucose/CGM, and Local/Watch Reminders.**
+The Room database (`v3`), sync envelope, and Compose navigation are structured so upcoming features plug in cleanly across both `android_app/` and `web_dashboard/`:
+- **Implemented (`Epics 8–16`):** Diet & Calorie Tracking (with CameraX Barcode/EN-JP OCR/VLM) and Gym & Workout Tracking (`0x77`/`0x78` live HR, strength/cardio UIs, weekly split, AI planner).
+- **Upcoming Phases:** Body Circumferences & Blood Pressure, Blood Glucose/CGM, and Local/Watch Measurement & Medication Reminders.
 
 ---
 

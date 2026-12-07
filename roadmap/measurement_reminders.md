@@ -2,7 +2,7 @@
 
 > **Status:** Planned  
 > **Target Components:** `core/` (shared DB) + `android_app/` + `web_dashboard/` + optional `sync_server/` (Home Assistant / watch vibration)  
-> **Related Roadmap:** [`medication_reminders.md`](./medication_reminders.md) · [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md) · [`blood_glucose_and_cgm.md`](./blood_glucose_and_cgm.md) · [`diet_and_calorie_tracking.md`](./diet_and_calorie_tracking.md) · [`android_mobile_app.md`](./done/android_mobile_app.md) · [`home_assistant_integration.md`](./home_assistant_integration.md)
+> **Related Roadmap:** [`medication_reminders.md`](./medication_reminders.md) · [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md) · [`blood_glucose_and_cgm.md`](./blood_glucose_and_cgm.md) · [`done/diet_and_calorie_tracking.md`](./done/diet_and_calorie_tracking.md) · [`android_mobile_app.md`](./done/android_mobile_app.md) · [`home_assistant_integration.md`](./home_assistant_integration.md)
 
 ---
 

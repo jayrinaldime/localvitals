@@ -2,7 +2,7 @@
 
 > **Status:** Prototype (standalone web prototype on branch `prototype/body-3d-visualization`; not yet integrated into `main` / `web_dashboard/`)  
 > **Target Components:** `web_dashboard/` (primary) + `core/` (shared body measurements & profile data) + optional `android_app/`  
-> **Related Roadmap:** [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md) · [`ble_body_tape_measure.md`](./ble_body_tape_measure.md) · [`ble_body_weight_scale.md`](./ble_body_weight_scale.md) · [`gym_workout_tracking.md`](./gym_workout_tracking.md) · [`android_mobile_app.md`](./done/android_mobile_app.md)
+> **Related Roadmap:** [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md) · [`ble_body_tape_measure.md`](./ble_body_tape_measure.md) · [`ble_body_weight_scale.md`](./ble_body_weight_scale.md) · [`done/gym_workout_tracking.md`](./done/gym_workout_tracking.md) · [`android_mobile_app.md`](./done/android_mobile_app.md)
 
 ---
 

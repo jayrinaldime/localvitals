@@ -78,6 +78,9 @@ watch_apk/
     │   │       ├── sync.py               # POST /api/v1/sync/trigger, GET /api/v1/sync/status
     │   │       ├── notes.py              # GET/PUT/DELETE /api/v1/notes (daily notes & sleep ground truth)
     │   │       ├── body.py               # GET/POST/PUT/DELETE /api/v1/body/{summary,weight,height} (D-019)
+    │   │       ├── diet.py               # GET/POST/PUT/DELETE /api/v1/diet/* + barcode/AI lookup
+    │   │       ├── workouts.py           # GET/POST/PUT/DELETE /api/v1/workouts/* (plans, schedule, sessions, PRs)
+    │   │       ├── mobile_sync.py        # POST /api/v1/sync/mobile/push & GET /api/v1/sync/mobile/pull (D-020)
     │   │       ├── users.py              # /api/v1/users profiles, WebP avatars, device assignments & BLE scan
     │   │       └── report.py             # GET /api/v1/health-report (compact LLM intelligence report)
     │   └── tests/
@@ -200,7 +203,7 @@ Telemetry/analytics endpoints are strictly read-only `GET` endpoints; `/api/v1/n
 | **Charting Library** | **Apache ECharts (`echarts`, Canvas renderer)** | Natively supports linked crosshairs (`echarts.connect()`), custom Gantt/step hypnograms, floating min–max range bars, calendar & matrix heatmaps, dataZoom, and 60 fps Canvas rendering. |
 | **Data Fetching & Caching** | **TanStack Query v5** | Instant `0 ms` timeframe switching via client cache (`staleTime: 60s`), background prefetching of adjacent presets (`7d`/`30d`/`1y`) on idle, and change-aware active-tab auto-refresh via `useAutoRefresh` + `GET /api/v1/version` (`D-016`). |
 | **Styling** | **Tailwind CSS v4** | Zero-runtime utility CSS, crisp dark-first health dashboard theme, clean responsive grid. |
-| **Routing** | React Router | Clean routes (`/`, `/trends`, `/notes`, `/device`) with URL-synced `?range=&date=` state. |
+| **Routing** | React Router | Clean routes (`/`, `/trends`, `/diet`, `/workouts`, `/body`, `/notes`, `/device`) with URL-synced `?range=&date=` state. |
 
 ### 6.2 Making Every Interaction Snappy
 1. **Prefetch on Hover & Idle:** When the user opens `Today`, the frontend silently prefetches `7D` and `30D` after first paint (and prefetches `1Y` on hover over the `Year` tab). Clicking any tab renders immediately from memory.

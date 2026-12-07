@@ -1,7 +1,7 @@
 # Story 12.1: `HK13_XXXX` Live `0x77`/`0x78` Hardware Verification & Pure-Kotlin BLE Protocol (`core/` + `android_app/ble/`)
 
 **Epic:** [Epic 12 — Workout Core Schema, `0x77`/`0x78` BLE Protocol & Offline Data Layer](./README.md)  
-**Status:** `Ongoing`
+**Status:** `Completed`
 
 ## Scope
 Run Phase 0 live hardware verification on `HK13_XXXX` for app-controlled workouts (`0x77` control + `0x78` big-endian telemetry pushes) and implement pure-Kotlin protocol builders/parsers + `FakeWatchSimulator` support in `android_app/` (and Python codec parity in `core/src/core/protocol/`).

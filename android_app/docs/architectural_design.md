@@ -16,7 +16,7 @@ flowchart TD
     WATCH(("HK13_XXXX Watch<br/>BLE GATT"))
 
     subgraph PHONE["Android App (android_app/)"]
-        UI["Jetpack Compose UI<br/>Today · Logs · Watch · Settings"]
+        UI["Jetpack Compose UI<br/>Today · Workout · Diet · Body · Notes<br/>+ Top-Right Profile → Settings"]
         BLE["Android BLE Engine<br/>16B + 0xBC BigData · Live 0x69"]
         HANDOFF["Network & Home-WiFi Monitor<br/>ConnectivityManager + LAN Probe"]
         SYNC_M["Mobile Sync Coordinator<br/>Foreground Coroutine + Outbox/Cursor"]
@@ -127,7 +127,7 @@ android_app/
         │   ├── notifications/      # Pure-Kotlin LowBatteryAlertEvaluator + WatchBatteryNotifier
         │   ├── domain/             # Clean use-cases & UI models
         │   └── ui/
-        │       ├── navigation/     # Bottom bar (Today, Logs, Watch, Settings)
+        │       ├── navigation/     # Bottom pill (Today, Workout, Diet, Body, Notes) + Settings push route
         │       ├── today/          # Pinned WatchDateHeader, Daily KPIs, uniform 2x2 vitals, pull-to-refresh
         │       ├── detail/         # Interactive scrub charts, date switching, Measure Live, Battery history
         │       ├── logs/           # Daily Notes + Body Weight/Height screens
@@ -137,7 +137,8 @@ android_app/
 ```
 
 ### 3.2 Local Room Database & Sync State Machine
-- Every user-editable Room entity (`DailyNoteEntity`, `BodyWeightEntity`, `BodyHeightEntity`, `DesiredConfigEntity`) stores:
+- **Room Schema (`v3`, `MIGRATION_1_2` + `MIGRATION_2_3`):** Mirrors `core/` telemetry, profile, `daily_notes`, `body_{weight,height}_logs`, `desired_device_configs`, 6 diet tables (`food_items`, `meal_combos`, `meal_combo_items`, `nutrition_goals`, `meal_entries`, `water_logs`), and 8 workout tables (`workout_exercises`, `workout_plans`, `workout_plan_items`, `workout_schedule`, `workout_sessions`, `workout_session_items`, `workout_sets`, `workout_hr_samples`).
+- Every user-editable Room entity (`DailyNoteEntity`, `BodyWeightEntity`, `BodyHeightEntity`, `DesiredConfigEntity`, diet entities, workout entities) stores:
   - `clientUuid: String` (for log tables) / natural key (for singleton tables)
   - `updatedUtc: Long`
   - `deletedUtc: Long?`
@@ -159,7 +160,7 @@ android_app/
 | Not on Home Wi-Fi + No server URL responds | **Away (Offline)** | **Active** (phone syncs `HK13_XXXX`) | Queued locally in Room |
 
 - *Permission & API 35+ SSID Fallback:* Reading Wi-Fi SSID on Android 15–17 uses `ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO)` (`WifiManager.connectionInfo` is deprecated) and requires `ACCESS_FINE_LOCATION` (plus the OS Location toggle enabled). Returned SSIDs are stripped of surrounding quotes (`"MyHomeWiFi"` → `MyHomeWiFi`). Opening `ManageHomeWifiSheet` or `OnboardingHomeWifiCard` automatically requests `ACCESS_FINE_LOCATION` if not yet granted, calls `BleHandoffController.refreshWifiSsid()`, and pre-fills the Settings SSID input when the detected Wi-Fi is not yet added (`AD-015`); if location permission/toggle is off or Android returns `"<unknown ssid>"`, `BleHandoffController` falls back gracefully to probing the **Local LAN URL** (with a short `1.5s` timeout) to detect home presence.
-- *Always-Available Watch Controls & Unified Pull-to-Refresh (`AD-014`):* Watch BLE controls (`Find Watch`, `Sensor Settings`, and in-detail `Measure Live`) are always available regardless of Home/Away state, and pull-to-refresh on `Today` and `Logs` runs Watch BLE sync (`forceOverride = true`) first, followed by Server sync when reachable.
+- *Always-Available Watch Controls & Unified Pull-to-Refresh (`AD-014`, `AD-024`):* Watch BLE controls (`Find Watch`, `Sensor Settings`, `Battery Alerts` in `SettingsScreen`, and in-detail `Measure Live`) are always available regardless of Home/Away state, and pull-to-refresh on `Today`, `Diet`, `Body`, and `Notes` runs Watch BLE sync (`forceOverride = true`) first, followed by Server sync when reachable. During active workouts, `WorkoutBleForegroundService` (`connectedDevice`) temporarily overrides `BleHandoffController` to stream `0x77`/`0x78` live HR (`AD-022`).
 
 ### 3.4 Direct Android BLE Protocol Implementation
 - Clean Kotlin port of `core/src/core/protocol/` verified directly against `docs/bluetooth_spec.md` and shared golden hex test vectors from `core/tests/`:
@@ -204,4 +205,8 @@ android_app/
 | **Phase 1: Backend Sync API & CI/CD Foundation** | **Done** (`main`) | Additive `client_uuid` / `deleted_utc` columns in `core/`, `POST /api/v1/sync/mobile/push` & `GET /api/v1/sync/mobile/pull` in `web_dashboard/`, path-filter `deploy.yml`, `docker-publish.yml` (GHCR), `android_app/Dockerfile.builder`, and `android.yml` (Obtainium GitHub Releases) | `uv run pytest` (79 passed), `ruff`, `black`, `mypy` |
 | **Phase 2: Android App Shell, Room DB & Offline Sync** | **Done** (`main`) | Gradle project scaffold, Compose navigation (Today / Logs / Watch / Settings), Room entities & DAOs, Settings & Encrypted token storage, foreground `SyncCoordinator` + `RetentionPruner`, full offline Notes & Body Weight/Height CRUD | JVM & Robolectric unit/UI tests + `ktlintCheck`, `detekt`, `lintDebug` |
 | **Phase 3: Android BLE Stack (`HK13_XXXX`) & Home Wi-Fi Handoff** | **Done** (`main`) | Kotlin port of 16B/`0xBC` protocol + golden hex tests, `BluetoothGatt` transport, incremental watch sync → Room → Server push, Find Device, Live `0x69`/`0x6A`, Watch Sensor Settings, `BleHandoffController` | Protocol golden tests (`core/tests/` vectors) + `FakeWatchSimulator` E2E + live `HK13_XXXX` |
-| **Phase 4: Polish & Release v1.0** | **In Progress** (`main` — Release Tag Pending) | Today dashboard charts/KPIs, 7 Level-2 metric detail screens, offline error/retry UX, signed `android-v1.0.0` release on GitHub Releases (Obtainium), `roadmap/` & `notes.md` updated | `ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug` (129/129 passed) + on-device Pixel 8a UAT |
+| **Phase 4: Polish & Release v1.0** | **Done** (`main`) | Today dashboard charts/KPIs, 7 Level-2 metric detail screens, offline error/retry UX, signed `android-v1.0.0` release on GitHub Releases (Obtainium), `roadmap/` & `notes.md` updated | `ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug` (129/129 passed) + Pixel 8a UAT |
+| **Phase 5: UI Polish, Watch Controls & Battery** | **Done** (`main`) | Shared `WatchDateHeader`, uniform 2×2 vitals grid, always-available Watch controls, in-detail `Measure Live`, configurable low-battery alerts, `MetricType.BATTERY` chart (Epic 7) | Automated JVM/UI tests + `ktlintCheck`, `detekt`, `lintDebug` |
+| **Phase 6: Diet & Calorie Tracking** | **Done** (`main`) | Room `v2` 6-table diet schema, `DietSyncHandler`, goal modes & Weekly Adaptive TDEE, Smart Picker, CameraX Barcode + EN/JP OCR + VLM, Web `/diet`, `watch-health` & `watchctl diet` (Epics 8–11) | Backend `pytest`/`mypy` + Android `182/182` JVM/UI tests |
+| **Phase 7: Gym & Workout Tracking** | **Done** (`main`) | `0x77`/`0x78` codecs, Room `v3` 8-table workout schema, `WorkoutSyncHandler`, `Workout` tab (`WatchDateHeader`, split schedule, checklist), strength progression, cardio live HR foreground service, Web `/workouts`, `watch-health` AI planner (Epics 12–15) | Backend `pytest`/`mypy` + Android `204/204` JVM/UI tests |
+| **Phase 8: Navigation & Watch-in-Settings** | **Done** (`main`) | Top-right Profile Avatar → full-screen `SettingsScreen` (with Watch hardware/settings), 5-tab `FloatingNavPill` (`Today · Workout · Diet · Body · Notes`), `WatchDateHeader` on `WorkoutHomeScreen` (Epic 16) | `ktlintCheck`, `detekt`, `testDebugUnitTest`, `lintDebug`, `assembleDebug` + Pixel 8a install |

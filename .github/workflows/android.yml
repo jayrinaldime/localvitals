@@ -8,6 +8,7 @@ on:
       - "android_app/**"
       - ".github/workflows/android.yml"
     tags:
+      - "v*"
       - "android-v*"
   pull_request:
     paths:
@@ -77,8 +78,10 @@ jobs:
           APP_VERSION_CODE="${{ github.run_number }}"
           if [[ "${{ github.ref }}" == refs/tags/android-v* ]]; then
             APP_VERSION_NAME="${GITHUB_REF_NAME#android-v}"
+          elif [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            APP_VERSION_NAME="${GITHUB_REF_NAME#v}"
           else
-            APP_VERSION_NAME="1.0.0-dev+${GITHUB_SHA:0:7}"
+            APP_VERSION_NAME="1.0.0-nightly+${GITHUB_SHA:0:7}"
           fi
 
           docker run --rm \
@@ -113,25 +116,26 @@ jobs:
         if: >-
           steps.scaffold.outputs.ready == 'true' &&
           env.APK_PATH != '' &&
-          startsWith(github.ref, 'refs/tags/android-v')
+          (startsWith(github.ref, 'refs/tags/android-v') || startsWith(github.ref, 'refs/tags/v'))
         uses: softprops/action-gh-release@v2
         with:
           files: ${{ env.APK_PATH }}
           generate_release_notes: true
 
-      - name: Publish rolling pre-release (Obtainium latest track)
+      - name: Publish rolling nightly pre-release (Obtainium nightly track)
         if: >-
           steps.scaffold.outputs.ready == 'true' &&
           env.APK_PATH != '' &&
           github.event_name != 'pull_request' &&
-          !startsWith(github.ref, 'refs/tags/android-v')
+          !startsWith(github.ref, 'refs/tags/android-v') &&
+          !startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-latest
-          name: "LocalVitals Android (Latest — ${{ github.sha }})"
+          tag_name: android-nightly
+          name: "LocalVitals Android Nightly (${{ github.sha }})"
           prerelease: true
           make_latest: false
           files: ${{ env.APK_PATH }}
           body: |
-            Automated build from `${{ github.ref_name }}` (`${{ github.sha }}`).
+            Automated nightly build from `${{ github.ref_name }}` (`${{ github.sha }}`).
             Install or auto-update via **Obtainium** by adding this repository and enabling pre-releases.

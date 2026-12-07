@@ -48,6 +48,9 @@ class FakeWatchSimulator(
     var disconnectOnCmd: Int? = null
     var liveReadingCount: Int = 3
     var liveNotWornFirst: Boolean = false
+    var workoutTelemetryCount: Int = 3
+    var workoutHrSequence: List<Int> = listOf(128, 136, 142)
+    var workoutRejectNextStart: Boolean = false
 
     // Recorded command audit trail
     val sentFrames16: MutableList<ParsedFrame16> = mutableListOf()
@@ -133,6 +136,7 @@ class FakeWatchSimulator(
         BleConstants.CMD_LIVE_STOP -> listOf(
             Packet16.buildFrame(BleConstants.CMD_LIVE_STOP, byteArrayOf(frame.payload14[0], 0x00, 0x00))
         )
+        BleConstants.CMD_WORKOUT_CONTROL -> buildWorkoutControlReplies(frame.payload14)
         else -> listOf(Packet16.buildFrame(frame.cmdId))
     }
 
@@ -393,4 +397,109 @@ class FakeWatchSimulator(
         (540 ushr 8).toByte(),
         78
     )
+
+    private fun buildWorkoutControlReplies(payload14: ByteArray): List<ByteArray> {
+        val action = payload14[0].toInt() and 0xFF
+        val sportType = payload14[1].toInt() and 0xFF
+        val ack = Packet16.buildFrame(
+            BleConstants.CMD_WORKOUT_CONTROL,
+            byteArrayOf(action.toByte(), sportType.toByte())
+        )
+        val replies = mutableListOf(ack)
+        when (action) {
+            1 -> {
+                if (workoutRejectNextStart) {
+                    workoutRejectNextStart = false
+                    replies += buildWorkoutTelemetryFrame(
+                        sportType = sportType,
+                        status = 3,
+                        durationSec = 0,
+                        hrBpm = 0,
+                        steps = 0,
+                        distanceM = 0,
+                        caloriesCal = 0
+                    )
+                } else {
+                    for (i in 0 until workoutTelemetryCount) {
+                        val hr = workoutHrSequence.getOrElse(i) { workoutHrSequence.lastOrNull() ?: 135 }
+                        replies += buildWorkoutTelemetryFrame(
+                            sportType = sportType,
+                            status = 1,
+                            durationSec = (i + 1) * 5,
+                            hrBpm = hr,
+                            steps = (i + 1) * 12,
+                            distanceM = (i + 1) * 10,
+                            caloriesCal = (i + 1) * 1500
+                        )
+                    }
+                }
+            }
+            2 -> replies += buildWorkoutTelemetryFrame(
+                sportType = sportType,
+                status = 2,
+                durationSec = 15,
+                hrBpm = 122,
+                steps = 36,
+                distanceM = 30,
+                caloriesCal = 4500
+            )
+            3 -> {
+                replies += buildWorkoutTelemetryFrame(
+                    sportType = sportType,
+                    status = 5,
+                    durationSec = 16,
+                    hrBpm = 125,
+                    steps = 38,
+                    distanceM = 32,
+                    caloriesCal = 4800
+                )
+                replies += buildWorkoutTelemetryFrame(
+                    sportType = sportType,
+                    status = 1,
+                    durationSec = 20,
+                    hrBpm = 132,
+                    steps = 48,
+                    distanceM = 40,
+                    caloriesCal = 6000
+                )
+            }
+            4 -> replies += buildWorkoutTelemetryFrame(
+                sportType = sportType,
+                status = 3,
+                durationSec = 25,
+                hrBpm = 118,
+                steps = 52,
+                distanceM = 44,
+                caloriesCal = 6500
+            )
+        }
+        return replies
+    }
+
+    private fun buildWorkoutTelemetryFrame(
+        sportType: Int,
+        status: Int,
+        durationSec: Int,
+        hrBpm: Int,
+        steps: Int,
+        distanceM: Int,
+        caloriesCal: Int
+    ): ByteArray {
+        val p = ByteArray(14)
+        p[0] = (sportType and 0xFF).toByte()
+        p[1] = (status and 0xFF).toByte()
+        p[2] = ((durationSec ushr 8) and 0xFF).toByte()
+        p[3] = (durationSec and 0xFF).toByte()
+        p[4] = (hrBpm and 0xFF).toByte()
+        p[5] = ((steps ushr 16) and 0xFF).toByte()
+        p[6] = ((steps ushr 8) and 0xFF).toByte()
+        p[7] = (steps and 0xFF).toByte()
+        p[8] = ((distanceM ushr 16) and 0xFF).toByte()
+        p[9] = ((distanceM ushr 8) and 0xFF).toByte()
+        p[10] = (distanceM and 0xFF).toByte()
+        p[11] = ((caloriesCal ushr 16) and 0xFF).toByte()
+        p[12] = ((caloriesCal ushr 8) and 0xFF).toByte()
+        p[13] = (caloriesCal and 0xFF).toByte()
+        return Packet16.buildFrame(BleConstants.CMD_WORKOUT_TELEMETRY, p)
+    }
 }

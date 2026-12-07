@@ -84,6 +84,30 @@ interface UserMigrationDao {
     @Query("UPDATE water_logs SET user_id = :toUserId WHERE user_id = :fromUserId")
     suspend fun remapWaterLogs(fromUserId: Long, toUserId: Long)
 
+    @Query("UPDATE workout_exercises SET user_id = :toUserId WHERE user_id = :fromUserId")
+    suspend fun remapWorkoutExercises(fromUserId: Long, toUserId: Long)
+
+    @Query("UPDATE workout_plans SET user_id = :toUserId WHERE user_id = :fromUserId")
+    suspend fun remapWorkoutPlans(fromUserId: Long, toUserId: Long)
+
+    @Query("UPDATE workout_plan_items SET user_id = :toUserId WHERE user_id = :fromUserId")
+    suspend fun remapWorkoutPlanItems(fromUserId: Long, toUserId: Long)
+
+    @Query("UPDATE workout_schedule SET user_id = :toUserId WHERE user_id = :fromUserId")
+    suspend fun remapWorkoutSchedule(fromUserId: Long, toUserId: Long)
+
+    @Query("UPDATE workout_sessions SET user_id = :toUserId WHERE user_id = :fromUserId")
+    suspend fun remapWorkoutSessions(fromUserId: Long, toUserId: Long)
+
+    @Query("UPDATE workout_session_items SET user_id = :toUserId WHERE user_id = :fromUserId")
+    suspend fun remapWorkoutSessionItems(fromUserId: Long, toUserId: Long)
+
+    @Query("UPDATE workout_sets SET user_id = :toUserId WHERE user_id = :fromUserId")
+    suspend fun remapWorkoutSets(fromUserId: Long, toUserId: Long)
+
+    @Query("UPDATE workout_hr_samples SET user_id = :toUserId WHERE user_id = :fromUserId")
+    suspend fun remapWorkoutHrSamples(fromUserId: Long, toUserId: Long)
+
     @Transaction
     suspend fun remapLocalUserId(fromUserId: Long, toUserId: Long) {
         if (fromUserId == toUserId) return
@@ -109,5 +133,13 @@ interface UserMigrationDao {
         remapNutritionGoals(fromUserId, toUserId)
         remapMealEntries(fromUserId, toUserId)
         remapWaterLogs(fromUserId, toUserId)
+        remapWorkoutExercises(fromUserId, toUserId)
+        remapWorkoutPlans(fromUserId, toUserId)
+        remapWorkoutPlanItems(fromUserId, toUserId)
+        remapWorkoutSchedule(fromUserId, toUserId)
+        remapWorkoutSessions(fromUserId, toUserId)
+        remapWorkoutSessionItems(fromUserId, toUserId)
+        remapWorkoutSets(fromUserId, toUserId)
+        remapWorkoutHrSamples(fromUserId, toUserId)
     }
 }

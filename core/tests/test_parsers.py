@@ -28,6 +28,19 @@ from core.protocol.system import (
     parse_extended_caps,
     parse_primary_caps,
 )
+from core.protocol.workout import (
+    WORKOUT_ACTION_PAUSE,
+    WORKOUT_ACTION_RESUME,
+    WORKOUT_ACTION_START,
+    WORKOUT_ACTION_STOP,
+    WORKOUT_SPORT_RUNNING,
+    WORKOUT_SPORT_WORKOUT,
+    WORKOUT_STATUS_PAUSED,
+    WORKOUT_STATUS_RESUMED,
+    WORKOUT_STATUS_RUNNING,
+    build_workout_control,
+    parse_live_workout_telemetry,
+)
 from core.schemas import HRConfigDTO, SpO2HourlyDTO
 
 MAC = "AA:BB:CC:DD:EE:FF"
@@ -205,3 +218,76 @@ def test_live_push_and_pydantic_validation() -> None:
             min_spo2=99,
             max_spo2=95,  # invalid: min > max
         )
+
+
+def test_workout_0x77_0x78_codecs() -> None:
+    start_running = build_16b_cmd(
+        0x77, build_workout_control(WORKOUT_ACTION_START, WORKOUT_SPORT_RUNNING)
+    )
+    assert start_running.hex() == "7701070000000000000000000000007f"
+
+    pause_workout = build_16b_cmd(
+        0x77, build_workout_control(WORKOUT_ACTION_PAUSE, WORKOUT_SPORT_WORKOUT)
+    )
+    assert pause_workout.hex() == "77020a00000000000000000000000083"
+
+    resume_workout = build_16b_cmd(
+        0x77, build_workout_control(WORKOUT_ACTION_RESUME, WORKOUT_SPORT_WORKOUT)
+    )
+    assert resume_workout.hex() == "77030a00000000000000000000000084"
+
+    stop_workout = build_16b_cmd(
+        0x77, build_workout_control(WORKOUT_ACTION_STOP, WORKOUT_SPORT_WORKOUT)
+    )
+    assert stop_workout.hex() == "77040a00000000000000000000000085"
+
+    # 0x78 big-endian telemetry:
+    # sportType=7 (Running), status=1 (Running), duration=1845s (0x0735), hr=148 (0x94),
+    # steps=4210 (0x001072), distance=3150m (0x000C4E), calories_cal=215400 (0x034968 -> 215 kcal)
+    payload14 = bytes(
+        [
+            WORKOUT_SPORT_RUNNING,
+            WORKOUT_STATUS_RUNNING,
+            0x07,
+            0x35,
+            148,
+            0x00,
+            0x10,
+            0x72,
+            0x00,
+            0x0C,
+            0x4E,
+            0x03,
+            0x49,
+            0x68,
+        ]
+    )
+    frame_78 = build_16b_cmd(0x78, payload14)
+    parsed = parse_live_workout_telemetry(frame_78)
+    assert parsed.sport_type == 7
+    assert parsed.status == WORKOUT_STATUS_RUNNING
+    assert parsed.status_label == "running"
+    assert parsed.duration_sec == 1845
+    assert parsed.heart_rate_bpm == 148
+    assert parsed.steps == 4210
+    assert parsed.distance_m == 3150
+    assert parsed.calories_cal == 215400
+    assert parsed.calories_kcal == 215
+
+    paused_payload = bytes(
+        [10, WORKOUT_STATUS_PAUSED, 0x00, 0x3C, 112, 0, 0, 0, 0, 0, 0, 0x00, 0x27, 0x10]
+    )
+    parsed_paused = parse_live_workout_telemetry(paused_payload)
+    assert parsed_paused.status_label == "paused"
+    assert parsed_paused.calories_kcal == 10
+
+    resumed_payload = bytes(
+        [10, WORKOUT_STATUS_RESUMED, 0x00, 0x3D, 118, 0, 0, 0, 0, 0, 0, 0x00, 0x27, 0x10]
+    )
+    assert parse_live_workout_telemetry(resumed_payload).status_label == "resumed"
+
+    with pytest.raises(ValueError):
+        build_workout_control(9, 7)
+
+    with pytest.raises(ValueError):
+        parse_live_workout_telemetry(bytes(10))

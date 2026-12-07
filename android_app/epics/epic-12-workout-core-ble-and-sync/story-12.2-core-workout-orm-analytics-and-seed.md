@@ -1,7 +1,7 @@
 # Story 12.2: Core 8-Table Workout ORM, PR/Volume Analytics, Calorie Reconciliation & Beginner Seed Catalog (`core/`)
 
 **Epic:** [Epic 12 — Workout Core Schema, `0x77`/`0x78` BLE Protocol & Offline Data Layer](./README.md)  
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Scope
 Add the 8 additive, user-owned SQLAlchemy 2.x workout ORM tables in `core/src/core/db/models.py`, ship the ~25–30 beginner commercial gym machine seed catalog, and implement workout queries/analytics in `core/src/core/queries/workouts.py`.
@@ -29,4 +29,4 @@ Add the 8 additive, user-owned SQLAlchemy 2.x workout ORM tables in `core/src/co
 - Deleting a `WorkoutPlan` leaves historical `WorkoutSession` and `WorkoutSessionItem` rows intact.
 
 ## Evidence & Artifacts
-- *(To be linked upon completion)*
+- [`story-12.3-backend-gate.txt`](./artifacts/story-12.3-backend-gate.txt) (`uv run pytest` 97/97 passing including `core/tests/test_workouts.py`)

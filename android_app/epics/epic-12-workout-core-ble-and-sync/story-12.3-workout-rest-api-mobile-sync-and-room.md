@@ -1,7 +1,7 @@
 # Story 12.3: Workout REST API, Mobile Bidirectional Sync & Android Room Entities/DAOs (`web_dashboard/` + `android_app/`)
 
 **Epic:** [Epic 12 — Workout Core Schema, `0x77`/`0x78` BLE Protocol & Offline Data Layer](./README.md)  
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Scope
 Extend `core/src/core/sync/mobile.py` and `web_dashboard/` with workout bidirectional mobile sync + `/api/v1/workouts/*` REST endpoints, and add all 8 matching Android Room entities, DAOs, schema migration, and `SyncCoordinator` wiring in `android_app/`.
@@ -18,4 +18,6 @@ Extend `core/src/core/sync/mobile.py` and `web_dashboard/` with workout bidirect
 - `./gradlew ktlintCheck detekt testDebugUnitTest` and backend `pytest`/`ruff`/`black`/`mypy` all pass.
 
 ## Evidence & Artifacts
-- *(To be linked upon completion)*
+- [`story-12.3-backend-gate.txt`](./artifacts/story-12.3-backend-gate.txt) (`uv run pytest` 97/97 passing including `web_dashboard/backend/tests/test_workouts_and_sync.py`)
+- [`story-12.3-android-gate.txt`](./artifacts/story-12.3-android-gate.txt) (`./gradlew ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug` green; 186/186 tests passing including `WorkoutDaoAndMigrationTest` & `SyncCoordinatorWorkoutTest`)
+- [`3.json`](../../../app/schemas/com.watchcompanion.app.data.local.WatchDatabase/3.json) (exported Room v3 schema)

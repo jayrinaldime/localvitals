@@ -52,6 +52,19 @@ from core.db.models import (
     WaterLog,
 )
 from core.db.repository import WatchRepository
+from core.sync.mobile_workouts import (
+    MobileWorkoutExerciseItem,
+    MobileWorkoutHrSampleItem,
+    MobileWorkoutPlanEntryItem,
+    MobileWorkoutPlanItem,
+    MobileWorkoutScheduleItem,
+    MobileWorkoutSessionEntryItem,
+    MobileWorkoutSessionItem,
+    MobileWorkoutSetItem,
+    WorkoutPullBundle,
+    apply_workout_push,
+    collect_workout_pull,
+)
 from core.queries.rollups import query_daily_rollups
 from core.queries.schemas import DailyMetricRow
 from core.schemas import (
@@ -263,6 +276,14 @@ class MobileSyncPushRequest(_SyncModel):
     nutrition_goals: list[MobileNutritionGoalItem] = Field(default_factory=list)
     meal_entries: list[MobileMealEntryItem] = Field(default_factory=list)
     water_logs: list[MobileWaterLogItem] = Field(default_factory=list)
+    workout_exercises: list[MobileWorkoutExerciseItem] = Field(default_factory=list)
+    workout_plans: list[MobileWorkoutPlanItem] = Field(default_factory=list)
+    workout_plan_items: list[MobileWorkoutPlanEntryItem] = Field(default_factory=list)
+    workout_schedule: list[MobileWorkoutScheduleItem] = Field(default_factory=list)
+    workout_sessions: list[MobileWorkoutSessionItem] = Field(default_factory=list)
+    workout_session_items: list[MobileWorkoutSessionEntryItem] = Field(default_factory=list)
+    workout_sets: list[MobileWorkoutSetItem] = Field(default_factory=list)
+    workout_hr_samples: list[MobileWorkoutHrSampleItem] = Field(default_factory=list)
     telemetry: MobileTelemetryPush | None = None
 
 
@@ -406,6 +427,14 @@ class MobileSyncPullResponse(_SyncModel):
     nutrition_goals: list[MobileNutritionGoalItem] = Field(default_factory=list)
     meal_entries: list[MobileMealEntryItem] = Field(default_factory=list)
     water_logs: list[MobileWaterLogItem] = Field(default_factory=list)
+    workout_exercises: list[MobileWorkoutExerciseItem] = Field(default_factory=list)
+    workout_plans: list[MobileWorkoutPlanItem] = Field(default_factory=list)
+    workout_plan_items: list[MobileWorkoutPlanEntryItem] = Field(default_factory=list)
+    workout_schedule: list[MobileWorkoutScheduleItem] = Field(default_factory=list)
+    workout_sessions: list[MobileWorkoutSessionItem] = Field(default_factory=list)
+    workout_session_items: list[MobileWorkoutSessionEntryItem] = Field(default_factory=list)
+    workout_sets: list[MobileWorkoutSetItem] = Field(default_factory=list)
+    workout_hr_samples: list[MobileWorkoutHrSampleItem] = Field(default_factory=list)
     daily_rollups: list[DailyMetricRow] = Field(default_factory=list)
     energy_scores_5m: list[MobileEnergyScoreItem] = Field(default_factory=list)
     heart_rate_5m: list[MobileHeartRateItem] = Field(default_factory=list)
@@ -594,6 +623,14 @@ def apply_mobile_push(
         "nutrition_goals": 0,
         "meal_entries": 0,
         "water_logs": 0,
+        "workout_exercises": 0,
+        "workout_plans": 0,
+        "workout_plan_items": 0,
+        "workout_schedule": 0,
+        "workout_sessions": 0,
+        "workout_session_items": 0,
+        "workout_sets": 0,
+        "workout_hr_samples": 0,
         "telemetry_rows": 0,
     }
     conflicts = 0
@@ -1059,6 +1096,9 @@ def apply_mobile_push(
             else:
                 conflicts += 1
 
+        # 4g. Workouts (8 tables in strict dependency order)
+        conflicts += apply_workout_push(sess, user_id, payload, accepted)
+
         _touch_client(
             sess,
             client_id=payload.client_id,
@@ -1304,6 +1344,7 @@ def build_mobile_pull(
     nutrition_goals_pull: list[MobileNutritionGoalItem] = []
     meal_entries_pull: list[MobileMealEntryItem] = []
     water_logs_pull: list[MobileWaterLogItem] = []
+    workout_pull = WorkoutPullBundle([], [], [], [], [], [], [], [])
     daily_rollups: list[DailyMetricRow] = []
 
     if not is_continuation_page:
@@ -1596,6 +1637,13 @@ def build_mobile_pull(
             for r in water_rows
         ]
 
+        workout_pull = collect_workout_pull(
+            session=session,
+            user_id=user_id,
+            since_utc=since_utc,
+            cutoff_date=start_date,
+        )
+
     energy_rows = session.scalars(
         select(EnergyScore5m).where(
             EnergyScore5m.user_id == user_id,
@@ -1835,6 +1883,14 @@ def build_mobile_pull(
         nutrition_goals=nutrition_goals_pull,
         meal_entries=meal_entries_pull,
         water_logs=water_logs_pull,
+        workout_exercises=workout_pull.workout_exercises,
+        workout_plans=workout_pull.workout_plans,
+        workout_plan_items=workout_pull.workout_plan_items,
+        workout_schedule=workout_pull.workout_schedule,
+        workout_sessions=workout_pull.workout_sessions,
+        workout_session_items=workout_pull.workout_session_items,
+        workout_sets=workout_pull.workout_sets,
+        workout_hr_samples=workout_pull.workout_hr_samples,
         daily_rollups=daily_rollups,
         energy_scores_5m=energy_scores_5m,
         heart_rate_5m=hr_items,

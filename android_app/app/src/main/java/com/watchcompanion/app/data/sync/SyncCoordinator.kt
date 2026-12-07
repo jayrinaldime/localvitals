@@ -267,13 +267,15 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
         val pendingDesired = database.deviceConfigDao().getPendingDesiredPush()
             .filter { it.deviceMac in assignedMacs }
         val dietBatch = DietSyncHandler.collectPending(database, userId)
+        val workoutBatch = WorkoutSyncHandler.collectPending(database, userId)
         val telemetryByMac = collectPendingTelemetryByMac(userId, assignedMacs)
 
         val hasEditable = pendingNotes.isNotEmpty() ||
             pendingWeights.isNotEmpty() ||
             pendingHeights.isNotEmpty() ||
             pendingDesired.isNotEmpty() ||
-            dietBatch.isNotEmpty
+            dietBatch.isNotEmpty ||
+            workoutBatch.isNotEmpty
 
         if (!hasEditable && telemetryByMac.isEmpty()) {
             return
@@ -297,6 +299,7 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
                 heights = pendingHeights,
                 desired = pendingDesired,
                 dietBatch = dietBatch,
+                workoutBatch = workoutBatch,
                 telemetryBatch = telemetryBatch
             )
             service.mobilePush(userSlug = userSlug, request = request)
@@ -304,6 +307,7 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
             if (includeEditable) {
                 markEditableSynced(userId, pendingNotes, pendingWeights, pendingHeights, pendingDesired)
                 DietSyncHandler.markSynced(database, userId, dietBatch)
+                WorkoutSyncHandler.markSynced(database, userId, workoutBatch)
             }
             if (telemetryBatch != null) {
                 database.telemetrySyncDao().markAllTelemetrySynced(userId, telemetryBatch.sourceDeviceMac)
@@ -515,6 +519,7 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
             configDao.upsertActualConfigs(page.deviceConfigs.map { it.toSyncedEntity() })
         }
         DietSyncHandler.mergePulledPage(database, userId, page)
+        WorkoutSyncHandler.mergePulledPage(database, userId, page)
     }
 
     private suspend fun mergeTelemetryPage(userId: Long, page: MobileSyncPullResponseDto) {

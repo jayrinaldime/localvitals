@@ -416,6 +416,65 @@ class BleProtocolGoldenTest {
         }
     }
 
+    @Test
+    fun `workout 0x77 control and 0x78 big-endian telemetry match core golden vectors`() {
+        val startRunning = WorkoutControlCommand.buildFrame(WorkoutAction.START, WorkoutSportType.RUNNING)
+        assertEquals("7701070000000000000000000000007f", startRunning.toHexString())
+
+        val pauseWorkout = WorkoutControlCommand.buildFrame(WorkoutAction.PAUSE, WorkoutSportType.WORKOUT)
+        assertEquals("77020a00000000000000000000000083", pauseWorkout.toHexString())
+
+        val resumeWorkout = WorkoutControlCommand.buildFrame(WorkoutAction.RESUME, WorkoutSportType.WORKOUT)
+        assertEquals("77030a00000000000000000000000084", resumeWorkout.toHexString())
+
+        val stopWorkout = WorkoutControlCommand.buildFrame(WorkoutAction.STOP, WorkoutSportType.WORKOUT)
+        assertEquals("77040a00000000000000000000000085", stopWorkout.toHexString())
+
+        val payload14 = byteArrayOf(
+            WorkoutSportType.RUNNING.toByte(),
+            WorkoutTelemetryStatus.RUNNING.code.toByte(),
+            0x07,
+            0x35,
+            148.toByte(),
+            0x00,
+            0x10,
+            0x72,
+            0x00,
+            0x0C,
+            0x4E,
+            0x03,
+            0x49,
+            0x68
+        )
+        val frame78 = Packet16.buildFrame(BleConstants.CMD_WORKOUT_TELEMETRY, payload14)
+        val parsed = LiveWorkoutTelemetryParser.parseFrame(frame78)
+        assertNotNull(parsed)
+        assertEquals(WorkoutSportType.RUNNING, parsed!!.sportType)
+        assertEquals(WorkoutTelemetryStatus.RUNNING, parsed.status)
+        assertEquals(1845, parsed.durationSec)
+        assertEquals(148, parsed.heartRateBpm)
+        assertEquals(4210, parsed.steps)
+        assertEquals(3150, parsed.distanceM)
+        assertEquals(215400, parsed.caloriesCal)
+        assertEquals(215, parsed.caloriesKcal)
+
+        val sim = com.watchcompanion.app.testutil.FakeWatchSimulator()
+        val startReplies = sim.handle16bWrite(startRunning)
+        assertEquals(4, startReplies.size)
+        val telemetry = startReplies.drop(1).mapNotNull { LiveWorkoutTelemetryParser.parseFrame(it) }
+        assertEquals(listOf(128, 136, 142), telemetry.map { it.heartRateBpm })
+        assertEquals(listOf(5, 10, 15), telemetry.map { it.durationSec })
+
+        val pauseReplies = sim.handle16bWrite(pauseWorkout)
+        assertEquals(WorkoutTelemetryStatus.PAUSED, LiveWorkoutTelemetryParser.parseFrame(pauseReplies[1])!!.status)
+
+        val resumeReplies = sim.handle16bWrite(resumeWorkout)
+        assertEquals(WorkoutTelemetryStatus.RESUMED, LiveWorkoutTelemetryParser.parseFrame(resumeReplies[1])!!.status)
+
+        val stopReplies = sim.handle16bWrite(stopWorkout)
+        assertEquals(WorkoutTelemetryStatus.ENDED, LiveWorkoutTelemetryParser.parseFrame(stopReplies[1])!!.status)
+    }
+
     private fun legacySleepPkt(slot: Int, pktIdx: Int, total: Int, type: Int, dur: Int, motion: Int): ByteArray =
         ByteArray(14).apply {
             this[0] = BcdCodec.toBcd(26).toByte()

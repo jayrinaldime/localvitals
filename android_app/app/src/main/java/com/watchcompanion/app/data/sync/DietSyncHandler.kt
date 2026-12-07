@@ -46,6 +46,7 @@ internal object DietSyncHandler {
         heights: List<BodyHeightEntity>,
         desired: List<DesiredDeviceConfigEntity>,
         dietBatch: PendingDietBatch,
+        workoutBatch: PendingWorkoutBatch = PendingWorkoutBatch(),
         telemetryBatch: MobileTelemetryPushDto?
     ): MobileSyncPushRequestDto = if (!includeEditable) {
         MobileSyncPushRequestDto(
@@ -69,6 +70,14 @@ internal object DietSyncHandler {
             nutritionGoals = dietBatch.goals.map { it.toPushDto() },
             mealEntries = dietBatch.meals.map { it.toPushDto() },
             waterLogs = dietBatch.water.map { it.toPushDto() },
+            workoutExercises = workoutBatch.exercises.map { it.toPushDto() },
+            workoutPlans = workoutBatch.plans.map { it.toPushDto() },
+            workoutPlanItems = workoutBatch.planItems.map { it.toPushDto() },
+            workoutSchedule = workoutBatch.schedule.map { it.toPushDto() },
+            workoutSessions = workoutBatch.sessions.map { it.toPushDto() },
+            workoutSessionItems = workoutBatch.sessionItems.map { it.toPushDto() },
+            workoutSets = workoutBatch.sets.map { it.toPushDto() },
+            workoutHrSamples = workoutBatch.hrSamples.map { it.toPushDto() },
             telemetry = telemetryBatch
         )
     }

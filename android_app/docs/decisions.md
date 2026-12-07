@@ -27,6 +27,7 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 | AD-017 | 2026-12-07 | Room `v2` (`MIGRATION_1_2`) for 6 diet tables keyed by `(user_id, client_uuid)` with `food_client_uuid`/`combo_client_uuid` sync resolution and `DietSyncHandler` extraction | Accepted |
 | AD-018 | 2026-12-07 | Host Diet Today inside `Logs` 3-way `[ Diet | Notes | Body ]` toggle, extract `WatchRoute.FoodPicker` full-screen destination, and store `dietAutoTagAlcohol` in `PreferencesRepository` | Accepted |
 | AD-019 | 2026-12-07 | Unified `WatchRoute.DietScanner` (CameraX `1.5.2` + ML Kit Barcode & Japanese/Latin OCR), tiered Room-first barcode cache, pure-Kotlin `NutritionLabelParser`, and `<= 1024px` EXIF-stripped VLM photo fallback | Accepted |
+| AD-020 | 2026-12-07 | Workout `0x77`/`0x78` pure-Kotlin/Python codecs, 8-table Room `v3` (`MIGRATION_2_3`) keyed by `(user_id, client_uuid)` with `WorkoutHrSampleEntity` `user_id` scoping, and `WorkoutSyncHandler` / `mobile_workouts.py` | Accepted |
 
 ---
 
@@ -160,3 +161,14 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
   2. Resolve barcodes via `BarcodeLookupRepository` (Room `food_items` → `GET /api/v1/diet/barcode/{code}` → Room cache with `SyncState.SYNCED`) and allow 1-tap handoff to `Label OCR` with `pendingBarcode` pre-attached on misses.
   3. Keep `NutritionLabelParser` (English + Japanese `栄養成分表示`, full-width numerals, `食塩相当量 × 393.4` sodium conversion, `kJ → kcal`) and `FrontOfPackMatcher` 100% pure Kotlin under `domain/`, and compress VLM photos via `ImageCompressor` (`<= 1024px` JPEG from in-memory `Bitmap`, stripping EXIF) before calling `POST /api/v1/diet/estimate-photo`.
 - **Rationale:** Keeps all label parsing, brand/volume matching, and image dimension logic deterministically unit-testable on the JVM while delivering zero-friction offline barcode and EN/JP label scanning on-device.
+
+---
+
+### `AD-020` — Workout `0x77`/`0x78` Codecs, Room `v3` (`MIGRATION_2_3`) & Modular `WorkoutSyncHandler`
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Decision:**
+  1. Implement `0x77` app-controlled workout commands and `0x78` big-endian (`u16`/`u24`) live workout telemetry parsers identically in Python (`core/src/core/protocol/workout.py`) and pure Kotlin (`ble/protocol/WorkoutCodecs.kt`, zero `android.*` imports), backed by `FakeWatchSimulator` and shared golden hex vectors.
+  2. Upgrade `WatchDatabase` from `version = 2` to `version = 3` (`MIGRATION_2_3`, exporting `3.json`) for the 8 workout tables (`workout_exercises`, `workout_plans`, `workout_plan_items`, `workout_schedule`, `workout_sessions`, `workout_session_items`, `workout_sets`, `workout_hr_samples`), keying user-editable tables by `(user_id, client_uuid)` and scoping `WorkoutHrSampleEntity` by `(user_id, session_client_uuid, measured_ts_utc)` for multi-user `RetentionDao` pruning and `UserMigrationDao.remapLocalUserId`.
+  3. Isolate server-side workout mobile push/pull UUID→FK resolution in `core/src/core/sync/mobile_workouts.py` and Android push/pull collection + LWW merging in `WorkoutSyncHandler` + `WorkoutSyncMappers`.
+- **Rationale:** Preserves 100% offline-first workout logging and existing `v2` user/diet data across upgrades, keeps `SyncCoordinator` and `mobile.py` modular, and guarantees `RetentionDao` never prunes `PENDING_PUSH` workout sessions, sets, or 5s HR samples.

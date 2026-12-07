@@ -226,7 +226,7 @@ class FoodPickerViewModelTest {
                 )
             )
         )
-        vm.uiState.first { it.combos.isNotEmpty() }
+        vm.uiState.first { it.combos.any { c -> c.items.size == 2 } }
 
         val combo = vm.uiState.value.combos.first()
         assertEquals(295.0, combo.totalKcal, 0.1)

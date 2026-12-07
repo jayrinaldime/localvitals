@@ -194,6 +194,17 @@ def get_sync_version_token(session: Session, user_id: int | None = None) -> str:
             ),
             {"uid": user_id},
         ).first()
+        workout_row = session.execute(
+            text(
+                "SELECT "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM workout_exercises WHERE user_id = :uid), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM workout_plans WHERE user_id = :uid), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM workout_schedule WHERE user_id = :uid), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM workout_sessions WHERE user_id = :uid), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM workout_sets WHERE user_id = :uid)"
+            ),
+            {"uid": user_id},
+        ).first()
     else:
         energy_row = session.execute(
             text("SELECT COALESCE(MAX(computed_utc), 0) FROM energy_scores_5m")
@@ -224,6 +235,16 @@ def get_sync_version_token(session: Session, user_id: int | None = None) -> str:
                 "(SELECT COALESCE(MAX(updated_utc), 0) FROM nutrition_goals), "
                 "(SELECT COALESCE(MAX(updated_utc), 0) FROM meal_entries), "
                 "(SELECT COALESCE(MAX(updated_utc), 0) FROM water_logs)"
+            )
+        ).first()
+        workout_row = session.execute(
+            text(
+                "SELECT "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM workout_exercises), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM workout_plans), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM workout_schedule), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM workout_sessions), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM workout_sets)"
             )
         ).first()
 
@@ -273,6 +294,7 @@ def get_sync_version_token(session: Session, user_id: int | None = None) -> str:
         int(assign_row[1]) if assign_row else 0,
         int(assign_row[2]) if assign_row else 0,
         *(int(v or 0) for v in (diet_row or (0, 0, 0, 0, 0))),
+        *(int(v or 0) for v in (workout_row or (0, 0, 0, 0, 0))),
     ]
     return ":".join(str(p) for p in parts)
 

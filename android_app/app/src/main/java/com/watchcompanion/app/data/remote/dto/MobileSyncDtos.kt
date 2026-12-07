@@ -521,6 +521,22 @@ data class MobileSyncPushRequestDto(
     val mealEntries: List<MobileMealEntryDto> = emptyList(),
     @SerialName("water_logs")
     val waterLogs: List<MobileWaterLogDto> = emptyList(),
+    @SerialName("workout_exercises")
+    val workoutExercises: List<MobileWorkoutExerciseDto> = emptyList(),
+    @SerialName("workout_plans")
+    val workoutPlans: List<MobileWorkoutPlanDto> = emptyList(),
+    @SerialName("workout_plan_items")
+    val workoutPlanItems: List<MobileWorkoutPlanItemDto> = emptyList(),
+    @SerialName("workout_schedule")
+    val workoutSchedule: List<MobileWorkoutScheduleDto> = emptyList(),
+    @SerialName("workout_sessions")
+    val workoutSessions: List<MobileWorkoutSessionDto> = emptyList(),
+    @SerialName("workout_session_items")
+    val workoutSessionItems: List<MobileWorkoutSessionItemDto> = emptyList(),
+    @SerialName("workout_sets")
+    val workoutSets: List<MobileWorkoutSetDto> = emptyList(),
+    @SerialName("workout_hr_samples")
+    val workoutHrSamples: List<MobileWorkoutHrSampleDto> = emptyList(),
     @SerialName("telemetry")
     val telemetry: MobileTelemetryPushDto? = null
 )
@@ -853,6 +869,22 @@ data class MobileSyncPullResponseDto(
     val mealEntries: List<MobileMealEntryDto> = emptyList(),
     @SerialName("water_logs")
     val waterLogs: List<MobileWaterLogDto> = emptyList(),
+    @SerialName("workout_exercises")
+    val workoutExercises: List<MobileWorkoutExerciseDto> = emptyList(),
+    @SerialName("workout_plans")
+    val workoutPlans: List<MobileWorkoutPlanDto> = emptyList(),
+    @SerialName("workout_plan_items")
+    val workoutPlanItems: List<MobileWorkoutPlanItemDto> = emptyList(),
+    @SerialName("workout_schedule")
+    val workoutSchedule: List<MobileWorkoutScheduleDto> = emptyList(),
+    @SerialName("workout_sessions")
+    val workoutSessions: List<MobileWorkoutSessionDto> = emptyList(),
+    @SerialName("workout_session_items")
+    val workoutSessionItems: List<MobileWorkoutSessionItemDto> = emptyList(),
+    @SerialName("workout_sets")
+    val workoutSets: List<MobileWorkoutSetDto> = emptyList(),
+    @SerialName("workout_hr_samples")
+    val workoutHrSamples: List<MobileWorkoutHrSampleDto> = emptyList(),
     @SerialName("daily_rollups")
     val dailyRollups: List<DailyMetricRowDto> = emptyList(),
     @SerialName("energy_scores_5m")

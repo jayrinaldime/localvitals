@@ -17,6 +17,7 @@ import com.watchcompanion.app.data.local.dao.RetentionDao
 import com.watchcompanion.app.data.local.dao.TelemetryDao
 import com.watchcompanion.app.data.local.dao.TelemetrySyncDao
 import com.watchcompanion.app.data.local.dao.UserMigrationDao
+import com.watchcompanion.app.data.local.dao.WorkoutDao
 import com.watchcompanion.app.data.local.entity.Activity15mEntity
 import com.watchcompanion.app.data.local.entity.BatteryReadingEntity
 import com.watchcompanion.app.data.local.entity.BodyHeightEntity
@@ -44,6 +45,14 @@ import com.watchcompanion.app.data.local.entity.Stress30mEntity
 import com.watchcompanion.app.data.local.entity.SyncCursorEntity
 import com.watchcompanion.app.data.local.entity.UserProfileEntity
 import com.watchcompanion.app.data.local.entity.WaterLogEntity
+import com.watchcompanion.app.data.local.entity.WorkoutExerciseEntity
+import com.watchcompanion.app.data.local.entity.WorkoutHrSampleEntity
+import com.watchcompanion.app.data.local.entity.WorkoutPlanEntity
+import com.watchcompanion.app.data.local.entity.WorkoutPlanItemEntity
+import com.watchcompanion.app.data.local.entity.WorkoutScheduleEntity
+import com.watchcompanion.app.data.local.entity.WorkoutSessionEntity
+import com.watchcompanion.app.data.local.entity.WorkoutSessionItemEntity
+import com.watchcompanion.app.data.local.entity.WorkoutSetEntity
 
 @Database(
     entities = [
@@ -73,9 +82,17 @@ import com.watchcompanion.app.data.local.entity.WaterLogEntity
         MealComboItemEntity::class,
         NutritionGoalEntity::class,
         MealEntryEntity::class,
-        WaterLogEntity::class
+        WaterLogEntity::class,
+        WorkoutExerciseEntity::class,
+        WorkoutPlanEntity::class,
+        WorkoutPlanItemEntity::class,
+        WorkoutScheduleEntity::class,
+        WorkoutSessionEntity::class,
+        WorkoutSessionItemEntity::class,
+        WorkoutSetEntity::class,
+        WorkoutHrSampleEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class WatchDatabase : RoomDatabase() {
@@ -90,6 +107,7 @@ abstract class WatchDatabase : RoomDatabase() {
     abstract fun dashboardDao(): DashboardDao
     abstract fun retentionDao(): RetentionDao
     abstract fun dietDao(): DietDao
+    abstract fun workoutDao(): WorkoutDao
 
     companion object {
         const val DATABASE_NAME = "watch_companion.db"
@@ -305,12 +323,323 @@ abstract class WatchDatabase : RoomDatabase() {
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_water_logs_sync_state` ON `water_logs` (`sync_state`)")
         }
 
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                createWorkoutTables(db)
+            }
+        }
+
+        private fun createWorkoutTables(db: SupportSQLiteDatabase) {
+            createWorkoutExercisesAndPlansTables(db)
+            createWorkoutPlanItemsTable(db)
+            createWorkoutScheduleAndSessionsTables(db)
+            createWorkoutSessionItemsTable(db)
+            createWorkoutSetsTable(db)
+            createWorkoutHrSamplesTable(db)
+        }
+
+        private fun createWorkoutExercisesAndPlansTables(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `workout_exercises` (
+                    `user_id` INTEGER NOT NULL,
+                    `client_uuid` TEXT NOT NULL,
+                    `name` TEXT NOT NULL,
+                    `muscle_group` TEXT NOT NULL,
+                    `target_muscle` TEXT,
+                    `equipment_type` TEXT NOT NULL,
+                    `weight_basis` TEXT NOT NULL,
+                    `machine_notes` TEXT NOT NULL,
+                    `form_cues` TEXT NOT NULL,
+                    `demo_video_url` TEXT,
+                    `is_archived` INTEGER NOT NULL,
+                    `created_utc` INTEGER NOT NULL,
+                    `updated_utc` INTEGER NOT NULL,
+                    `deleted_utc` INTEGER,
+                    `sync_state` TEXT NOT NULL,
+                    PRIMARY KEY(`user_id`, `client_uuid`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_workout_exercises_user_id_name` " +
+                    "ON `workout_exercises` (`user_id`, `name`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_workout_exercises_user_id_deleted_utc` " +
+                    "ON `workout_exercises` (`user_id`, `deleted_utc`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_workout_exercises_sync_state` " +
+                    "ON `workout_exercises` (`sync_state`)"
+            )
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `workout_plans` (
+                    `user_id` INTEGER NOT NULL,
+                    `client_uuid` TEXT NOT NULL,
+                    `name` TEXT NOT NULL,
+                    `workout_type` TEXT NOT NULL,
+                    `goal` TEXT NOT NULL,
+                    `goal_description` TEXT NOT NULL,
+                    `source` TEXT NOT NULL,
+                    `is_active` INTEGER NOT NULL,
+                    `notes` TEXT NOT NULL,
+                    `created_utc` INTEGER NOT NULL,
+                    `updated_utc` INTEGER NOT NULL,
+                    `deleted_utc` INTEGER,
+                    `sync_state` TEXT NOT NULL,
+                    PRIMARY KEY(`user_id`, `client_uuid`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_workout_plans_user_id_deleted_utc` " +
+                    "ON `workout_plans` (`user_id`, `deleted_utc`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_workout_plans_sync_state` ON `workout_plans` (`sync_state`)"
+            )
+        }
+
+        private fun createWorkoutPlanItemsTable(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `workout_plan_items` (
+                    `user_id` INTEGER NOT NULL,
+                    `client_uuid` TEXT NOT NULL,
+                    `plan_client_uuid` TEXT NOT NULL,
+                    `exercise_client_uuid` TEXT NOT NULL,
+                    `exercise_order` INTEGER NOT NULL,
+                    `purpose` TEXT NOT NULL,
+                    `target_sets` INTEGER,
+                    `target_reps_min` INTEGER,
+                    `target_reps_max` INTEGER,
+                    `target_weight_kg` REAL,
+                    `rest_sec` INTEGER,
+                    `target_duration_sec` INTEGER,
+                    `target_distance_m` INTEGER,
+                    `target_hr_zone` INTEGER,
+                    `notes` TEXT NOT NULL,
+                    `created_utc` INTEGER NOT NULL,
+                    `updated_utc` INTEGER NOT NULL,
+                    `deleted_utc` INTEGER,
+                    `sync_state` TEXT NOT NULL,
+                    PRIMARY KEY(`user_id`, `client_uuid`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_workout_plan_items_user_id_plan_client_uuid` " +
+                    "ON `workout_plan_items` (`user_id`, `plan_client_uuid`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_workout_plan_items_user_id_deleted_utc` " +
+                    "ON `workout_plan_items` (`user_id`, `deleted_utc`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_workout_plan_items_sync_state` " +
+                    "ON `workout_plan_items` (`sync_state`)"
+            )
+        }
+
+        private fun createWorkoutScheduleAndSessionsTables(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `workout_schedule` (
+                    `user_id` INTEGER NOT NULL,
+                    `client_uuid` TEXT NOT NULL,
+                    `schedule_type` TEXT NOT NULL,
+                    `day_of_week` INTEGER,
+                    `local_date` TEXT,
+                    `plan_client_uuid` TEXT,
+                    `slot_order` INTEGER NOT NULL,
+                    `is_active` INTEGER NOT NULL,
+                    `notes` TEXT NOT NULL,
+                    `created_utc` INTEGER NOT NULL,
+                    `updated_utc` INTEGER NOT NULL,
+                    `deleted_utc` INTEGER,
+                    `sync_state` TEXT NOT NULL,
+                    PRIMARY KEY(`user_id`, `client_uuid`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_workout_schedule_user_id_deleted_utc` " +
+                    "ON `workout_schedule` (`user_id`, `deleted_utc`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_workout_schedule_sync_state` ON `workout_schedule` (`sync_state`)"
+            )
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `workout_sessions` (
+                    `user_id` INTEGER NOT NULL,
+                    `client_uuid` TEXT NOT NULL,
+                    `plan_client_uuid` TEXT,
+                    `source_device_mac` TEXT,
+                    `local_date` TEXT NOT NULL,
+                    `tz_offset_min` INTEGER NOT NULL,
+                    `workout_type` TEXT NOT NULL,
+                    `workout_subtype` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `start_ts_utc` INTEGER NOT NULL,
+                    `end_ts_utc` INTEGER,
+                    `active_duration_sec` INTEGER NOT NULL,
+                    `calories_burned` REAL,
+                    `calories_source` TEXT NOT NULL,
+                    `distance_m` INTEGER,
+                    `avg_speed_kmh` REAL,
+                    `avg_incline_pct` REAL,
+                    `avg_hr_bpm` INTEGER,
+                    `max_hr_bpm` INTEGER,
+                    `min_hr_bpm` INTEGER,
+                    `notes` TEXT NOT NULL,
+                    `created_utc` INTEGER NOT NULL,
+                    `updated_utc` INTEGER NOT NULL,
+                    `deleted_utc` INTEGER,
+                    `sync_state` TEXT NOT NULL,
+                    PRIMARY KEY(`user_id`, `client_uuid`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_workout_sessions_user_id_local_date_start_ts_utc` " +
+                    "ON `workout_sessions` (`user_id`, `local_date`, `start_ts_utc`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_workout_sessions_user_id_deleted_utc` " +
+                    "ON `workout_sessions` (`user_id`, `deleted_utc`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_workout_sessions_sync_state` ON `workout_sessions` (`sync_state`)"
+            )
+        }
+
+        private fun createWorkoutSessionItemsTable(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `workout_session_items` (
+                    `user_id` INTEGER NOT NULL,
+                    `client_uuid` TEXT NOT NULL,
+                    `session_client_uuid` TEXT NOT NULL,
+                    `exercise_client_uuid` TEXT NOT NULL,
+                    `plan_item_client_uuid` TEXT,
+                    `item_type` TEXT NOT NULL,
+                    `status` TEXT NOT NULL,
+                    `planned_order` INTEGER NOT NULL,
+                    `execution_order` INTEGER,
+                    `started_ts_utc` INTEGER,
+                    `completed_ts_utc` INTEGER,
+                    `duration_sec` INTEGER,
+                    `distance_m` INTEGER,
+                    `calories_burned` REAL,
+                    `avg_speed_kmh` REAL,
+                    `avg_incline_pct` REAL,
+                    `avg_hr_bpm` INTEGER,
+                    `max_hr_bpm` INTEGER,
+                    `notes` TEXT NOT NULL,
+                    `created_utc` INTEGER NOT NULL,
+                    `updated_utc` INTEGER NOT NULL,
+                    `deleted_utc` INTEGER,
+                    `sync_state` TEXT NOT NULL,
+                    PRIMARY KEY(`user_id`, `client_uuid`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_workout_session_items_user_id_session_client_uuid` " +
+                    "ON `workout_session_items` (`user_id`, `session_client_uuid`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_workout_session_items_user_id_deleted_utc` " +
+                    "ON `workout_session_items` (`user_id`, `deleted_utc`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_workout_session_items_sync_state` " +
+                    "ON `workout_session_items` (`sync_state`)"
+            )
+        }
+
+        private fun createWorkoutSetsTable(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `workout_sets` (
+                    `user_id` INTEGER NOT NULL,
+                    `client_uuid` TEXT NOT NULL,
+                    `session_client_uuid` TEXT NOT NULL,
+                    `session_item_client_uuid` TEXT NOT NULL,
+                    `exercise_client_uuid` TEXT NOT NULL,
+                    `set_number` INTEGER NOT NULL,
+                    `set_type` TEXT NOT NULL,
+                    `weight_kg` REAL NOT NULL,
+                    `reps` INTEGER,
+                    `duration_sec` INTEGER,
+                    `rpe` REAL,
+                    `rest_sec` INTEGER,
+                    `completed_ts_utc` INTEGER,
+                    `notes` TEXT NOT NULL,
+                    `created_utc` INTEGER NOT NULL,
+                    `updated_utc` INTEGER NOT NULL,
+                    `deleted_utc` INTEGER,
+                    `sync_state` TEXT NOT NULL,
+                    PRIMARY KEY(`user_id`, `client_uuid`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_workout_sets_user_id_session_client_uuid` " +
+                    "ON `workout_sets` (`user_id`, `session_client_uuid`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_workout_sets_user_id_session_item_client_uuid` " +
+                    "ON `workout_sets` (`user_id`, `session_item_client_uuid`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_workout_sets_user_id_exercise_client_uuid` " +
+                    "ON `workout_sets` (`user_id`, `exercise_client_uuid`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_workout_sets_user_id_deleted_utc` " +
+                    "ON `workout_sets` (`user_id`, `deleted_utc`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_workout_sets_sync_state` ON `workout_sets` (`sync_state`)"
+            )
+        }
+
+        private fun createWorkoutHrSamplesTable(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `workout_hr_samples` (
+                    `user_id` INTEGER NOT NULL,
+                    `session_client_uuid` TEXT NOT NULL,
+                    `measured_ts_utc` INTEGER NOT NULL,
+                    `bpm` INTEGER NOT NULL,
+                    `hr_zone` INTEGER,
+                    `sync_state` TEXT NOT NULL,
+                    PRIMARY KEY(`user_id`, `session_client_uuid`, `measured_ts_utc`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_workout_hr_samples_user_id_session_client_uuid` " +
+                    "ON `workout_hr_samples` (`user_id`, `session_client_uuid`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_workout_hr_samples_sync_state` " +
+                    "ON `workout_hr_samples` (`sync_state`)"
+            )
+        }
+
         fun create(context: Context): WatchDatabase = Room.databaseBuilder(
             context.applicationContext,
             WatchDatabase::class.java,
             DATABASE_NAME
         )
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
     }
 }

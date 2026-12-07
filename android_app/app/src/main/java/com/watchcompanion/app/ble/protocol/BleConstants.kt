@@ -47,7 +47,9 @@ object BleConstants {
     const val CMD_LIVE_STOP: Int = 0x6A
     const val CMD_NOTIFICATION_PUSH: Int = 0x72
     const val CMD_PUSH_73: Int = 0x73
+    const val CMD_WORKOUT_CONTROL: Int = 0x77
     const val CMD_PUSH_78: Int = 0x78
+    const val CMD_WORKOUT_TELEMETRY: Int = 0x78
     const val CMD_FACTORY_RESET: Int = 0xFF
 
     // BigData 0xBC command IDs

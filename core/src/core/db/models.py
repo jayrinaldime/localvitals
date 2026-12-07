@@ -876,6 +876,430 @@ class WaterLog(Base):
     deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
+class WorkoutExercise(Base):
+    """Reusable exercise/machine catalog entry owned by a user profile."""
+
+    __tablename__ = "workout_exercises"
+    __table_args__ = (
+        CheckConstraint(
+            "weight_basis IN ('total', 'per_hand', 'bodyweight')",
+            name="ck_workout_exercises_weight_basis",
+        ),
+        CheckConstraint("is_archived IN (0, 1)", name="ck_workout_exercises_is_archived"),
+        Index("ix_workout_exercises_user_name", "user_id", "name"),
+        Index(
+            "uq_workout_exercises_user_client_uuid",
+            "user_id",
+            "client_uuid",
+            unique=True,
+            sqlite_where=text("client_uuid IS NOT NULL"),
+            postgresql_where=text("client_uuid IS NOT NULL"),
+        ),
+    )
+
+    exercise_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    client_uuid: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    muscle_group: Mapped[str] = mapped_column(String(40), nullable=False)
+    target_muscle: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    equipment_type: Mapped[str] = mapped_column(String(40), nullable=False, default="machine")
+    weight_basis: Mapped[str] = mapped_column(String(24), nullable=False, default="total")
+    machine_notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    form_cues: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    demo_video_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    is_archived: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class WorkoutPlan(Base):
+    """Saved workout template/split owned by a user profile."""
+
+    __tablename__ = "workout_plans"
+    __table_args__ = (
+        CheckConstraint(
+            "workout_type IN ('cardio', 'strength', 'mixed')",
+            name="ck_workout_plans_workout_type",
+        ),
+        CheckConstraint(
+            "goal IN ('strength', 'hypertrophy', 'fat_loss', 'endurance', 'general_fitness')",
+            name="ck_workout_plans_goal",
+        ),
+        CheckConstraint("source IN ('manual', 'ai_generated')", name="ck_workout_plans_source"),
+        CheckConstraint("is_active IN (0, 1)", name="ck_workout_plans_is_active"),
+        Index(
+            "uq_workout_plans_user_client_uuid",
+            "user_id",
+            "client_uuid",
+            unique=True,
+            sqlite_where=text("client_uuid IS NOT NULL"),
+            postgresql_where=text("client_uuid IS NOT NULL"),
+        ),
+    )
+
+    plan_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    client_uuid: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    workout_type: Mapped[str] = mapped_column(String(24), nullable=False, default="strength")
+    goal: Mapped[str] = mapped_column(String(24), nullable=False, default="general_fitness")
+    goal_description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    source: Mapped[str] = mapped_column(String(24), nullable=False, default="manual")
+    is_active: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class WorkoutPlanItem(Base):
+    """Exercise prescription inside a WorkoutPlan."""
+
+    __tablename__ = "workout_plan_items"
+    __table_args__ = (
+        CheckConstraint(
+            "target_sets IS NULL OR target_sets > 0", name="ck_workout_plan_items_target_sets"
+        ),
+        CheckConstraint(
+            "target_reps_min IS NULL OR target_reps_min > 0",
+            name="ck_workout_plan_items_reps_min",
+        ),
+        CheckConstraint(
+            "target_reps_max IS NULL OR target_reps_max > 0",
+            name="ck_workout_plan_items_reps_max",
+        ),
+        CheckConstraint(
+            "target_weight_kg IS NULL OR target_weight_kg >= 0",
+            name="ck_workout_plan_items_weight_kg",
+        ),
+        CheckConstraint("rest_sec IS NULL OR rest_sec >= 0", name="ck_workout_plan_items_rest_sec"),
+        CheckConstraint(
+            "target_duration_sec IS NULL OR target_duration_sec > 0",
+            name="ck_workout_plan_items_duration_sec",
+        ),
+        CheckConstraint(
+            "target_distance_m IS NULL OR target_distance_m > 0",
+            name="ck_workout_plan_items_distance_m",
+        ),
+        CheckConstraint(
+            "target_hr_zone IS NULL OR (target_hr_zone >= 1 AND target_hr_zone <= 5)",
+            name="ck_workout_plan_items_hr_zone",
+        ),
+        Index(
+            "uq_workout_plan_items_user_client_uuid",
+            "user_id",
+            "client_uuid",
+            unique=True,
+            sqlite_where=text("client_uuid IS NOT NULL"),
+            postgresql_where=text("client_uuid IS NOT NULL"),
+        ),
+    )
+
+    plan_item_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    client_uuid: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    plan_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("workout_plans.plan_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    exercise_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("workout_exercises.exercise_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    exercise_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    purpose: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    target_sets: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    target_reps_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    target_reps_max: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    target_weight_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rest_sec: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    target_duration_sec: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    target_distance_m: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    target_hr_zone: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class WorkoutSchedule(Base):
+    """Weekly split assignment or date override (nullable plan_id = Rest Day)."""
+
+    __tablename__ = "workout_schedule"
+    __table_args__ = (
+        CheckConstraint(
+            "schedule_type IN ('weekly', 'date_override')",
+            name="ck_workout_schedule_type",
+        ),
+        CheckConstraint(
+            "day_of_week IS NULL OR (day_of_week >= 0 AND day_of_week <= 6)",
+            name="ck_workout_schedule_dow",
+        ),
+        CheckConstraint("is_active IN (0, 1)", name="ck_workout_schedule_is_active"),
+        Index(
+            "uq_workout_schedule_user_client_uuid",
+            "user_id",
+            "client_uuid",
+            unique=True,
+            sqlite_where=text("client_uuid IS NOT NULL"),
+            postgresql_where=text("client_uuid IS NOT NULL"),
+        ),
+    )
+
+    schedule_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    client_uuid: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    schedule_type: Mapped[str] = mapped_column(String(24), nullable=False, default="weekly")
+    day_of_week: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    local_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    plan_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("workout_plans.plan_id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    slot_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    is_active: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class WorkoutSession(Base):
+    """Completed or in-progress workout session owned by a user profile."""
+
+    __tablename__ = "workout_sessions"
+    __table_args__ = (
+        CheckConstraint(
+            "workout_type IN ('cardio', 'strength', 'mixed')",
+            name="ck_workout_sessions_type",
+        ),
+        CheckConstraint("active_duration_sec >= 0", name="ck_workout_sessions_duration"),
+        CheckConstraint(
+            "calories_burned IS NULL OR calories_burned >= 0",
+            name="ck_workout_sessions_calories",
+        ),
+        CheckConstraint(
+            "calories_source IN ('watch', 'machine', 'manual', 'estimated')",
+            name="ck_workout_sessions_calories_source",
+        ),
+        CheckConstraint(
+            "distance_m IS NULL OR distance_m >= 0", name="ck_workout_sessions_distance"
+        ),
+        CheckConstraint(
+            "avg_speed_kmh IS NULL OR avg_speed_kmh >= 0", name="ck_workout_sessions_speed"
+        ),
+        CheckConstraint(
+            "avg_incline_pct IS NULL OR avg_incline_pct >= 0", name="ck_workout_sessions_incline"
+        ),
+        Index("ix_workout_sessions_user_date", "user_id", "local_date", "start_ts_utc"),
+        Index(
+            "uq_workout_sessions_user_client_uuid",
+            "user_id",
+            "client_uuid",
+            unique=True,
+            sqlite_where=text("client_uuid IS NOT NULL"),
+            postgresql_where=text("client_uuid IS NOT NULL"),
+        ),
+    )
+
+    session_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    client_uuid: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    plan_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("workout_plans.plan_id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    source_device_mac: Mapped[str | None] = mapped_column(
+        String(32), ForeignKey("devices.device_mac", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    local_date: Mapped[str] = mapped_column(String(10), nullable=False)
+    tz_offset_min: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    workout_type: Mapped[str] = mapped_column(String(24), nullable=False, default="strength")
+    workout_subtype: Mapped[str] = mapped_column(String(40), nullable=False, default="gym")
+    title: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    start_ts_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    end_ts_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    active_duration_sec: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    calories_burned: Mapped[float | None] = mapped_column(Float, nullable=True)
+    calories_source: Mapped[str] = mapped_column(String(24), nullable=False, default="estimated")
+    distance_m: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    avg_speed_kmh: Mapped[float | None] = mapped_column(Float, nullable=True)
+    avg_incline_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    avg_hr_bpm: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    max_hr_bpm: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    min_hr_bpm: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class WorkoutSessionItem(Base):
+    """Per-exercise execution record inside a WorkoutSession."""
+
+    __tablename__ = "workout_session_items"
+    __table_args__ = (
+        CheckConstraint(
+            "item_type IN ('strength', 'cardio', 'timed')",
+            name="ck_workout_session_items_type",
+        ),
+        CheckConstraint(
+            "status IN ('pending', 'in_progress', 'completed', 'skipped')",
+            name="ck_workout_session_items_status",
+        ),
+        Index(
+            "uq_workout_session_items_user_client_uuid",
+            "user_id",
+            "client_uuid",
+            unique=True,
+            sqlite_where=text("client_uuid IS NOT NULL"),
+            postgresql_where=text("client_uuid IS NOT NULL"),
+        ),
+    )
+
+    session_item_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    client_uuid: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    session_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("workout_sessions.session_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    exercise_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("workout_exercises.exercise_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    plan_item_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("workout_plan_items.plan_item_id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    item_type: Mapped[str] = mapped_column(String(24), nullable=False, default="strength")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="pending")
+    planned_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    execution_order: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    started_ts_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    completed_ts_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    duration_sec: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    distance_m: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    calories_burned: Mapped[float | None] = mapped_column(Float, nullable=True)
+    avg_speed_kmh: Mapped[float | None] = mapped_column(Float, nullable=True)
+    avg_incline_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    avg_hr_bpm: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    max_hr_bpm: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class WorkoutSet(Base):
+    """Individual strength/timed set inside a WorkoutSessionItem."""
+
+    __tablename__ = "workout_sets"
+    __table_args__ = (
+        CheckConstraint("set_number >= 1", name="ck_workout_sets_set_number"),
+        CheckConstraint(
+            "set_type IN ('warmup', 'working', 'drop', 'failure')",
+            name="ck_workout_sets_set_type",
+        ),
+        CheckConstraint("weight_kg >= 0", name="ck_workout_sets_weight_kg"),
+        CheckConstraint("reps IS NULL OR reps > 0", name="ck_workout_sets_reps"),
+        CheckConstraint(
+            "duration_sec IS NULL OR duration_sec > 0", name="ck_workout_sets_duration_sec"
+        ),
+        CheckConstraint(
+            "reps IS NOT NULL OR duration_sec IS NOT NULL",
+            name="ck_workout_sets_reps_or_duration",
+        ),
+        CheckConstraint("rpe IS NULL OR (rpe >= 1.0 AND rpe <= 10.0)", name="ck_workout_sets_rpe"),
+        CheckConstraint("rest_sec IS NULL OR rest_sec >= 0", name="ck_workout_sets_rest_sec"),
+        Index(
+            "uq_workout_sets_user_client_uuid",
+            "user_id",
+            "client_uuid",
+            unique=True,
+            sqlite_where=text("client_uuid IS NOT NULL"),
+            postgresql_where=text("client_uuid IS NOT NULL"),
+        ),
+    )
+
+    set_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    client_uuid: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    session_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("workout_sessions.session_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    session_item_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("workout_session_items.session_item_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    exercise_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("workout_exercises.exercise_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    set_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    set_type: Mapped[str] = mapped_column(String(24), nullable=False, default="working")
+    weight_kg: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    reps: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    duration_sec: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rpe: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rest_sec: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    completed_ts_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class WorkoutHrSample(Base):
+    """5-second live HR samples recorded during a WorkoutSession."""
+
+    __tablename__ = "workout_hr_samples"
+    __table_args__ = (
+        CheckConstraint("bpm >= 30 AND bpm <= 240", name="ck_workout_hr_samples_bpm"),
+        CheckConstraint(
+            "hr_zone IS NULL OR (hr_zone >= 1 AND hr_zone <= 5)",
+            name="ck_workout_hr_samples_zone",
+        ),
+    )
+
+    session_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("workout_sessions.session_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    measured_ts_utc: Mapped[int] = mapped_column(Integer, primary_key=True)
+    bpm: Mapped[int] = mapped_column(Integer, nullable=False)
+    hr_zone: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
 EXPORTABLE_TABLES: dict[str, type[Base]] = {
     "users": User,
     "devices": Device,
@@ -905,5 +1329,13 @@ EXPORTABLE_TABLES: dict[str, type[Base]] = {
     "nutrition_goals": NutritionGoal,
     "meal_entries": MealEntry,
     "water_logs": WaterLog,
+    "workout_exercises": WorkoutExercise,
+    "workout_plans": WorkoutPlan,
+    "workout_plan_items": WorkoutPlanItem,
+    "workout_schedule": WorkoutSchedule,
+    "workout_sessions": WorkoutSession,
+    "workout_session_items": WorkoutSessionItem,
+    "workout_sets": WorkoutSet,
+    "workout_hr_samples": WorkoutHrSample,
     "mobile_sync_clients": MobileSyncClient,
 }

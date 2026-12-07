@@ -32,6 +32,7 @@ from web_dashboard.routers import (
     sync,
     trends,
     users,
+    workouts,
 )
 from web_dashboard.routers.device import default_device_action_runner
 from web_dashboard.sync_runner import BleOperationService, SyncJobManager
@@ -135,6 +136,7 @@ def create_app(
     app.include_router(notes.router)
     app.include_router(body.router)
     app.include_router(diet.router)
+    app.include_router(workouts.router)
     app.include_router(report.router)
 
     dist_dir = cfg.frontend_dist

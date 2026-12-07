@@ -1,8 +1,9 @@
 services:
   sync-server:
-    build:
-      context: .
-      dockerfile: sync_server/Dockerfile
+    image: ghcr.io/jayrinaldime/vwar-air-ultra-local-sync-server:latest
+    # build:
+    #   context: .
+    #   dockerfile: sync_server/Dockerfile
     container_name: watch-sync-server
     restart: unless-stopped
     # Required on Linux so bleak can talk to host BlueZ over D-Bus and reach local MQTT
@@ -23,9 +24,10 @@ services:
       - ./data:/app/data
 
   web-dashboard:
-    build:
-      context: .
-      dockerfile: web_dashboard/Dockerfile
+    image: ghcr.io/jayrinaldime/vwar-air-ultra-local-web-dashboard:latest
+    # build:
+    #   context: .
+    #   dockerfile: web_dashboard/Dockerfile
     container_name: watch-web-dashboard
     restart: unless-stopped
     # Required on Ubuntu/AppArmor hosts to allow BlueZ D-Bus calls from manual dashboard sync

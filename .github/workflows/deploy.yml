@@ -1,17 +1,16 @@
 name: Deploy to Self-Hosted Server
 
 on:
+  workflow_run:
+    workflows: ["Publish Docker Images (GHCR)"]
+    types: [completed]
+    branches: [main]
   push:
     branches:
       - main
     paths:
-      - "core/**"
-      - "cli/**"
-      - "web_dashboard/**"
-      - "sync_server/**"
       - "docker-compose.yml"
-      - "pyproject.toml"
-      - "uv.lock"
+      - ".github/workflows/deploy.yml"
   workflow_dispatch:
 
 concurrency:
@@ -20,9 +19,10 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: [self-hosted, linux, x64]
     steps:
-      - name: Pull latest main and rebuild Docker Compose stack
+      - name: Pull latest main and GHCR Docker images
         env:
           SECRET_DEPLOY_DIR: ${{ secrets.DEPLOY_DIR }}
         run: |
@@ -32,6 +32,7 @@ jobs:
           git fetch origin main
           git checkout -q main
           git reset --hard origin/main
-          docker compose up -d --build
+          docker compose pull
+          docker compose up -d
           docker image prune -f || true
           docker compose ps

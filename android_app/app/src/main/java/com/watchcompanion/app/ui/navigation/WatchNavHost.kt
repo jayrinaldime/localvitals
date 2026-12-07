@@ -920,6 +920,7 @@ private fun WorkoutTabDestination(
     WorkoutHomeScreen(
         uiState = state,
         onSelectDate = workoutHomeViewModel::selectDate,
+        onStepDate = workoutHomeViewModel::stepDate,
         onDismissNudge = workoutHomeViewModel::dismissReadinessNudge,
         onToggleEditSplit = workoutHomeViewModel::toggleEditSplitMode,
         onAssignWeeklyPlan = workoutHomeViewModel::assignWeeklyPlan,

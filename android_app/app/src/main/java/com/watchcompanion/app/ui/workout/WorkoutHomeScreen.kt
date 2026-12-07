@@ -39,6 +39,7 @@ import com.watchcompanion.app.domain.WorkoutType
 import com.watchcompanion.app.ui.components.MetricPill
 import com.watchcompanion.app.ui.components.SectionHeader
 import com.watchcompanion.app.ui.components.WatchCard
+import com.watchcompanion.app.ui.components.WatchDateHeader
 import com.watchcompanion.app.ui.theme.WatchTheme
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -60,137 +61,156 @@ fun WorkoutHomeScreen(
     onOpenExerciseManager: () -> Unit,
     onCreatePlan: () -> Unit,
     onEditPlan: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onStepDate: (Long) -> Unit = { delta -> onSelectDate(uiState.selectedDate.plusDays(delta)) }
 ) {
     val colors = WatchTheme.colors
     val quickCardioTitle = stringResource(R.string.workout_quick_cardio)
     val quickLiftTitle = stringResource(R.string.workout_quick_lift)
 
-    LazyColumn(
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .testTag("screen_workout"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = NavBarClearance),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .testTag("screen_workout")
     ) {
-        if (uiState.activeSession != null) {
-            item(key = "active_session_banner") {
-                ResumeSessionBanner(
-                    session = uiState.activeSession,
-                    onResume = { onResumeSession(uiState.activeSession.sessionClientUuid) }
+        WatchDateHeader(
+            selectedDate = uiState.selectedDate,
+            todayDate = uiState.todayDate,
+            onStepDate = onStepDate,
+            onSelectDate = onSelectDate,
+            allowFutureDates = true,
+            prevButtonTag = "workout_prev_day",
+            labelTag = "workout_date_label",
+            nextButtonTag = "workout_next_day",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+        )
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .testTag("workout_list"),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = NavBarClearance),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (uiState.activeSession != null) {
+                item(key = "active_session_banner") {
+                    ResumeSessionBanner(
+                        session = uiState.activeSession,
+                        onResume = { onResumeSession(uiState.activeSession.sessionClientUuid) }
+                    )
+                }
+            }
+
+            if (uiState.readinessNudge != null && !uiState.isNudgeDismissed) {
+                item(key = "readiness_nudge") {
+                    ReadinessNudgeBanner(
+                        nudge = uiState.readinessNudge,
+                        onDismiss = onDismissNudge
+                    )
+                }
+            }
+
+            item(key = "weekly_split_strip") {
+                WeeklySplitStripCard(
+                    weekDays = uiState.weekDays,
+                    isEditSplitMode = uiState.isEditSplitMode,
+                    onSelectDate = onSelectDate,
+                    onToggleEditSplit = onToggleEditSplit
                 )
             }
-        }
 
-        if (uiState.readinessNudge != null && !uiState.isNudgeDismissed) {
-            item(key = "readiness_nudge") {
-                ReadinessNudgeBanner(
-                    nudge = uiState.readinessNudge,
-                    onDismiss = onDismissNudge
+            if (uiState.isEditSplitMode) {
+                item(key = "split_editor_card") {
+                    SplitDayEditorCard(
+                        selectedDate = uiState.selectedDate,
+                        resolvedSchedule = uiState.resolvedSchedule,
+                        plans = uiState.plans,
+                        onAssignWeeklyPlan = onAssignWeeklyPlan,
+                        onAssignDateOverride = onAssignDateOverride,
+                        onClearDateOverride = onClearDateOverride
+                    )
+                }
+            }
+
+            item(key = "scheduled_workout_card") {
+                ScheduledWorkoutCard(
+                    uiState = uiState,
+                    onStartScheduledWorkout = onStartScheduledWorkout,
+                    onEditPlan = onEditPlan
                 )
             }
-        }
 
-        item(key = "weekly_split_strip") {
-            WeeklySplitStripCard(
-                weekDays = uiState.weekDays,
-                isEditSplitMode = uiState.isEditSplitMode,
-                onSelectDate = onSelectDate,
-                onToggleEditSplit = onToggleEditSplit
-            )
-        }
-
-        if (uiState.isEditSplitMode) {
-            item(key = "split_editor_card") {
-                SplitDayEditorCard(
-                    selectedDate = uiState.selectedDate,
-                    resolvedSchedule = uiState.resolvedSchedule,
-                    plans = uiState.plans,
-                    onAssignWeeklyPlan = onAssignWeeklyPlan,
-                    onAssignDateOverride = onAssignDateOverride,
-                    onClearDateOverride = onClearDateOverride
-                )
-            }
-        }
-
-        item(key = "scheduled_workout_card") {
-            ScheduledWorkoutCard(
-                uiState = uiState,
-                onStartScheduledWorkout = onStartScheduledWorkout,
-                onEditPlan = onEditPlan
-            )
-        }
-
-        item(key = "quick_start_row") {
-            WatchCard {
-                SectionHeader(title = stringResource(R.string.workout_quick_start_title))
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { onStartQuickWorkout(WorkoutType.CARDIO, quickCardioTitle) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("btn_quick_cardio")
+            item(key = "quick_start_row") {
+                WatchCard {
+                    SectionHeader(title = stringResource(R.string.workout_quick_start_title))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(text = quickCardioTitle, maxLines = 1)
-                    }
-                    OutlinedButton(
-                        onClick = { onStartQuickWorkout(WorkoutType.STRENGTH, quickLiftTitle) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("btn_quick_lift")
-                    ) {
-                        Text(text = quickLiftTitle, maxLines = 1)
+                        OutlinedButton(
+                            onClick = { onStartQuickWorkout(WorkoutType.CARDIO, quickCardioTitle) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("btn_quick_cardio")
+                        ) {
+                            Text(text = quickCardioTitle, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = { onStartQuickWorkout(WorkoutType.STRENGTH, quickLiftTitle) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("btn_quick_lift")
+                        ) {
+                            Text(text = quickLiftTitle, maxLines = 1)
+                        }
                     }
                 }
             }
-        }
 
-        item(key = "plans_and_exercises_card") {
-            PlansAndExercisesCard(
-                exercisesCount = uiState.exercisesCount,
-                plans = uiState.plans,
-                onOpenExerciseManager = onOpenExerciseManager,
-                onCreatePlan = onCreatePlan,
-                onEditPlan = onEditPlan
-            )
-        }
+            item(key = "plans_and_exercises_card") {
+                PlansAndExercisesCard(
+                    exercisesCount = uiState.exercisesCount,
+                    plans = uiState.plans,
+                    onOpenExerciseManager = onOpenExerciseManager,
+                    onCreatePlan = onCreatePlan,
+                    onEditPlan = onEditPlan
+                )
+            }
 
-        if (uiState.recentSessions.isNotEmpty()) {
-            item(key = "recent_sessions_card") {
-                WatchCard {
-                    SectionHeader(title = stringResource(R.string.workout_recent_sessions_title))
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        uiState.recentSessions.forEach { session ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
+            if (uiState.recentSessions.isNotEmpty()) {
+                item(key = "recent_sessions_card") {
+                    WatchCard {
+                        SectionHeader(title = stringResource(R.string.workout_recent_sessions_title))
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            uiState.recentSessions.forEach { session ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = session.title.ifBlank { session.workoutType },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = session.localDate,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colors.textSecondary
+                                        )
+                                    }
+                                    val mins = (session.activeDurationSec / 60).coerceAtLeast(1)
                                     Text(
-                                        text = session.title.ifBlank { session.workoutType },
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = colors.textPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = session.localDate,
-                                        style = MaterialTheme.typography.labelSmall,
+                                        text = "${mins}m",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                         color = colors.textSecondary
                                     )
                                 }
-                                val mins = (session.activeDurationSec / 60).coerceAtLeast(1)
-                                Text(
-                                    text = "${mins}m",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                                    color = colors.textSecondary
-                                )
                             }
                         }
                     }

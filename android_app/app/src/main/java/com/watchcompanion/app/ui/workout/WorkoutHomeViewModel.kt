@@ -309,6 +309,10 @@ class WorkoutHomeViewModel(private val deps: WorkoutHomeDependencies) : ViewMode
         selectedDateFlow.value = date
     }
 
+    fun stepDate(deltaDays: Long) {
+        selectedDateFlow.value = selectedDateFlow.value.plusDays(deltaDays)
+    }
+
     fun dismissReadinessNudge() {
         nudgeDismissedFlow.value = true
     }

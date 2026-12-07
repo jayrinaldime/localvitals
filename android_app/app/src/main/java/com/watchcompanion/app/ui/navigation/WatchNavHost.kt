@@ -30,6 +30,8 @@ import androidx.navigation.toRoute
 import com.watchcompanion.app.R
 import com.watchcompanion.app.ble.BleSyncResult
 import com.watchcompanion.app.ble.BleSyncStatus
+import com.watchcompanion.app.ble.LiveMeasurementState
+import com.watchcompanion.app.ble.protocol.LiveMetricType
 import com.watchcompanion.app.core.AppContainer
 import com.watchcompanion.app.data.sync.SyncProgress
 import com.watchcompanion.app.domain.MealSlot
@@ -59,6 +61,7 @@ import com.watchcompanion.app.ui.screens.LogsPlaceholderScreen
 import com.watchcompanion.app.ui.screens.SettingsPlaceholderScreen
 import com.watchcompanion.app.ui.screens.TodayPlaceholderScreen
 import com.watchcompanion.app.ui.screens.WatchPlaceholderScreen
+import com.watchcompanion.app.ui.screens.WorkoutPlaceholderScreen
 import com.watchcompanion.app.ui.settings.OpenSourceLicensesScreen
 import com.watchcompanion.app.ui.settings.SettingsScreen
 import com.watchcompanion.app.ui.settings.SettingsViewModel
@@ -71,6 +74,14 @@ import com.watchcompanion.app.ui.watch.BlePairingSheet
 import com.watchcompanion.app.ui.watch.LiveMeasurementBottomSheet
 import com.watchcompanion.app.ui.watch.WatchScreen
 import com.watchcompanion.app.ui.watch.WatchViewModel
+import com.watchcompanion.app.ui.workout.ActiveWorkoutChecklistScreen
+import com.watchcompanion.app.ui.workout.ActiveWorkoutViewModel
+import com.watchcompanion.app.ui.workout.ExerciseManagerSheet
+import com.watchcompanion.app.ui.workout.ExerciseManagerViewModel
+import com.watchcompanion.app.ui.workout.WorkoutHomeScreen
+import com.watchcompanion.app.ui.workout.WorkoutHomeViewModel
+import com.watchcompanion.app.ui.workout.WorkoutPlanBuilderScreen
+import com.watchcompanion.app.ui.workout.WorkoutPlanViewModel
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import java.io.File
@@ -166,6 +177,17 @@ fun WatchAppShell(
                             navigateToTab(navController, TopLevelTab.LOGS)
                         },
                         onNavigateTab = { tab -> navigateToTab(navController, tab) }
+                    )
+                }
+                composable<WatchRoute.Workout> {
+                    WorkoutTabDestination(
+                        workoutHomeViewModel = viewModels.workoutHome,
+                        exerciseManagerViewModel = viewModels.exerciseManager,
+                        onCreatePlan = { navController.navigate(WatchRoute.WorkoutPlanBuilder(null)) },
+                        onEditPlan = { planUuid -> navController.navigate(WatchRoute.WorkoutPlanBuilder(planUuid)) },
+                        onOpenActiveSession = { sessionUuid ->
+                            navController.navigate(WatchRoute.ActiveWorkoutChecklist(sessionUuid))
+                        }
                     )
                 }
                 composable<WatchRoute.Logs> {
@@ -267,6 +289,23 @@ fun WatchAppShell(
                         }
                     )
                 }
+                composable<WatchRoute.WorkoutPlanBuilder> { entry ->
+                    val route = entry.toRoute<WatchRoute.WorkoutPlanBuilder>()
+                    WorkoutPlanBuilderDestination(
+                        container = container,
+                        route = route,
+                        onBackClick = { navController.popBackStack() }
+                    )
+                }
+                composable<WatchRoute.ActiveWorkoutChecklist> { entry ->
+                    val route = entry.toRoute<WatchRoute.ActiveWorkoutChecklist>()
+                    ActiveWorkoutDestination(
+                        container = container,
+                        route = route,
+                        watchViewModel = viewModels.watch,
+                        onBackClick = { navController.popBackStack() }
+                    )
+                }
             }
         }
 
@@ -288,7 +327,9 @@ private data class ShellViewModels(
     val dailyNotes: DailyNotesViewModel? = null,
     val bodyLogs: BodyLogsViewModel? = null,
     val watch: WatchViewModel? = null,
-    val today: TodayViewModel? = null
+    val today: TodayViewModel? = null,
+    val workoutHome: WorkoutHomeViewModel? = null,
+    val exerciseManager: ExerciseManagerViewModel? = null
 )
 
 @Composable
@@ -301,7 +342,9 @@ private fun rememberShellViewModels(container: AppContainer?): ShellViewModels {
         dailyNotes = viewModel { DailyNotesViewModel(container) },
         bodyLogs = viewModel { BodyLogsViewModel(container) },
         watch = viewModel { WatchViewModel(container) },
-        today = viewModel { TodayViewModel(container) }
+        today = viewModel { TodayViewModel(container) },
+        workoutHome = viewModel { WorkoutHomeViewModel(container) },
+        exerciseManager = viewModel { ExerciseManagerViewModel(container) }
     )
 }
 
@@ -756,4 +799,128 @@ private fun LocalProfileDestination(
             onDismiss = watchViewModel::dismissPairingSheet
         )
     }
+}
+
+@Composable
+private fun WorkoutTabDestination(
+    workoutHomeViewModel: WorkoutHomeViewModel?,
+    exerciseManagerViewModel: ExerciseManagerViewModel?,
+    onCreatePlan: () -> Unit,
+    onEditPlan: (String) -> Unit,
+    onOpenActiveSession: (String) -> Unit
+) {
+    if (workoutHomeViewModel == null) {
+        WorkoutPlaceholderScreen()
+        return
+    }
+    val state by workoutHomeViewModel.uiState.collectAsStateWithLifecycle()
+    var showExerciseManager by remember { mutableStateOf(false) }
+
+    WorkoutHomeScreen(
+        uiState = state,
+        onSelectDate = workoutHomeViewModel::selectDate,
+        onDismissNudge = workoutHomeViewModel::dismissReadinessNudge,
+        onToggleEditSplit = workoutHomeViewModel::toggleEditSplitMode,
+        onAssignWeeklyPlan = workoutHomeViewModel::assignWeeklyPlan,
+        onAssignDateOverride = workoutHomeViewModel::assignDateOverride,
+        onClearDateOverride = workoutHomeViewModel::clearDateOverride,
+        onStartScheduledWorkout = { planUuid ->
+            workoutHomeViewModel.startScheduledWorkout(planUuid, onOpenActiveSession)
+        },
+        onStartQuickWorkout = { type, title ->
+            workoutHomeViewModel.startQuickWorkout(type, title, onOpenActiveSession)
+        },
+        onResumeSession = onOpenActiveSession,
+        onOpenExerciseManager = {
+            exerciseManagerViewModel?.clearSeedFeedback()
+            showExerciseManager = true
+        },
+        onCreatePlan = onCreatePlan,
+        onEditPlan = onEditPlan
+    )
+
+    if (showExerciseManager && exerciseManagerViewModel != null) {
+        val exState by exerciseManagerViewModel.uiState.collectAsStateWithLifecycle()
+        ExerciseManagerSheet(
+            uiState = exState,
+            onSearchChange = exerciseManagerViewModel::updateSearch,
+            onSelectMuscleFilter = exerciseManagerViewModel::selectMuscleFilter,
+            onToggleArchivedVisibility = exerciseManagerViewModel::toggleShowArchived,
+            onImportBeginnerCatalog = exerciseManagerViewModel::importBeginnerCatalog,
+            onSaveExercise = { input -> exerciseManagerViewModel.saveExercise(input) },
+            onToggleArchive = exerciseManagerViewModel::toggleArchive,
+            onDeleteExercise = exerciseManagerViewModel::deleteExercise,
+            onDismiss = { showExerciseManager = false }
+        )
+    }
+}
+
+@Composable
+private fun WorkoutPlanBuilderDestination(
+    container: AppContainer?,
+    route: WatchRoute.WorkoutPlanBuilder,
+    onBackClick: () -> Unit,
+    vm: WorkoutPlanViewModel? = container?.let {
+        viewModel(key = "workout_plan_${route.planClientUuid ?: "new"}") {
+            WorkoutPlanViewModel(it, route.planClientUuid)
+        }
+    }
+) {
+    if (vm == null) {
+        onBackClick()
+        return
+    }
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    WorkoutPlanBuilderScreen(
+        uiState = state,
+        onBackClick = onBackClick,
+        onNameChange = vm::updateName,
+        onWorkoutTypeChange = vm::updateWorkoutType,
+        onGoalChange = vm::updateGoal,
+        onGoalDescriptionChange = vm::updateGoalDescription,
+        onShowExercisePicker = vm::setShowExercisePicker,
+        onAddExercise = vm::addExercise,
+        onUpdateItem = vm::updateItem,
+        onMoveItemUp = vm::moveItemUp,
+        onMoveItemDown = vm::moveItemDown,
+        onRemoveItem = vm::removeItem,
+        onSavePlan = { vm.savePlan(onSaved = onBackClick) },
+        onDeletePlan = { vm.deletePlan(onDeleted = onBackClick) }
+    )
+}
+
+@Composable
+private fun ActiveWorkoutDestination(
+    container: AppContainer?,
+    route: WatchRoute.ActiveWorkoutChecklist,
+    watchViewModel: WatchViewModel?,
+    onBackClick: () -> Unit,
+    vm: ActiveWorkoutViewModel? = container?.let {
+        viewModel(key = "active_workout_${route.sessionClientUuid}") {
+            ActiveWorkoutViewModel(it, route.sessionClientUuid)
+        }
+    }
+) {
+    if (vm == null) {
+        onBackClick()
+        return
+    }
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    val liveState = watchViewModel?.uiState?.collectAsStateWithLifecycle()?.value?.liveMeasurementState
+    val liveBpm = (liveState as? LiveMeasurementState.Reading)
+        ?.takeIf { it.metricType == LiveMetricType.HR }
+        ?.value
+    ActiveWorkoutChecklistScreen(
+        uiState = state,
+        liveWatchBpm = liveBpm,
+        onBackClick = onBackClick,
+        onSelectItem = { item -> vm.selectItem(item) },
+        onCompleteItem = vm::markItemCompleted,
+        onSkipItem = vm::skipItem,
+        onReopenItem = vm::reopenItem,
+        onShowAddExercise = vm::setShowAddExerciseSheet,
+        onAddAdHocExercise = vm::addAdHocExercise,
+        onCaloriesInputChange = vm::updateCaloriesInput,
+        onFinishSession = { vm.finishSession(onFinished = onBackClick) }
+    )
 }

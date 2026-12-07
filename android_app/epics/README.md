@@ -59,7 +59,7 @@ Every epic enforces two complementary verification gates before moving on:
 | **Epic 10:** Android CameraX Barcode, EN/JP Nutrition Facts OCR & Vision AI | Phase 6 (Diet) | 3 | `[x]` Completed | [`epic-10-diet-camera-scanning-ocr-ai/README.md`](./epic-10-diet-camera-scanning-ocr-ai/README.md) |
 | **Epic 11:** Web Dashboard `/diet`, 24h Meal Markers & `watch-health` Skill | Phase 6 (Diet) | 3 | `[x]` Completed | [`epic-11-diet-web-dashboard-and-skill/README.md`](./epic-11-diet-web-dashboard-and-skill/README.md) |
 | **Epic 12:** Workout Core Schema, `0x77`/`0x78` BLE Protocol & Offline Data Layer | Phase 7 (Gym & Workouts) | 3 | `[~]` Ongoing | [`epic-12-workout-core-ble-and-sync/README.md`](./epic-12-workout-core-ble-and-sync/README.md) |
-| **Epic 13:** Android `Workout` Tab, Weekly Split Schedule & Active Session Checklist | Phase 7 (Gym & Workouts) | 3 | `[ ]` Todo | [`epic-13-workout-android-schedule-and-checklist/README.md`](./epic-13-workout-android-schedule-and-checklist/README.md) |
+| **Epic 13:** Android `Workout` Tab, Weekly Split Schedule & Active Session Checklist | Phase 7 (Gym & Workouts) | 3 | `[x]` Completed | [`epic-13-workout-android-schedule-and-checklist/README.md`](./epic-13-workout-android-schedule-and-checklist/README.md) |
 | **Epic 14:** Android Strength Per-Set UI & Cardio `0x77`/`0x78` Live HR UI | Phase 7 (Gym & Workouts) | 3 | `[ ]` Todo | [`epic-14-workout-android-strength-and-cardio-ui/README.md`](./epic-14-workout-android-strength-and-cardio-ui/README.md) |
 | **Epic 15:** Web Dashboard `/workouts`, 24h Overlays & `watch-health` AI Planner | Phase 7 (Gym & Workouts) | 3 | `[ ]` Todo | [`epic-15-workout-web-dashboard-and-skill/README.md`](./epic-15-workout-web-dashboard-and-skill/README.md) |
 | **Epic 16:** Navigation Simplification — Top-Right Profile Header & Watch-in-Settings Consolidation | Phase 8 (Nav Polish) | 3 | `[ ]` Todo | [`epic-16-navigation-watch-settings-consolidation/README.md`](./epic-16-navigation-watch-settings-consolidation/README.md) |
@@ -96,9 +96,9 @@ Every epic enforces two complementary verification gates before moving on:
 - `[x]` **Story 12.3:** [Workout REST API, Mobile Bidirectional Sync & Android Room Entities/DAOs (`web_dashboard/` + `android_app/`)](./epic-12-workout-core-ble-and-sync/story-12.3-workout-rest-api-mobile-sync-and-room.md)
 
 ### Epic 13 — Android `Workout` Tab, Weekly Split Schedule & Active Session Checklist
-- `[ ]` **Story 13.1:** [5th `Workout` Nav Tab, Weekly Split Schedule, Goal/Why Card & Readiness Nudge](./epic-13-workout-android-schedule-and-checklist/story-13.1-workout-tab-schedule-and-readiness-nudge.md)
-- `[ ]` **Story 13.2:** [Offline Exercise Catalog (Beginner Seed + Custom CRUD) & Workout Plan Builder](./epic-13-workout-android-schedule-and-checklist/story-13.2-manage-exercises-and-workout-plans-offline.md)
-- `[ ]` **Story 13.3:** [Active Scheduled Workout Checklist (Non-Linear Execution, Remaining Counter & Session Save)](./epic-13-workout-android-schedule-and-checklist/story-13.3-active-workout-checklist-and-session-lifecycle.md)
+- `[x]` **Story 13.1:** [5th `Workout` Nav Tab, Weekly Split Schedule, Goal/Why Card & Readiness Nudge](./epic-13-workout-android-schedule-and-checklist/story-13.1-workout-tab-schedule-and-readiness-nudge.md)
+- `[x]` **Story 13.2:** [Offline Exercise Catalog (Beginner Seed + Custom CRUD) & Workout Plan Builder](./epic-13-workout-android-schedule-and-checklist/story-13.2-manage-exercises-and-workout-plans-offline.md)
+- `[x]` **Story 13.3:** [Active Scheduled Workout Checklist (Non-Linear Execution, Remaining Counter & Session Save)](./epic-13-workout-android-schedule-and-checklist/story-13.3-active-workout-checklist-and-session-lifecycle.md)
 
 ### Epic 14 — Android Strength Per-Set UI & Cardio `0x77`/`0x78` Live HR UI
 - `[ ]` **Story 14.1:** [Strength Execution UI (Independent Per-Set Weight/Reps/Timed Holds, `form_cues`, Auto-Progression & YouTube Demo)](./epic-14-workout-android-strength-and-cardio-ui/story-14.1-strength-per-set-ui-and-auto-progression.md)

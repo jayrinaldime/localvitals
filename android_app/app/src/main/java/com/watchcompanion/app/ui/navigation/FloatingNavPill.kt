@@ -15,10 +15,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Watch
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.Icon
@@ -100,7 +102,7 @@ fun FloatingNavPill(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    .padding(horizontal = 4.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -151,13 +153,15 @@ private fun NavPillItem(tab: TopLevelTab, selected: Boolean, onClick: () -> Unit
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
             ),
             color = tint,
-            maxLines = 1
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
 
 private fun TopLevelTab.icon(selected: Boolean): ImageVector = when (this) {
     TopLevelTab.TODAY -> if (selected) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder
+    TopLevelTab.WORKOUT -> if (selected) Icons.Rounded.FitnessCenter else Icons.Outlined.FitnessCenter
     TopLevelTab.LOGS -> if (selected) Icons.Rounded.EditNote else Icons.Outlined.EditNote
     TopLevelTab.WATCH -> if (selected) Icons.Rounded.Watch else Icons.Outlined.Watch
     TopLevelTab.SETTINGS -> if (selected) Icons.Rounded.Settings else Icons.Outlined.Settings

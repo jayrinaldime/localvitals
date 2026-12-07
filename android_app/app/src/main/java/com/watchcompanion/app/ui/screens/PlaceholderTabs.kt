@@ -109,6 +109,34 @@ fun TodayPlaceholderScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun WorkoutPlaceholderScreen(modifier: Modifier = Modifier) {
+    val colors = WatchTheme.colors
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("screen_workout"),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = NavBarClearance),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            WatchCard {
+                Text(
+                    text = stringResource(R.string.nav_workout),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.textPrimary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.workout_placeholder_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun LogsPlaceholderScreen(modifier: Modifier = Modifier) {
     val colors = WatchTheme.colors
     LazyColumn(

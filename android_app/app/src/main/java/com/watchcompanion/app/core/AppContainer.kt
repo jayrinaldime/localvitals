@@ -24,6 +24,7 @@ import com.watchcompanion.app.data.remote.WatchApiClientFactory
 import com.watchcompanion.app.data.sync.RetentionPruner
 import com.watchcompanion.app.data.sync.SyncCoordinator
 import com.watchcompanion.app.data.sync.SyncCoordinatorDependencies
+import com.watchcompanion.app.data.workout.BeginnerExerciseSeeder
 import com.watchcompanion.app.notifications.BatteryAlertNotifier
 import com.watchcompanion.app.notifications.WatchBatteryNotifier
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +56,7 @@ interface AppContainer {
     val batteryAlertNotifier: BatteryAlertNotifier
     val barcodeLookupRepository: BarcodeLookupRepository
     val photoEstimateRepository: PhotoEstimateRepository
+    val beginnerExerciseSeeder: BeginnerExerciseSeeder
 }
 
 class DefaultAppContainer(
@@ -140,6 +142,14 @@ class DefaultAppContainer(
         PhotoEstimateRepository(
             endpointResolver = endpointResolver,
             apiClientFactory = apiClientFactory
+        )
+    }
+
+    override val beginnerExerciseSeeder: BeginnerExerciseSeeder by lazy {
+        BeginnerExerciseSeeder(
+            context = appContext,
+            workoutDao = database.workoutDao(),
+            clock = clock
         )
     }
 

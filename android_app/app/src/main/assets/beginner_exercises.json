@@ -1,0 +1,272 @@
+[
+  {
+    "client_uuid": "d3be6cf6-6fb1-5f76-bc5f-1e6cb76fcc63",
+    "name": "Chest Press Machine",
+    "muscle_group": "chest",
+    "target_muscle": "mid_chest",
+    "equipment_type": "machine",
+    "weight_basis": "total",
+    "machine_notes": "Adjust seat so handles align with mid-chest.",
+    "form_cues": "Keep shoulder blades pinned back; press smoothly without locking elbows."
+  },
+  {
+    "client_uuid": "d36e12a4-f38b-53ae-ae90-958a87b0d347",
+    "name": "Incline Chest Press Machine",
+    "muscle_group": "chest",
+    "target_muscle": "upper_chest",
+    "equipment_type": "machine",
+    "weight_basis": "total",
+    "machine_notes": "Set seat slightly lower so handles press upward at ~30 deg.",
+    "form_cues": "Control the eccentric for 2 seconds; avoid shrugging shoulders."
+  },
+  {
+    "client_uuid": "51829256-9c7c-54d0-aca4-7f45776f9ba9",
+    "name": "Pec Deck Fly",
+    "muscle_group": "chest",
+    "target_muscle": "inner_chest",
+    "equipment_type": "machine",
+    "weight_basis": "total",
+    "machine_notes": "Set arm stops to comfortable stretch; elbows slightly bent.",
+    "form_cues": "Squeeze chest at the center; keep elbows at shoulder height."
+  },
+  {
+    "client_uuid": "5b374c97-f899-51d7-bf68-aa40a8a80e48",
+    "name": "Lat Pulldown",
+    "muscle_group": "back",
+    "target_muscle": "lats",
+    "equipment_type": "cable",
+    "weight_basis": "total",
+    "machine_notes": "Lock thigh pad snug against legs.",
+    "form_cues": "Pull elbows down toward hips; touch bar to upper chest."
+  },
+  {
+    "client_uuid": "1b4aa98c-8cd1-5288-afd2-d58c4c1274ff",
+    "name": "Seated Cable Row",
+    "muscle_group": "back",
+    "target_muscle": "mid_back",
+    "equipment_type": "cable",
+    "weight_basis": "total",
+    "machine_notes": "Keep knees slightly bent on footplate.",
+    "form_cues": "Drive elbows back and squeeze shoulder blades together; avoid swinging torso."
+  },
+  {
+    "client_uuid": "40eb94bc-d246-580a-aa29-74d3e178a8a8",
+    "name": "Assisted Pull-Up Machine",
+    "muscle_group": "back",
+    "target_muscle": "lats",
+    "equipment_type": "machine",
+    "weight_basis": "bodyweight",
+    "machine_notes": "More counterweight = easier; record counterweight in notes if desired.",
+    "form_cues": "Full hang at bottom; pull chin over bar with controlled tempo."
+  },
+  {
+    "client_uuid": "df974a37-9f90-5a61-8cf3-6d71c6f8b09f",
+    "name": "Back Extension",
+    "muscle_group": "back",
+    "target_muscle": "lower_back",
+    "equipment_type": "bodyweight",
+    "weight_basis": "bodyweight",
+    "machine_notes": "Set hip pad just below hip crease.",
+    "form_cues": "Hinge at hips with neutral spine; stop at straight body line."
+  },
+  {
+    "client_uuid": "77c8b733-aa25-57b0-a630-7b786dfca328",
+    "name": "Shoulder Press Machine",
+    "muscle_group": "shoulders",
+    "target_muscle": "front_delts",
+    "equipment_type": "machine",
+    "weight_basis": "total",
+    "machine_notes": "Align handles with ear level at start.",
+    "form_cues": "Brace core; press overhead without arching lower back."
+  },
+  {
+    "client_uuid": "a3a2a3a3-19d4-500f-b2ce-553ae51d8575",
+    "name": "Dumbbell Lateral Raise",
+    "muscle_group": "shoulders",
+    "target_muscle": "side_delts",
+    "equipment_type": "dumbbell",
+    "weight_basis": "per_hand",
+    "machine_notes": "Enter weight of a single dumbbell.",
+    "form_cues": "Raise arms to shoulder height with soft elbow bend; control descent."
+  },
+  {
+    "client_uuid": "7ff2c2ac-aa2a-5c7f-9075-ce1faa9075c1",
+    "name": "Cable Face Pull",
+    "muscle_group": "shoulders",
+    "target_muscle": "rear_delts",
+    "equipment_type": "cable",
+    "weight_basis": "total",
+    "machine_notes": "Set pulley at upper-chest to eye height with rope attachment.",
+    "form_cues": "Pull rope toward forehead while externally rotating thumbs back."
+  },
+  {
+    "client_uuid": "4afb3acc-4045-55db-80d0-99902a0f6ddc",
+    "name": "Dumbbell Bicep Curl",
+    "muscle_group": "biceps",
+    "target_muscle": "biceps_brachii",
+    "equipment_type": "dumbbell",
+    "weight_basis": "per_hand",
+    "machine_notes": "Enter weight of a single dumbbell.",
+    "form_cues": "Keep elbows tucked at sides; avoid swinging shoulders."
+  },
+  {
+    "client_uuid": "f59deec4-d899-5bf4-8ded-002914f16bfa",
+    "name": "Cable Bicep Curl",
+    "muscle_group": "biceps",
+    "target_muscle": "biceps_brachii",
+    "equipment_type": "cable",
+    "weight_basis": "total",
+    "machine_notes": "Low pulley with straight or EZ bar.",
+    "form_cues": "Constant tension at bottom; squeeze at top."
+  },
+  {
+    "client_uuid": "88386457-61a4-5a07-a344-c1fe7825914a",
+    "name": "Cable Tricep Pushdown",
+    "muscle_group": "triceps",
+    "target_muscle": "triceps_lateral",
+    "equipment_type": "cable",
+    "weight_basis": "total",
+    "machine_notes": "High pulley with rope or V-bar.",
+    "form_cues": "Pin elbows to ribs; extend fully at bottom."
+  },
+  {
+    "client_uuid": "003f2970-12c0-509b-beff-1ea11bf7443e",
+    "name": "Overhead Cable Tricep Extension",
+    "muscle_group": "triceps",
+    "target_muscle": "triceps_long_head",
+    "equipment_type": "cable",
+    "weight_basis": "total",
+    "machine_notes": "Mid/low pulley with rope.",
+    "form_cues": "Keep elbows pointing forward; stretch triceps behind head."
+  },
+  {
+    "client_uuid": "e4ee1c23-bb74-5643-9134-5cc348b26a7b",
+    "name": "Leg Press",
+    "muscle_group": "quads",
+    "target_muscle": "quadriceps",
+    "equipment_type": "machine",
+    "weight_basis": "total",
+    "machine_notes": "Place feet shoulder-width apart mid-sled.",
+    "form_cues": "Lower until knees reach ~90 deg without lifting lower back; do not lock knees."
+  },
+  {
+    "client_uuid": "ef3f60f2-fbbb-5a27-8abe-d6707a499a94",
+    "name": "Leg Extension",
+    "muscle_group": "quads",
+    "target_muscle": "quadriceps",
+    "equipment_type": "machine",
+    "weight_basis": "total",
+    "machine_notes": "Align knee joint with machine pivot; pad above ankles.",
+    "form_cues": "Pause 1 second at top contraction; lower slowly."
+  },
+  {
+    "client_uuid": "a935df28-9a7f-52d7-b50b-2ae97b71897a",
+    "name": "Seated Leg Curl",
+    "muscle_group": "hamstrings",
+    "target_muscle": "hamstrings",
+    "equipment_type": "machine",
+    "weight_basis": "total",
+    "machine_notes": "Lock lap pad firmly; ankle pad just above heels.",
+    "form_cues": "Curl heels under seat with controlled return."
+  },
+  {
+    "client_uuid": "5e4d915a-26cd-51cd-91ad-7a327fa987ee",
+    "name": "Lying Leg Curl",
+    "muscle_group": "hamstrings",
+    "target_muscle": "hamstrings",
+    "equipment_type": "machine",
+    "weight_basis": "total",
+    "machine_notes": "Align knees just off the edge of the bench.",
+    "form_cues": "Keep hips pressed into pad throughout the curl."
+  },
+  {
+    "client_uuid": "911cdd3f-b4bd-5170-8f45-9fd8ca0baaba",
+    "name": "Goblet Squat",
+    "muscle_group": "quads",
+    "target_muscle": "quadriceps_glutes",
+    "equipment_type": "dumbbell",
+    "weight_basis": "total",
+    "machine_notes": "Hold one dumbbell vertically against chest.",
+    "form_cues": "Sit hips between knees; keep chest tall and heels flat."
+  },
+  {
+    "client_uuid": "de4cd080-3bba-5dd8-8366-7e9952fb8647",
+    "name": "Hip Abductor Machine",
+    "muscle_group": "glutes",
+    "target_muscle": "glute_medius",
+    "equipment_type": "machine",
+    "weight_basis": "total",
+    "machine_notes": "Pads on outer knees.",
+    "form_cues": "Push knees outward smoothly; pause at peak contraction."
+  },
+  {
+    "client_uuid": "2227316e-17d0-5023-b8cc-d803c3203318",
+    "name": "Standing Calf Raise",
+    "muscle_group": "calves",
+    "target_muscle": "gastrocnemius",
+    "equipment_type": "machine",
+    "weight_basis": "total",
+    "machine_notes": "Balls of feet on platform edge.",
+    "form_cues": "Full stretch at bottom; pause 1 second on tiptoes."
+  },
+  {
+    "client_uuid": "ab6db215-e7e2-589a-b152-bb66a4d692f2",
+    "name": "Ab Crunch Machine",
+    "muscle_group": "core",
+    "target_muscle": "rectus_abdominis",
+    "equipment_type": "machine",
+    "weight_basis": "total",
+    "machine_notes": "Adjust seat so chest pad sits below collarbones.",
+    "form_cues": "Curl ribs toward pelvis rather than pulling with arms."
+  },
+  {
+    "client_uuid": "2c2deec7-0589-5868-9122-8e086ab76173",
+    "name": "Plank",
+    "muscle_group": "core",
+    "target_muscle": "transverse_abdominis",
+    "equipment_type": "bodyweight",
+    "weight_basis": "bodyweight",
+    "machine_notes": "Timed hold (seconds).",
+    "form_cues": "Squeeze glutes and brace abs; keep body in a straight line."
+  },
+  {
+    "client_uuid": "11872b13-abb2-57f8-843e-f73419baf098",
+    "name": "Treadmill",
+    "muscle_group": "cardio",
+    "target_muscle": "aerobic_system",
+    "equipment_type": "cardio_machine",
+    "weight_basis": "bodyweight",
+    "machine_notes": "Track speed (km/h), incline (%), and distance.",
+    "form_cues": "Maintain upright posture; avoid holding handrails continuously."
+  },
+  {
+    "client_uuid": "449b19eb-04f1-5691-a110-23e32d10c6ed",
+    "name": "Stationary Bike",
+    "muscle_group": "cardio",
+    "target_muscle": "aerobic_system",
+    "equipment_type": "cardio_machine",
+    "weight_basis": "bodyweight",
+    "machine_notes": "Set seat height so knee has slight bend at bottom of stroke.",
+    "form_cues": "Keep steady cadence (70-90 RPM) in target HR zone."
+  },
+  {
+    "client_uuid": "0bfe2d5f-166c-5ba4-9c7a-538b7eb3b652",
+    "name": "Elliptical",
+    "muscle_group": "cardio",
+    "target_muscle": "aerobic_system",
+    "equipment_type": "cardio_machine",
+    "weight_basis": "bodyweight",
+    "machine_notes": "Low-impact full-body cardio.",
+    "form_cues": "Keep heels flat on pedals; drive smoothly with arms and legs."
+  },
+  {
+    "client_uuid": "0ed0681b-b43b-5646-b156-1e52edf11cb6",
+    "name": "Rowing Machine",
+    "muscle_group": "cardio",
+    "target_muscle": "aerobic_system",
+    "equipment_type": "cardio_machine",
+    "weight_basis": "bodyweight",
+    "machine_notes": "Set damper 3-5 for general aerobic work.",
+    "form_cues": "Drive with legs first, then lean back slightly and pull handle to lower ribs."
+  }
+]

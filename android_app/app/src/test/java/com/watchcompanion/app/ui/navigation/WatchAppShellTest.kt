@@ -19,7 +19,7 @@ class WatchAppShellTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun floatingNavPill_switchesAcrossAllFourTabs() {
+    fun floatingNavPill_switchesAcrossAllFiveTabs() {
         composeRule.setContent {
             WatchTheme(themeMode = ThemeMode.DARK) {
                 WatchAppShell(
@@ -31,6 +31,9 @@ class WatchAppShellTest {
         }
 
         composeRule.onNodeWithTag("screen_today").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("nav_tab_workout").performClick()
+        composeRule.onNodeWithTag("screen_workout").assertIsDisplayed()
 
         composeRule.onNodeWithTag("nav_tab_logs").performClick()
         composeRule.onNodeWithTag("screen_logs").assertIsDisplayed()

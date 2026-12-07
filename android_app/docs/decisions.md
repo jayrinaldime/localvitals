@@ -28,6 +28,7 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 | AD-018 | 2026-12-07 | Host Diet Today inside `Logs` 3-way `[ Diet | Notes | Body ]` toggle, extract `WatchRoute.FoodPicker` full-screen destination, and store `dietAutoTagAlcohol` in `PreferencesRepository` | Accepted |
 | AD-019 | 2026-12-07 | Unified `WatchRoute.DietScanner` (CameraX `1.5.2` + ML Kit Barcode & Japanese/Latin OCR), tiered Room-first barcode cache, pure-Kotlin `NutritionLabelParser`, and `<= 1024px` EXIF-stripped VLM photo fallback | Accepted |
 | AD-020 | 2026-12-07 | Workout `0x77`/`0x78` pure-Kotlin/Python codecs, 8-table Room `v3` (`MIGRATION_2_3`) keyed by `(user_id, client_uuid)` with `WorkoutHrSampleEntity` `user_id` scoping, and `WorkoutSyncHandler` / `mobile_workouts.py` | Accepted |
+| AD-021 | 2026-12-07 | 5th `Workout` nav tab, deterministic `uuid5` `beginner_exercises.json` seeding, `WorkoutScheduleResolver` (`date_override` > `weekly`), `ReadinessNudgeEvaluator`, and non-linear Room-backed `ActiveWorkoutChecklistScreen` | Accepted |
 
 ---
 
@@ -172,3 +173,16 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
   2. Upgrade `WatchDatabase` from `version = 2` to `version = 3` (`MIGRATION_2_3`, exporting `3.json`) for the 8 workout tables (`workout_exercises`, `workout_plans`, `workout_plan_items`, `workout_schedule`, `workout_sessions`, `workout_session_items`, `workout_sets`, `workout_hr_samples`), keying user-editable tables by `(user_id, client_uuid)` and scoping `WorkoutHrSampleEntity` by `(user_id, session_client_uuid, measured_ts_utc)` for multi-user `RetentionDao` pruning and `UserMigrationDao.remapLocalUserId`.
   3. Isolate server-side workout mobile push/pull UUID→FK resolution in `core/src/core/sync/mobile_workouts.py` and Android push/pull collection + LWW merging in `WorkoutSyncHandler` + `WorkoutSyncMappers`.
 - **Rationale:** Preserves 100% offline-first workout logging and existing `v2` user/diet data across upgrades, keeps `SyncCoordinator` and `mobile.py` modular, and guarantees `RetentionDao` never prunes `PENDING_PUSH` workout sessions, sets, or 5s HR samples.
+
+
+---
+
+### AD-021: 5th `Workout` Tab, Shared `uuid5` Beginner Catalog, Weekly Schedule & Non-Linear Checklist
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Decision:**
+  1. Add `WORKOUT` (`WatchRoute.Workout`) as the 5th destination in `FloatingNavPill` (`TODAY · WORKOUT · LOGS · WATCH · SETTINGS`), along with `WatchRoute.WorkoutPlanBuilder` and `WatchRoute.ActiveWorkoutChecklist`.
+  2. Bundle `app/src/main/assets/beginner_exercises.json` generated from `core.queries.workouts.BEGINNER_EXERCISE_CATALOG` with identical `uuid5(_SEED_NAMESPACE, "beginner:<name>")` `client_uuid`s, and seed idempotently via `BeginnerExerciseSeeder` on first profile load and via one-tap import in `ExerciseManagerSheet`.
+  3. Implement pure-Kotlin `WorkoutScheduleResolver` (`date_override` precedence over `weekly` `day_of_week` `0..6` Mon–Sun, explicit `null` Rest Days) and `ReadinessNudgeEvaluator` (flagging sleep `< 300` min or `restingHr >= mean + 2.0 * stddev` with `>= 7` baseline days).
+  4. Persist active workout sessions (`end_ts_utc = null`) and per-item `execution_order` / `status` directly in Room (`WorkoutDao.startSessionWithItems` + `ActiveWorkoutViewModel`) so non-linear execution survives app backgrounding or process death offline.
+- **Rationale:** Sharing deterministic `uuid5` `client_uuid`s prevents duplicate starter exercises when syncing between Android and the home server, while Room-backed checklist state guarantees zero lost workout progress offline.

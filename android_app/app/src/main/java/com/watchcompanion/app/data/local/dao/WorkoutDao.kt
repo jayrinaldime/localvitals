@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import com.watchcompanion.app.data.local.entity.SyncState
 import com.watchcompanion.app.data.local.entity.WorkoutExerciseEntity
@@ -64,6 +65,13 @@ interface WorkoutDao {
     )
     fun observePlans(userId: Long): Flow<List<WorkoutPlanEntity>>
 
+    @Query(
+        "SELECT * FROM workout_plans " +
+            "WHERE user_id = :userId AND deleted_utc IS NULL " +
+            "ORDER BY name ASC"
+    )
+    suspend fun getPlans(userId: Long): List<WorkoutPlanEntity>
+
     @Query("SELECT * FROM workout_plans WHERE user_id = :userId AND client_uuid = :clientUuid LIMIT 1")
     suspend fun getPlanByUuid(userId: Long, clientUuid: String): WorkoutPlanEntity?
 
@@ -88,6 +96,20 @@ interface WorkoutDao {
             "ORDER BY exercise_order ASC"
     )
     fun observePlanItems(userId: Long, planClientUuid: String): Flow<List<WorkoutPlanItemEntity>>
+
+    @Query(
+        "SELECT * FROM workout_plan_items " +
+            "WHERE user_id = :userId AND deleted_utc IS NULL " +
+            "ORDER BY plan_client_uuid ASC, exercise_order ASC"
+    )
+    fun observeAllPlanItems(userId: Long): Flow<List<WorkoutPlanItemEntity>>
+
+    @Query(
+        "SELECT * FROM workout_plan_items " +
+            "WHERE user_id = :userId AND plan_client_uuid = :planClientUuid AND deleted_utc IS NULL " +
+            "ORDER BY exercise_order ASC"
+    )
+    suspend fun getPlanItems(userId: Long, planClientUuid: String): List<WorkoutPlanItemEntity>
 
     @Query(
         "SELECT * FROM workout_plan_items WHERE user_id = :userId AND client_uuid = :clientUuid LIMIT 1"
@@ -116,6 +138,13 @@ interface WorkoutDao {
             "ORDER BY day_of_week ASC, slot_order ASC"
     )
     fun observeSchedule(userId: Long): Flow<List<WorkoutScheduleEntity>>
+
+    @Query(
+        "SELECT * FROM workout_schedule " +
+            "WHERE user_id = :userId AND deleted_utc IS NULL " +
+            "ORDER BY day_of_week ASC, slot_order ASC"
+    )
+    suspend fun getSchedules(userId: Long): List<WorkoutScheduleEntity>
 
     @Query("SELECT * FROM workout_schedule WHERE user_id = :userId AND client_uuid = :clientUuid LIMIT 1")
     suspend fun getScheduleByUuid(userId: Long, clientUuid: String): WorkoutScheduleEntity?
@@ -150,8 +179,23 @@ interface WorkoutDao {
     )
     fun observeSessionsForDate(userId: Long, localDate: String): Flow<List<WorkoutSessionEntity>>
 
+    @Query(
+        "SELECT * FROM workout_sessions " +
+            "WHERE user_id = :userId AND end_ts_utc IS NULL AND deleted_utc IS NULL " +
+            "ORDER BY start_ts_utc DESC LIMIT 1"
+    )
+    fun observeActiveSession(userId: Long): Flow<WorkoutSessionEntity?>
+
     @Query("SELECT * FROM workout_sessions WHERE user_id = :userId AND client_uuid = :clientUuid LIMIT 1")
     suspend fun getSessionByUuid(userId: Long, clientUuid: String): WorkoutSessionEntity?
+
+    @Transaction
+    suspend fun startSessionWithItems(session: WorkoutSessionEntity, items: List<WorkoutSessionItemEntity>) {
+        upsertSession(session)
+        if (items.isNotEmpty()) {
+            upsertSessionItems(items)
+        }
+    }
 
     @Upsert
     suspend fun upsertSession(entity: WorkoutSessionEntity)
@@ -178,6 +222,13 @@ interface WorkoutDao {
             "ORDER BY planned_order ASC"
     )
     fun observeSessionItems(userId: Long, sessionClientUuid: String): Flow<List<WorkoutSessionItemEntity>>
+
+    @Query(
+        "SELECT * FROM workout_session_items " +
+            "WHERE user_id = :userId AND session_client_uuid = :sessionClientUuid AND deleted_utc IS NULL " +
+            "ORDER BY planned_order ASC"
+    )
+    suspend fun getSessionItems(userId: Long, sessionClientUuid: String): List<WorkoutSessionItemEntity>
 
     @Query(
         "SELECT * FROM workout_session_items WHERE user_id = :userId AND client_uuid = :clientUuid LIMIT 1"

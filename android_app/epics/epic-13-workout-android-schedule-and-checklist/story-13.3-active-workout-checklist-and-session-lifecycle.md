@@ -1,7 +1,7 @@
 # Story 13.3: Active Scheduled Workout Checklist (Non-Linear Execution, Remaining Counter & Session Save)
 
 **Epic:** [Epic 13 — Android `Workout` Tab, Weekly Split Schedule & Active Session Checklist](./README.md)  
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Scope
 Build the Active Scheduled Workout Checklist screen (`ActiveWorkoutChecklistScreen` + `ActiveWorkoutViewModel`) that lets users start today's scheduled workout, pick and execute items in any order, mark individual items finished or skipped, add ad-hoc exercises mid-session, enter session calories, and save the completed session.
@@ -23,4 +23,4 @@ Build the Active Scheduled Workout Checklist screen (`ActiveWorkoutChecklistScre
 - Users can execute exercises in any order (e.g., `#3` before `#2`), mark each item finished, see the live remaining count drop, kill/reopen the app with zero lost progress, and save the finished session offline.
 
 ## Evidence & Artifacts
-- *(To be linked upon completion)*
+- [`artifacts/story-13.1-13.3-verification.log`](./artifacts/story-13.1-13.3-verification.log) (`ktlintCheck`, `detekt`, `testDebugUnitTest` 193/193, `lintDebug`, `assembleDebug`)

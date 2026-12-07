@@ -1,7 +1,7 @@
 # Story 13.1: 5th `Workout` Nav Tab, Weekly Split Schedule, Goal/Why Card & Readiness Nudge
 
 **Epic:** [Epic 13 — Android `Workout` Tab, Weekly Split Schedule & Active Session Checklist](./README.md)  
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Scope
 Add **Workout** as a 5th destination in `FloatingNavPill`, build `WorkoutHomeScreen` with the Mon–Sun weekly split strip (plus date overrides), Plan Goal/Why card, recovery-aware Readiness Nudge banner, active-session Resume banner, and quick-start actions.
@@ -21,4 +21,4 @@ Add **Workout** as a 5th destination in `FloatingNavPill`, build `WorkoutHomeScr
 - All edits write immediately to Room (`PENDING_PUSH`) and trigger non-blocking foreground sync.
 
 ## Evidence & Artifacts
-- *(To be linked upon completion)*
+- [`artifacts/story-13.1-13.3-verification.log`](./artifacts/story-13.1-13.3-verification.log) (`ktlintCheck`, `detekt`, `testDebugUnitTest` 193/193, `lintDebug`, `assembleDebug`)

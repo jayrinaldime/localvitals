@@ -1,7 +1,7 @@
 # Story 13.2: Offline Exercise Catalog (Beginner Seed + Custom CRUD) & Workout Plan Builder
 
 **Epic:** [Epic 13 — Android `Workout` Tab, Weekly Split Schedule & Active Session Checklist](./README.md)  
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Scope
 Enable users to manage exercises/gym machines and create/edit reusable workout plans 100% offline on Android (including first-launch seeding of the ~25–30 beginner commercial gym machine catalog and editing AI-generated plans).
@@ -20,4 +20,4 @@ Enable users to manage exercises/gym machines and create/edit reusable workout p
 - AI-generated plans pulled from the server open and edit identically to manually created plans.
 
 ## Evidence & Artifacts
-- *(To be linked upon completion)*
+- [`artifacts/story-13.1-13.3-verification.log`](./artifacts/story-13.1-13.3-verification.log) (`ktlintCheck`, `detekt`, `testDebugUnitTest` 193/193, `lintDebug`, `assembleDebug`)

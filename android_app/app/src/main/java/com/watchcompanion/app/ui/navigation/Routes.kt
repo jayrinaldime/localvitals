@@ -25,9 +25,12 @@ sealed interface WatchRoute {
     @Serializable
     data object InitialSync : WatchRoute
 
-    // 4 Top-Level Tabs
+    // 5 Top-Level Tabs
     @Serializable
     data object Today : WatchRoute
+
+    @Serializable
+    data object Workout : WatchRoute
 
     @Serializable
     data object Logs : WatchRoute
@@ -53,10 +56,18 @@ sealed interface WatchRoute {
     // Diet CameraX Scanner (wired in Epic 10)
     @Serializable
     data class DietScanner(val mealType: String, val initialMode: String, val localDate: String) : WatchRoute
+
+    // Workout Plan Builder & Active Checklist (wired in Epic 13)
+    @Serializable
+    data class WorkoutPlanBuilder(val planClientUuid: String? = null) : WatchRoute
+
+    @Serializable
+    data class ActiveWorkoutChecklist(val sessionClientUuid: String) : WatchRoute
 }
 
 enum class TopLevelTab(val route: WatchRoute, @StringRes val labelRes: Int) {
     TODAY(WatchRoute.Today, R.string.nav_today),
+    WORKOUT(WatchRoute.Workout, R.string.nav_workout),
     LOGS(WatchRoute.Logs, R.string.nav_logs),
     WATCH(WatchRoute.Watch, R.string.nav_watch),
     SETTINGS(WatchRoute.Settings, R.string.nav_settings)

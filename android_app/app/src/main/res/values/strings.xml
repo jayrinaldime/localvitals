@@ -694,7 +694,7 @@
     <string name="workout_clear_override">Clear Override</string>
     <string name="workout_set_override">Override Date</string>
     <string name="workout_goal_badge">Goal: %1$s</string>
-    <string name="workout_start_scheduled">Start Scheduled %1$s</string>
+    <string name="workout_start_scheduled">Start</string>
     <string name="workout_quick_start_title">Quick Start</string>
     <string name="workout_quick_cardio">Live Cardio</string>
     <string name="workout_quick_lift">Quick Lift</string>

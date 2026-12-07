@@ -202,19 +202,17 @@ fun ActiveWorkoutChecklistScreen(
             }
 
             item(key = "remaining_header") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SectionHeader(title = stringResource(R.string.checklist_section_remaining))
-                    OutlinedButton(
-                        onClick = { onShowAddExercise(true) },
-                        modifier = Modifier.testTag("btn_checklist_add_exercise")
-                    ) {
-                        Text(text = stringResource(R.string.checklist_add_exercise))
+                SectionHeader(
+                    title = stringResource(R.string.checklist_section_remaining),
+                    trailing = {
+                        OutlinedButton(
+                            onClick = { onShowAddExercise(true) },
+                            modifier = Modifier.testTag("btn_checklist_add_exercise")
+                        ) {
+                            Text(text = stringResource(R.string.checklist_add_exercise))
+                        }
                     }
-                }
+                )
             }
 
             items(uiState.remainingItems, key = { it.sessionItem.clientUuid }) { item ->
@@ -228,25 +226,26 @@ fun ActiveWorkoutChecklistScreen(
 
             if (uiState.finishedItems.isNotEmpty()) {
                 item(key = "finished_header") {
-                    Row(
+                    SectionHeader(
+                        title = "${stringResource(
+                            R.string.checklist_section_finished
+                        )} (${uiState.finishedItems.size})",
                         modifier = Modifier
-                            .fillMaxWidth()
                             .clickable { finishedExpanded = !finishedExpanded }
                             .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        SectionHeader(
-                            title = "${stringResource(
-                                R.string.checklist_section_finished
-                            )} (${uiState.finishedItems.size})"
-                        )
-                        Icon(
-                            imageVector = if (finishedExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                            contentDescription = null,
-                            tint = colors.textSecondary
-                        )
-                    }
+                        trailing = {
+                            val expandIcon = if (finishedExpanded) {
+                                Icons.Rounded.ExpandLess
+                            } else {
+                                Icons.Rounded.ExpandMore
+                            }
+                            Icon(
+                                imageVector = expandIcon,
+                                contentDescription = null,
+                                tint = colors.textSecondary
+                            )
+                        }
+                    )
                 }
                 if (finishedExpanded) {
                     items(uiState.finishedItems, key = { it.sessionItem.clientUuid }) { item ->

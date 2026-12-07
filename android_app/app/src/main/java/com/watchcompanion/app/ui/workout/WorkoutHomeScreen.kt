@@ -316,23 +316,21 @@ private fun WeeklySplitStripCard(
 ) {
     val colors = WatchTheme.colors
     WatchCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            SectionHeader(title = stringResource(R.string.nav_workout))
-            TextButton(
-                onClick = onToggleEditSplit,
-                modifier = Modifier.testTag("btn_edit_split")
-            ) {
-                Text(
-                    text = stringResource(
-                        if (isEditSplitMode) R.string.workout_done_editing else R.string.workout_edit_split
+        SectionHeader(
+            title = stringResource(R.string.nav_workout),
+            trailing = {
+                TextButton(
+                    onClick = onToggleEditSplit,
+                    modifier = Modifier.testTag("btn_edit_split")
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (isEditSplitMode) R.string.workout_done_editing else R.string.workout_edit_split
+                        )
                     )
-                )
+                }
             }
-        }
+        )
         Spacer(modifier = Modifier.height(6.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -554,7 +552,7 @@ private fun ScheduledWorkoutCard(
                     .testTag("btn_start_scheduled"),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.metricEnergy)
             ) {
-                Text(text = stringResource(R.string.workout_start_scheduled, plan.name))
+                Text(text = stringResource(R.string.workout_start_scheduled))
             }
         }
     }

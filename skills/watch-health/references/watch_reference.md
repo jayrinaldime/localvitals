@@ -26,4 +26,5 @@
 | **SpO2** | Hourly `(min, max)`. Normal is `95–100%`. Dips `< 95%` warrant checking band fit; repeated `< 90%` warrants clinical follow-up. |
 | **HR Zones** | Age-adjusted when `profile.age_years` is set (`max_hr ≈ 220 - age_years`; default `190`): Rest (`<50%`), Light (`50–60%`), Moderate (`60–70%`), Vigorous (`70–85%`), Peak (`≥85%`). |
 | **Body Metrics & BMI** | Dated manual logs per profile: canonical `weight_kg` (optional `body_fat_pct`) and `height_cm`. Adult WHO BMI categories: Underweight (`<18.5`), Normal (`18.5–24.9`), Overweight (`25.0–29.9`), Obese (`≥30.0`). Use `profile.age_years`, `profile.sex`, and `body_metrics` trends to contextualize HRV, RHR, sleep targets, and training load. |
+| **Diet & Adaptive TDEE** | Goal-aware calorie/macro targets (`fat_loss`, `lean_bulk`, `recomp`, `maintenance`, `performance`), fixed `0%` (or `50%`) workout eat-back, and Weekly Adaptive TDEE estimated from logged intake and weight change over 14–28 days (`7,700 kcal/kg`). Alcoholic drinks auto-tag `#alcohol` in daily notes. |
 | **Recovery Strain** | Compound anomaly flag when `z_RHR ≥ +1.2` AND `z_HRV ≤ -1.2` vs. 30-day baseline. |

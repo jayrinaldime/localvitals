@@ -828,6 +828,196 @@ def _cmd_body(args: argparse.Namespace) -> int:
     return 2
 
 
+def _cmd_diet(args: argparse.Namespace) -> int:
+    import time as _time
+    import uuid as _uuid
+
+    from sqlalchemy import select as _select
+
+    from core.db.models import MealEntry, NutritionGoal
+    from core.queries.diet import (
+        compute_default_nutrition_goal,
+        get_active_nutrition_goal,
+        query_diet_day,
+        query_diet_range,
+        query_smart_food_items,
+    )
+    from core.sync.mobile import ensure_alcohol_daily_note_tag
+
+    repo = _make_repo(args)
+    uid = _resolve_user_or_fail(repo, args.user)
+    today_iso = datetime.date.today().isoformat()
+
+    if args.diet_action == "summary":
+        anchor = datetime.date.fromisoformat(args.date or today_iso)
+        from_date = (anchor - datetime.timedelta(days=max(1, args.days) - 1)).isoformat()
+        with repo.session() as sess:
+            day = query_diet_day(sess, uid, anchor.isoformat())
+            rng = query_diet_range(sess, uid, from_date=from_date, to_date=anchor.isoformat())
+        gs = day.goal_summary
+        t = day.totals
+        print(
+            f"Diet Summary ({day.local_date}) | Goal: {gs.goal_type} "
+            f"| {t.kcal:.0f} / {gs.effective_target_kcal:.0f} kcal "
+            f"({gs.remaining_kcal:+.0f} rem) | {gs.alert_polarity}"
+        )
+        print(
+            f"Macros: P {t.protein_g:.1f}/{gs.target_protein_g:.0f}g · "
+            f"C {t.carbs_g:.1f}g · F {t.fat_g:.1f}g · Water {t.water_ml}ml"
+        )
+        if rng.avg_kcal is not None:
+            print(
+                f"{args.days}D Avg ({rng.logged_days}/{args.days}d): "
+                f"{rng.avg_kcal:.0f} kcal/day · P {rng.avg_protein_g or 0:.1f}g"
+            )
+        if rng.adaptive_tdee.status == "ok" and rng.adaptive_tdee.adaptive_tdee_kcal is not None:
+            print(
+                f"Adaptive TDEE: {rng.adaptive_tdee.adaptive_tdee_kcal:.0f} kcal/day "
+                f"(rec. target {rng.adaptive_tdee.recommended_target_kcal or gs.target_kcal:.0f} kcal)"
+            )
+        return 0
+
+    if args.diet_action == "log":
+        local_date = datetime.date.fromisoformat(args.date or today_iso).isoformat()
+        now = int(_time.time())
+        with repo.session() as sess, sess.begin():
+            row = MealEntry(
+                user_id=uid,
+                client_uuid=str(_uuid.uuid4()),
+                local_date=local_date,
+                logged_ts_utc=now,
+                meal_type=args.meal,
+                name=args.name.strip(),
+                quantity_mult=1.0,
+                serving_label=args.serving.strip() or "1 serving",
+                kcal=float(args.kcal),
+                protein_g=args.protein,
+                carbs_g=args.carbs,
+                fat_g=args.fat,
+                alcohol_kcal=args.alcohol_kcal,
+                source="manual",
+                notes=(args.notes or "").strip(),
+                created_utc=now,
+                updated_utc=now,
+            )
+            sess.add(row)
+            sess.flush()
+            if (args.alcohol_kcal or 0.0) > 0:
+                ensure_alcohol_daily_note_tag(sess, user_id=uid, local_date=local_date, now_utc=now)
+            print(
+                f"Logged meal #{row.entry_id} ({row.local_date} {row.meal_type}): "
+                f"{row.name} — {row.kcal:.0f} kcal"
+            )
+        return 0
+
+    if args.diet_action == "goals":
+        has_updates = any(
+            v is not None
+            for v in (
+                args.goal_type,
+                args.kcal,
+                args.protein,
+                args.carbs,
+                args.fat,
+                args.rate,
+                args.body_fat,
+                args.eatback,
+                args.water_goal,
+            )
+        )
+        if not has_updates:
+            with repo.session() as sess:
+                g = get_active_nutrition_goal(sess, uid)
+            print(
+                f"Goal: {g.goal_type} | {g.target_kcal:.0f} kcal | P {g.target_protein_g:.0f}g "
+                f"| Rate {g.target_rate_kg_per_week:+.2f} kg/wk | Eat-back {g.workout_eatback_pct}% "
+                f"| Water {g.water_goal_ml} ml"
+            )
+            return 0
+
+        now = int(_time.time())
+        with repo.session() as sess, sess.begin():
+            cur = get_active_nutrition_goal(sess, uid)
+            goal_type = args.goal_type or cur.goal_type
+            defaults = compute_default_nutrition_goal(
+                user_id=uid,
+                goal_type=goal_type,
+                target_rate_kg_per_week=args.rate,
+                target_body_fat_pct=args.body_fat,
+                workout_eatback_pct=(
+                    args.eatback if args.eatback is not None else cur.workout_eatback_pct
+                ),
+            )
+            existing = (
+                sess.execute(
+                    _select(NutritionGoal).where(
+                        NutritionGoal.user_id == uid,
+                        NutritionGoal.deleted_utc.is_(None),
+                        NutritionGoal.is_active == 1,
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            for old in existing:
+                old.is_active = 0
+                old.updated_utc = now
+
+            new_g = NutritionGoal(
+                user_id=uid,
+                client_uuid=str(_uuid.uuid4()),
+                goal_type=goal_type,
+                target_rate_kg_per_week=(
+                    args.rate if args.rate is not None else defaults.target_rate_kg_per_week
+                ),
+                target_body_fat_pct=(
+                    args.body_fat if args.body_fat is not None else cur.target_body_fat_pct
+                ),
+                target_kcal=args.kcal if args.kcal is not None else cur.target_kcal,
+                target_protein_g=args.protein if args.protein is not None else cur.target_protein_g,
+                target_carbs_g=args.carbs if args.carbs is not None else cur.target_carbs_g,
+                target_fat_g=args.fat if args.fat is not None else cur.target_fat_g,
+                workout_eatback_pct=(
+                    args.eatback if args.eatback is not None else cur.workout_eatback_pct
+                ),
+                water_goal_ml=(
+                    args.water_goal if args.water_goal is not None else cur.water_goal_ml
+                ),
+                is_active=1,
+                created_utc=now,
+                updated_utc=now,
+            )
+            sess.add(new_g)
+            sess.flush()
+            print(
+                f"Updated goal #{new_g.goal_id}: {new_g.goal_type} | {new_g.target_kcal:.0f} kcal "
+                f"| P {new_g.target_protein_g:.0f}g"
+            )
+        return 0
+
+    if args.diet_action == "foods":
+        with repo.session() as sess:
+            foods = query_smart_food_items(
+                sess,
+                uid,
+                query=args.query,
+                favorites_only=args.favorites,
+                limit=args.limit,
+            )
+        if not foods:
+            print("No food items found.")
+            return 0
+        for f in foods:
+            fav = "★ " if f.is_favorite else "  "
+            prot = f" P={f.protein_g:.1f}g" if f.protein_g is not None else ""
+            print(
+                f"{fav}#{f.food_id:<4d} {f.name} ({f.serving_size_label}) — {f.kcal:.0f} kcal{prot}"
+            )
+        return 0
+
+    return 2
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="watchctl",
@@ -1041,6 +1231,49 @@ def build_parser() -> argparse.ArgumentParser:
     p_bh_del = bh_sub.add_parser("delete", help="Delete a height log by ID")
     p_bh_del.add_argument("log_id", type=int)
 
+    p_diet = sub.add_parser("diet", help="Inspect or log diet, nutrition goals, and food library")
+    diet_sub = p_diet.add_subparsers(dest="diet_action", required=True)
+
+    p_ds = diet_sub.add_parser("summary", help="Show daily & multi-day diet summary")
+    p_ds.add_argument("--days", type=int, default=7)
+    p_ds.add_argument("--date", default=None, help="Anchor date YYYY-MM-DD (default: today)")
+
+    p_dl = diet_sub.add_parser("log", help="Log a meal entry")
+    p_dl.add_argument(
+        "--meal",
+        choices=["breakfast", "lunch", "dinner", "snack", "pre_workout", "post_workout"],
+        default="snack",
+    )
+    p_dl.add_argument("--name", required=True)
+    p_dl.add_argument("--kcal", type=float, required=True)
+    p_dl.add_argument("--protein", type=float, default=None)
+    p_dl.add_argument("--carbs", type=float, default=None)
+    p_dl.add_argument("--fat", type=float, default=None)
+    p_dl.add_argument("--alcohol-kcal", type=float, default=None)
+    p_dl.add_argument("--serving", default="1 serving")
+    p_dl.add_argument("--date", default=None, help="YYYY-MM-DD (default: today)")
+    p_dl.add_argument("--notes", default="")
+
+    p_dg = diet_sub.add_parser("goals", help="Show or update nutrition goals")
+    p_dg.add_argument(
+        "--goal-type",
+        choices=["fat_loss", "lean_bulk", "recomp", "maintenance", "performance"],
+        default=None,
+    )
+    p_dg.add_argument("--kcal", type=float, default=None)
+    p_dg.add_argument("--protein", type=float, default=None)
+    p_dg.add_argument("--carbs", type=float, default=None)
+    p_dg.add_argument("--fat", type=float, default=None)
+    p_dg.add_argument("--rate", type=float, default=None)
+    p_dg.add_argument("--body-fat", type=float, default=None)
+    p_dg.add_argument("--eatback", type=int, choices=[0, 50], default=None)
+    p_dg.add_argument("--water-goal", type=int, default=None)
+
+    p_df = diet_sub.add_parser("foods", help="List personal food library items")
+    p_df.add_argument("--q", dest="query", default=None)
+    p_df.add_argument("--favorites", action="store_true")
+    p_df.add_argument("--limit", type=int, default=30)
+
     return parser
 
 
@@ -1086,6 +1319,8 @@ def main(argv: list[str] | None = None) -> None:
             rc = _cmd_export(args)
         elif args.command == "body":
             rc = _cmd_body(args)
+        elif args.command == "diet":
+            rc = _cmd_diet(args)
         else:
             parser.error(f"Unknown command: {args.command}")
             rc = 2

@@ -460,6 +460,128 @@ def _cmd_body_height_delete(args: argparse.Namespace) -> dict[str, Any]:
     )
 
 
+def _diet_params(user: str | None, extra: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    merged: dict[str, Any] = {}
+    if user is not None:
+        merged["user_id"] = user
+    if extra:
+        merged.update(extra)
+    return merged or None
+
+
+def _cmd_diet_summary(args: argparse.Namespace) -> dict[str, Any]:
+    import datetime as dt
+
+    url, token, user = _require_url(args)
+    anchor = args.date or dt.date.today().isoformat()
+    anchor_dt = dt.date.fromisoformat(anchor)
+    from_date = (anchor_dt - dt.timedelta(days=max(1, args.days) - 1)).isoformat()
+    day_data = api_request(
+        url,
+        "/api/v1/diet/day",
+        token=token,
+        params=_diet_params(user, {"date": anchor}),
+    )
+    range_data = api_request(
+        url,
+        "/api/v1/diet/range",
+        token=token,
+        params=_diet_params(user, {"from": from_date, "to": anchor}),
+    )
+    return {"day": day_data, "range": range_data}
+
+
+def _cmd_diet_log(args: argparse.Namespace) -> dict[str, Any]:
+    import datetime as dt
+
+    url, token, user = _require_url(args)
+    local_date = args.date or dt.date.today().isoformat()
+    payload: dict[str, Any] = {
+        "local_date": local_date,
+        "meal_type": args.meal,
+        "name": args.name,
+        "kcal": args.kcal,
+        "serving_label": args.serving,
+        "source": "manual",
+        "notes": args.notes or "",
+    }
+    if args.protein is not None:
+        payload["protein_g"] = args.protein
+    if args.carbs is not None:
+        payload["carbs_g"] = args.carbs
+    if args.fat is not None:
+        payload["fat_g"] = args.fat
+    if args.alcohol_kcal is not None:
+        payload["alcohol_kcal"] = args.alcohol_kcal
+    return api_request(
+        url,
+        "/api/v1/diet/entries",
+        method="POST",
+        token=token,
+        params=_diet_params(user),
+        body=payload,
+    )
+
+
+def _cmd_diet_goals(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    has_updates = any(
+        val is not None
+        for val in (
+            args.goal_type,
+            args.kcal,
+            args.protein,
+            args.carbs,
+            args.fat,
+            args.rate,
+            args.body_fat,
+            args.eatback,
+            args.water_goal,
+        )
+    )
+    if not has_updates:
+        return api_request(
+            url,
+            "/api/v1/diet/goals",
+            token=token,
+            params=_diet_params(user),
+        )
+    current = api_request(url, "/api/v1/diet/goals", token=token, params=_diet_params(user))
+    payload: dict[str, Any] = {
+        "goal_type": (
+            args.goal_type
+            if args.goal_type is not None
+            else current.get("goal_type", "maintenance")
+        ),
+        "target_kcal": args.kcal if args.kcal is not None else current.get("target_kcal"),
+        "target_protein_g": (
+            args.protein if args.protein is not None else current.get("target_protein_g")
+        ),
+        "target_carbs_g": args.carbs if args.carbs is not None else current.get("target_carbs_g"),
+        "target_fat_g": args.fat if args.fat is not None else current.get("target_fat_g"),
+        "target_rate_kg_per_week": (
+            args.rate if args.rate is not None else current.get("target_rate_kg_per_week")
+        ),
+        "target_body_fat_pct": (
+            args.body_fat if args.body_fat is not None else current.get("target_body_fat_pct")
+        ),
+        "workout_eatback_pct": (
+            args.eatback if args.eatback is not None else current.get("workout_eatback_pct", 0)
+        ),
+        "water_goal_ml": (
+            args.water_goal if args.water_goal is not None else current.get("water_goal_ml", 2000)
+        ),
+    }
+    return api_request(
+        url,
+        "/api/v1/diet/goals",
+        method="PUT",
+        token=token,
+        params=_diet_params(user),
+        body=payload,
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Remote HTTP API client for the Watch Health backend."
@@ -579,6 +701,47 @@ def build_parser() -> argparse.ArgumentParser:
     p_bhd = bh_sub.add_parser("delete", help="Delete a height log by ID")
     p_bhd.add_argument("log_id", type=int)
     p_bhd.set_defaults(handler=_cmd_body_height_delete)
+
+    p_diet = sub.add_parser("diet", help="Read or log diet summaries, meals, and nutrition goals")
+    diet_sub = p_diet.add_subparsers(dest="diet_action", required=True)
+
+    p_ds = diet_sub.add_parser("summary", help="Fetch daily & multi-day nutrition summary")
+    p_ds.add_argument("--days", type=int, default=7, help="Lookback days (default: 7)")
+    p_ds.add_argument("--date", default=None, help="Anchor date YYYY-MM-DD (default: today)")
+    p_ds.set_defaults(handler=_cmd_diet_summary)
+
+    p_dl = diet_sub.add_parser("log", help="Log a meal entry")
+    p_dl.add_argument(
+        "--meal",
+        choices=["breakfast", "lunch", "dinner", "snack", "pre_workout", "post_workout"],
+        default="snack",
+    )
+    p_dl.add_argument("--name", required=True)
+    p_dl.add_argument("--kcal", type=float, required=True)
+    p_dl.add_argument("--protein", type=float, default=None)
+    p_dl.add_argument("--carbs", type=float, default=None)
+    p_dl.add_argument("--fat", type=float, default=None)
+    p_dl.add_argument("--alcohol-kcal", type=float, default=None)
+    p_dl.add_argument("--serving", default="1 serving")
+    p_dl.add_argument("--date", default=None, help="YYYY-MM-DD (default: today)")
+    p_dl.add_argument("--notes", default="")
+    p_dl.set_defaults(handler=_cmd_diet_log)
+
+    p_dg = diet_sub.add_parser("goals", help="View or update nutrition goals")
+    p_dg.add_argument(
+        "--goal-type",
+        choices=["fat_loss", "lean_bulk", "recomp", "maintenance", "performance"],
+        default=None,
+    )
+    p_dg.add_argument("--kcal", type=float, default=None)
+    p_dg.add_argument("--protein", type=float, default=None)
+    p_dg.add_argument("--carbs", type=float, default=None)
+    p_dg.add_argument("--fat", type=float, default=None)
+    p_dg.add_argument("--rate", type=float, default=None, help="Target kg/week")
+    p_dg.add_argument("--body-fat", type=float, default=None, help="Target body fat pct")
+    p_dg.add_argument("--eatback", type=int, choices=[0, 50], default=None)
+    p_dg.add_argument("--water-goal", type=int, default=None, help="Daily water goal in ml")
+    p_dg.set_defaults(handler=_cmd_diet_goals)
 
     return parser
 

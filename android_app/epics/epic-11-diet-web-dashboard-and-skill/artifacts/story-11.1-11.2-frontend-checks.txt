@@ -1,0 +1,26 @@
+Checked 37 files in 63ms. No fixes applied.
+
+> watch-viz-frontend@1.0.0 typecheck
+> tsc --noEmit
+
+
+> watch-viz-frontend@1.0.0 lint:html
+> html-validate index.html
+
+
+> watch-viz-frontend@1.0.0 test
+> vitest run --run
+
+
+ RUN  v3.2.7 /Users/jr/Documents/watch_apk/web_dashboard/frontend
+
+ ✓ src/utils/sleepTimeline.test.ts (2 tests) 3ms
+ ✓ src/utils/dietCharts.test.ts (2 tests) 5ms
+ ✓ src/state/autoRefresh.test.ts (3 tests) 5ms
+ ✓ src/utils/format.test.ts (3 tests) 3ms
+
+ Test Files  4 passed (4)
+      Tests  10 passed (10)
+   Start at  09:51:54
+   Duration  334ms (transform 139ms, setup 0ms, collect 280ms, tests 16ms, environment 0ms, prepare 249ms)
+

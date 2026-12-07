@@ -425,3 +425,21 @@ def test_smart_ranking_and_day_summary(db_session: Session) -> None:
     rng = query_diet_range(db_session, user_id=1, from_date="2026-11-28", to_date="2026-11-30")
     assert rng.logged_days == 1
     assert rng.avg_kcal == 1800.0
+
+    from core.queries.report import build_health_report
+
+    report = build_health_report(db_session, target_date="2026-11-29", user_ref=1)
+    assert report["diet_summary"] is not None
+    ds = report["diet_summary"]
+    assert ds["today"]["local_date"] == "2026-11-29"
+    assert ds["today"]["kcal"] == 1800.0
+    assert ds["today"]["water_ml"] == 750
+    assert ds["avg_7d"]["logged_days"] == 1
+    assert ds["avg_7d"]["avg_kcal"] == 1800.0
+    assert ds["goal"]["goal_type"] in {
+        "maintenance",
+        "fat_loss",
+        "lean_bulk",
+        "recomp",
+        "performance",
+    }

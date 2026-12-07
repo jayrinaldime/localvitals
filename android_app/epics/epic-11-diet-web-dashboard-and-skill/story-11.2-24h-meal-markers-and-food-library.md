@@ -1,7 +1,7 @@
 # Story 11.2: 24h Synchronized Timeline Meal Markers & Desktop Food Library
 
 **Epic:** [Epic 11 — Web Dashboard `/diet`, 24h Meal Markers & `watch-health` Skill](./README.md)  
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Scope
 Overlay timestamped meal markers (`HH:MM · kcal`) onto the synchronized 24h intraday biometric timeline on `Overview` and `/diet`, and provide a desktop **Food Library & Combos Manager** to curate `food_items` and `meal_combos`.
@@ -19,4 +19,4 @@ Overlay timestamped meal markers (`HH:MM · kcal`) onto the synchronized 24h int
 - Edits to `food_items` or `meal_combos` on desktop sync cleanly to `android_app/` on next pull.
 
 ## Evidence & Artifacts
-- *(To be linked upon completion)*
+- [`artifacts/story-11.1-11.2-frontend-checks.txt`](./artifacts/story-11.1-11.2-frontend-checks.txt) — Biome, `tsc --noEmit`, `html-validate`, and Vitest (`dietCharts.test.ts` + `10/10` total tests passing).

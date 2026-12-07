@@ -12,6 +12,7 @@ import {
   Scale,
   Settings,
   TrendingUp,
+  Utensils,
   X,
   XCircle,
 } from "lucide-react";
@@ -111,6 +112,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {[
                 { to: "/", label: "Overview", icon: Activity },
                 { to: "/trends", label: "Trends", icon: TrendingUp },
+                { to: "/diet", label: "Diet", icon: Utensils },
                 { to: "/body", label: "Body", icon: Scale },
                 { to: "/notes", label: "Notes", icon: NotebookPen },
                 { to: "/device", label: "Devices", icon: Cpu },

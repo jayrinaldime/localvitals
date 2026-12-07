@@ -1,7 +1,7 @@
 # Story 11.1: Web `/diet` Page, Goal Mode Settings & Calorie Balance Charts
 
 **Epic:** [Epic 11 — Web Dashboard `/diet`, 24h Meal Markers & `watch-health` Skill](./README.md)  
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Scope
 Build the `/diet` SPA route in `web_dashboard/frontend/` matching [`docs/diet_and_calorie_tracking/ui_design.md`](../../../docs/diet_and_calorie_tracking/ui_design.md) §3 with `Today` | `7D` | `30D` | `90D` timeframe switching, goal-aware KPI cards, ECharts calorie balance & macro trend visualizations, and a Goal Mode settings drawer.
@@ -20,4 +20,4 @@ Build the `/diet` SPA route in `web_dashboard/frontend/` matching [`docs/diet_an
 - Goal mode changes immediately update bar polarity and KPI labels and persist via `/api/v1/diet/goals`.
 
 ## Evidence & Artifacts
-- *(To be linked upon completion)*
+- [`artifacts/story-11.1-11.2-frontend-checks.txt`](./artifacts/story-11.1-11.2-frontend-checks.txt) — Biome, `tsc --noEmit`, `html-validate`, and Vitest (`10/10` tests passing).

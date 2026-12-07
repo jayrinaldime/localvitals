@@ -1,7 +1,10 @@
 import type { EChartsCoreOption } from "echarts";
+import { Utensils } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useDailyNote } from "../../api/client";
+import { useDailyNote, useDietDay } from "../../api/client";
 import type { TodayDashboardResponse } from "../../api/types";
+import { usePreferences } from "../../state/preferences";
+import { buildTimelineMealPins, formatMealPinTooltipHtml } from "../../utils/dietCharts";
 import { formatDuration } from "../../utils/format";
 import {
   buildLoggedSleepBands,
@@ -57,7 +60,19 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
   const [activityMetric, setActivityMetric] = useState<"steps" | "calories" | "distance_m">(
     "steps",
   );
+  const { prefs, updatePrefs } = usePreferences();
   const { data: dailyNote } = useDailyNote(data.date);
+  const { data: dietDay } = useDietDay(data.date);
+
+  const mealPins = useMemo(
+    () => buildTimelineMealPins(dietDay?.meal_markers ?? []),
+    [dietDay?.meal_markers],
+  );
+  const mealPinBySlot = useMemo(() => {
+    const map = new Map<number, (typeof mealPins)[number]>();
+    for (const pin of mealPins) map.set(pin.slotIndex, pin);
+    return map;
+  }, [mealPins]);
 
   const sleepSlots = useMemo(
     () => buildSleep5mTimeline(data.date, data.sleep_sessions),
@@ -154,6 +169,11 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
             lines.push(
               `<div style="margin-top:5px;padding-top:4px;border-top:1px solid rgba(148,163,184,0.25);font-size:11px;opacity:0.9">${ctxParts.join(" · ")}</div>`,
             );
+          }
+
+          if (prefs.showMealMarkers) {
+            const pin = mealPinBySlot.get(idx);
+            if (pin) lines.push(formatMealPinTooltipHtml(pin));
           }
 
           return lines.join("");
@@ -277,6 +297,8 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
     data.spo2,
     data.stress,
     loggedSleepBands,
+    mealPinBySlot,
+    prefs.showMealMarkers,
     sleepRuns,
     sleepSlots,
   ]);
@@ -284,6 +306,37 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
   const hrOption = useMemo<EChartsCoreOption>(() => {
     const arr: Array<number | null> = Array(288).fill(null);
     for (const p of data.heart_rate) arr[p.slot_index] = p.bpm;
+
+    const markLineItems: Array<Record<string, unknown>> = [];
+    if (data.resting_hr_bpm) {
+      markLineItems.push({
+        yAxis: data.resting_hr_bpm,
+        lineStyle: { color: "#fb7185", type: "dashed", opacity: 0.6 },
+        label: {
+          formatter: `RHR ${Math.round(data.resting_hr_bpm)}`,
+          color: "#fb7185",
+          fontSize: 10,
+        },
+      });
+    }
+    if (prefs.showMealMarkers) {
+      for (const pin of mealPins) {
+        markLineItems.push({
+          xAxis: SLOTS_5M[pin.slotIndex],
+          lineStyle: { color: "#38bdf8", type: "dashed", width: 1.5, opacity: 0.75 },
+          label: {
+            formatter: pin.pinLabel,
+            color: "#38bdf8",
+            fontSize: 10,
+            position: "insideEndTop",
+            backgroundColor: "rgba(17, 22, 34, 0.85)",
+            padding: [2, 4],
+            borderRadius: 4,
+          },
+        });
+      }
+    }
+
     return {
       animation: false,
       grid: BASE_GRID,
@@ -292,6 +345,23 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
         backgroundColor: "#182032",
         borderColor: "rgba(255,255,255,0.12)",
         textStyle: { color: "#f1f5f9", fontSize: 12 },
+        formatter: (params: unknown) => {
+          const list = Array.isArray(params) ? params : [];
+          const first = list[0] as { dataIndex?: number; value?: number | null } | undefined;
+          const idx = first?.dataIndex;
+          if (idx === undefined) return "";
+          const timeLabel = SLOTS_5M[idx] ?? "";
+          const bpmVal = first?.value;
+          const lines = [
+            `<div style="font-weight:600;margin-bottom:2px">${timeLabel}</div>`,
+            `<div>Heart Rate: <b>${bpmVal !== null && bpmVal !== undefined ? `${bpmVal} bpm` : "—"}</b></div>`,
+          ];
+          if (prefs.showMealMarkers) {
+            const pin = mealPinBySlot.get(idx);
+            if (pin) lines.push(formatMealPinTooltipHtml(pin));
+          }
+          return lines.join("");
+        },
       },
       xAxis: {
         type: "category",
@@ -315,23 +385,18 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
           smooth: 0.2,
           lineStyle: { color: "#fb7185", width: 2 },
           areaStyle: { color: "rgba(251, 113, 133, 0.14)" },
-          markLine: data.resting_hr_bpm
-            ? {
-                silent: true,
-                symbol: "none",
-                lineStyle: { color: "#fb7185", type: "dashed", opacity: 0.6 },
-                label: {
-                  formatter: `RHR ${Math.round(data.resting_hr_bpm)}`,
-                  color: "#fb7185",
-                  fontSize: 10,
-                },
-                data: [{ yAxis: data.resting_hr_bpm }],
-              }
-            : undefined,
+          markLine:
+            markLineItems.length > 0
+              ? {
+                  silent: true,
+                  symbol: "none",
+                  data: markLineItems,
+                }
+              : undefined,
         },
       ],
     };
-  }, [data.heart_rate, data.resting_hr_bpm]);
+  }, [data.heart_rate, data.resting_hr_bpm, mealPinBySlot, mealPins, prefs.showMealMarkers]);
 
   const energyOption = useMemo<EChartsCoreOption>(() => {
     const arr: Array<number | null> = Array(288).fill(null);
@@ -661,10 +726,28 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
             Hover any chart to inspect aligned 24-hour sleep &amp; biometrics
           </p>
         </div>
-        <span className="text-xs text-slate-400 tabular-nums">
-          Wear coverage: <strong className="text-slate-200">{data.wear_coverage_pct}%</strong> (
-          {data.hr_slots_count}/{data.expected_hr_slots} slots)
-        </span>
+        <div className="flex items-center gap-3 flex-wrap">
+          <button
+            type="button"
+            onClick={() => updatePrefs({ showMealMarkers: !prefs.showMealMarkers })}
+            aria-pressed={prefs.showMealMarkers}
+            className={`px-2.5 py-1 rounded-lg text-xs font-medium border flex items-center gap-1.5 cursor-pointer transition-colors ${
+              prefs.showMealMarkers
+                ? "bg-sky-500/15 text-sky-300 border-sky-500/30"
+                : "bg-white/5 text-slate-400 border-white/10 hover:text-slate-200"
+            }`}
+          >
+            <Utensils className="w-3 h-3" />
+            <span>Show Meals</span>
+            {mealPins.length > 0 && (
+              <span className="tabular-nums opacity-80">({mealPins.length})</span>
+            )}
+          </button>
+          <span className="text-xs text-slate-400 tabular-nums">
+            Wear coverage: <strong className="text-slate-200">{data.wear_coverage_pct}%</strong> (
+            {data.hr_slots_count}/{data.expected_hr_slots} slots)
+          </span>
+        </div>
       </div>
 
       {/* Energy Score */}

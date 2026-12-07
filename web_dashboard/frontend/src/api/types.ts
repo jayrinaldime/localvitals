@@ -700,3 +700,322 @@ export interface BodyMetricsSummaryResponse {
   weight_logs: BodyWeightLogEntry[];
   height_logs: BodyHeightLogEntry[];
 }
+
+// ------------------------------------------------------------------
+// Diet & Nutrition
+// ------------------------------------------------------------------
+
+export type GoalType = "fat_loss" | "lean_bulk" | "recomp" | "maintenance" | "performance";
+export type MealType = "breakfast" | "lunch" | "dinner" | "snack" | "pre_workout" | "post_workout";
+export type FoodSource = "manual" | "open_food_facts" | "ocr" | "vision_ai";
+export type AlertPolarity =
+  | "on_track"
+  | "over_cut"
+  | "under_cut"
+  | "under_bulk"
+  | "over_bulk"
+  | "above_band"
+  | "below_band"
+  | "no_goal";
+
+export interface FoodItemDto {
+  food_id: number;
+  user_id: number;
+  client_uuid: string | null;
+  name: string;
+  brand: string;
+  barcode: string | null;
+  serving_size_label: string;
+  serving_grams: number | null;
+  kcal: number;
+  protein_g: number | null;
+  carbs_g: number | null;
+  fat_g: number | null;
+  fiber_g: number | null;
+  sugar_g: number | null;
+  sodium_mg: number | null;
+  alcohol_kcal: number | null;
+  is_favorite: boolean;
+  source: FoodSource;
+  smart_score: number;
+  times_logged: number;
+  last_logged_utc: number | null;
+  created_utc: number;
+  updated_utc: number;
+}
+
+export interface FoodItemCreateRequest {
+  name: string;
+  brand?: string;
+  barcode?: string | null;
+  serving_size_label?: string;
+  serving_grams?: number | null;
+  kcal: number;
+  protein_g?: number | null;
+  carbs_g?: number | null;
+  fat_g?: number | null;
+  fiber_g?: number | null;
+  sugar_g?: number | null;
+  sodium_mg?: number | null;
+  alcohol_kcal?: number | null;
+  is_favorite?: boolean;
+  source?: FoodSource;
+}
+
+export interface FoodItemUpdateRequest {
+  name?: string;
+  brand?: string;
+  barcode?: string | null;
+  serving_size_label?: string;
+  serving_grams?: number | null;
+  kcal?: number;
+  protein_g?: number | null;
+  carbs_g?: number | null;
+  fat_g?: number | null;
+  fiber_g?: number | null;
+  sugar_g?: number | null;
+  sodium_mg?: number | null;
+  alcohol_kcal?: number | null;
+  is_favorite?: boolean;
+}
+
+export interface MealComboItemDto {
+  combo_item_id: number;
+  combo_id: number;
+  food_item_id: number;
+  quantity_mult: number;
+  sort_order: number;
+  food_name: string;
+  food_kcal: number;
+  food_protein_g: number | null;
+  food_carbs_g: number | null;
+  food_fat_g: number | null;
+}
+
+export interface MealComboItemInput {
+  food_item_id: number;
+  quantity_mult: number;
+  sort_order: number;
+}
+
+export interface MealComboDto {
+  combo_id: number;
+  user_id: number;
+  client_uuid: string | null;
+  name: string;
+  default_meal_type: MealType | null;
+  notes: string;
+  items: MealComboItemDto[];
+  total_kcal: number;
+  total_protein_g: number;
+  created_utc: number;
+  updated_utc: number;
+}
+
+export interface MealComboCreateRequest {
+  name: string;
+  default_meal_type?: MealType | null;
+  notes?: string;
+  items: MealComboItemInput[];
+}
+
+export interface MealComboUpdateRequest {
+  name?: string;
+  default_meal_type?: MealType | null;
+  notes?: string;
+  items?: MealComboItemInput[];
+}
+
+export interface NutritionGoalDto {
+  goal_id: number | null;
+  user_id: number;
+  client_uuid: string | null;
+  goal_type: GoalType;
+  target_rate_kg_per_week: number;
+  target_body_fat_pct: number | null;
+  target_kcal: number;
+  target_protein_g: number;
+  target_carbs_g: number | null;
+  target_fat_g: number | null;
+  workout_eatback_pct: number;
+  water_goal_ml: number;
+  is_active: boolean;
+  is_default_estimate: boolean;
+  created_utc: number | null;
+  updated_utc: number | null;
+}
+
+export interface NutritionGoalUpsertRequest {
+  goal_type: GoalType;
+  target_rate_kg_per_week?: number | null;
+  target_body_fat_pct?: number | null;
+  target_kcal?: number | null;
+  target_protein_g?: number | null;
+  target_carbs_g?: number | null;
+  target_fat_g?: number | null;
+  workout_eatback_pct?: number;
+  water_goal_ml?: number | null;
+}
+
+export interface MealEntryDto {
+  entry_id: number;
+  user_id: number;
+  client_uuid: string | null;
+  local_date: string;
+  logged_ts_utc: number;
+  meal_type: MealType;
+  food_item_id: number | null;
+  name: string;
+  quantity_mult: number;
+  serving_label: string;
+  kcal: number;
+  protein_g: number | null;
+  carbs_g: number | null;
+  fat_g: number | null;
+  fiber_g: number | null;
+  sugar_g: number | null;
+  sodium_mg: number | null;
+  alcohol_kcal: number | null;
+  source: FoodSource;
+  notes: string;
+  created_utc: number;
+  updated_utc: number;
+}
+
+export interface MealEntryCreateRequest {
+  local_date: string;
+  logged_ts_utc?: number | null;
+  meal_type: MealType;
+  food_item_id?: number | null;
+  name: string;
+  quantity_mult?: number;
+  serving_label?: string;
+  kcal: number;
+  protein_g?: number | null;
+  carbs_g?: number | null;
+  fat_g?: number | null;
+  fiber_g?: number | null;
+  sugar_g?: number | null;
+  sodium_mg?: number | null;
+  alcohol_kcal?: number | null;
+  source?: FoodSource;
+  notes?: string;
+}
+
+export interface MealEntryUpdateRequest {
+  local_date?: string;
+  logged_ts_utc?: number | null;
+  meal_type?: MealType;
+  name?: string;
+  quantity_mult?: number;
+  serving_label?: string;
+  kcal?: number;
+  protein_g?: number | null;
+  carbs_g?: number | null;
+  fat_g?: number | null;
+  fiber_g?: number | null;
+  sugar_g?: number | null;
+  sodium_mg?: number | null;
+  alcohol_kcal?: number | null;
+  notes?: string;
+}
+
+export interface WaterLogDto {
+  water_id: number;
+  user_id: number;
+  client_uuid: string | null;
+  local_date: string;
+  logged_ts_utc: number;
+  amount_ml: number;
+  created_utc: number;
+  updated_utc: number;
+}
+
+export interface MealMarkerDto {
+  entry_id: number;
+  logged_ts_utc: number;
+  meal_type: MealType;
+  name: string;
+  kcal: number;
+  carbs_g: number | null;
+  protein_g: number | null;
+}
+
+export interface DailyNutritionTotals {
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  fiber_g: number;
+  sugar_g: number;
+  sodium_mg: number;
+  alcohol_kcal: number;
+  water_ml: number;
+  meal_count: number;
+}
+
+export interface DailyGoalSummary {
+  goal_type: GoalType;
+  target_kcal: number;
+  effective_target_kcal: number;
+  consumed_kcal: number;
+  remaining_kcal: number;
+  target_protein_g: number;
+  consumed_protein_g: number;
+  protein_on_track: boolean;
+  alert_polarity: AlertPolarity;
+  workout_burn_kcal: number;
+  steps: number | null;
+  weight_7d_avg_kg: number | null;
+  weight_7d_delta_kg: number | null;
+}
+
+export interface AdaptiveTdeeResult {
+  status: "ok" | "insufficient_data";
+  window_days: number;
+  logged_days: number;
+  weigh_in_count: number;
+  avg_daily_kcal: number | null;
+  weight_change_kg: number | null;
+  adaptive_tdee_kcal: number | null;
+  recommended_target_kcal: number | null;
+  message: string;
+}
+
+export interface DietDayResponse {
+  local_date: string;
+  totals: DailyNutritionTotals;
+  goal: NutritionGoalDto;
+  goal_summary: DailyGoalSummary;
+  entries: MealEntryDto[];
+  water_logs: WaterLogDto[];
+  meal_markers: MealMarkerDto[];
+}
+
+export interface DietRangePoint {
+  local_date: string;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  alcohol_kcal: number;
+  water_ml: number;
+  meal_count: number;
+  target_kcal: number | null;
+}
+
+export interface DietRangeResponse {
+  from_date: string;
+  to_date: string;
+  days: DietRangePoint[];
+  avg_kcal: number | null;
+  avg_protein_g: number | null;
+  avg_water_ml: number | null;
+  logged_days: number;
+  adaptive_tdee: AdaptiveTdeeResult;
+}
+
+export interface DietDeleteResponse {
+  id: number;
+  deleted: boolean;
+}

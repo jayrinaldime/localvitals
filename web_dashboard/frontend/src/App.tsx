@@ -4,6 +4,7 @@ import { AppShell } from "./components/layout/AppShell";
 import { OnboardingWizard } from "./components/profile/OnboardingWizard";
 import { BodyPage } from "./pages/BodyPage";
 import { DevicePage } from "./pages/DevicePage";
+import { DietPage } from "./pages/DietPage";
 import { NotesPage } from "./pages/NotesPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { TrendsPage } from "./pages/TrendsPage";
@@ -32,6 +33,7 @@ function AppContent() {
       <Routes>
         <Route path="/" element={<OverviewPage />} />
         <Route path="/trends" element={<TrendsPage />} />
+        <Route path="/diet" element={<DietPage />} />
         <Route path="/body" element={<BodyPage />} />
         <Route path="/notes" element={<NotesPage />} />
         <Route path="/device" element={<DevicePage />} />

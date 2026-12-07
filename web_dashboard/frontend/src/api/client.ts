@@ -20,7 +20,22 @@ import type {
   DailyNoteResponse,
   DailyNoteUpsertRequest,
   DeviceStatusResponse,
+  DietDayResponse,
+  DietDeleteResponse,
+  DietRangeResponse,
+  FoodItemCreateRequest,
+  FoodItemDto,
+  FoodItemUpdateRequest,
+  MealComboCreateRequest,
+  MealComboDto,
+  MealComboUpdateRequest,
+  MealEntryCreateRequest,
+  MealEntryDto,
+  MealEntryUpdateRequest,
+  MealType,
   MetaResponse,
+  NutritionGoalDto,
+  NutritionGoalUpsertRequest,
   RangeDashboardResponse,
   RangePreset,
   SyncJobStatus,
@@ -36,6 +51,7 @@ import type {
   WatchConfigDeleteResponse,
   WatchConfigResponse,
   WatchConfigUpdateRequest,
+  WaterLogDto,
 } from "./types";
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -708,6 +724,380 @@ export function useCreateHeightLog() {
     },
   });
 }
+// ------------------------------------------------------------------
+// Diet & Nutrition
+// ------------------------------------------------------------------
+
+function appendDietUserId(params: URLSearchParams, userId: number | null) {
+  if (userId !== null) {
+    params.set("user_id", String(userId));
+  }
+}
+
+export function useDietDay(date: string | undefined, enabled = true) {
+  const { activeUserId } = useProfile();
+  return useQuery({
+    queryKey: ["diet-day", activeUserId, date ?? "latest"],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (date) params.set("date", date);
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DietDayResponse>(`/api/v1/diet/day${qs ? `?${qs}` : ""}`);
+    },
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+}
+
+export function useDietRange(fromDate: string, toDate: string, enabled = true) {
+  const { activeUserId } = useProfile();
+  return useQuery({
+    queryKey: ["diet-range", activeUserId, fromDate, toDate],
+    queryFn: () => {
+      const params = new URLSearchParams({ from: fromDate, to: toDate });
+      appendDietUserId(params, activeUserId);
+      return fetchJson<DietRangeResponse>(`/api/v1/diet/range?${params.toString()}`);
+    },
+    enabled: enabled && Boolean(fromDate) && Boolean(toDate),
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+}
+
+export function useDietGoals() {
+  const { activeUserId } = useProfile();
+  return useQuery({
+    queryKey: ["diet-goals", activeUserId],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<NutritionGoalDto>(`/api/v1/diet/goals${qs ? `?${qs}` : ""}`);
+    },
+    staleTime: 60_000,
+  });
+}
+
+export function useUpsertDietGoals() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (payload: NutritionGoalUpsertRequest) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<NutritionGoalDto>(`/api/v1/diet/goals${qs ? `?${qs}` : ""}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-goals"] });
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useCreateMealEntry() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (payload: MealEntryCreateRequest) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealEntryDto>(`/api/v1/diet/entries${qs ? `?${qs}` : ""}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["diet-foods"] });
+      void qc.invalidateQueries({ queryKey: ["daily-note"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useUpdateMealEntry() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({ entryId, payload }: { entryId: number; payload: MealEntryUpdateRequest }) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealEntryDto>(`/api/v1/diet/entries/${entryId}${qs ? `?${qs}` : ""}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["daily-note"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDeleteMealEntry() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (entryId: number) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DietDeleteResponse>(
+        `/api/v1/diet/entries/${entryId}${qs ? `?${qs}` : ""}`,
+        { method: "DELETE" },
+      );
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useCopyYesterdayMeals() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({
+      targetDate,
+      mealType,
+    }: {
+      targetDate: string;
+      mealType?: MealType | null;
+    }) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealEntryDto[]>(
+        `/api/v1/diet/entries/copy-yesterday${qs ? `?${qs}` : ""}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ target_date: targetDate, meal_type: mealType ?? null }),
+        },
+      );
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["daily-note"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useCreateWaterLog() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({ localDate, amountMl }: { localDate: string; amountMl: number }) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<WaterLogDto>(`/api/v1/diet/water${qs ? `?${qs}` : ""}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ local_date: localDate, amount_ml: amountMl }),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDeleteWaterLog() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (waterId: number) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DietDeleteResponse>(`/api/v1/diet/water/${waterId}${qs ? `?${qs}` : ""}`, {
+        method: "DELETE",
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDietFoods(query?: string, favoritesOnly = false, limit = 200) {
+  const { activeUserId } = useProfile();
+  return useQuery({
+    queryKey: ["diet-foods", activeUserId, query ?? "", favoritesOnly, limit],
+    queryFn: () => {
+      const params = new URLSearchParams({ limit: String(limit) });
+      if (query && query.trim()) params.set("q", query.trim());
+      if (favoritesOnly) params.set("favorites_only", "true");
+      appendDietUserId(params, activeUserId);
+      return fetchJson<FoodItemDto[]>(`/api/v1/diet/foods?${params.toString()}`);
+    },
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+}
+
+export function useCreateFoodItem() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (payload: FoodItemCreateRequest) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<FoodItemDto>(`/api/v1/diet/foods${qs ? `?${qs}` : ""}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-foods"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useUpdateFoodItem() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({ foodId, payload }: { foodId: number; payload: FoodItemUpdateRequest }) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<FoodItemDto>(`/api/v1/diet/foods/${foodId}${qs ? `?${qs}` : ""}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-foods"] });
+      void qc.invalidateQueries({ queryKey: ["diet-combos"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDeleteFoodItem() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (foodId: number) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DietDeleteResponse>(`/api/v1/diet/foods/${foodId}${qs ? `?${qs}` : ""}`, {
+        method: "DELETE",
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-foods"] });
+      void qc.invalidateQueries({ queryKey: ["diet-combos"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDietCombos() {
+  const { activeUserId } = useProfile();
+  return useQuery({
+    queryKey: ["diet-combos", activeUserId],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealComboDto[]>(`/api/v1/diet/combos${qs ? `?${qs}` : ""}`);
+    },
+    staleTime: 30_000,
+  });
+}
+
+export function useCreateMealCombo() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (payload: MealComboCreateRequest) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealComboDto>(`/api/v1/diet/combos${qs ? `?${qs}` : ""}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-combos"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useUpdateMealCombo() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({ comboId, payload }: { comboId: number; payload: MealComboUpdateRequest }) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealComboDto>(`/api/v1/diet/combos/${comboId}${qs ? `?${qs}` : ""}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-combos"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDeleteMealCombo() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (comboId: number) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DietDeleteResponse>(`/api/v1/diet/combos/${comboId}${qs ? `?${qs}` : ""}`, {
+        method: "DELETE",
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-combos"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
 
 export function useUpdateHeightLog() {
   const qc = useQueryClient();
@@ -731,6 +1121,381 @@ export function useUpdateHeightLog() {
   });
 }
 
+// ------------------------------------------------------------------
+// Diet & Nutrition
+// ------------------------------------------------------------------
+
+function appendDietUserId(params: URLSearchParams, userId: number | null) {
+  if (userId !== null) {
+    params.set("user_id", String(userId));
+  }
+}
+
+export function useDietDay(date: string | undefined, enabled = true) {
+  const { activeUserId } = useProfile();
+  return useQuery({
+    queryKey: ["diet-day", activeUserId, date ?? "latest"],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (date) params.set("date", date);
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DietDayResponse>(`/api/v1/diet/day${qs ? `?${qs}` : ""}`);
+    },
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+}
+
+export function useDietRange(fromDate: string, toDate: string, enabled = true) {
+  const { activeUserId } = useProfile();
+  return useQuery({
+    queryKey: ["diet-range", activeUserId, fromDate, toDate],
+    queryFn: () => {
+      const params = new URLSearchParams({ from: fromDate, to: toDate });
+      appendDietUserId(params, activeUserId);
+      return fetchJson<DietRangeResponse>(`/api/v1/diet/range?${params.toString()}`);
+    },
+    enabled: enabled && Boolean(fromDate) && Boolean(toDate),
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+}
+
+export function useDietGoals() {
+  const { activeUserId } = useProfile();
+  return useQuery({
+    queryKey: ["diet-goals", activeUserId],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<NutritionGoalDto>(`/api/v1/diet/goals${qs ? `?${qs}` : ""}`);
+    },
+    staleTime: 60_000,
+  });
+}
+
+export function useUpsertDietGoals() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (payload: NutritionGoalUpsertRequest) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<NutritionGoalDto>(`/api/v1/diet/goals${qs ? `?${qs}` : ""}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-goals"] });
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useCreateMealEntry() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (payload: MealEntryCreateRequest) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealEntryDto>(`/api/v1/diet/entries${qs ? `?${qs}` : ""}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["diet-foods"] });
+      void qc.invalidateQueries({ queryKey: ["daily-note"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useUpdateMealEntry() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({ entryId, payload }: { entryId: number; payload: MealEntryUpdateRequest }) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealEntryDto>(`/api/v1/diet/entries/${entryId}${qs ? `?${qs}` : ""}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["daily-note"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDeleteMealEntry() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (entryId: number) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DietDeleteResponse>(
+        `/api/v1/diet/entries/${entryId}${qs ? `?${qs}` : ""}`,
+        { method: "DELETE" },
+      );
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useCopyYesterdayMeals() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({
+      targetDate,
+      mealType,
+    }: {
+      targetDate: string;
+      mealType?: MealType | null;
+    }) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealEntryDto[]>(
+        `/api/v1/diet/entries/copy-yesterday${qs ? `?${qs}` : ""}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ target_date: targetDate, meal_type: mealType ?? null }),
+        },
+      );
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["daily-note"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useCreateWaterLog() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({ localDate, amountMl }: { localDate: string; amountMl: number }) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<WaterLogDto>(`/api/v1/diet/water${qs ? `?${qs}` : ""}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ local_date: localDate, amount_ml: amountMl }),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDeleteWaterLog() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (waterId: number) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DietDeleteResponse>(`/api/v1/diet/water/${waterId}${qs ? `?${qs}` : ""}`, {
+        method: "DELETE",
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDietFoods(query?: string, favoritesOnly = false, limit = 200) {
+  const { activeUserId } = useProfile();
+  return useQuery({
+    queryKey: ["diet-foods", activeUserId, query ?? "", favoritesOnly, limit],
+    queryFn: () => {
+      const params = new URLSearchParams({ limit: String(limit) });
+      if (query && query.trim()) params.set("q", query.trim());
+      if (favoritesOnly) params.set("favorites_only", "true");
+      appendDietUserId(params, activeUserId);
+      return fetchJson<FoodItemDto[]>(`/api/v1/diet/foods?${params.toString()}`);
+    },
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+}
+
+export function useCreateFoodItem() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (payload: FoodItemCreateRequest) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<FoodItemDto>(`/api/v1/diet/foods${qs ? `?${qs}` : ""}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-foods"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useUpdateFoodItem() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({ foodId, payload }: { foodId: number; payload: FoodItemUpdateRequest }) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<FoodItemDto>(`/api/v1/diet/foods/${foodId}${qs ? `?${qs}` : ""}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-foods"] });
+      void qc.invalidateQueries({ queryKey: ["diet-combos"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDeleteFoodItem() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (foodId: number) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DietDeleteResponse>(`/api/v1/diet/foods/${foodId}${qs ? `?${qs}` : ""}`, {
+        method: "DELETE",
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-foods"] });
+      void qc.invalidateQueries({ queryKey: ["diet-combos"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDietCombos() {
+  const { activeUserId } = useProfile();
+  return useQuery({
+    queryKey: ["diet-combos", activeUserId],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealComboDto[]>(`/api/v1/diet/combos${qs ? `?${qs}` : ""}`);
+    },
+    staleTime: 30_000,
+  });
+}
+
+export function useCreateMealCombo() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (payload: MealComboCreateRequest) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealComboDto>(`/api/v1/diet/combos${qs ? `?${qs}` : ""}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-combos"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useUpdateMealCombo() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({ comboId, payload }: { comboId: number; payload: MealComboUpdateRequest }) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealComboDto>(`/api/v1/diet/combos/${comboId}${qs ? `?${qs}` : ""}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-combos"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDeleteMealCombo() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (comboId: number) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DietDeleteResponse>(`/api/v1/diet/combos/${comboId}${qs ? `?${qs}` : ""}`, {
+        method: "DELETE",
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-combos"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
 export function useDeleteHeightLog() {
   const qc = useQueryClient();
   const { activeUserId } = useProfile();
@@ -747,6 +1512,752 @@ export function useDeleteHeightLog() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["body-summary"] });
       void qc.invalidateQueries({ queryKey: ["users"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+// ------------------------------------------------------------------
+// Diet & Nutrition
+// ------------------------------------------------------------------
+
+function appendDietUserId(params: URLSearchParams, userId: number | null) {
+  if (userId !== null) {
+    params.set("user_id", String(userId));
+  }
+}
+
+export function useDietDay(date: string | undefined, enabled = true) {
+  const { activeUserId } = useProfile();
+  return useQuery({
+    queryKey: ["diet-day", activeUserId, date ?? "latest"],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (date) params.set("date", date);
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DietDayResponse>(`/api/v1/diet/day${qs ? `?${qs}` : ""}`);
+    },
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+}
+
+export function useDietRange(fromDate: string, toDate: string, enabled = true) {
+  const { activeUserId } = useProfile();
+  return useQuery({
+    queryKey: ["diet-range", activeUserId, fromDate, toDate],
+    queryFn: () => {
+      const params = new URLSearchParams({ from: fromDate, to: toDate });
+      appendDietUserId(params, activeUserId);
+      return fetchJson<DietRangeResponse>(`/api/v1/diet/range?${params.toString()}`);
+    },
+    enabled: enabled && Boolean(fromDate) && Boolean(toDate),
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+}
+
+export function useDietGoals() {
+  const { activeUserId } = useProfile();
+  return useQuery({
+    queryKey: ["diet-goals", activeUserId],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<NutritionGoalDto>(`/api/v1/diet/goals${qs ? `?${qs}` : ""}`);
+    },
+    staleTime: 60_000,
+  });
+}
+
+export function useUpsertDietGoals() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (payload: NutritionGoalUpsertRequest) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<NutritionGoalDto>(`/api/v1/diet/goals${qs ? `?${qs}` : ""}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-goals"] });
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useCreateMealEntry() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (payload: MealEntryCreateRequest) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealEntryDto>(`/api/v1/diet/entries${qs ? `?${qs}` : ""}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["diet-foods"] });
+      void qc.invalidateQueries({ queryKey: ["daily-note"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useUpdateMealEntry() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({ entryId, payload }: { entryId: number; payload: MealEntryUpdateRequest }) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealEntryDto>(`/api/v1/diet/entries/${entryId}${qs ? `?${qs}` : ""}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["daily-note"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDeleteMealEntry() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (entryId: number) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DietDeleteResponse>(`/api/v1/diet/entries/${entryId}${qs ? `?${qs}` : ""}`, {
+        method: "DELETE",
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useCopyYesterdayMeals() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({
+      targetDate,
+      mealType,
+    }: {
+      targetDate: string;
+      mealType?: MealType | null;
+    }) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealEntryDto[]>(`/api/v1/diet/entries/copy-yesterday${qs ? `?${qs}` : ""}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target_date: targetDate, meal_type: mealType ?? null }),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["daily-note"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useCreateWaterLog() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({ localDate, amountMl }: { localDate: string; amountMl: number }) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<WaterLogDto>(`/api/v1/diet/water${qs ? `?${qs}` : ""}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ local_date: localDate, amount_ml: amountMl }),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDeleteWaterLog() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (waterId: number) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DietDeleteResponse>(`/api/v1/diet/water/${waterId}${qs ? `?${qs}` : ""}`, {
+        method: "DELETE",
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDietFoods(query?: string, favoritesOnly = false, limit = 200) {
+  const { activeUserId } = useProfile();
+  return useQuery({
+    queryKey: ["diet-foods", activeUserId, query ?? "", favoritesOnly, limit],
+    queryFn: () => {
+      const params = new URLSearchParams({ limit: String(limit) });
+      if (query?.trim()) params.set("q", query.trim());
+      if (favoritesOnly) params.set("favorites_only", "true");
+      appendDietUserId(params, activeUserId);
+      return fetchJson<FoodItemDto[]>(`/api/v1/diet/foods?${params.toString()}`);
+    },
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+}
+
+export function useCreateFoodItem() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (payload: FoodItemCreateRequest) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<FoodItemDto>(`/api/v1/diet/foods${qs ? `?${qs}` : ""}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-foods"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useUpdateFoodItem() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({ foodId, payload }: { foodId: number; payload: FoodItemUpdateRequest }) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<FoodItemDto>(`/api/v1/diet/foods/${foodId}${qs ? `?${qs}` : ""}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-foods"] });
+      void qc.invalidateQueries({ queryKey: ["diet-combos"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDeleteFoodItem() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (foodId: number) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DietDeleteResponse>(`/api/v1/diet/foods/${foodId}${qs ? `?${qs}` : ""}`, {
+        method: "DELETE",
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-foods"] });
+      void qc.invalidateQueries({ queryKey: ["diet-combos"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDietCombos() {
+  const { activeUserId } = useProfile();
+  return useQuery({
+    queryKey: ["diet-combos", activeUserId],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealComboDto[]>(`/api/v1/diet/combos${qs ? `?${qs}` : ""}`);
+    },
+    staleTime: 30_000,
+  });
+}
+
+export function useCreateMealCombo() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (payload: MealComboCreateRequest) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealComboDto>(`/api/v1/diet/combos${qs ? `?${qs}` : ""}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-combos"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useUpdateMealCombo() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({ comboId, payload }: { comboId: number; payload: MealComboUpdateRequest }) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealComboDto>(`/api/v1/diet/combos/${comboId}${qs ? `?${qs}` : ""}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-combos"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDeleteMealCombo() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (comboId: number) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DietDeleteResponse>(`/api/v1/diet/combos/${comboId}${qs ? `?${qs}` : ""}`, {
+        method: "DELETE",
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-combos"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+// ------------------------------------------------------------------
+// Diet & Nutrition
+// ------------------------------------------------------------------
+
+function appendDietUserId(params: URLSearchParams, userId: number | null) {
+  if (userId !== null) {
+    params.set("user_id", String(userId));
+  }
+}
+
+export function useDietDay(date: string | undefined, enabled = true) {
+  const { activeUserId } = useProfile();
+  return useQuery({
+    queryKey: ["diet-day", activeUserId, date ?? "latest"],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (date) params.set("date", date);
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DietDayResponse>(`/api/v1/diet/day${qs ? `?${qs}` : ""}`);
+    },
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+}
+
+export function useDietRange(fromDate: string, toDate: string, enabled = true) {
+  const { activeUserId } = useProfile();
+  return useQuery({
+    queryKey: ["diet-range", activeUserId, fromDate, toDate],
+    queryFn: () => {
+      const params = new URLSearchParams({ from: fromDate, to: toDate });
+      appendDietUserId(params, activeUserId);
+      return fetchJson<DietRangeResponse>(`/api/v1/diet/range?${params.toString()}`);
+    },
+    enabled: enabled && Boolean(fromDate) && Boolean(toDate),
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+}
+
+export function useDietGoals() {
+  const { activeUserId } = useProfile();
+  return useQuery({
+    queryKey: ["diet-goals", activeUserId],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<NutritionGoalDto>(`/api/v1/diet/goals${qs ? `?${qs}` : ""}`);
+    },
+    staleTime: 60_000,
+  });
+}
+
+export function useUpsertDietGoals() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (payload: NutritionGoalUpsertRequest) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<NutritionGoalDto>(`/api/v1/diet/goals${qs ? `?${qs}` : ""}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-goals"] });
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useCreateMealEntry() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (payload: MealEntryCreateRequest) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealEntryDto>(`/api/v1/diet/entries${qs ? `?${qs}` : ""}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["diet-foods"] });
+      void qc.invalidateQueries({ queryKey: ["daily-note"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useUpdateMealEntry() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({ entryId, payload }: { entryId: number; payload: MealEntryUpdateRequest }) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealEntryDto>(`/api/v1/diet/entries/${entryId}${qs ? `?${qs}` : ""}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["daily-note"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDeleteMealEntry() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (entryId: number) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DietDeleteResponse>(
+        `/api/v1/diet/entries/${entryId}${qs ? `?${qs}` : ""}`,
+        { method: "DELETE" },
+      );
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useCopyYesterdayMeals() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({
+      targetDate,
+      mealType,
+    }: {
+      targetDate: string;
+      mealType?: MealType | null;
+    }) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealEntryDto[]>(
+        `/api/v1/diet/entries/copy-yesterday${qs ? `?${qs}` : ""}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ target_date: targetDate, meal_type: mealType ?? null }),
+        },
+      );
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["daily-note"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useCreateWaterLog() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({ localDate, amountMl }: { localDate: string; amountMl: number }) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<WaterLogDto>(`/api/v1/diet/water${qs ? `?${qs}` : ""}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ local_date: localDate, amount_ml: amountMl }),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDeleteWaterLog() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (waterId: number) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DietDeleteResponse>(`/api/v1/diet/water/${waterId}${qs ? `?${qs}` : ""}`, {
+        method: "DELETE",
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["diet-range"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDietFoods(query?: string, favoritesOnly = false, limit = 200) {
+  const { activeUserId } = useProfile();
+  return useQuery({
+    queryKey: ["diet-foods", activeUserId, query ?? "", favoritesOnly, limit],
+    queryFn: () => {
+      const params = new URLSearchParams({ limit: String(limit) });
+      if (query && query.trim()) params.set("q", query.trim());
+      if (favoritesOnly) params.set("favorites_only", "true");
+      appendDietUserId(params, activeUserId);
+      return fetchJson<FoodItemDto[]>(`/api/v1/diet/foods?${params.toString()}`);
+    },
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+}
+
+export function useCreateFoodItem() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (payload: FoodItemCreateRequest) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<FoodItemDto>(`/api/v1/diet/foods${qs ? `?${qs}` : ""}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-foods"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useUpdateFoodItem() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({ foodId, payload }: { foodId: number; payload: FoodItemUpdateRequest }) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<FoodItemDto>(`/api/v1/diet/foods/${foodId}${qs ? `?${qs}` : ""}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-foods"] });
+      void qc.invalidateQueries({ queryKey: ["diet-combos"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDeleteFoodItem() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (foodId: number) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DietDeleteResponse>(`/api/v1/diet/foods/${foodId}${qs ? `?${qs}` : ""}`, {
+        method: "DELETE",
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-foods"] });
+      void qc.invalidateQueries({ queryKey: ["diet-combos"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDietCombos() {
+  const { activeUserId } = useProfile();
+  return useQuery({
+    queryKey: ["diet-combos", activeUserId],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealComboDto[]>(`/api/v1/diet/combos${qs ? `?${qs}` : ""}`);
+    },
+    staleTime: 30_000,
+  });
+}
+
+export function useCreateMealCombo() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (payload: MealComboCreateRequest) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealComboDto>(`/api/v1/diet/combos${qs ? `?${qs}` : ""}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-combos"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useUpdateMealCombo() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({ comboId, payload }: { comboId: number; payload: MealComboUpdateRequest }) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<MealComboDto>(`/api/v1/diet/combos/${comboId}${qs ? `?${qs}` : ""}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-combos"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDeleteMealCombo() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (comboId: number) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DietDeleteResponse>(`/api/v1/diet/combos/${comboId}${qs ? `?${qs}` : ""}`, {
+        method: "DELETE",
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-combos"] });
       void qc.invalidateQueries({ queryKey: ["meta"] });
     },
   });

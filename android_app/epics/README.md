@@ -57,7 +57,7 @@ Every epic enforces two complementary verification gates before moving on:
 | **Epic 8:** Diet Core Schema, Sync API & Android Offline Data Layer | Phase 6 (Diet) | 3 | `[x]` Completed | [`epic-08-diet-core-and-backend/README.md`](./epic-08-diet-core-and-backend/README.md) |
 | **Epic 9:** Android `Logs → Diet` UI, Goal Modes & 1-Tap Smart Picker | Phase 6 (Diet) | 3 | `[x]` Completed | [`epic-09-diet-android-ui-and-picker/README.md`](./epic-09-diet-android-ui-and-picker/README.md) |
 | **Epic 10:** Android CameraX Barcode, EN/JP Nutrition Facts OCR & Vision AI | Phase 6 (Diet) | 3 | `[x]` Completed | [`epic-10-diet-camera-scanning-ocr-ai/README.md`](./epic-10-diet-camera-scanning-ocr-ai/README.md) |
-| **Epic 11:** Web Dashboard `/diet`, 24h Meal Markers & `watch-health` Skill | Phase 6 (Diet) | 3 | `[ ]` Todo | [`epic-11-diet-web-dashboard-and-skill/README.md`](./epic-11-diet-web-dashboard-and-skill/README.md) |
+| **Epic 11:** Web Dashboard `/diet`, 24h Meal Markers & `watch-health` Skill | Phase 6 (Diet) | 3 | `[x]` Completed | [`epic-11-diet-web-dashboard-and-skill/README.md`](./epic-11-diet-web-dashboard-and-skill/README.md) |
 | **Epic 12:** Workout Core Schema, `0x77`/`0x78` BLE Protocol & Offline Data Layer | Phase 7 (Gym & Workouts) | 3 | `[ ]` Todo | [`epic-12-workout-core-ble-and-sync/README.md`](./epic-12-workout-core-ble-and-sync/README.md) |
 | **Epic 13:** Android `Workout` Tab, Weekly Split Schedule & Active Session Checklist | Phase 7 (Gym & Workouts) | 3 | `[ ]` Todo | [`epic-13-workout-android-schedule-and-checklist/README.md`](./epic-13-workout-android-schedule-and-checklist/README.md) |
 | **Epic 14:** Android Strength Per-Set UI & Cardio `0x77`/`0x78` Live HR UI | Phase 7 (Gym & Workouts) | 3 | `[ ]` Todo | [`epic-14-workout-android-strength-and-cardio-ui/README.md`](./epic-14-workout-android-strength-and-cardio-ui/README.md) |
@@ -86,9 +86,9 @@ Every epic enforces two complementary verification gates before moving on:
 - `[x]` **Story 10.3:** [Front-of-Pack / Meal Photo Identification & VLM Fallback](./epic-10-diet-camera-scanning-ocr-ai/story-10.3-front-of-pack-photo-and-vlm-fallback.md)
 
 ### Epic 11 — Web Dashboard `/diet`, 24h Meal Markers & `watch-health` Skill
-- `[ ]` **Story 11.1:** [Web `/diet` Page, Goal Mode Settings & Calorie Balance Charts](./epic-11-diet-web-dashboard-and-skill/story-11.1-web-diet-page-and-goal-settings.md)
-- `[ ]` **Story 11.2:** [24h Synchronized Timeline Meal Markers & Desktop Food Library](./epic-11-diet-web-dashboard-and-skill/story-11.2-24h-meal-markers-and-food-library.md)
-- `[ ]` **Story 11.3:** [`watch-health` Skill Integration, Health Report & `watchctl diet` CLI](./epic-11-diet-web-dashboard-and-skill/story-11.3-watch-health-skill-and-cli-integration.md)
+- `[x]` **Story 11.1:** [Web `/diet` Page, Goal Mode Settings & Calorie Balance Charts](./epic-11-diet-web-dashboard-and-skill/story-11.1-web-diet-page-and-goal-settings.md)
+- `[x]` **Story 11.2:** [24h Synchronized Timeline Meal Markers & Desktop Food Library](./epic-11-diet-web-dashboard-and-skill/story-11.2-24h-meal-markers-and-food-library.md)
+- `[x]` **Story 11.3:** [`watch-health` Skill Integration, Health Report & `watchctl diet` CLI](./epic-11-diet-web-dashboard-and-skill/story-11.3-watch-health-skill-and-cli-integration.md)
 
 ### Epic 12 — Workout Core Schema, `0x77`/`0x78` BLE Protocol & Offline Data Layer
 - `[ ]` **Story 12.1:** [`HK13_XXXX` Live `0x77`/`0x78` Hardware Verification & Pure-Kotlin BLE Protocol (`core/` + `android_app/ble/`)](./epic-12-workout-core-ble-and-sync/story-12.1-ble-0x77-0x78-verification-and-protocol.md)

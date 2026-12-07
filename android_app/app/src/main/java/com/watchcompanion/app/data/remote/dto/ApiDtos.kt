@@ -150,6 +150,54 @@ data class EstimateTextRequestDto(
 )
 
 @Serializable
+data class EstimatePhotoRequestDto(
+    @SerialName("image_base64")
+    val imageBase64: String,
+    @SerialName("hint")
+    val hint: String = ""
+)
+
+@Serializable
+data class FoodItemResponseDto(
+    @SerialName("client_uuid")
+    val clientUuid: String? = null,
+    @SerialName("name")
+    val name: String,
+    @SerialName("brand")
+    val brand: String = "",
+    @SerialName("barcode")
+    val barcode: String? = null,
+    @SerialName("serving_size_label")
+    val servingSizeLabel: String = "1 serving",
+    @SerialName("serving_grams")
+    val servingGrams: Double? = null,
+    @SerialName("kcal")
+    val kcal: Double,
+    @SerialName("protein_g")
+    val proteinG: Double? = null,
+    @SerialName("carbs_g")
+    val carbsG: Double? = null,
+    @SerialName("fat_g")
+    val fatG: Double? = null,
+    @SerialName("fiber_g")
+    val fiberG: Double? = null,
+    @SerialName("sugar_g")
+    val sugarG: Double? = null,
+    @SerialName("sodium_mg")
+    val sodiumMg: Double? = null,
+    @SerialName("alcohol_kcal")
+    val alcoholKcal: Double? = null,
+    @SerialName("is_favorite")
+    val isFavorite: Boolean = false,
+    @SerialName("source")
+    val source: String = "open_food_facts",
+    @SerialName("created_utc")
+    val createdUtc: Long? = null,
+    @SerialName("updated_utc")
+    val updatedUtc: Long? = null
+)
+
+@Serializable
 data class EstimatedNutritionResponseDto(
     @SerialName("name")
     val name: String,

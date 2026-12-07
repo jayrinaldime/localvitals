@@ -37,7 +37,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,7 +63,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
 @Composable
 fun DietTodayContent(
@@ -88,14 +86,13 @@ fun DietTodayContent(
         waterGoalMl: Int,
         autoTagAlcohol: Boolean
     ) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenScanner: (MealSlot, ScannerMode) -> Unit = { _, _ -> }
 ) {
     var showGoalsSheet by remember { mutableStateOf(false) }
     var editingEntry by remember { mutableStateOf<MealEntryEntity?>(null) }
     var comboDialogSlot by remember { mutableStateOf<MealSlot?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val scannerNotice = stringResource(R.string.diet_scanner_epic10_notice)
 
     val visibleSlots = remember(uiState.entriesBySlot) {
         MealSlot.entries.filter { slot ->
@@ -124,8 +121,8 @@ fun DietTodayContent(
             item(key = "quick_actions") {
                 DietQuickActionsRow(
                     onOneTap = { onOpenFoodPicker(MealSlot.LUNCH, FoodPickerTab.SMART) },
-                    onBarcode = { scope.launch { snackbarHostState.showSnackbar(scannerNotice) } },
-                    onOcr = { scope.launch { snackbarHostState.showSnackbar(scannerNotice) } },
+                    onBarcode = { onOpenScanner(MealSlot.LUNCH, ScannerMode.BARCODE) },
+                    onOcr = { onOpenScanner(MealSlot.LUNCH, ScannerMode.LABEL_OCR) },
                     onAiText = { onOpenFoodPicker(MealSlot.LUNCH, FoodPickerTab.AI_TEXT) }
                 )
             }

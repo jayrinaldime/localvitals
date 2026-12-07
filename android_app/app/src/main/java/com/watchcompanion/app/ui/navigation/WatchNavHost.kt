@@ -37,10 +37,13 @@ import com.watchcompanion.app.ui.components.WatchTopBar
 import com.watchcompanion.app.ui.detail.MetricDetailScreen
 import com.watchcompanion.app.ui.detail.MetricDetailViewModel
 import com.watchcompanion.app.ui.detail.MetricType
+import com.watchcompanion.app.ui.diet.DietScannerScreen
+import com.watchcompanion.app.ui.diet.DietScannerViewModel
 import com.watchcompanion.app.ui.diet.DietTodayViewModel
 import com.watchcompanion.app.ui.diet.FoodPickerScreen
 import com.watchcompanion.app.ui.diet.FoodPickerTab
 import com.watchcompanion.app.ui.diet.FoodPickerViewModel
+import com.watchcompanion.app.ui.diet.ScannerMode
 import com.watchcompanion.app.ui.logs.BodyLogsViewModel
 import com.watchcompanion.app.ui.logs.DailyNotesViewModel
 import com.watchcompanion.app.ui.logs.DietTodayActions
@@ -181,6 +184,15 @@ fun WatchAppShell(
                                     localDate = date.toString()
                                 )
                             )
+                        },
+                        onOpenScanner = { slot, mode, date ->
+                            navController.navigate(
+                                WatchRoute.DietScanner(
+                                    mealType = slot.wireValue,
+                                    initialMode = mode.name,
+                                    localDate = date.toString()
+                                )
+                            )
                         }
                     )
                 }
@@ -225,7 +237,34 @@ fun WatchAppShell(
                     FoodPickerDestination(
                         container = container,
                         route = route,
-                        onBackClick = { navController.popBackStack() }
+                        onBackClick = { navController.popBackStack() },
+                        onOpenScanner = { slot ->
+                            navController.navigate(
+                                WatchRoute.DietScanner(
+                                    mealType = slot.wireValue,
+                                    initialMode = ScannerMode.BARCODE.name,
+                                    localDate = route.localDate
+                                )
+                            )
+                        }
+                    )
+                }
+                composable<WatchRoute.DietScanner> { entry ->
+                    val route = entry.toRoute<WatchRoute.DietScanner>()
+                    DietScannerDestination(
+                        container = container,
+                        route = route,
+                        onBackClick = { navController.popBackStack() },
+                        onFallbackToManual = { slot ->
+                            navController.popBackStack()
+                            navController.navigate(
+                                WatchRoute.FoodPicker(
+                                    mealType = slot.wireValue,
+                                    initialTab = FoodPickerTab.MANUAL.name,
+                                    localDate = route.localDate
+                                )
+                            )
+                        }
                     )
                 }
             }
@@ -411,7 +450,8 @@ private fun LogsTabDestination(
     bodyLogsViewModel: BodyLogsViewModel?,
     requestedSubTab: LogsSubTab? = null,
     onConsumeRequestedSubTab: () -> Unit = {},
-    onOpenFoodPicker: (MealSlot, FoodPickerTab, LocalDate) -> Unit = { _, _, _ -> }
+    onOpenFoodPicker: (MealSlot, FoodPickerTab, LocalDate) -> Unit = { _, _, _ -> },
+    onOpenScanner: (MealSlot, ScannerMode, LocalDate) -> Unit = { _, _, _ -> }
 ) {
     val missingViewModel =
         container == null || dietTodayViewModel == null || dailyNotesViewModel == null
@@ -482,6 +522,7 @@ private fun LogsTabDestination(
             onAddWater = { dietTodayViewModel.addWater() },
             onCopyYesterday = dietTodayViewModel::copyYesterdayMeal,
             onOpenFoodPicker = { slot, tab -> onOpenFoodPicker(slot, tab, dietState.selectedDate) },
+            onOpenScanner = { slot, mode -> onOpenScanner(slot, mode, dietState.selectedDate) },
             onUpdateMealEntry = dietTodayViewModel::updateMealEntry,
             onDeleteMealEntry = dietTodayViewModel::deleteMealEntry,
             onSaveMealAsCombo = dietTodayViewModel::saveMealAsCombo,
@@ -498,6 +539,7 @@ private fun FoodPickerDestination(
     container: AppContainer?,
     route: WatchRoute.FoodPicker,
     onBackClick: () -> Unit,
+    onOpenScanner: (MealSlot) -> Unit = {},
     vm: FoodPickerViewModel? = container?.let {
         val initialSlot = MealSlot.fromWire(route.mealType)
         val initialTab = FoodPickerTab.entries.firstOrNull { tab -> tab.name == route.initialTab }
@@ -531,7 +573,50 @@ private fun FoodPickerDestination(
         onEstimateWithAi = vm::estimateWithAi,
         onLogManual = { name, label, grams, kcal, p, c, f, fib, sug, sod, alc, save, source ->
             vm.logManualEntry(name, label, grams, kcal, p, c, f, fib, sug, sod, alc, save, source)
+        },
+        onOpenScanner = onOpenScanner
+    )
+}
+
+@Composable
+private fun DietScannerDestination(
+    container: AppContainer?,
+    route: WatchRoute.DietScanner,
+    onBackClick: () -> Unit,
+    onFallbackToManual: (MealSlot) -> Unit,
+    vm: DietScannerViewModel? = container?.let {
+        val initialSlot = MealSlot.fromWire(route.mealType)
+        val initialMode = ScannerMode.entries.firstOrNull { mode -> mode.name == route.initialMode }
+            ?: ScannerMode.BARCODE
+        val initialDate = runCatching { LocalDate.parse(route.localDate) }.getOrElse { LocalDate.now() }
+        viewModel(key = "diet_scanner_${route.localDate}_${route.mealType}_${route.initialMode}") {
+            DietScannerViewModel(it, initialDate, initialSlot, initialMode)
         }
+    }
+) {
+    if (vm == null) {
+        onBackClick()
+        return
+    }
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    DietScannerScreen(
+        uiState = state,
+        onBackClick = onBackClick,
+        onSelectMode = vm::selectMode,
+        onSelectSlot = vm::selectSlot,
+        onToggleTorch = vm::toggleTorch,
+        onBarcodeDetect = vm::onBarcodeDetected,
+        onSwitchToLabelOcrWithBarcode = vm::switchToLabelOcrWithBarcode,
+        onSetRunningOcr = vm::setRunningOcr,
+        onLabelOcrTextExtract = vm::onLabelOcrTextExtracted,
+        onSetRunningVlm = vm::setRunningVlm,
+        onPhotoCapture = vm::onPhotoCaptured,
+        onSelectLocalPhotoMatch = vm::selectLocalPhotoMatch,
+        onRequestVlmEstimate = vm::requestVlmEstimate,
+        onUpdateDraft = vm::updateConfirmationDraft,
+        onConfirmAndLog = { vm.confirmAndLog(onLogged = onBackClick) },
+        onResetScanner = vm::resetScanner,
+        onFallbackToManual = { onFallbackToManual(state.selectedSlot) }
     )
 }
 

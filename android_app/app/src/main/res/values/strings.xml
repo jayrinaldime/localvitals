@@ -635,4 +635,44 @@
     <string name="diet_goals_water_label">Daily Water Goal (ml)</string>
     <string name="diet_goals_alcohol_autotag">Auto-tag \'alcohol\' in Daily Notes</string>
     <string name="diet_goals_save_btn">Save Goals</string>
+
+    <!-- Diet CameraX Scanner, OCR & Vision AI (Epic 10) -->
+    <string name="diet_scanner_title">Scan Food</string>
+    <string name="diet_scanner_mode_barcode">Barcode</string>
+    <string name="diet_scanner_mode_photo">Photo / VLM</string>
+    <string name="diet_scanner_mode_label_ocr">Label OCR</string>
+    <string name="diet_scanner_torch_toggle">Toggle flash</string>
+    <string name="diet_scanner_permission_title">Camera Access Needed</string>
+    <string name="diet_scanner_permission_rationale">Grant camera access to scan barcodes, read English or Japanese nutrition labels offline, or identify meals.</string>
+    <string name="diet_scanner_permission_grant">Grant Camera Permission</string>
+    <string name="diet_scanner_permission_denied">Camera permission is required for scanning. You can enable it in Android Settings or enter a barcode manually.</string>
+    <string name="diet_scanner_hint_barcode">Point at a UPC, EAN, or JAN-13 barcode</string>
+    <string name="diet_scanner_hint_label_ocr">Frame the Nutrition Facts / 栄養成分表示 label and tap Capture</string>
+    <string name="diet_scanner_hint_photo">Frame the front of package or plated meal and tap Snap</string>
+    <string name="diet_scanner_capture_label_btn">Capture Label</string>
+    <string name="diet_scanner_snap_photo_btn">Snap Photo</string>
+    <string name="diet_scanner_searching_barcode">Looking up barcode %1$s…</string>
+    <string name="diet_scanner_running_ocr">Reading nutrition label…</string>
+    <string name="diet_scanner_running_vlm">Identifying food with Vision AI…</string>
+    <string name="diet_scanner_barcode_not_found">Barcode %1$s not found in catalog or Open Food Facts.</string>
+    <string name="diet_scanner_barcode_offline">Offline · Barcode %1$s not in local cache yet.</string>
+    <string name="diet_scanner_barcode_off_disabled">Open Food Facts lookup is disabled on server for %1$s.</string>
+    <string name="diet_scanner_barcode_network_error">Could not look up %1$s (%2$s).</string>
+    <string name="diet_scanner_switch_to_ocr_btn">Scan Label (OCR)</string>
+    <string name="diet_scanner_scan_again_btn">Scan Again</string>
+    <string name="diet_scanner_manual_barcode_hint">Or type barcode (e.g. 4901234567890)</string>
+    <string name="diet_scanner_lookup_btn">Lookup</string>
+    <string name="diet_scanner_confirm_title">Confirm &amp; Log</string>
+    <string name="diet_scanner_barcode_badge">Barcode: %1$s</string>
+    <string name="diet_scanner_pending_barcode_badge">Attaching barcode: %1$s</string>
+    <string name="diet_scanner_confidence_badge">AI: %1$s</string>
+    <string name="diet_scanner_local_matches_title">Matched Local Foods (Offline)</string>
+    <string name="diet_scanner_ask_vlm_anyway_btn">Ask Vision AI Instead</string>
+    <string name="diet_scanner_vlm_no_server">Connect a home server in Settings to use Vision AI photo estimation.</string>
+    <string name="diet_scanner_vlm_offline">Server unreachable or offline. Try Label OCR or Manual entry.</string>
+    <string name="diet_scanner_vlm_unavailable">Vision AI unavailable on server (%1$s). Try Label OCR or Manual entry.</string>
+    <string name="diet_scanner_brand_label">Brand (optional)</string>
+    <string name="diet_scanner_log_to_slot_btn">Log to %1$s</string>
+    <string name="diet_scanner_ocr_no_fields">No nutrition values detected — fill in manually below.</string>
+    <string name="diet_picker_open_scanner">Open Camera Scanner</string>
 </resources>

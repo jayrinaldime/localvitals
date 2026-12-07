@@ -4,8 +4,10 @@ import com.watchcompanion.app.BuildConfig
 import com.watchcompanion.app.data.prefs.SecureTokenStore
 import com.watchcompanion.app.data.remote.dto.AssignDeviceRequestDto
 import com.watchcompanion.app.data.remote.dto.AssignedDeviceSummaryDto
+import com.watchcompanion.app.data.remote.dto.EstimatePhotoRequestDto
 import com.watchcompanion.app.data.remote.dto.EstimateTextRequestDto
 import com.watchcompanion.app.data.remote.dto.EstimatedNutritionResponseDto
+import com.watchcompanion.app.data.remote.dto.FoodItemResponseDto
 import com.watchcompanion.app.data.remote.dto.MobileSyncPullResponseDto
 import com.watchcompanion.app.data.remote.dto.MobileSyncPushRequestDto
 import com.watchcompanion.app.data.remote.dto.MobileSyncPushResponseDto
@@ -89,6 +91,15 @@ interface WatchApiService {
         @Body request: EstimateTextRequestDto,
         @Query("user_id") userId: String? = null
     ): EstimatedNutritionResponseDto
+
+    @POST("api/v1/diet/estimate-photo")
+    suspend fun estimateMealPhoto(
+        @Body request: EstimatePhotoRequestDto,
+        @Query("user_id") userId: String? = null
+    ): EstimatedNutritionResponseDto
+
+    @GET("api/v1/diet/barcode/{code}")
+    suspend fun lookupBarcode(@Path("code") code: String, @Query("user_id") userId: String? = null): FoodItemResponseDto
 }
 
 /**

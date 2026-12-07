@@ -30,6 +30,7 @@ import com.watchcompanion.app.ui.components.WatchDateHeader
 import com.watchcompanion.app.ui.diet.DietTodayContent
 import com.watchcompanion.app.ui.diet.DietTodayUiState
 import com.watchcompanion.app.ui.diet.FoodPickerTab
+import com.watchcompanion.app.ui.diet.ScannerMode
 import java.time.LocalDate
 
 enum class LogsSubTab {
@@ -45,6 +46,7 @@ data class DietTodayActions(
     val onAddWater: () -> Unit = {},
     val onCopyYesterday: (MealSlot) -> Unit = {},
     val onOpenFoodPicker: (MealSlot, FoodPickerTab) -> Unit = { _, _ -> },
+    val onOpenScanner: (MealSlot, ScannerMode) -> Unit = { _, _ -> },
     val onUpdateMealEntry: (clientUuid: String, quantityMult: Double, slot: MealSlot) -> Unit = { _, _, _ -> },
     val onDeleteMealEntry: (clientUuid: String) -> Unit = {},
     val onSaveMealAsCombo: (MealSlot, String) -> Unit = { _, _ -> },
@@ -195,6 +197,7 @@ fun LogsScreen(
                     onAddWater = dietActions.onAddWater,
                     onCopyYesterday = dietActions.onCopyYesterday,
                     onOpenFoodPicker = dietActions.onOpenFoodPicker,
+                    onOpenScanner = dietActions.onOpenScanner,
                     onUpdateMealEntry = dietActions.onUpdateMealEntry,
                     onDeleteMealEntry = dietActions.onDeleteMealEntry,
                     onSaveMealAsCombo = dietActions.onSaveMealAsCombo,

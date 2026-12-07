@@ -26,6 +26,7 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 | AD-016 | 2026-12-07 | Sync full server profile directory, scope pending device/battery pushes to active user's assigned MACs, and serialize explicit `JsonNull` for cleared `birth_year`/`sex` | Accepted |
 | AD-017 | 2026-12-07 | Room `v2` (`MIGRATION_1_2`) for 6 diet tables keyed by `(user_id, client_uuid)` with `food_client_uuid`/`combo_client_uuid` sync resolution and `DietSyncHandler` extraction | Accepted |
 | AD-018 | 2026-12-07 | Host Diet Today inside `Logs` 3-way `[ Diet | Notes | Body ]` toggle, extract `WatchRoute.FoodPicker` full-screen destination, and store `dietAutoTagAlcohol` in `PreferencesRepository` | Accepted |
+| AD-019 | 2026-12-07 | Unified `WatchRoute.DietScanner` (CameraX `1.5.2` + ML Kit Barcode & Japanese/Latin OCR), tiered Room-first barcode cache, pure-Kotlin `NutritionLabelParser`, and `<= 1024px` EXIF-stripped VLM photo fallback | Accepted |
 
 ---
 
@@ -148,3 +149,14 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
   2. Host the 4-tab `FoodPickerScreen` (`Smart`, `Combos`, `AI Text`, `Manual`) on a dedicated `WatchRoute.FoodPicker(mealType, initialTab, localDate)` destination rather than a nested modal sheet so keyboard input, search filtering, and back navigation work without colliding with `FloatingNavPill`.
   3. Persist the `dietAutoTagAlcohol` toggle in `PreferencesRepository` (default `true`) alongside `NutritionGoalEntity` so users can control `#alcohol` `daily_notes` auto-tagging from `NutritionGoalsSheet`.
 - **Rationale:** Keeps Daily Notes and Body tracking untouched while making Diet the primary 1-tap logging surface inside `Logs`.
+
+---
+
+### `AD-019` — Unified CameraX Diet Scanner, Tiered Barcode Cache & Pure-Kotlin EN/JP Nutrition Label Parser
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Decision:**
+  1. Host `Barcode` (`UPC-A`/`UPC-E`/`EAN-8`/`EAN-13`/`JAN-13`), `Photo / VLM`, and `Label OCR` on a single `WatchRoute.DietScanner` destination (`DietScannerScreen` + `DietScannerCameraPreview` + `DietScannerConfirmationCard`) using CameraX `1.5.2` (`Preview` + `ImageCapture` + `ImageAnalysis`) and ML Kit (`barcode-scanning:17.3.0`, `text-recognition-japanese:16.0.1` handling both Japanese and Latin scripts).
+  2. Resolve barcodes via `BarcodeLookupRepository` (Room `food_items` → `GET /api/v1/diet/barcode/{code}` → Room cache with `SyncState.SYNCED`) and allow 1-tap handoff to `Label OCR` with `pendingBarcode` pre-attached on misses.
+  3. Keep `NutritionLabelParser` (English + Japanese `栄養成分表示`, full-width numerals, `食塩相当量 × 393.4` sodium conversion, `kJ → kcal`) and `FrontOfPackMatcher` 100% pure Kotlin under `domain/`, and compress VLM photos via `ImageCompressor` (`<= 1024px` JPEG from in-memory `Bitmap`, stripping EXIF) before calling `POST /api/v1/diet/estimate-photo`.
+- **Rationale:** Keeps all label parsing, brand/volume matching, and image dimension logic deterministically unit-testable on the JVM while delivering zero-friction offline barcode and EN/JP label scanning on-device.

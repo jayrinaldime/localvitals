@@ -49,6 +49,10 @@ sealed interface WatchRoute {
     // Diet Smart Food Picker (wired in Epic 9)
     @Serializable
     data class FoodPicker(val mealType: String, val initialTab: String, val localDate: String) : WatchRoute
+
+    // Diet CameraX Scanner (wired in Epic 10)
+    @Serializable
+    data class DietScanner(val mealType: String, val initialMode: String, val localDate: String) : WatchRoute
 }
 
 enum class TopLevelTab(val route: WatchRoute, @StringRes val labelRes: Int) {

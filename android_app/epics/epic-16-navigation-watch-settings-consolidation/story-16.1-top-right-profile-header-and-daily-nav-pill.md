@@ -2,7 +2,7 @@
 
 **Epic:** [Epic 16 — Navigation Simplification: Top-Right Profile Header & Watch-in-Settings Consolidation](./README.md)  
 **Roadmap Spec:** [`roadmap/android_merge_watch_into_settings.md`](../../../roadmap/android_merge_watch_into_settings.md)  
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Scope
 Move the profile avatar to the top-right of `WatchTopBar` as the navigation trigger for **Settings**, convert `WatchRoute.Settings` into a pushed full-screen destination with a `←` back bar (hiding `FloatingNavPill`), and remove `Watch` and `Settings` from `FloatingNavPill` so only daily-use tabs (`Today`, `Logs`) remain.
@@ -37,4 +37,4 @@ Move the profile avatar to the top-right of `WatchTopBar` as the navigation trig
 - [ ] `NavigationShellUiTest` and full Gradle verification gate pass.
 
 ## Evidence & Artifacts
-- *(To be linked upon completion)*
+- [`artifacts/story-16.3-verification.log`](./artifacts/story-16.3-verification.log) — Full Gradle verification gate (`ktlintCheck`, `detekt`, `testDebugUnitTest`, `lintDebug`, `assembleDebug`) including `WatchAppShellTest`.

@@ -43,12 +43,18 @@ The app supports **Light** and **Dark** themes with 3 clean user-selectable opti
 - **Edge-to-Edge by Default:** Transparent status and gesture navigation bars with Compose `WindowInsets` padding.
 - **Typography:** Clean geometric sans-serif (`Inter` / Android system `Roboto Flex`) with strong display hierarchy (`40–48sp` hero metrics, `24–28sp` card values, `12sp` quiet labels) and **tabular numerals** (`fontFeatureSettings = "tnum"`) so values never jitter.
 - **Sleek Tonal Surfaces (No Heavy Box Borders):** `16dp` outer screen padding, `12–14dp` vertical spacing, generous `24–28dp` corner radii, soft tonal surface separation (`#090C12` → `#111622` in Dark; `#F8FAFC` → `#FFFFFF` with soft ambient elevation in Light), and an un-boxed **Energy Score** hero featuring a subtle sky-blue radial glow.
-- **Floating Pill Bottom Navigation (4 Destinations):** Translucent frosted pill bar floating above the Android gesture bar (no hard flat top divider):
+- **Floating Pill Bottom Navigation (Daily Tabs):** Translucent frosted pill bar floating above the Android gesture bar (no hard flat top divider) reserved exclusively for daily health-tracking views:
   1. **Today** — Daily overview, Energy Score, sleep, vitals, body snapshot, today's note.
-  2. **Logs** — Offline-first Daily Notes (sleep ground-truth, tags, notes) & Body Weight / Height tracker.
-  3. **Watch** — Unified paired-watch card (tappable battery pill → battery history, Find Watch), Sensor Settings, and configurable Low-Battery Alerts (always available regardless of Home/Away).
-  4. **Settings** — Server URLs + sync diagnostics (Connection mode, Last Watch Sync, Last Server Sync, Pending count), Profile Switcher + Avatar, Home Wi-Fi (Server Sync), Offline Retention, Theme, Diagnostics.
-- **Clean Top App Bar:** Shows the active tab title and optional compact profile avatar/initials (no persistent top-right `StatusPill`; sync diagnostics live in **Settings → Server & Sync** per `AD-014`).
+  2. **Workout** — Weekly split schedule, readiness nudge, exercise catalog, plan builder, and active workout checklist.
+  3. **Logs** — Offline-first Diet tracking, Daily Notes (sleep ground-truth, tags, notes), and Body Weight / Height tracker.
+- **Clean Top App Bar (`WatchTopBar`):** Shows the active tab title on the **left** and a tappable **Profile Avatar** (with an optional subtle low-battery indicator dot) on the **top-right**. Tapping the top-right avatar pushes **Settings** as a full-screen destination with a `← Settings` top bar (hiding `FloatingNavPill`).
+- **Unified Settings Hub (`SettingsScreen`):** Consolidates personal identity, watch hardware, and app/server configuration in one scrollable view:
+  1. **Profile** — Active profile summary card (avatar, name, units, age/sex; tap to switch/edit/create profiles).
+  2. **Watch** — Unified paired-watch card (tappable battery pill → battery history, Find Watch), Watch Sensor Settings, and configurable Low-Battery Alerts (or `Scan & Pair` + `BlePairingSheet` when unpaired).
+  3. **Server & Sync** — Server URLs + sync diagnostics (Connection mode, Last Watch Sync, Last Server Sync, Pending count).
+  4. **Home Wi-Fi** — Home Wi-Fi SSID management for LAN server sync routing.
+  5. **Offline Storage** — Local retention window (`1M`–`3Y`) and local DB size.
+  6. **Theme & About** — `System` / `Light` / `Dark` selector, app version, and Open-Source Licenses.
 - **Pinned Shared Date Header (`WatchDateHeader`):** **Today**, **Logs → Daily Notes**, and **MetricDetailScreen** share a pinned pill-style date stepper with calendar picker and quick **Today** shortcut.
 
 ---

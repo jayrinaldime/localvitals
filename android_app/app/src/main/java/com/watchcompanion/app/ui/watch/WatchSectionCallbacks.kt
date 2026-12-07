@@ -8,17 +8,15 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -62,119 +60,114 @@ import com.watchcompanion.app.ui.theme.WatchTheme
 import com.watchcompanion.app.ui.theme.tabularNumerals
 import kotlin.math.roundToInt
 
-private val NavBarClearance = 112.dp
+/**
+ * Grouped callbacks for the Watch hardware, Sensor Settings, and Battery Alerts section
+ * embedded inside [com.watchcompanion.app.ui.settings.SettingsScreen].
+ */
+data class WatchSectionCallbacks(
+    val onOpenPairingSheet: () -> Unit = {},
+    val onDismissPairingSheet: () -> Unit = {},
+    val onStartBleScan: () -> Unit = {},
+    val onStopBleScan: () -> Unit = {},
+    val onBlePermissionDeny: () -> Unit = {},
+    val onPairWatch: (ScannedWatch) -> Unit = {},
+    val onFindWatch: () -> Unit = {},
+    val onUpdateHrConfig: (enabled: Boolean, intervalMin: Int) -> Unit = { _, _ -> },
+    val onUpdateSimpleConfig: (configKey: String, enabled: Boolean) -> Unit = { _, _ -> },
+    val onDismissFeedback: () -> Unit = {},
+    val onToggleLowBatteryAlert: (Boolean) -> Unit = {},
+    val onSetLowBatteryThresholdPct: (Int) -> Unit = {},
+    val onOpenBatteryHistory: () -> Unit = {}
+)
 
 /**
- * Watch & BLE control screen:
- * 1. Empty state — Scan & Pair `HK13_XXXX`
- * 2. Unified paired view — Battery, Find Watch, Sensor Settings, and Battery Alerts
- *    (always available regardless of Home/Away/Offline state).
+ * Emits the Watch hardware, Sensor Settings, and Battery Alerts items inside a [LazyColumn].
  */
-@Composable
-fun WatchScreen(
+fun LazyListScope.watchSettingsSectionItems(
     uiState: WatchUiState,
-    onOpenPairingSheet: () -> Unit,
-    onDismissPairingSheet: () -> Unit,
-    onStartBleScan: () -> Unit,
-    onStopBleScan: () -> Unit,
-    onBlePermissionDeny: () -> Unit,
-    onPairWatch: (ScannedWatch) -> Unit,
-    onFindWatch: () -> Unit,
-    onUpdateHrConfig: (enabled: Boolean, intervalMin: Int) -> Unit,
-    onUpdateSimpleConfig: (configKey: String, enabled: Boolean) -> Unit,
-    onDismissFeedback: () -> Unit,
-    modifier: Modifier = Modifier,
-    hasBlePermissionsOverride: Boolean? = null,
-    onToggleLowBatteryAlert: (Boolean) -> Unit = {},
-    onSetLowBatteryThresholdPct: (Int) -> Unit = {},
-    onOpenBatteryHistory: () -> Unit = {}
+    callbacks: WatchSectionCallbacks,
+    bleGate: (() -> Unit) -> Unit
 ) {
-    val bleGate = rememberBlePermissionGate(
-        onDeny = onBlePermissionDeny,
-        hasPermissionsOverride = hasBlePermissionsOverride
-    )
     val isBleBusy = uiState.isActionBusy ||
         uiState.bleSyncStatus is BleSyncStatus.Connecting ||
         uiState.bleSyncStatus is BleSyncStatus.Syncing
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("screen_watch"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = NavBarClearance),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        uiState.feedback?.let { feedback ->
-            item {
-                WatchFeedbackBanner(feedback = feedback, onDismiss = onDismissFeedback)
-            }
-        }
-
-        if (!uiState.isWatchPaired) {
-            item {
-                WatchEmptyStateCard(onScanClick = onOpenPairingSheet)
-            }
-            item {
-                WatchNoWatchHintCard()
-            }
-        } else {
-            val device = uiState.pairedWatch!!
-            val watchLabel = device.name ?: device.deviceMac
-            val syncEpoch = uiState.lastPhoneSyncUtc ?: device.lastServerWatchSyncUtc
-
-            item {
-                WatchPairedCard(
-                    watchName = watchLabel,
-                    battery = uiState.latestBattery,
-                    lastSyncLabel = syncEpoch?.let { formatRelativeSyncAge(uiState.nowEpochSeconds, it) },
-                    isBusy = isBleBusy,
-                    onFindWatch = { bleGate(onFindWatch) },
-                    onOpenBatteryHistory = onOpenBatteryHistory
-                )
-            }
-            item {
-                SectionHeader(title = stringResource(R.string.watch_section_sensors))
-            }
-
-            item {
-                WatchSensorSettingsCard(
-                    settings = uiState.sensorSettings,
-                    onUpdateHr = onUpdateHrConfig,
-                    onUpdateSimple = onUpdateSimpleConfig
-                )
-            }
-            item {
-                SectionHeader(title = stringResource(R.string.watch_section_battery_alerts))
-            }
-            item {
-                WatchBatteryAlertsCard(
-                    enabled = uiState.lowBatteryAlertEnabled,
-                    thresholdPct = uiState.lowBatteryThresholdPct,
-                    onToggleAlert = onToggleLowBatteryAlert,
-                    onSelectThreshold = onSetLowBatteryThresholdPct
-                )
-            }
+    uiState.feedback?.let { feedback ->
+        item {
+            WatchFeedbackBanner(feedback = feedback, onDismiss = callbacks.onDismissFeedback)
         }
     }
 
+    if (!uiState.isWatchPaired) {
+        item {
+            WatchEmptyStateCard(onScanClick = callbacks.onOpenPairingSheet)
+        }
+        item {
+            WatchNoWatchHintCard()
+        }
+    } else {
+        val device = uiState.pairedWatch!!
+        val watchLabel = device.name ?: device.deviceMac
+        val syncEpoch = uiState.lastPhoneSyncUtc ?: device.lastServerWatchSyncUtc
+
+        item {
+            WatchPairedCard(
+                watchName = watchLabel,
+                battery = uiState.latestBattery,
+                lastSyncLabel = syncEpoch?.let { formatRelativeSyncAge(uiState.nowEpochSeconds, it) },
+                isBusy = isBleBusy,
+                onFindWatch = { bleGate(callbacks.onFindWatch) },
+                onOpenBatteryHistory = callbacks.onOpenBatteryHistory
+            )
+        }
+        item {
+            SectionHeader(title = stringResource(R.string.watch_section_sensors))
+        }
+        item {
+            WatchSensorSettingsCard(
+                settings = uiState.sensorSettings,
+                onUpdateHr = callbacks.onUpdateHrConfig,
+                onUpdateSimple = callbacks.onUpdateSimpleConfig
+            )
+        }
+        item {
+            SectionHeader(title = stringResource(R.string.watch_section_battery_alerts))
+        }
+        item {
+            WatchBatteryAlertsCard(
+                enabled = uiState.lowBatteryAlertEnabled,
+                thresholdPct = uiState.lowBatteryThresholdPct,
+                onToggleAlert = callbacks.onToggleLowBatteryAlert,
+                onSelectThreshold = callbacks.onSetLowBatteryThresholdPct
+            )
+        }
+    }
+}
+
+@Composable
+fun WatchPairingSheetHost(
+    uiState: WatchUiState,
+    callbacks: WatchSectionCallbacks,
+    hasBlePermissionsOverride: Boolean? = null
+) {
     if (uiState.showPairingSheet) {
         BlePairingSheet(
             isScanning = uiState.isScanning,
             scanResults = uiState.scanResults,
             scanError = uiState.scanError,
             permissionDenied = uiState.blePermissionDenied,
-            onStartScan = onStartBleScan,
-            onStopScan = onStopBleScan,
-            onPermissionDeny = onBlePermissionDeny,
-            onPairWatch = onPairWatch,
-            onDismiss = onDismissPairingSheet,
+            onStartScan = callbacks.onStartBleScan,
+            onStopScan = callbacks.onStopBleScan,
+            onPermissionDeny = callbacks.onBlePermissionDeny,
+            onPairWatch = callbacks.onPairWatch,
+            onDismiss = callbacks.onDismissPairingSheet,
             hasBlePermissionsOverride = hasBlePermissionsOverride
         )
     }
 }
 
 @Composable
-private fun WatchEmptyStateCard(onScanClick: () -> Unit) {
+internal fun WatchEmptyStateCard(onScanClick: () -> Unit) {
     val colors = WatchTheme.colors
     WatchCard(modifier = Modifier.testTag("watch_empty_card")) {
         Column(
@@ -239,7 +232,7 @@ private fun WatchEmptyStateCard(onScanClick: () -> Unit) {
 }
 
 @Composable
-private fun WatchNoWatchHintCard() {
+internal fun WatchNoWatchHintCard() {
     val colors = WatchTheme.colors
     WatchCard(containerColor = colors.bgElevated) {
         Row(
@@ -269,7 +262,7 @@ private fun WatchNoWatchHintCard() {
 }
 
 @Composable
-private fun WatchPairedCard(
+internal fun WatchPairedCard(
     watchName: String,
     battery: BatteryReadingEntity?,
     lastSyncLabel: String?,
@@ -391,7 +384,7 @@ private fun WatchHeaderRow(watchName: String, battery: BatteryReadingEntity?, on
 }
 
 @Composable
-private fun WatchFeedbackBanner(feedback: WatchFeedback, onDismiss: () -> Unit) {
+internal fun WatchFeedbackBanner(feedback: WatchFeedback, onDismiss: () -> Unit) {
     val colors = WatchTheme.colors
     val isError = feedback is WatchFeedback.Error
     val message = when (feedback) {
@@ -433,7 +426,7 @@ private fun WatchFeedbackBanner(feedback: WatchFeedback, onDismiss: () -> Unit) 
 }
 
 @Composable
-private fun WatchBatteryAlertsCard(
+internal fun WatchBatteryAlertsCard(
     enabled: Boolean,
     thresholdPct: Int,
     onToggleAlert: (Boolean) -> Unit,
@@ -525,7 +518,7 @@ private fun WatchBatteryAlertsCard(
 }
 
 @Composable
-private fun formatRelativeSyncAge(nowEpochSeconds: Long, targetEpochSeconds: Long): String {
+internal fun formatRelativeSyncAge(nowEpochSeconds: Long, targetEpochSeconds: Long): String {
     val deltaSec = (nowEpochSeconds - targetEpochSeconds).coerceAtLeast(0L)
     val deltaMin = deltaSec / 60L
     return when {

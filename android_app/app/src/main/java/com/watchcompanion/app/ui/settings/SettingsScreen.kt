@@ -21,8 +21,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -31,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
@@ -91,6 +94,11 @@ import com.watchcompanion.app.ui.onboarding.UnitSystemSelector
 import com.watchcompanion.app.ui.theme.ThemeMode
 import com.watchcompanion.app.ui.theme.WatchTheme
 import com.watchcompanion.app.ui.theme.tabularNumerals
+import com.watchcompanion.app.ui.watch.WatchPairingSheetHost
+import com.watchcompanion.app.ui.watch.WatchSectionCallbacks
+import com.watchcompanion.app.ui.watch.WatchUiState
+import com.watchcompanion.app.ui.watch.rememberBlePermissionGate
+import com.watchcompanion.app.ui.watch.watchSettingsSectionItems
 import java.io.File
 import java.time.ZoneId
 import java.util.Locale
@@ -115,68 +123,128 @@ fun SettingsScreen(
     onRemoveHomeWifiSsid: (String) -> Unit,
     onRefreshCurrentWifi: () -> Unit,
     onOpenLicensesClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onBackClick: (() -> Unit)? = null,
+    watchUiState: WatchUiState = WatchUiState(),
+    watchCallbacks: WatchSectionCallbacks = WatchSectionCallbacks(),
+    hasBlePermissionsOverride: Boolean? = null
 ) {
+    val colors = WatchTheme.colors
+    val bleGate = rememberBlePermissionGate(
+        onDeny = watchCallbacks.onBlePermissionDeny,
+        hasPermissionsOverride = hasBlePermissionsOverride
+    )
     var showProfileSheet by remember { mutableStateOf(false) }
     var showAddProfileSheet by remember { mutableStateOf(false) }
     var showServerSheet by remember { mutableStateOf(false) }
     var showWifiSheet by remember { mutableStateOf(false) }
     val hasServerConfigured = uiState.localServerUrl.isNotBlank() || uiState.remoteServerUrl.isNotBlank()
 
-    LazyColumn(
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .testTag("settings_screen"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .background(colors.bgCanvas)
+            .then(if (onBackClick != null) Modifier.statusBarsPadding().navigationBarsPadding() else Modifier)
+            .testTag("settings_screen")
     ) {
-        item { SectionHeader(title = stringResource(R.string.settings_section_profile)) }
-        item {
-            ProfileSummaryCard(
-                profile = uiState.activeProfile,
-                avatarFile = uiState.avatarFile,
-                onClick = {
-                    onClearProfileActionError()
-                    if (hasServerConfigured) {
-                        onRefreshProfiles(true)
+        if (onBackClick != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = onBackClick,
+                    modifier = Modifier.testTag("settings_back_btn")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.action_back),
+                        tint = colors.textPrimary
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.nav_settings),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = colors.textPrimary,
+                    modifier = Modifier.testTag("settings_top_bar_title")
+                )
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .testTag("settings_list"),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item { SectionHeader(title = stringResource(R.string.settings_section_profile)) }
+            item {
+                ProfileSummaryCard(
+                    profile = uiState.activeProfile,
+                    avatarFile = uiState.avatarFile,
+                    onClick = {
+                        onClearProfileActionError()
+                        if (hasServerConfigured) {
+                            onRefreshProfiles(true)
+                        }
+                        showProfileSheet = true
                     }
-                    showProfileSheet = true
-                }
+                )
+            }
+            item { SectionHeader(title = stringResource(R.string.settings_section_watch)) }
+            watchSettingsSectionItems(
+                uiState = watchUiState,
+                callbacks = watchCallbacks,
+                bleGate = bleGate
             )
-        }
-        item { SectionHeader(title = stringResource(R.string.settings_section_server)) }
-        item {
-            ServerSyncSectionCard(
-                uiState = uiState,
-                onEditServerClick = {
-                    onClearServerTestResult()
-                    showServerSheet = true
-                }
-            )
-        }
-        item { SectionHeader(title = stringResource(R.string.settings_section_wifi)) }
-        item {
-            HomeWifiSectionCard(
-                homeWifiSsids = uiState.homeWifiSsids,
-                handoffState = uiState.handoffState,
-                onManageWifiClick = { showWifiSheet = true }
-            )
-        }
-        item { SectionHeader(title = stringResource(R.string.settings_section_storage)) }
-        item {
-            OfflineStorageSectionCard(
-                retentionDays = uiState.retentionDays,
-                localDbSizeBytes = uiState.localDbSizeBytes,
-                onSelectRetentionDays = onSelectRetentionDays
-            )
-        }
-        item { SectionHeader(title = stringResource(R.string.settings_section_theme_about)) }
-        item {
-            ThemeAboutSectionCard(
-                themeMode = uiState.themeMode,
-                onSelectThemeMode = onSelectThemeMode,
-                onOpenLicensesClick = onOpenLicensesClick
-            )
+            item {
+                SectionHeader(
+                    title = stringResource(R.string.settings_section_server),
+                    modifier = Modifier.testTag("settings_section_server")
+                )
+            }
+            item {
+                ServerSyncSectionCard(
+                    uiState = uiState,
+                    onEditServerClick = {
+                        onClearServerTestResult()
+                        showServerSheet = true
+                    }
+                )
+            }
+            item { SectionHeader(title = stringResource(R.string.settings_section_wifi)) }
+            item {
+                HomeWifiSectionCard(
+                    homeWifiSsids = uiState.homeWifiSsids,
+                    handoffState = uiState.handoffState,
+                    onManageWifiClick = { showWifiSheet = true }
+                )
+            }
+            item { SectionHeader(title = stringResource(R.string.settings_section_storage)) }
+            item {
+                OfflineStorageSectionCard(
+                    retentionDays = uiState.retentionDays,
+                    localDbSizeBytes = uiState.localDbSizeBytes,
+                    onSelectRetentionDays = onSelectRetentionDays
+                )
+            }
+            item {
+                SectionHeader(
+                    title = stringResource(R.string.settings_section_theme_about),
+                    modifier = Modifier.testTag("settings_section_theme_about")
+                )
+            }
+            item {
+                ThemeAboutSectionCard(
+                    themeMode = uiState.themeMode,
+                    onSelectThemeMode = onSelectThemeMode,
+                    onOpenLicensesClick = onOpenLicensesClick
+                )
+            }
         }
     }
 
@@ -257,6 +325,12 @@ fun SettingsScreen(
             onDismiss = { showWifiSheet = false }
         )
     }
+
+    WatchPairingSheetHost(
+        uiState = watchUiState,
+        callbacks = watchCallbacks,
+        hasBlePermissionsOverride = hasBlePermissionsOverride
+    )
 }
 
 @Composable

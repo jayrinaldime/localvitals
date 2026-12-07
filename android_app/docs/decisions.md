@@ -31,6 +31,7 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 | AD-021 | 2026-12-07 | 5th `Workout` nav tab, deterministic `uuid5` `beginner_exercises.json` seeding, `WorkoutScheduleResolver` (`date_override` > `weekly`), `ReadinessNudgeEvaluator`, and non-linear Room-backed `ActiveWorkoutChecklistScreen` | Accepted |
 | AD-022 | 2026-12-07 | `StrengthProgressionHelper`, `RestTimerController`, `WorkoutBleForegroundService` (`connectedDevice` + `BleHandoffController` active-workout override), and Tanaka `HrZoneCalculator` + `ZoneDriftMonitor` for `CardioExecutionScreen` | Accepted |
 | AD-023 | 2026-12-07 | Web `/workouts` analytics & draft-protected split builder (`api/workouts.ts`), `TodayDashboardResponse.workouts` 24h HR/band overlay, `build_health_report()` workout summary, and `watch_api.py workouts save-plan` AI planner | Accepted |
+| AD-024 | 2026-12-07 | Top-right `WatchTopBar` Profile Avatar entry to full-screen `SettingsScreen`, daily-only `FloatingNavPill` (`Today · Workout · Logs`), and Watch-in-Settings consolidation (`WatchSectionCallbacks.kt`) | Accepted |
 
 ---
 
@@ -199,3 +200,14 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
   2. Run `0x77`/`0x78` live workout BLE streaming through singleton `WorkoutBleSessionController` + `WorkoutBleForegroundService` (`foregroundServiceType="connectedDevice"`), persisting `WorkoutHrSampleEntity` at `≤ 1 sample / 5s`, granting temporary `BleHandoffController.setActiveWorkoutOverride(true)` priority even on Home Wi-Fi, and guaranteeing `0x77 [4, sportType]` stop inside `NonCancellable`.
   3. Support independent per-set weight/reps/timed-hold editing in `StrengthExecutionScreen` (with `RestTimerController` auto-start and external `https://` `Intent.ACTION_VIEW` demo launch) and Watch/Treadmill/Manual/Estimated calorie override in `CardioExecutionScreen`.
 - **Rationale:** Separating pure-Kotlin workout math from Android's `connectedDevice` foreground service keeps all progression, zone-drift, and `0x77`/`0x78` protocol logic deterministically unit-testable on the JVM while guaranteeing screen-off HR continuity on the gym floor.
+
+---
+
+### AD-024: Top-Right Profile Header, Daily-Only `FloatingNavPill` & Watch-in-Settings Consolidation
+- **Date:** 2026-12-07
+- **Status:** Accepted
+- **Decision:**
+  1. Update `WatchTopBar` (`StatusPill.kt`) to render the active tab title on the left and a `48.dp` tappable Profile Avatar on the top-right (with an optional low-battery indicator dot) that pushes `WatchRoute.Settings` as a full-screen destination with a `← Settings` top bar (hiding `FloatingNavPill`).
+  2. Remove `TopLevelTab.WATCH`, `TopLevelTab.SETTINGS`, `WatchRoute.Watch`, standalone `WatchScreen`, and `WatchPlaceholderScreen`, leaving `FloatingNavPill` exclusively for daily health-tracking tabs (`Today`, `Workout`, `Logs`, with compact width support when `<= 2` tabs).
+  3. Merge Watch hardware (`WatchPairedCard` with tappable battery pill → `MetricType.BATTERY` and `Find Watch`, or `WatchEmptyStateCard` + `BlePairingSheet`), `WatchSensorSettingsCard`, and `WatchBatteryAlertsCard` into `SettingsScreen` directly below **Profile** via `WatchSectionCallbacks.kt`, and migrate `WatchBatteryNotifier` (`TAB_SETTINGS`, with `"watch"` fallback in `WatchNavHost`) and `TodayScreen` empty-state CTAs to `WatchRoute.Settings`.
+- **Rationale:** Reserves the bottom floating pill for daily tracking while consolidating identity, wearable hardware, and server/app configuration into one coherent hub.

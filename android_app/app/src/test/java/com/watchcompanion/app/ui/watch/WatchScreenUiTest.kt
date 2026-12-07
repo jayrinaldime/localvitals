@@ -1,5 +1,6 @@
 package com.watchcompanion.app.ui.watch
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,6 +19,8 @@ import com.watchcompanion.app.ble.protocol.SensorConfigCodecs
 import com.watchcompanion.app.ble.transport.ScannedWatch
 import com.watchcompanion.app.data.local.entity.BatteryReadingEntity
 import com.watchcompanion.app.data.local.entity.DeviceEntity
+import com.watchcompanion.app.ui.settings.SettingsScreen
+import com.watchcompanion.app.ui.settings.SettingsUiState
 import com.watchcompanion.app.ui.theme.ThemeMode
 import com.watchcompanion.app.ui.theme.WatchTheme
 import org.junit.Assert.assertEquals
@@ -34,36 +37,71 @@ class WatchScreenUiTest {
     @get:Rule
     val composeRule = createComposeRule()
 
+    @Composable
+    private fun SettingsWithWatchHost(
+        watchUiState: WatchUiState,
+        watchCallbacks: WatchSectionCallbacks,
+        onBackClick: () -> Unit = {}
+    ) {
+        SettingsScreen(
+            uiState = SettingsUiState(),
+            onSelectThemeMode = {},
+            onSelectRetentionDays = {},
+            onSwitchProfile = {},
+            onUpdateProfileDetails = { _, _, _, _, _ -> },
+            onCreateProfile = { _, _, _, _, _, _ -> },
+            onRefreshProfiles = {},
+            onLinkOfflineProfile = { _, _ -> },
+            onClearProfileActionError = {},
+            onPickAvatar = { _, _ -> },
+            onRemoveAvatar = {},
+            onTestServerConnection = { _, _, _ -> },
+            onClearServerTestResult = {},
+            onSaveServerConfig = { _, _, _, _ -> },
+            onAddHomeWifiSsid = {},
+            onRemoveHomeWifiSsid = {},
+            onRefreshCurrentWifi = {},
+            onOpenLicensesClick = {},
+            onBackClick = onBackClick,
+            watchUiState = watchUiState,
+            watchCallbacks = watchCallbacks,
+            hasBlePermissionsOverride = true
+        )
+    }
+
     @Test
-    fun watchScreen_unpairedEmptyState_hidesFakeZeroBattery_andOpensPairingSheet() {
+    fun settingsWatchSection_unpairedEmptyState_hidesFakeZeroBattery_andOpensPairingSheet() {
         var openPairingClicked = false
         composeRule.setContent {
             WatchTheme(themeMode = ThemeMode.DARK) {
-                WatchScreen(
-                    uiState = WatchUiState(pairedWatch = null),
-                    onOpenPairingSheet = { openPairingClicked = true },
-                    onDismissPairingSheet = {},
-                    onStartBleScan = {},
-                    onStopBleScan = {},
-                    onBlePermissionDeny = {},
-                    onPairWatch = {},
-                    onFindWatch = {},
-                    onUpdateHrConfig = { _, _ -> },
-                    onUpdateSimpleConfig = { _, _ -> },
-                    onDismissFeedback = {},
-                    hasBlePermissionsOverride = true
+                SettingsWithWatchHost(
+                    watchUiState = WatchUiState(pairedWatch = null),
+                    watchCallbacks = WatchSectionCallbacks(
+                        onOpenPairingSheet = { openPairingClicked = true }
+                    )
                 )
             }
         }
 
+        composeRule.onNodeWithText("PROFILE").assertIsDisplayed()
+        composeRule.onNodeWithText("WATCH").assertIsDisplayed()
         composeRule.onNodeWithTag("watch_empty_card").assertIsDisplayed()
         composeRule.onNodeWithText("0%").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_list")
+            .performScrollToNode(hasTestTag("watch_scan_btn"))
         composeRule.onNodeWithTag("watch_scan_btn").performClick()
         assertTrue(openPairingClicked)
+
+        composeRule.onNodeWithTag("settings_list")
+            .performScrollToNode(hasTestTag("settings_section_server"))
+        composeRule.onNodeWithText("SERVER").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_list")
+            .performScrollToNode(hasTestTag("settings_section_theme_about"))
+        composeRule.onNodeWithText("THEME & ABOUT").assertIsDisplayed()
     }
 
     @Test
-    fun watchScreen_atHomeState_stillShowsFindWatchLiveAndSensors() {
+    fun settingsWatchSection_atHomeState_showsFindWatchAndSensors() {
         var findClicked = false
         val device = DeviceEntity(
             deviceMac = "AA:BB:CC:DD:EE:FF",
@@ -83,25 +121,17 @@ class WatchScreenUiTest {
         )
         composeRule.setContent {
             WatchTheme(themeMode = ThemeMode.LIGHT) {
-                WatchScreen(
-                    uiState = WatchUiState(
+                SettingsWithWatchHost(
+                    watchUiState = WatchUiState(
                         pairedWatch = device,
                         latestBattery = BatteryReadingEntity("AA:BB:CC:DD:EE:FF", 200L, 84, false, "poll"),
                         handoffState = BleHandoffState.AtHome(matchedSsid = "MyHomeWiFi"),
                         currentWifiSsid = "MyHomeWiFi",
                         sensorSettings = settings
                     ),
-                    onOpenPairingSheet = {},
-                    onDismissPairingSheet = {},
-                    onStartBleScan = {},
-                    onStopBleScan = {},
-                    onBlePermissionDeny = {},
-                    onPairWatch = {},
-                    onFindWatch = { findClicked = true },
-                    onUpdateHrConfig = { _, _ -> },
-                    onUpdateSimpleConfig = { _, _ -> },
-                    onDismissFeedback = {},
-                    hasBlePermissionsOverride = true
+                    watchCallbacks = WatchSectionCallbacks(
+                        onFindWatch = { findClicked = true }
+                    )
                 )
             }
         }
@@ -114,7 +144,7 @@ class WatchScreenUiTest {
         composeRule.onNodeWithTag("watch_find_btn").performClick()
         assertTrue(findClicked)
 
-        composeRule.onNodeWithTag("screen_watch")
+        composeRule.onNodeWithTag("settings_list")
             .performScrollToNode(hasTestTag("watch_sensor_settings_card"))
         composeRule.onNodeWithTag("badge_config_hr", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("badge_sensor_spo2", useUnmergedTree = true).assertIsDisplayed()
@@ -122,7 +152,7 @@ class WatchScreenUiTest {
     }
 
     @Test
-    fun watchScreen_awayState_triggersFindAndLiveActions() {
+    fun settingsWatchSection_awayState_triggersFindWatch() {
         var findClicked = false
         val device = DeviceEntity(
             deviceMac = "AA:BB:CC:DD:EE:FF",
@@ -132,22 +162,14 @@ class WatchScreenUiTest {
         )
         composeRule.setContent {
             WatchTheme(themeMode = ThemeMode.DARK) {
-                WatchScreen(
-                    uiState = WatchUiState(
+                SettingsWithWatchHost(
+                    watchUiState = WatchUiState(
                         pairedWatch = device,
                         handoffState = BleHandoffState.AwayOffline
                     ),
-                    onOpenPairingSheet = {},
-                    onDismissPairingSheet = {},
-                    onStartBleScan = {},
-                    onStopBleScan = {},
-                    onBlePermissionDeny = {},
-                    onPairWatch = {},
-                    onFindWatch = { findClicked = true },
-                    onUpdateHrConfig = { _, _ -> },
-                    onUpdateSimpleConfig = { _, _ -> },
-                    onDismissFeedback = {},
-                    hasBlePermissionsOverride = true
+                    watchCallbacks = WatchSectionCallbacks(
+                        onFindWatch = { findClicked = true }
+                    )
                 )
             }
         }
@@ -222,29 +244,20 @@ class WatchScreenUiTest {
         )
         composeRule.setContent {
             WatchTheme(themeMode = ThemeMode.DARK) {
-                WatchScreen(
-                    uiState = WatchUiState(
+                SettingsWithWatchHost(
+                    watchUiState = WatchUiState(
                         pairedWatch = device,
                         lowBatteryAlertEnabled = true,
                         lowBatteryThresholdPct = 20
                     ),
-                    onOpenPairingSheet = {},
-                    onDismissPairingSheet = {},
-                    onStartBleScan = {},
-                    onStopBleScan = {},
-                    onBlePermissionDeny = {},
-                    onPairWatch = {},
-                    onFindWatch = {},
-                    onUpdateHrConfig = { _, _ -> },
-                    onUpdateSimpleConfig = { _, _ -> },
-                    onDismissFeedback = {},
-                    hasBlePermissionsOverride = true,
-                    onToggleLowBatteryAlert = { toggled = it }
+                    watchCallbacks = WatchSectionCallbacks(
+                        onToggleLowBatteryAlert = { toggled = it }
+                    )
                 )
             }
         }
 
-        composeRule.onNodeWithTag("screen_watch")
+        composeRule.onNodeWithTag("settings_list")
             .performScrollToNode(hasTestTag("watch_battery_alerts_card"))
         composeRule.onNodeWithTag("watch_low_battery_threshold_text").assertIsDisplayed()
         composeRule.onNodeWithText("20%").assertIsDisplayed()
@@ -263,23 +276,14 @@ class WatchScreenUiTest {
         )
         composeRule.setContent {
             WatchTheme(themeMode = ThemeMode.DARK) {
-                WatchScreen(
-                    uiState = WatchUiState(
+                SettingsWithWatchHost(
+                    watchUiState = WatchUiState(
                         pairedWatch = device,
                         latestBattery = BatteryReadingEntity("AA:BB:CC:DD:EE:FF", 200L, 62, true, "poll")
                     ),
-                    onOpenPairingSheet = {},
-                    onDismissPairingSheet = {},
-                    onStartBleScan = {},
-                    onStopBleScan = {},
-                    onBlePermissionDeny = {},
-                    onPairWatch = {},
-                    onFindWatch = {},
-                    onUpdateHrConfig = { _, _ -> },
-                    onUpdateSimpleConfig = { _, _ -> },
-                    onDismissFeedback = {},
-                    hasBlePermissionsOverride = true,
-                    onOpenBatteryHistory = { opened = true }
+                    watchCallbacks = WatchSectionCallbacks(
+                        onOpenBatteryHistory = { opened = true }
+                    )
                 )
             }
         }

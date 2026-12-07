@@ -19,7 +19,7 @@ class WatchAppShellTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun floatingNavPill_switchesAcrossAllFiveTabs() {
+    fun floatingNavPill_switchesAcrossDailyTabsOnly() {
         composeRule.setContent {
             WatchTheme(themeMode = ThemeMode.DARK) {
                 WatchAppShell(
@@ -31,6 +31,8 @@ class WatchAppShellTest {
         }
 
         composeRule.onNodeWithTag("screen_today").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav_tab_watch").assertDoesNotExist()
+        composeRule.onNodeWithTag("nav_tab_settings").assertDoesNotExist()
 
         composeRule.onNodeWithTag("nav_tab_workout").performClick()
         composeRule.onNodeWithTag("screen_workout").assertIsDisplayed()
@@ -38,18 +40,12 @@ class WatchAppShellTest {
         composeRule.onNodeWithTag("nav_tab_logs").performClick()
         composeRule.onNodeWithTag("screen_logs").assertIsDisplayed()
 
-        composeRule.onNodeWithTag("nav_tab_watch").performClick()
-        composeRule.onNodeWithTag("screen_watch").assertIsDisplayed()
-
-        composeRule.onNodeWithTag("nav_tab_settings").performClick()
-        composeRule.onNodeWithTag("screen_settings").assertIsDisplayed()
-
         composeRule.onNodeWithTag("nav_tab_today").performClick()
         composeRule.onNodeWithTag("screen_today").assertIsDisplayed()
     }
 
     @Test
-    fun topBar_omitsStatusPillAndRendersTitle() {
+    fun topBar_profileAvatarOpensFullScreenSettingsAndBackReturns() {
         composeRule.setContent {
             WatchTheme(themeMode = ThemeMode.DARK) {
                 WatchAppShell(
@@ -64,5 +60,35 @@ class WatchAppShellTest {
         composeRule.onNodeWithTag("top_bar_title").assertIsDisplayed().assertTextEquals("Today")
         composeRule.onNodeWithText("AL").assertIsDisplayed()
         composeRule.onNodeWithTag("status_pill").assertDoesNotExist()
+        composeRule.onNodeWithTag("floating_nav_pill").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("nav_tab_logs").performClick()
+        composeRule.onNodeWithTag("screen_logs").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("top_bar_profile_avatar").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("screen_settings").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_top_bar_title").assertIsDisplayed().assertTextEquals("Settings")
+        composeRule.onNodeWithTag("floating_nav_pill").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("settings_back_btn").performClick()
+        composeRule.onNodeWithTag("screen_logs").assertIsDisplayed()
+        composeRule.onNodeWithTag("floating_nav_pill").assertIsDisplayed()
+    }
+
+    @Test
+    fun requestedTab_settingsAndLegacyWatch_openFullScreenSettings() {
+        composeRule.setContent {
+            WatchTheme(themeMode = ThemeMode.DARK) {
+                WatchAppShell(
+                    themeMode = ThemeMode.DARK,
+                    onThemeModeChange = {},
+                    enableBackdropBlur = false,
+                    requestedTab = "watch"
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("screen_settings").assertIsDisplayed()
+        composeRule.onNodeWithTag("floating_nav_pill").assertDoesNotExist()
     }
 }

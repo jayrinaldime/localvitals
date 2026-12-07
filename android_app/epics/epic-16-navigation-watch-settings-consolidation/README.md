@@ -1,6 +1,6 @@
 # Epic 16: Navigation Simplification — Top-Right Profile Header & Watch-in-Settings Consolidation
 
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Goal
 Simplify top-level Android navigation so the floating bottom pill is reserved exclusively for daily health-tracking views (`Today`, `Logs`, and future daily domains like `Workout` / `Diet`), while consolidating **Profile**, **Watch** hardware controls, and **App/Server Settings** into one unified **Settings** destination launched from a tappable **top-right Profile Avatar** in `WatchTopBar`:
@@ -26,16 +26,16 @@ flowchart TD
 
 | Story | Title | Status |
 | --- | --- | --- |
-| [Story 16.1](./story-16.1-top-right-profile-header-and-daily-nav-pill.md) | Top-Right Profile Header Navigation & Streamlined Daily `FloatingNavPill` | `[ ]` Todo |
-| [Story 16.2](./story-16.2-merge-watch-controls-into-settings-screen.md) | Merge Watch Hardware, Sensor Settings & Battery Alerts into `SettingsScreen` | `[ ]` Todo |
-| [Story 16.3](./story-16.3-deeplinks-cleanup-docs-and-verification.md) | Deep-Link Migration, Cross-Tab CTAs, Cleanup & Automated Verification | `[ ]` Todo |
+| [Story 16.1](./story-16.1-top-right-profile-header-and-daily-nav-pill.md) | Top-Right Profile Header Navigation & Streamlined Daily `FloatingNavPill` | `[x]` Completed |
+| [Story 16.2](./story-16.2-merge-watch-controls-into-settings-screen.md) | Merge Watch Hardware, Sensor Settings & Battery Alerts into `SettingsScreen` | `[x]` Completed |
+| [Story 16.3](./story-16.3-deeplinks-cleanup-docs-and-verification.md) | Deep-Link Migration, Cross-Tab CTAs, Cleanup & Automated Verification | `[x]` Completed |
 
 ## Automated Unit Test Criteria (CI Regression Gate)
 
 Run via `./gradlew ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug` (using `FakeWatchSimulator` + `MockWebServer` + Robolectric + Compose UI tests):
-- [ ] **Header & Bottom Pill Navigation:** `NavigationShellUiTest` verifies `FloatingNavPill` renders only `Today` and `Logs` (no `Watch` or `Settings` tabs), `WatchTopBar` renders the title on the left and tappable Profile Avatar on the top-right, tapping the avatar opens `SettingsScreen` with a `←` back button while hiding `FloatingNavPill`, and pressing back returns to the previous tab.
-- [ ] **Merged Settings Layout & Watch Controls:** `SettingsScreenUiTest` and `WatchScreenUiTest` verify section ordering (**Profile** → **Watch** → **Sensor Settings** → **Battery Alerts** → **Server & Sync** → **Home Wi-Fi** → **Offline Storage** → **Theme & About**), unpaired `Scan & Pair` + `BlePairingSheet`, paired `Find Watch`, tappable battery pill → `MetricType.BATTERY`, sensor config updates, and low-battery threshold controls all work inside `SettingsScreen`.
-- [ ] **Deep-Links & Cross-Tab CTAs:** Unit and Compose UI tests verify low-battery notification intent (`requestedTab`) and `TodayScreen` empty-state "Pair a Watch" CTA navigate cleanly to `Settings` without referencing `TopLevelTab.WATCH` or `WatchRoute.Watch`.
+- [x] **Header & Bottom Pill Navigation:** `WatchAppShellTest` verifies `FloatingNavPill` renders only daily tabs (`Today`, `Workout`, `Logs`; no `Watch` or `Settings` tabs), `WatchTopBar` renders the title on the left and tappable Profile Avatar on the top-right, tapping the avatar opens `SettingsScreen` with a `←` back button while hiding `FloatingNavPill`, and pressing back returns to the previous tab.
+- [x] **Merged Settings Layout & Watch Controls:** `WatchScreenUiTest` verifies section ordering (**Profile** → **Watch** → **Sensor Settings** → **Battery Alerts** → **Server** → **Local Wi-Fi** → **Offline Storage** → **Theme & About**), unpaired `Scan & Pair` + `BlePairingSheet`, paired `Find Watch`, tappable battery pill → `MetricType.BATTERY`, sensor config updates, and low-battery threshold controls all work inside `SettingsScreen`.
+- [x] **Deep-Links & Cross-Tab CTAs:** Unit and Compose UI tests verify low-battery notification intent (`requestedTab`) and `TodayScreen` empty-state "Pair a Watch" CTA navigate cleanly to `Settings` without referencing `TopLevelTab.WATCH` or `WatchRoute.Watch`.
 
 ## User Acceptance Criteria (On-Device APK Testing)
 

@@ -62,7 +62,6 @@ import com.watchcompanion.app.ui.onboarding.WelcomeScreen
 import com.watchcompanion.app.ui.screens.LogsPlaceholderScreen
 import com.watchcompanion.app.ui.screens.SettingsPlaceholderScreen
 import com.watchcompanion.app.ui.screens.TodayPlaceholderScreen
-import com.watchcompanion.app.ui.screens.WatchPlaceholderScreen
 import com.watchcompanion.app.ui.screens.WorkoutPlaceholderScreen
 import com.watchcompanion.app.ui.settings.OpenSourceLicensesScreen
 import com.watchcompanion.app.ui.settings.SettingsScreen
@@ -74,7 +73,8 @@ import com.watchcompanion.app.ui.today.TodayScreen
 import com.watchcompanion.app.ui.today.TodayViewModel
 import com.watchcompanion.app.ui.watch.BlePairingSheet
 import com.watchcompanion.app.ui.watch.LiveMeasurementBottomSheet
-import com.watchcompanion.app.ui.watch.WatchScreen
+import com.watchcompanion.app.ui.watch.WatchSectionCallbacks
+import com.watchcompanion.app.ui.watch.WatchUiState
 import com.watchcompanion.app.ui.watch.WatchViewModel
 import com.watchcompanion.app.ui.workout.ActiveWorkoutChecklistScreen
 import com.watchcompanion.app.ui.workout.ActiveWorkoutViewModel
@@ -126,16 +126,15 @@ fun WatchAppShell(
     }
 
     val viewModels = rememberShellViewModels(container)
+    val watchStateForBadge = viewModels.watch?.uiState?.collectAsStateWithLifecycle()?.value
+    val showLowBatteryBadge = shouldShowLowBatteryBadge(watchStateForBadge)
 
-    val latestConsumeTab by rememberUpdatedState(onConsumeRequestedTab)
-    LaunchedEffect(requestedTab, isSetupComplete) {
-        if (isSetupComplete && requestedTab == "watch") {
-            navigateToTab(navController, TopLevelTab.WATCH)
-            latestConsumeTab()
-        } else if (requestedTab != null && isSetupComplete) {
-            latestConsumeTab()
-        }
-    }
+    HandleRequestedTabEffect(
+        requestedTab = requestedTab,
+        isSetupComplete = isSetupComplete,
+        navController = navController,
+        onConsumeRequestedTab = onConsumeRequestedTab
+    )
 
     fun navigateToDashboardClearingOnboarding() {
         navController.navigate(WatchRoute.Today) {
@@ -158,7 +157,11 @@ fun WatchAppShell(
                 WatchTopBar(
                     title = stringResource(activeTab.labelRes),
                     profileInitials = profileInitials,
-                    profileAvatarFile = profileAvatarFile
+                    profileAvatarFile = profileAvatarFile,
+                    showLowBatteryBadge = showLowBatteryBadge,
+                    onProfileClick = {
+                        navController.navigate(WatchRoute.Settings) { launchSingleTop = true }
+                    }
                 )
             }
 
@@ -182,7 +185,9 @@ fun WatchAppShell(
                             requestedLogsSubTab = LogsSubTab.BODY
                             navigateToTab(navController, TopLevelTab.LOGS)
                         },
-                        onNavigateTab = { tab -> navigateToTab(navController, tab) }
+                        onOpenSettings = {
+                            navController.navigate(WatchRoute.Settings) { launchSingleTop = true }
+                        }
                     )
                 }
                 composable<WatchRoute.Workout> {
@@ -224,20 +229,17 @@ fun WatchAppShell(
                         }
                     )
                 }
-                composable<WatchRoute.Watch> {
-                    WatchTabDestination(
-                        watchViewModel = viewModels.watch,
-                        onOpenBatteryHistory = {
-                            navController.navigate(WatchRoute.MetricDetail(MetricType.BATTERY.name, null))
-                        }
-                    )
-                }
                 composable<WatchRoute.Settings> {
                     SettingsTabDestination(
                         settingsViewModel = viewModels.settings,
+                        watchViewModel = viewModels.watch,
                         themeMode = themeMode,
                         onThemeModeChange = onThemeModeChange,
-                        onOpenLicensesClick = { navController.navigate(WatchRoute.OpenSourceLicenses) }
+                        onOpenLicensesClick = { navController.navigate(WatchRoute.OpenSourceLicenses) },
+                        onOpenBatteryHistory = {
+                            navController.navigate(WatchRoute.MetricDetail(MetricType.BATTERY.name, null))
+                        },
+                        onBackClick = { navController.popBackStack() }
                     )
                 }
                 composable<WatchRoute.OpenSourceLicenses> {
@@ -378,6 +380,32 @@ private fun rememberShellViewModels(container: AppContainer?): ShellViewModels {
     )
 }
 
+private fun shouldShowLowBatteryBadge(watchState: WatchUiState?): Boolean {
+    if (watchState == null || !watchState.isWatchPaired || !watchState.lowBatteryAlertEnabled) {
+        return false
+    }
+    val battery = watchState.latestBattery ?: return false
+    return !battery.isCharging && battery.levelPct <= watchState.lowBatteryThresholdPct
+}
+
+@Composable
+private fun HandleRequestedTabEffect(
+    requestedTab: String?,
+    isSetupComplete: Boolean,
+    navController: NavController,
+    onConsumeRequestedTab: () -> Unit
+) {
+    val latestConsumeTab by rememberUpdatedState(onConsumeRequestedTab)
+    LaunchedEffect(requestedTab, isSetupComplete) {
+        if (!isSetupComplete || requestedTab == null) return@LaunchedEffect
+        when (requestedTab) {
+            "settings", "watch" -> navController.navigate(WatchRoute.Settings) { launchSingleTop = true }
+            "workout" -> navigateToTab(navController, TopLevelTab.WORKOUT)
+        }
+        latestConsumeTab()
+    }
+}
+
 private fun navigateToTab(navController: NavController, tab: TopLevelTab) {
     navController.navigate(tab.route) {
         popUpTo(navController.graph.findStartDestination().id) {
@@ -394,7 +422,7 @@ private fun TodayTabDestination(
     onOpenMetric: (MetricType, String) -> Unit,
     onOpenNotes: (LocalDate) -> Unit,
     onOpenWeightLog: () -> Unit,
-    onNavigateTab: (TopLevelTab) -> Unit
+    onOpenSettings: () -> Unit
 ) {
     if (todayViewModel == null) {
         TodayPlaceholderScreen()
@@ -411,8 +439,8 @@ private fun TodayTabDestination(
             onOpenMetric = onOpenMetric,
             onLogWeight = onOpenWeightLog,
             onOpenNotes = { onOpenNotes(state.selectedDate) },
-            onPairWatch = { onNavigateTab(TopLevelTab.WATCH) },
-            onConnectServer = { onNavigateTab(TopLevelTab.SETTINGS) }
+            onPairWatch = onOpenSettings,
+            onConnectServer = onOpenSettings
         )
     )
 }
@@ -481,18 +509,42 @@ private fun shouldShowChrome(destination: androidx.navigation.NavDestination?, i
 @Composable
 private fun SettingsTabDestination(
     settingsViewModel: SettingsViewModel?,
+    watchViewModel: WatchViewModel?,
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
-    onOpenLicensesClick: () -> Unit
+    onOpenLicensesClick: () -> Unit,
+    onOpenBatteryHistory: () -> Unit,
+    onBackClick: () -> Unit
 ) {
     if (settingsViewModel == null) {
         SettingsPlaceholderScreen(
             themeMode = themeMode,
-            onThemeModeChange = onThemeModeChange
+            onThemeModeChange = onThemeModeChange,
+            onBackClick = onBackClick
         )
         return
     }
     val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
+    val watchState = watchViewModel?.uiState?.collectAsStateWithLifecycle()?.value ?: WatchUiState()
+    val watchCallbacks = if (watchViewModel != null) {
+        WatchSectionCallbacks(
+            onOpenPairingSheet = watchViewModel::openPairingSheet,
+            onDismissPairingSheet = watchViewModel::dismissPairingSheet,
+            onStartBleScan = watchViewModel::startBleScan,
+            onStopBleScan = watchViewModel::stopBleScan,
+            onBlePermissionDeny = watchViewModel::onBlePermissionDenied,
+            onPairWatch = watchViewModel::pairScannedWatch,
+            onFindWatch = watchViewModel::findWatch,
+            onUpdateHrConfig = watchViewModel::updateHrConfig,
+            onUpdateSimpleConfig = watchViewModel::updateSimpleSensorConfig,
+            onDismissFeedback = watchViewModel::dismissFeedback,
+            onToggleLowBatteryAlert = watchViewModel::setLowBatteryAlertEnabled,
+            onSetLowBatteryThresholdPct = watchViewModel::setLowBatteryThresholdPct,
+            onOpenBatteryHistory = onOpenBatteryHistory
+        )
+    } else {
+        WatchSectionCallbacks(onOpenBatteryHistory = onOpenBatteryHistory)
+    }
     SettingsScreen(
         uiState = settingsState,
         onSelectThemeMode = settingsViewModel::setThemeMode,
@@ -511,7 +563,10 @@ private fun SettingsTabDestination(
         onAddHomeWifiSsid = settingsViewModel::addHomeWifiSsid,
         onRemoveHomeWifiSsid = settingsViewModel::removeHomeWifiSsid,
         onRefreshCurrentWifi = settingsViewModel::refreshCurrentWifiSsid,
-        onOpenLicensesClick = onOpenLicensesClick
+        onOpenLicensesClick = onOpenLicensesClick,
+        onBackClick = onBackClick,
+        watchUiState = watchState,
+        watchCallbacks = watchCallbacks
     )
 }
 
@@ -690,31 +745,6 @@ private fun DietScannerDestination(
         onConfirmAndLog = { vm.confirmAndLog(onLogged = onBackClick) },
         onResetScanner = vm::resetScanner,
         onFallbackToManual = { onFallbackToManual(state.selectedSlot) }
-    )
-}
-
-@Composable
-private fun WatchTabDestination(watchViewModel: WatchViewModel?, onOpenBatteryHistory: () -> Unit) {
-    if (watchViewModel == null) {
-        WatchPlaceholderScreen()
-        return
-    }
-    val watchState by watchViewModel.uiState.collectAsStateWithLifecycle()
-    WatchScreen(
-        uiState = watchState,
-        onOpenPairingSheet = watchViewModel::openPairingSheet,
-        onDismissPairingSheet = watchViewModel::dismissPairingSheet,
-        onStartBleScan = watchViewModel::startBleScan,
-        onStopBleScan = watchViewModel::stopBleScan,
-        onBlePermissionDeny = watchViewModel::onBlePermissionDenied,
-        onPairWatch = watchViewModel::pairScannedWatch,
-        onFindWatch = watchViewModel::findWatch,
-        onUpdateHrConfig = watchViewModel::updateHrConfig,
-        onUpdateSimpleConfig = watchViewModel::updateSimpleSensorConfig,
-        onDismissFeedback = watchViewModel::dismissFeedback,
-        onToggleLowBatteryAlert = watchViewModel::setLowBatteryAlertEnabled,
-        onSetLowBatteryThresholdPct = watchViewModel::setLowBatteryThresholdPct,
-        onOpenBatteryHistory = onOpenBatteryHistory
     )
 }
 

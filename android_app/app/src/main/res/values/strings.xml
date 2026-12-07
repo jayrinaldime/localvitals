@@ -6,7 +6,6 @@
     <string name="nav_today">Today</string>
     <string name="nav_workout">Workout</string>
     <string name="nav_logs">Logs</string>
-    <string name="nav_watch">Watch</string>
     <string name="nav_settings">Settings</string>
     <string name="action_back">Back</string>
     <string name="action_cancel">Cancel</string>
@@ -226,7 +225,6 @@
     <!-- Watch Placeholder (Epic 1, kept for container-null shell preview/tests) -->
     <string name="watch_section_handoff">Watch &amp; BLE Handoff</string>
     <string name="watch_empty_title">No Watch Connected</string>
-    <string name="watch_placeholder_body">Direct BLE pairing, incremental sync, Find Watch, live measurements, and Home Wi-Fi handoff will be wired in Epic 5.</string>
 
     <!-- Watch Tab & BLE Handoff (Epic 5) -->
     <string name="watch_empty_body">Pair an HK13_XXXX smartwatch to sync Heart Rate, Sleep, Steps, SpO2, Stress, and HRV on the go.</string>
@@ -835,4 +833,8 @@
     <string name="cardio_distance_m_label">Distance (m)</string>
     <string name="cardio_speed_kmh_label">Avg Speed (km/h)</string>
     <string name="cardio_incline_pct_label">Avg Incline (%)</string>
+
+    <!-- Epic 16: Top-Right Profile Header & Watch-in-Settings -->
+    <string name="cd_open_profile_settings">Open Profile and Settings</string>
+    <string name="settings_section_watch">Watch</string>
 </resources>

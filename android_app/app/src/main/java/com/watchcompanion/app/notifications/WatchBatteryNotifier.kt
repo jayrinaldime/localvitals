@@ -67,7 +67,7 @@ class WatchBatteryNotifier(
         ensureChannel()
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(MainActivity.EXTRA_INITIAL_TAB, TAB_WATCH)
+            putExtra(MainActivity.EXTRA_INITIAL_TAB, TAB_SETTINGS)
         }
         val pendingIntent = PendingIntent.getActivity(
             context,
@@ -107,6 +107,6 @@ class WatchBatteryNotifier(
     companion object {
         const val CHANNEL_ID = "watch_battery_alerts"
         const val NOTIFICATION_ID = 7003
-        const val TAB_WATCH = "watch"
+        const val TAB_SETTINGS = "settings"
     }
 }

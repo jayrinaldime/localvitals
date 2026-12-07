@@ -2,7 +2,7 @@
 
 **Epic:** [Epic 16 — Navigation Simplification: Top-Right Profile Header & Watch-in-Settings Consolidation](./README.md)  
 **Roadmap Spec:** [`roadmap/android_merge_watch_into_settings.md`](../../../roadmap/android_merge_watch_into_settings.md)  
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Scope
 Embed the paired/unpaired watch hardware cards, `BlePairingSheet`, Watch Sensor Settings, and Low-Battery Alerts from `WatchScreen` directly into `SettingsScreen` immediately below the **Profile** section, preserving all BLE, battery history, and config reconciliation functionality.
@@ -40,4 +40,4 @@ Embed the paired/unpaired watch hardware cards, `BlePairingSheet`, Watch Sensor 
 - [ ] Automated unit & Compose UI tests verify both Profile/Server and Watch sections in `SettingsScreen`.
 
 ## Evidence & Artifacts
-- *(To be linked upon completion)*
+- [`artifacts/story-16.3-verification.log`](./artifacts/story-16.3-verification.log) — Full Gradle verification gate (`ktlintCheck`, `detekt`, `testDebugUnitTest`, `lintDebug`, `assembleDebug`) including `WatchScreenUiTest`.

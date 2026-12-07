@@ -5,8 +5,8 @@ import com.watchcompanion.app.R
 import kotlinx.serialization.Serializable
 
 /**
- * Type-safe Navigation Compose routes covering onboarding, the 4 top-level tabs,
- * and Level-2 metric detail screens.
+ * Type-safe Navigation Compose routes covering onboarding, the daily top-level tabs,
+ * Settings, and Level-2 detail screens.
  */
 sealed interface WatchRoute {
     // Onboarding flow (wired in Epic 3)
@@ -25,7 +25,7 @@ sealed interface WatchRoute {
     @Serializable
     data object InitialSync : WatchRoute
 
-    // 5 Top-Level Tabs
+    // Daily Top-Level Tabs
     @Serializable
     data object Today : WatchRoute
 
@@ -35,9 +35,7 @@ sealed interface WatchRoute {
     @Serializable
     data object Logs : WatchRoute
 
-    @Serializable
-    data object Watch : WatchRoute
-
+    // Pushed Profile, Watch & Settings Hub (opened from top-right avatar)
     @Serializable
     data object Settings : WatchRoute
 
@@ -75,7 +73,5 @@ sealed interface WatchRoute {
 enum class TopLevelTab(val route: WatchRoute, @StringRes val labelRes: Int) {
     TODAY(WatchRoute.Today, R.string.nav_today),
     WORKOUT(WatchRoute.Workout, R.string.nav_workout),
-    LOGS(WatchRoute.Logs, R.string.nav_logs),
-    WATCH(WatchRoute.Watch, R.string.nav_watch),
-    SETTINGS(WatchRoute.Settings, R.string.nav_settings)
+    LOGS(WatchRoute.Logs, R.string.nav_logs)
 }

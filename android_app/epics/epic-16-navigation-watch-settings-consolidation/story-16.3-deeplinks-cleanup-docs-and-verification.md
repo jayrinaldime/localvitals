@@ -2,7 +2,7 @@
 
 **Epic:** [Epic 16 — Navigation Simplification: Top-Right Profile Header & Watch-in-Settings Consolidation](./README.md)  
 **Roadmap Spec:** [`roadmap/android_merge_watch_into_settings.md`](../../../roadmap/android_merge_watch_into_settings.md)  
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Scope
 Migrate all remaining references to the removed `Watch` and `Settings` bottom tabs (low-battery notification deep-links, `TodayScreen` empty-state "Pair a Watch" CTA, placeholder screens, strings), update Android design/notes/decision docs, and run the full verification gate.
@@ -33,4 +33,4 @@ Migrate all remaining references to the removed `Watch` and `Settings` bottom ta
 - [ ] `./gradlew ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug` passes with 100% green tests.
 
 ## Evidence & Artifacts
-- *(To be linked upon completion)*
+- [`artifacts/story-16.3-verification.log`](./artifacts/story-16.3-verification.log) — Full Gradle verification gate (`ktlintCheck`, `detekt`, `testDebugUnitTest`, `lintDebug`, `assembleDebug`) green after Story 16.3 cleanup and roadmap archival.

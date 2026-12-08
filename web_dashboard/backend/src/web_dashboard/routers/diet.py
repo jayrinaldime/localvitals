@@ -2,20 +2,31 @@
 
 from __future__ import annotations
 
+import base64
 import datetime as dt
 import json
 import os
 import time
 import uuid
+from pathlib import Path
 from typing import Annotated, Literal
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from core.db.models import FoodItem, MealCombo, MealComboItem, MealEntry, NutritionGoal, WaterLog
+from core.db.models import (
+    FoodItem,
+    MealCombo,
+    MealComboItem,
+    MealEntry,
+    NutritionGoal,
+    PendingMealPhoto,
+    WaterLog,
+)
 from core.db.repository import WatchRepository
 from core.queries.diet import (
     DietDayResponse,
@@ -1035,3 +1046,377 @@ def estimate_meal_photo(
             ],
         }
     )
+
+
+# ------------------------------------------------------------------
+# Pending Meal Photos (Inbox, Image Upload/Serve, Multi-Angle Resolve)
+# ------------------------------------------------------------------
+
+_MAX_MEAL_PHOTO_BYTES = 5 * 1024 * 1024
+
+
+class PendingMealPhotoDto(BaseModel):
+    photo_id: int
+    user_id: int
+    client_uuid: str
+    meal_group_uuid: str
+    local_date: str
+    captured_ts_utc: int
+    meal_type: MealType
+    notes: str = ""
+    location_label: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    maps_url: str | None = None
+    status: Literal["pending", "logged", "dismissed"]
+    meal_entry_client_uuid: str | None = None
+    has_image: bool
+    created_utc: int
+    updated_utc: int
+
+
+class PendingMealPhotoImageRequest(BaseModel):
+    image_base64: str = Field(min_length=1)
+
+
+class ResolvePendingMealPhotoRequest(BaseModel):
+    meal_type: MealType | None = None
+    local_date: str | None = None
+    name: str = Field(min_length=1, max_length=200)
+    serving_label: str = Field(default="1 serving", max_length=80)
+    quantity_mult: float = Field(default=1.0, gt=0.0)
+    kcal: float = Field(ge=0.0)
+    protein_g: float | None = Field(default=None, ge=0.0)
+    carbs_g: float | None = Field(default=None, ge=0.0)
+    fat_g: float | None = Field(default=None, ge=0.0)
+    fiber_g: float | None = Field(default=None, ge=0.0)
+    sugar_g: float | None = Field(default=None, ge=0.0)
+    sodium_mg: float | None = Field(default=None, ge=0.0)
+    alcohol_kcal: float | None = Field(default=None, ge=0.0)
+    notes: str = ""
+    extra_client_uuids: list[str] = Field(default_factory=list)
+    resolve_group: bool = True
+
+
+def _meal_photos_dir(request: Request) -> Path:
+    av_dir: Path = request.app.state.avatars_dir
+    return av_dir.parent / "meal_photos"
+
+
+def _validate_uuid(value: str) -> str:
+    try:
+        return str(uuid.UUID(value))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid UUID: {value}") from exc
+
+
+def _meal_photo_file(request: Request, uid: int, client_uuid: str) -> Path:
+    safe_uuid = _validate_uuid(client_uuid)
+    root = _meal_photos_dir(request).resolve()
+    target = (root / str(uid) / f"{safe_uuid}.jpg").resolve()
+    if not target.is_relative_to(root):
+        raise HTTPException(status_code=400, detail="Invalid photo path")
+    return target
+
+
+def _maps_url(lat: float | None, lon: float | None) -> str | None:
+    if lat is not None and lon is not None:
+        return f"https://maps.google.com/?q={lat},{lon}"
+    return None
+
+
+def _serialize_pending_photo(row: PendingMealPhoto) -> PendingMealPhotoDto:
+    return PendingMealPhotoDto(
+        photo_id=row.photo_id,
+        user_id=row.user_id,
+        client_uuid=row.client_uuid,
+        meal_group_uuid=row.meal_group_uuid,
+        local_date=row.local_date,
+        captured_ts_utc=row.captured_ts_utc,
+        meal_type=row.meal_type,  # type: ignore[arg-type]
+        notes=row.notes,
+        location_label=row.location_label,
+        latitude=row.latitude,
+        longitude=row.longitude,
+        maps_url=_maps_url(row.latitude, row.longitude),
+        status=row.status,  # type: ignore[arg-type]
+        meal_entry_client_uuid=row.meal_entry_client_uuid,
+        has_image=row.has_image,
+        created_utc=row.created_utc,
+        updated_utc=row.updated_utc,
+    )
+
+
+@router.get("/pending-photos", response_model=list[PendingMealPhotoDto])
+def list_pending_meal_photos(
+    request: Request,
+    status: Annotated[Literal["pending", "logged", "dismissed", "all"], Query()] = "pending",
+    user_id: Annotated[str | None, Query()] = None,
+) -> list[PendingMealPhotoDto]:
+    with request.app.state.session_factory() as sess:
+        uid = _resolve_uid_or_404(sess, user_id)
+        stmt = select(PendingMealPhoto).where(
+            PendingMealPhoto.user_id == uid,
+            PendingMealPhoto.deleted_utc.is_(None),
+        )
+        if status != "all":
+            stmt = stmt.where(PendingMealPhoto.status == status)
+        rows = (
+            sess.execute(
+                stmt.order_by(
+                    PendingMealPhoto.captured_ts_utc.asc(),
+                    PendingMealPhoto.photo_id.asc(),
+                )
+            )
+            .scalars()
+            .all()
+        )
+        return [_serialize_pending_photo(r) for r in rows]
+
+
+@router.post("/pending-photos/{client_uuid}/image", response_model=PendingMealPhotoDto)
+async def upload_pending_meal_photo_image(
+    request: Request,
+    client_uuid: str,
+    user_id: Annotated[str | None, Query()] = None,
+) -> PendingMealPhotoDto:
+    safe_uuid = _validate_uuid(client_uuid)
+    content_type = request.headers.get("content-type", "").lower()
+    if "application/json" in content_type:
+        raw_json = await request.json()
+        parsed = PendingMealPhotoImageRequest(**raw_json)
+        try:
+            raw_bytes = base64.b64decode(parsed.image_base64, validate=True)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Invalid base64 image payload") from exc
+    else:
+        raw_bytes = await request.body()
+
+    if not raw_bytes or len(raw_bytes) > _MAX_MEAL_PHOTO_BYTES:
+        raise HTTPException(status_code=400, detail="Image must be between 1 byte and 5 MiB")
+    if not raw_bytes.startswith(b"\xff\xd8\xff"):
+        raise HTTPException(status_code=400, detail="Only JPEG images are supported")
+
+    repo = _get_repo(request)
+    now_utc = int(time.time())
+    with repo.session() as sess, sess.begin():
+        uid = _resolve_uid_or_404(sess, user_id)
+        row = sess.execute(
+            select(PendingMealPhoto).where(
+                PendingMealPhoto.user_id == uid,
+                PendingMealPhoto.client_uuid == safe_uuid,
+                PendingMealPhoto.deleted_utc.is_(None),
+            )
+        ).scalar_one_or_none()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Pending meal photo not found")
+
+        target_path = _meal_photo_file(request, uid, safe_uuid)
+        target_path.parent.mkdir(parents=True, exist_ok=True)
+        target_path.write_bytes(raw_bytes)
+        row.has_image = True
+        row.updated_utc = now_utc
+        sess.flush()
+        return _serialize_pending_photo(row)
+
+
+@router.get("/pending-photos/{client_uuid}/image")
+def get_pending_meal_photo_image(
+    request: Request,
+    client_uuid: str,
+    user_id: Annotated[str | None, Query()] = None,
+) -> FileResponse:
+    safe_uuid = _validate_uuid(client_uuid)
+    with request.app.state.session_factory() as sess:
+        uid = _resolve_uid_or_404(sess, user_id)
+        row = sess.execute(
+            select(PendingMealPhoto).where(
+                PendingMealPhoto.user_id == uid,
+                PendingMealPhoto.client_uuid == safe_uuid,
+                PendingMealPhoto.deleted_utc.is_(None),
+            )
+        ).scalar_one_or_none()
+        if row is None or not row.has_image:
+            raise HTTPException(status_code=404, detail="Meal photo image not found")
+
+    target_path = _meal_photo_file(request, uid, safe_uuid)
+    if not target_path.is_file():
+        raise HTTPException(status_code=404, detail="Meal photo file missing on disk")
+    return FileResponse(target_path, media_type="image/jpeg")
+
+
+@router.post("/pending-photos/{client_uuid}/resolve", response_model=MealEntryDto)
+def resolve_pending_meal_photo(
+    request: Request,
+    client_uuid: str,
+    body: ResolvePendingMealPhotoRequest,
+    user_id: Annotated[str | None, Query()] = None,
+) -> MealEntryDto:
+    safe_uuid = _validate_uuid(client_uuid)
+    extra_uuids = [_validate_uuid(u) for u in body.extra_client_uuids]
+    local_date_override = _validate_iso_date(body.local_date) if body.local_date else None
+    repo = _get_repo(request)
+    now_utc = int(time.time())
+
+    with repo.session() as sess, sess.begin():
+        uid = _resolve_uid_or_404(sess, user_id)
+        primary = sess.execute(
+            select(PendingMealPhoto).where(
+                PendingMealPhoto.user_id == uid,
+                PendingMealPhoto.client_uuid == safe_uuid,
+                PendingMealPhoto.deleted_utc.is_(None),
+            )
+        ).scalar_one_or_none()
+        if primary is None:
+            raise HTTPException(status_code=404, detail="Pending meal photo not found")
+
+        target_photos: dict[str, PendingMealPhoto] = {primary.client_uuid: primary}
+        if body.resolve_group:
+            group_rows = (
+                sess.execute(
+                    select(PendingMealPhoto).where(
+                        PendingMealPhoto.user_id == uid,
+                        PendingMealPhoto.meal_group_uuid == primary.meal_group_uuid,
+                        PendingMealPhoto.status == "pending",
+                        PendingMealPhoto.deleted_utc.is_(None),
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            for g in group_rows:
+                target_photos[g.client_uuid] = g
+
+        if extra_uuids:
+            extra_rows = (
+                sess.execute(
+                    select(PendingMealPhoto).where(
+                        PendingMealPhoto.user_id == uid,
+                        PendingMealPhoto.client_uuid.in_(extra_uuids),
+                        PendingMealPhoto.deleted_utc.is_(None),
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            for e in extra_rows:
+                target_photos[e.client_uuid] = e
+
+        entry_uuid = str(uuid.uuid4())
+        entry = MealEntry(
+            user_id=uid,
+            client_uuid=entry_uuid,
+            local_date=local_date_override or primary.local_date,
+            logged_ts_utc=primary.captured_ts_utc,
+            meal_type=body.meal_type or primary.meal_type,
+            food_item_id=None,
+            name=body.name.strip(),
+            quantity_mult=body.quantity_mult,
+            serving_label=body.serving_label.strip() or "1 serving",
+            kcal=float(body.kcal),
+            protein_g=body.protein_g,
+            carbs_g=body.carbs_g,
+            fat_g=body.fat_g,
+            fiber_g=body.fiber_g,
+            sugar_g=body.sugar_g,
+            sodium_mg=body.sodium_mg,
+            alcohol_kcal=body.alcohol_kcal,
+            source="vision_ai",
+            notes=body.notes.strip() or primary.notes,
+            created_utc=now_utc,
+            updated_utc=now_utc,
+        )
+        sess.add(entry)
+        sess.flush()
+
+        ordered_photos = sorted(
+            target_photos.values(), key=lambda p: (p.captured_ts_utc, p.photo_id)
+        )
+        for p in ordered_photos:
+            p.status = "logged"
+            p.meal_entry_client_uuid = entry_uuid
+            p.updated_utc = now_utc
+
+        if (body.alcohol_kcal or 0.0) > 0:
+            ensure_alcohol_daily_note_tag(
+                sess,
+                user_id=uid,
+                local_date=entry.local_date,
+                now_utc=now_utc,
+            )
+
+        p_uuids = [p.client_uuid for p in ordered_photos if p.has_image]
+        lat = next(
+            (
+                p.latitude
+                for p in ordered_photos
+                if p.latitude is not None and p.longitude is not None
+            ),
+            None,
+        )
+        lon = next(
+            (
+                p.longitude
+                for p in ordered_photos
+                if p.latitude is not None and p.longitude is not None
+            ),
+            None,
+        )
+        return serialize_meal_entry(entry, photo_uuids=p_uuids, latitude=lat, longitude=lon)
+
+
+@router.post("/pending-photos/{client_uuid}/dismiss", response_model=PendingMealPhotoDto)
+def dismiss_pending_meal_photo(
+    request: Request,
+    client_uuid: str,
+    user_id: Annotated[str | None, Query()] = None,
+) -> PendingMealPhotoDto:
+    safe_uuid = _validate_uuid(client_uuid)
+    repo = _get_repo(request)
+    now_utc = int(time.time())
+    with repo.session() as sess, sess.begin():
+        uid = _resolve_uid_or_404(sess, user_id)
+        row = sess.execute(
+            select(PendingMealPhoto).where(
+                PendingMealPhoto.user_id == uid,
+                PendingMealPhoto.client_uuid == safe_uuid,
+                PendingMealPhoto.deleted_utc.is_(None),
+            )
+        ).scalar_one_or_none()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Pending meal photo not found")
+        row.status = "dismissed"
+        row.updated_utc = now_utc
+        sess.flush()
+        return _serialize_pending_photo(row)
+
+
+@router.delete("/pending-photos/{client_uuid}", response_model=DeleteResponse)
+def delete_pending_meal_photo(
+    request: Request,
+    client_uuid: str,
+    user_id: Annotated[str | None, Query()] = None,
+) -> DeleteResponse:
+    safe_uuid = _validate_uuid(client_uuid)
+    repo = _get_repo(request)
+    now_utc = int(time.time())
+    with repo.session() as sess, sess.begin():
+        uid = _resolve_uid_or_404(sess, user_id)
+        row = sess.execute(
+            select(PendingMealPhoto).where(
+                PendingMealPhoto.user_id == uid,
+                PendingMealPhoto.client_uuid == safe_uuid,
+                PendingMealPhoto.deleted_utc.is_(None),
+            )
+        ).scalar_one_or_none()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Pending meal photo not found")
+        row.deleted_utc = now_utc
+        row.updated_utc = now_utc
+        row.has_image = False
+        deleted_id = row.photo_id
+
+    target_path = _meal_photo_file(request, uid, safe_uuid)
+    if target_path.is_file():
+        target_path.unlink(missing_ok=True)
+    return DeleteResponse(id=deleted_id, deleted=True)

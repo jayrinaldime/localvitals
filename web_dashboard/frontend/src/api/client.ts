@@ -914,6 +914,33 @@ export function useDeleteMealEntry() {
   });
 }
 
+export function mealPhotoImageUrl(clientUuid: string, activeUserId: number | null): string {
+  const params = new URLSearchParams();
+  appendDietUserId(params, activeUserId);
+  const qs = params.toString();
+  return `/api/v1/diet/pending-photos/${encodeURIComponent(clientUuid)}/image${qs ? `?${qs}` : ""}`;
+}
+
+export function useDeleteMealPhoto() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (clientUuid: string) => {
+      const params = new URLSearchParams();
+      appendDietUserId(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<DietDeleteResponse>(
+        `/api/v1/diet/pending-photos/${encodeURIComponent(clientUuid)}${qs ? `?${qs}` : ""}`,
+        { method: "DELETE" },
+      );
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["diet-day"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
 export function useCopyYesterdayMeals() {
   const qc = useQueryClient();
   const { activeUserId } = useProfile();

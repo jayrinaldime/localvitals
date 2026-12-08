@@ -6,8 +6,11 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.watchcompanion.app.data.diet.BarcodeLookupRepository
 import com.watchcompanion.app.data.diet.BarcodeLookupResult
+import com.watchcompanion.app.data.diet.OpenFoodFactsClient
+import com.watchcompanion.app.data.diet.OpenFoodFactsLookupResult
 import com.watchcompanion.app.data.diet.PhotoEstimateRepository
 import com.watchcompanion.app.data.local.WatchDatabase
+import com.watchcompanion.app.data.local.entity.SyncState
 import com.watchcompanion.app.data.local.entity.UserProfileEntity
 import com.watchcompanion.app.data.prefs.PreferencesRepository
 import com.watchcompanion.app.data.remote.BearerTokenProvider
@@ -262,6 +265,239 @@ class BarcodeAndScannerFlowTest {
 
         assertTrue(unavail is ScannerStatus.VlmUnavailable)
         assertEquals(VlmFailureReason.PROVIDER_UNAVAILABLE, (unavail as ScannerStatus.VlmUnavailable).reason)
+    }
+
+    @Test
+    fun `opted-out profile returns OffDisabled with zero network calls`() = runTest {
+        initEnv()
+        seedActiveUser()
+        prefs.setOpenFoodFactsEnabled(userId = 1L, enabled = false)
+        val serverUrl = mockWebServer.url("/").toString().trimEnd('/')
+        prefs.setServerUrls(localServerUrl = serverUrl, remoteServerUrl = "")
+
+        var offCalls = 0
+        val fakeOff = object : OpenFoodFactsClient {
+            override suspend fun lookupProduct(barcode: String): OpenFoodFactsLookupResult {
+                offCalls += 1
+                return OpenFoodFactsLookupResult.NotFound(barcode)
+            }
+        }
+        val repo = BarcodeLookupRepository(
+            dietDao = db.dietDao(),
+            endpointResolver = resolver,
+            apiClientFactory = apiFactory,
+            clock = clock,
+            preferencesRepository = prefs,
+            openFoodFactsClient = fakeOff,
+            isServerEligible = { true }
+        )
+
+        val result = repo.lookup(1L, "alice", "4901777123456")
+        assertTrue(result is BarcodeLookupResult.OffDisabled)
+        assertEquals(0, mockWebServer.requestCount)
+        assertEquals(0, offCalls)
+    }
+
+    @Test
+    fun `away without VPN skips Tier 2 and caches Tier 3 hit as PENDING_PUSH`() = runTest {
+        initEnv()
+        seedActiveUser()
+        val serverUrl = mockWebServer.url("/").toString().trimEnd('/')
+        prefs.setServerUrls(localServerUrl = serverUrl, remoteServerUrl = "")
+
+        var offCalls = 0
+        val fakeOff = object : OpenFoodFactsClient {
+            override suspend fun lookupProduct(barcode: String): OpenFoodFactsLookupResult {
+                offCalls += 1
+                return OpenFoodFactsLookupResult.Found(
+                    barcode = barcode,
+                    name = "Mobile OFF Granola",
+                    brand = "Calbee",
+                    servingSizeLabel = "50 g",
+                    servingGrams = 50.0,
+                    kcal = 220.0,
+                    proteinG = 4.5,
+                    carbsG = 35.0,
+                    fatG = 6.5,
+                    fiberG = 3.0,
+                    sugarG = 9.0,
+                    sodiumMg = 120.0
+                )
+            }
+        }
+        val repo = BarcodeLookupRepository(
+            dietDao = db.dietDao(),
+            endpointResolver = resolver,
+            apiClientFactory = apiFactory,
+            clock = clock,
+            preferencesRepository = prefs,
+            openFoodFactsClient = fakeOff,
+            isServerEligible = { false },
+            uuidGenerator = { "off-gen-${++uuidSeq}" }
+        )
+
+        val result = repo.lookup(1L, "alice", "4901330740672")
+        assertTrue(result is BarcodeLookupResult.RemoteHit)
+        val hit = (result as BarcodeLookupResult.RemoteHit).foodItem
+        assertEquals("Mobile OFF Granola", hit.name)
+        assertEquals("open_food_facts", hit.source)
+        assertEquals(SyncState.PENDING_PUSH, hit.syncState)
+        assertEquals(0, mockWebServer.requestCount)
+        assertEquals(1, offCalls)
+
+        // Second scan hits Tier 1 local cache with zero extra calls
+        val second = repo.lookup(1L, "alice", "4901330740672")
+        assertTrue(second is BarcodeLookupResult.LocalHit)
+        assertEquals(0, mockWebServer.requestCount)
+        assertEquals(1, offCalls)
+    }
+
+    @Test
+    fun `on LAN or VPN Tier 2 always wins over instant Tier 3 and cancels Tier 3`() = runTest {
+        initEnv()
+        seedActiveUser()
+        val serverUrl = mockWebServer.url("/").toString().trimEnd('/')
+        prefs.setServerUrls(localServerUrl = serverUrl, remoteServerUrl = "")
+        mockWebServer.enqueue(
+            MockResponse().setResponseCode(200)
+                .setBody("""{"sync_version":"1","schema_version":2,"retention_days":365,"server_utc":1796644800}""")
+        )
+        mockWebServer.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBodyDelay(150, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .setBody(
+                    """
+                    {
+                      "food_id": 101,
+                      "user_id": 1,
+                      "client_uuid": "server-uuid-101",
+                      "name": "Server Cached Soy Milk",
+                      "brand": "Kikkoman",
+                      "barcode": "4901515123456",
+                      "serving_size_label": "200ml",
+                      "kcal": 102.0,
+                      "protein_g": 7.2,
+                      "carbs_g": 4.8,
+                      "fat_g": 5.8,
+                      "source": "open_food_facts",
+                      "created_utc": 1796644800,
+                      "updated_utc": 1796644800
+                    }
+                    """.trimIndent()
+                )
+        )
+
+        val fakeOff = object : OpenFoodFactsClient {
+            override suspend fun lookupProduct(barcode: String): OpenFoodFactsLookupResult =
+                OpenFoodFactsLookupResult.Found(
+                    barcode = barcode,
+                    name = "Direct OFF Soy Milk",
+                    brand = "Other",
+                    servingSizeLabel = "100ml",
+                    servingGrams = 100.0,
+                    kcal = 50.0,
+                    proteinG = 3.0,
+                    carbsG = 2.0,
+                    fatG = 2.5,
+                    fiberG = null,
+                    sugarG = null,
+                    sodiumMg = null
+                )
+        }
+        val repo = BarcodeLookupRepository(
+            dietDao = db.dietDao(),
+            endpointResolver = resolver,
+            apiClientFactory = apiFactory,
+            clock = clock,
+            preferencesRepository = prefs,
+            openFoodFactsClient = fakeOff,
+            isServerEligible = { true }
+        )
+
+        val result = repo.lookup(1L, "alice", "4901515123456")
+        assertTrue(result is BarcodeLookupResult.RemoteHit)
+        val hit = (result as BarcodeLookupResult.RemoteHit).foodItem
+        assertEquals("Server Cached Soy Milk", hit.name)
+        assertEquals(SyncState.SYNCED, hit.syncState)
+    }
+
+    @Test
+    fun `on LAN or VPN when Tier 2 returns 503 or 404 Tier 3 wins and caches PENDING_PUSH`() = runTest {
+        initEnv()
+        seedActiveUser()
+        val serverUrl = mockWebServer.url("/").toString().trimEnd('/')
+        prefs.setServerUrls(localServerUrl = serverUrl, remoteServerUrl = "")
+        // Reachability + 503 from server (server OFF disabled)
+        mockWebServer.enqueue(
+            MockResponse().setResponseCode(200)
+                .setBody("""{"sync_version":"1","schema_version":2,"retention_days":365,"server_utc":1796644800}""")
+        )
+        mockWebServer.enqueue(MockResponse().setResponseCode(503).setBody("""{"detail":"OFF disabled"}"""))
+
+        val fakeOff = object : OpenFoodFactsClient {
+            override suspend fun lookupProduct(barcode: String): OpenFoodFactsLookupResult =
+                OpenFoodFactsLookupResult.Found(
+                    barcode = barcode,
+                    name = "Fallback Protein Bar",
+                    brand = "Quest",
+                    servingSizeLabel = "60 g",
+                    servingGrams = 60.0,
+                    kcal = 190.0,
+                    proteinG = 21.0,
+                    carbsG = 22.0,
+                    fatG = 7.0,
+                    fiberG = 14.0,
+                    sugarG = 1.0,
+                    sodiumMg = 210.0
+                )
+        }
+        val repo = BarcodeLookupRepository(
+            dietDao = db.dietDao(),
+            endpointResolver = resolver,
+            apiClientFactory = apiFactory,
+            clock = clock,
+            preferencesRepository = prefs,
+            openFoodFactsClient = fakeOff,
+            isServerEligible = { true },
+            uuidGenerator = { "off-fallback-${++uuidSeq}" }
+        )
+
+        val result = repo.lookup(1L, "alice", "8888490000123")
+        assertTrue(result is BarcodeLookupResult.RemoteHit)
+        val hit = (result as BarcodeLookupResult.RemoteHit).foodItem
+        assertEquals("Fallback Protein Bar", hit.name)
+        assertEquals(SyncState.PENDING_PUSH, hit.syncState)
+    }
+
+    @Test
+    fun `when both Tier 2 and Tier 3 miss lookup returns NotFound`() = runTest {
+        initEnv()
+        seedActiveUser()
+        val serverUrl = mockWebServer.url("/").toString().trimEnd('/')
+        prefs.setServerUrls(localServerUrl = serverUrl, remoteServerUrl = "")
+        mockWebServer.enqueue(
+            MockResponse().setResponseCode(200)
+                .setBody("""{"sync_version":"1","schema_version":2,"retention_days":365,"server_utc":1796644800}""")
+        )
+        mockWebServer.enqueue(MockResponse().setResponseCode(404))
+
+        val fakeOff = object : OpenFoodFactsClient {
+            override suspend fun lookupProduct(barcode: String): OpenFoodFactsLookupResult =
+                OpenFoodFactsLookupResult.NotFound(barcode)
+        }
+        val repo = BarcodeLookupRepository(
+            dietDao = db.dietDao(),
+            endpointResolver = resolver,
+            apiClientFactory = apiFactory,
+            clock = clock,
+            preferencesRepository = prefs,
+            openFoodFactsClient = fakeOff,
+            isServerEligible = { true }
+        )
+
+        val result = repo.lookup(1L, "alice", "0000000000999")
+        assertEquals(BarcodeLookupResult.NotFound("0000000000999"), result)
     }
 
     private fun TestScope.createViewModel(mode: ScannerMode = ScannerMode.BARCODE): DietScannerViewModel =

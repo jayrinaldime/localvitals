@@ -5,6 +5,7 @@ import com.watchcompanion.app.data.local.entity.MealComboEntity
 import com.watchcompanion.app.data.local.entity.MealComboItemEntity
 import com.watchcompanion.app.data.local.entity.MealEntryEntity
 import com.watchcompanion.app.data.local.entity.NutritionGoalEntity
+import com.watchcompanion.app.data.local.entity.PendingMealPhotoEntity
 import com.watchcompanion.app.data.local.entity.SyncState
 import com.watchcompanion.app.data.local.entity.WaterLogEntity
 import com.watchcompanion.app.data.remote.dto.MobileFoodItemDto
@@ -12,6 +13,7 @@ import com.watchcompanion.app.data.remote.dto.MobileMealComboDto
 import com.watchcompanion.app.data.remote.dto.MobileMealComboItemDto
 import com.watchcompanion.app.data.remote.dto.MobileMealEntryDto
 import com.watchcompanion.app.data.remote.dto.MobileNutritionGoalDto
+import com.watchcompanion.app.data.remote.dto.MobilePendingMealPhotoDto
 import com.watchcompanion.app.data.remote.dto.MobileWaterLogDto
 
 internal fun MobileFoodItemDto.toSyncedEntity(userId: Long): FoodItemEntity = FoodItemEntity(
@@ -209,6 +211,48 @@ internal fun WaterLogEntity.toPushDto(): MobileWaterLogDto = MobileWaterLogDto(
     localDate = localDate,
     loggedTsUtc = loggedTsUtc,
     amountMl = amountMl,
+    createdUtc = createdUtc,
+    updatedUtc = updatedUtc,
+    deletedUtc = deletedUtc
+)
+
+internal fun MobilePendingMealPhotoDto.toSyncedEntity(
+    userId: Long,
+    localImageSynced: Boolean = hasImage
+): PendingMealPhotoEntity = PendingMealPhotoEntity(
+    userId = userId,
+    clientUuid = clientUuid,
+    mealGroupUuid = mealGroupUuid,
+    localDate = localDate,
+    capturedTsUtc = capturedTsUtc,
+    mealType = mealType,
+    notes = notes,
+    locationLabel = locationLabel,
+    latitude = latitude,
+    longitude = longitude,
+    status = status,
+    mealEntryClientUuid = mealEntryClientUuid,
+    hasImage = if (deletedUtc != null) false else hasImage,
+    imageSynced = if (deletedUtc != null) false else localImageSynced,
+    createdUtc = createdUtc,
+    updatedUtc = updatedUtc,
+    deletedUtc = deletedUtc,
+    syncState = SyncState.SYNCED
+)
+
+internal fun PendingMealPhotoEntity.toPushDto(): MobilePendingMealPhotoDto = MobilePendingMealPhotoDto(
+    clientUuid = clientUuid,
+    mealGroupUuid = mealGroupUuid,
+    localDate = localDate,
+    capturedTsUtc = capturedTsUtc,
+    mealType = mealType,
+    notes = notes,
+    locationLabel = locationLabel,
+    latitude = latitude,
+    longitude = longitude,
+    status = status,
+    mealEntryClientUuid = mealEntryClientUuid,
+    hasImage = hasImage,
     createdUtc = createdUtc,
     updatedUtc = updatedUtc,
     deletedUtc = deletedUtc

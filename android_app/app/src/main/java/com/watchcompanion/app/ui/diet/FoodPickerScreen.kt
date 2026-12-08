@@ -55,8 +55,6 @@ fun FoodPickerScreen(
     onLogCombo: (ComboWithItems) -> Unit,
     onSaveCombo: (String?, String, MealSlot?, List<Pair<String, Double>>) -> Unit,
     onDeleteCombo: (String) -> Unit,
-    onAiInputTextChange: (String) -> Unit,
-    onEstimateWithAi: () -> Unit,
     onLogManual: (
         name: String,
         servingLabel: String,
@@ -153,7 +151,6 @@ fun FoodPickerScreen(
                 val tabs = listOf(
                     FoodPickerTab.SMART to R.string.diet_picker_tab_smart,
                     FoodPickerTab.COMBOS to R.string.diet_picker_tab_combos,
-                    FoodPickerTab.AI_TEXT to R.string.diet_picker_tab_ai_text,
                     FoodPickerTab.MANUAL to R.string.diet_picker_tab_manual
                 )
                 tabs.forEachIndexed { index, (tab, labelRes) ->
@@ -192,20 +189,6 @@ fun FoodPickerScreen(
                     },
                     onSaveCombo = onSaveCombo,
                     onDeleteCombo = onDeleteCombo,
-                    modifier = Modifier.weight(1f)
-                )
-
-                FoodPickerTab.AI_TEXT -> AiTextPickerTab(
-                    uiState = uiState,
-                    onInputChange = onAiInputTextChange,
-                    onEstimate = onEstimateWithAi,
-                    onConfirmLog = { name, serving, kcal, p, c, f ->
-                        onLogManual(
-                            name, serving, null, kcal, p, c, f,
-                            null, null, null, null, true, "vision_ai"
-                        )
-                        onBackClick()
-                    },
                     modifier = Modifier.weight(1f)
                 )
 

@@ -9,6 +9,7 @@ import com.watchcompanion.app.data.local.entity.MealComboEntity
 import com.watchcompanion.app.data.local.entity.MealComboItemEntity
 import com.watchcompanion.app.data.local.entity.MealEntryEntity
 import com.watchcompanion.app.data.local.entity.NutritionGoalEntity
+import com.watchcompanion.app.data.local.entity.PendingMealPhotoEntity
 import com.watchcompanion.app.data.local.entity.SyncState
 import com.watchcompanion.app.data.local.entity.WaterLogEntity
 import kotlinx.coroutines.flow.Flow
@@ -238,4 +239,83 @@ interface DietDao {
             "WHERE user_id = :userId AND client_uuid IN (:clientUuids)"
     )
     suspend fun markWaterLogsSynced(userId: Long, clientUuids: List<String>)
+
+    // ------------------------------------------------------------------
+    // Pending Meal Photos
+    // ------------------------------------------------------------------
+
+    @Query(
+        "SELECT * FROM pending_meal_photos " +
+            "WHERE user_id = :userId AND local_date = :localDate AND status = 'pending' AND deleted_utc IS NULL " +
+            "ORDER BY captured_ts_utc ASC"
+    )
+    fun observePendingMealPhotosForDate(userId: Long, localDate: String): Flow<List<PendingMealPhotoEntity>>
+
+    @Query(
+        "SELECT * FROM pending_meal_photos " +
+            "WHERE user_id = :userId AND local_date = :localDate AND status = 'logged' " +
+            "AND meal_entry_client_uuid IS NOT NULL AND deleted_utc IS NULL " +
+            "ORDER BY captured_ts_utc ASC"
+    )
+    fun observeLoggedMealPhotosForDate(userId: Long, localDate: String): Flow<List<PendingMealPhotoEntity>>
+
+    @Query("SELECT * FROM pending_meal_photos WHERE user_id = :userId AND client_uuid = :clientUuid LIMIT 1")
+    suspend fun getPendingMealPhotoIncludingDeleted(userId: Long, clientUuid: String): PendingMealPhotoEntity?
+
+    @Upsert
+    suspend fun upsertPendingMealPhoto(photo: PendingMealPhotoEntity)
+
+    @Upsert
+    suspend fun upsertPendingMealPhotos(photos: List<PendingMealPhotoEntity>)
+
+    @Query("SELECT * FROM pending_meal_photos WHERE user_id = :userId AND sync_state = '${SyncState.PENDING_PUSH}'")
+    suspend fun getPendingMealPhotoPush(userId: Long): List<PendingMealPhotoEntity>
+
+    @Query(
+        "SELECT * FROM pending_meal_photos " +
+            "WHERE user_id = :userId AND has_image = 1 AND image_synced = 0 AND deleted_utc IS NULL " +
+            "ORDER BY captured_ts_utc ASC"
+    )
+    suspend fun getUnuploadedMealPhotos(userId: Long): List<PendingMealPhotoEntity>
+
+    @Query(
+        "UPDATE pending_meal_photos SET sync_state = '${SyncState.SYNCED}' " +
+            "WHERE user_id = :userId AND client_uuid IN (:clientUuids)"
+    )
+    suspend fun markPendingMealPhotosSynced(userId: Long, clientUuids: List<String>)
+
+    @Query(
+        "UPDATE pending_meal_photos SET image_synced = 1 " +
+            "WHERE user_id = :userId AND client_uuid = :clientUuid"
+    )
+    suspend fun markPendingMealPhotoImageSynced(userId: Long, clientUuid: String)
+
+    @Query(
+        "UPDATE pending_meal_photos " +
+            "SET meal_type = :mealType, updated_utc = :updatedUtc, sync_state = '${SyncState.PENDING_PUSH}' " +
+            "WHERE user_id = :userId AND meal_group_uuid = :mealGroupUuid AND deleted_utc IS NULL"
+    )
+    suspend fun updatePendingGroupSlot(userId: Long, mealGroupUuid: String, mealType: String, updatedUtc: Long)
+
+    @Query(
+        "UPDATE pending_meal_photos " +
+            "SET captured_ts_utc = :capturedTsUtc, local_date = :localDate, " +
+            "updated_utc = :updatedUtc, sync_state = '${SyncState.PENDING_PUSH}' " +
+            "WHERE user_id = :userId AND meal_group_uuid = :mealGroupUuid AND deleted_utc IS NULL"
+    )
+    suspend fun updatePendingGroupTime(
+        userId: Long,
+        mealGroupUuid: String,
+        capturedTsUtc: Long,
+        localDate: String,
+        updatedUtc: Long
+    )
+
+    @Query(
+        "UPDATE pending_meal_photos " +
+            "SET deleted_utc = :deletedUtc, updated_utc = :deletedUtc, " +
+            "has_image = 0, sync_state = '${SyncState.PENDING_PUSH}' " +
+            "WHERE user_id = :userId AND client_uuid = :clientUuid"
+    )
+    suspend fun softDeletePendingMealPhoto(userId: Long, clientUuid: String, deletedUtc: Long)
 }

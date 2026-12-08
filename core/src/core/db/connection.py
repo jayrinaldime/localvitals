@@ -190,6 +190,7 @@ def get_sync_version_token(session: Session, user_id: int | None = None) -> str:
                 "(SELECT COALESCE(MAX(updated_utc), 0) FROM meal_combos WHERE user_id = :uid), "
                 "(SELECT COALESCE(MAX(updated_utc), 0) FROM nutrition_goals WHERE user_id = :uid), "
                 "(SELECT COALESCE(MAX(updated_utc), 0) FROM meal_entries WHERE user_id = :uid), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM pending_meal_photos WHERE user_id = :uid), "
                 "(SELECT COALESCE(MAX(updated_utc), 0) FROM water_logs WHERE user_id = :uid)"
             ),
             {"uid": user_id},
@@ -234,6 +235,7 @@ def get_sync_version_token(session: Session, user_id: int | None = None) -> str:
                 "(SELECT COALESCE(MAX(updated_utc), 0) FROM meal_combos), "
                 "(SELECT COALESCE(MAX(updated_utc), 0) FROM nutrition_goals), "
                 "(SELECT COALESCE(MAX(updated_utc), 0) FROM meal_entries), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM pending_meal_photos), "
                 "(SELECT COALESCE(MAX(updated_utc), 0) FROM water_logs)"
             )
         ).first()

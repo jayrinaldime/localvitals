@@ -37,6 +37,7 @@ import com.watchcompanion.app.data.local.entity.MealComboEntity
 import com.watchcompanion.app.data.local.entity.MealComboItemEntity
 import com.watchcompanion.app.data.local.entity.MealEntryEntity
 import com.watchcompanion.app.data.local.entity.NutritionGoalEntity
+import com.watchcompanion.app.data.local.entity.PendingMealPhotoEntity
 import com.watchcompanion.app.data.local.entity.PointMeasurementEntity
 import com.watchcompanion.app.data.local.entity.SleepSegmentEntity
 import com.watchcompanion.app.data.local.entity.SleepSessionEntity
@@ -82,6 +83,7 @@ import com.watchcompanion.app.data.local.entity.WorkoutSetEntity
         MealComboItemEntity::class,
         NutritionGoalEntity::class,
         MealEntryEntity::class,
+        PendingMealPhotoEntity::class,
         WaterLogEntity::class,
         WorkoutExerciseEntity::class,
         WorkoutPlanEntity::class,
@@ -92,7 +94,7 @@ import com.watchcompanion.app.data.local.entity.WorkoutSetEntity
         WorkoutSetEntity::class,
         WorkoutHrSampleEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class WatchDatabase : RoomDatabase() {
@@ -634,12 +636,62 @@ abstract class WatchDatabase : RoomDatabase() {
             )
         }
 
+        val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `pending_meal_photos` (
+                        `user_id` INTEGER NOT NULL,
+                        `client_uuid` TEXT NOT NULL,
+                        `meal_group_uuid` TEXT NOT NULL,
+                        `local_date` TEXT NOT NULL,
+                        `captured_ts_utc` INTEGER NOT NULL,
+                        `meal_type` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `location_label` TEXT,
+                        `latitude` REAL,
+                        `longitude` REAL,
+                        `status` TEXT NOT NULL,
+                        `meal_entry_client_uuid` TEXT,
+                        `has_image` INTEGER NOT NULL,
+                        `image_synced` INTEGER NOT NULL,
+                        `created_utc` INTEGER NOT NULL,
+                        `updated_utc` INTEGER NOT NULL,
+                        `deleted_utc` INTEGER,
+                        `sync_state` TEXT NOT NULL,
+                        PRIMARY KEY(`user_id`, `client_uuid`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_pending_meal_photos_user_id_status_captured_ts_utc` " +
+                        "ON `pending_meal_photos` (`user_id`, `status`, `captured_ts_utc`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_pending_meal_photos_user_id_local_date_captured_ts_utc` " +
+                        "ON `pending_meal_photos` (`user_id`, `local_date`, `captured_ts_utc`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_pending_meal_photos_user_id_meal_group_uuid` " +
+                        "ON `pending_meal_photos` (`user_id`, `meal_group_uuid`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_pending_meal_photos_user_id_meal_entry_client_uuid` " +
+                        "ON `pending_meal_photos` (`user_id`, `meal_entry_client_uuid`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_pending_meal_photos_sync_state` " +
+                        "ON `pending_meal_photos` (`sync_state`)"
+                )
+            }
+        }
+
         fun create(context: Context): WatchDatabase = Room.databaseBuilder(
             context.applicationContext,
             WatchDatabase::class.java,
             DATABASE_NAME
         )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .build()
     }
 }

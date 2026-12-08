@@ -267,3 +267,151 @@ def test_diet_routes_require_bearer_token(tmp_path: Path) -> None:
         )
         # 404 (no profile yet) proves auth middleware passed!
         assert auth.status_code == 404
+
+
+def test_pending_meal_photos_sync_upload_multi_angle_resolve_and_delete(
+    year_client: TestClient,
+) -> None:
+    import uuid as _uuid
+
+    now_utc = 1_765_000_000
+    group_uuid = str(_uuid.uuid4())
+    p1_uuid = str(_uuid.uuid4())
+    p2_uuid = str(_uuid.uuid4())
+    p3_uuid = str(_uuid.uuid4())
+
+    push_payload = {
+        "client_id": "android-photo-test",
+        "pending_meal_photos": [
+            {
+                "client_uuid": p1_uuid,
+                "meal_group_uuid": group_uuid,
+                "local_date": "2026-12-08",
+                "captured_ts_utc": now_utc,
+                "meal_type": "lunch",
+                "notes": "Angle 1",
+                "location_label": "Tokyo Cafe",
+                "latitude": 35.6812,
+                "longitude": 139.7671,
+                "status": "pending",
+                "has_image": False,
+                "created_utc": now_utc,
+                "updated_utc": now_utc,
+            },
+            {
+                "client_uuid": p2_uuid,
+                "meal_group_uuid": group_uuid,
+                "local_date": "2026-12-08",
+                "captured_ts_utc": now_utc + 5,
+                "meal_type": "lunch",
+                "notes": "Angle 2",
+                "status": "pending",
+                "has_image": False,
+                "created_utc": now_utc + 5,
+                "updated_utc": now_utc + 5,
+            },
+            {
+                "client_uuid": p3_uuid,
+                "meal_group_uuid": str(_uuid.uuid4()),
+                "local_date": "2026-12-08",
+                "captured_ts_utc": now_utc + 100,
+                "meal_type": "snack",
+                "status": "pending",
+                "has_image": False,
+                "created_utc": now_utc + 100,
+                "updated_utc": now_utc + 100,
+            },
+        ],
+    }
+    push_res = year_client.post("/api/v1/sync/mobile/push", json=push_payload)
+    assert push_res.status_code == 200
+    assert push_res.json()["accepted_counts"]["pending_meal_photos"] == 3
+
+    # Reject non-JPEG payload
+    bad_img = year_client.post(
+        f"/api/v1/diet/pending-photos/{p1_uuid}/image",
+        content=b"not-a-jpeg",
+        headers={"Content-Type": "image/jpeg"},
+    )
+    assert bad_img.status_code == 400
+
+    # Upload valid JPEGs for p1 and p2
+    jpeg_bytes = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xd9"
+    for puuid in (p1_uuid, p2_uuid):
+        up_res = year_client.post(
+            f"/api/v1/diet/pending-photos/{puuid}/image",
+            content=jpeg_bytes,
+            headers={"Content-Type": "image/jpeg"},
+        )
+        assert up_res.status_code == 200
+        assert up_res.json()["has_image"] is True
+
+    # Serve JPEG
+    img_res = year_client.get(f"/api/v1/diet/pending-photos/{p1_uuid}/image")
+    assert img_res.status_code == 200
+    assert img_res.headers["content-type"] == "image/jpeg"
+    assert img_res.content == jpeg_bytes
+
+    # List pending photos
+    list_res = year_client.get("/api/v1/diet/pending-photos", params={"status": "pending"})
+    assert list_res.status_code == 200
+    listed = list_res.json()
+    assert len(listed) == 3
+    assert listed[0]["maps_url"] == "https://maps.google.com/?q=35.6812,139.7671"
+
+    # Resolve p1 with resolve_group=True -> resolves p1 + p2 into 1 MealEntry
+    resolve_res = year_client.post(
+        f"/api/v1/diet/pending-photos/{p1_uuid}/resolve",
+        json={
+            "name": "Salmon Bento",
+            "kcal": 680.0,
+            "protein_g": 42.0,
+            "carbs_g": 70.0,
+            "fat_g": 22.0,
+            "alcohol_kcal": 70.0,
+            "resolve_group": True,
+        },
+    )
+    assert resolve_res.status_code == 200
+    entry = resolve_res.json()
+    assert entry["name"] == "Salmon Bento"
+    assert entry["meal_type"] == "lunch"
+    assert entry["logged_ts_utc"] == now_utc
+    assert entry["photo_uuids"] == [p1_uuid, p2_uuid]
+    assert entry["latitude"] == 35.6812
+    assert entry["longitude"] == 139.7671
+
+    # Verify query_diet_day exposes photo_uuids & GPS
+    day_res = year_client.get("/api/v1/diet/day", params={"date": "2026-12-08"})
+    assert day_res.status_code == 200
+    day_entries = day_res.json()["entries"]
+    assert len(day_entries) == 1
+    assert day_entries[0]["photo_uuids"] == [p1_uuid, p2_uuid]
+    assert day_entries[0]["latitude"] == 35.6812
+
+    # Dismiss p3
+    dismiss_res = year_client.post(f"/api/v1/diet/pending-photos/{p3_uuid}/dismiss")
+    assert dismiss_res.status_code == 200
+    assert dismiss_res.json()["status"] == "dismissed"
+
+    # Delete p2 (soft-delete + unlink file)
+    del_res = year_client.delete(f"/api/v1/diet/pending-photos/{p2_uuid}")
+    assert del_res.status_code == 200
+    assert del_res.json()["deleted"] is True
+
+    # Image for deleted p2 is gone
+    missing_img = year_client.get(f"/api/v1/diet/pending-photos/{p2_uuid}/image")
+    assert missing_img.status_code == 404
+
+    # Pull sync reflects p1 (logged), p2 (deleted tombstone), and p3 (dismissed)
+    pull_res = year_client.get(
+        "/api/v1/sync/mobile/pull",
+        params={"since_utc": 0, "retention_days": 90, "include_intraday": False},
+    )
+    assert pull_res.status_code == 200
+    pulled_photos = {p["client_uuid"]: p for p in pull_res.json()["pending_meal_photos"]}
+    assert pulled_photos[p1_uuid]["status"] == "logged"
+    assert pulled_photos[p1_uuid]["meal_entry_client_uuid"] == entry["client_uuid"]
+    assert pulled_photos[p2_uuid]["deleted_utc"] is not None
+    assert pulled_photos[p2_uuid]["has_image"] is False
+    assert pulled_photos[p3_uuid]["status"] == "dismissed"

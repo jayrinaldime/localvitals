@@ -46,7 +46,7 @@ The app supports **Light** and **Dark** themes with 3 clean user-selectable opti
 - **Floating Pill Bottom Navigation (Daily Tabs):** Translucent frosted pill bar floating above the Android gesture bar (no hard flat top divider) reserved exclusively for daily health-tracking views:
   1. **Today** — Daily overview, Energy Score, sleep, vitals, body snapshot, today's note.
   2. **Workout** — Weekly split schedule, readiness nudge, exercise catalog, plan builder, and active workout checklist.
-  3. **Diet** — Offline-first calorie, macro, and hydration tracking, 1-tap smart food picker, and CameraX barcode/label/photo scanner.
+  3. **Diet** — Offline-first calorie, macro, and hydration tracking, `Snap / Scan` smart-cascade camera/gallery (Barcode → EN/JP OCR → multi-angle Meal Photo Inbox with GPS & Share Sheet), `1-Tap` smart food picker, and in-slot pending meals & logged meal photo gallery.
   4. **Body** — Offline-first Body Weight / Height tracker, BMI, and 30-day trend sparkline.
   5. **Notes** — Offline-first Daily Notes (sleep ground-truth, nap windows, tags, notes).
 - **Clean Top App Bar (`WatchTopBar`):** Shows the active tab title on the **left** and a tappable **Profile Avatar** (with an optional subtle low-battery indicator dot) on the **top-right**. Tapping the top-right avatar pushes **Settings** as a full-screen destination with a `← Settings` top bar (hiding `FloatingNavPill`).
@@ -56,7 +56,8 @@ The app supports **Light** and **Dark** themes with 3 clean user-selectable opti
   3. **Server & Sync** — Server URLs + sync diagnostics (Connection mode, Last Watch Sync, Last Server Sync, Pending count).
   4. **Home Wi-Fi** — Home Wi-Fi SSID management for LAN server sync routing.
   5. **Offline Storage** — Local retention window (`1M`–`3Y`) and local DB size.
-  6. **Theme & About** — `System` / `Light` / `Dark` selector, app version, and Open-Source Licenses.
+  6. **Diet & Scanner** — Per-profile **Open Food Facts Lookup** toggle (enabled by default; opt out to restrict barcode lookups to local Food Library and Label OCR).
+  7. **Theme & About** — `System` / `Light` / `Dark` selector, app version, and Open-Source Licenses.
 - **Pinned Shared Date Header (`WatchDateHeader`):** **Today**, **Workout**, **Diet**, **Notes**, and **MetricDetailScreen** share a pinned pill-style date stepper with calendar picker and quick **Today** shortcut (`allowFutureDates = true` on Workout, Diet, and Notes).
 
 ---

@@ -41,10 +41,12 @@ class WatchScreenUiTest {
     private fun SettingsWithWatchHost(
         watchUiState: WatchUiState,
         watchCallbacks: WatchSectionCallbacks,
+        uiState: SettingsUiState = SettingsUiState(),
+        onToggleOpenFoodFacts: (Boolean) -> Unit = {},
         onBackClick: () -> Unit = {}
     ) {
         SettingsScreen(
-            uiState = SettingsUiState(),
+            uiState = uiState,
             onSelectThemeMode = {},
             onSelectRetentionDays = {},
             onSwitchProfile = {},
@@ -62,6 +64,7 @@ class WatchScreenUiTest {
             onRemoveHomeWifiSsid = {},
             onRefreshCurrentWifi = {},
             onOpenLicensesClick = {},
+            onToggleOpenFoodFacts = onToggleOpenFoodFacts,
             onBackClick = onBackClick,
             watchUiState = watchUiState,
             watchCallbacks = watchCallbacks,
@@ -290,5 +293,25 @@ class WatchScreenUiTest {
 
         composeRule.onNodeWithTag("watch_battery_pill").assertIsDisplayed().performClick()
         assertTrue(opened)
+    }
+
+    @Test
+    fun settingsDietSection_openFoodFactsSwitch_rendersAndToggles() {
+        var toggledTo: Boolean? = null
+        composeRule.setContent {
+            WatchTheme(themeMode = ThemeMode.DARK) {
+                SettingsWithWatchHost(
+                    watchUiState = WatchUiState(),
+                    watchCallbacks = WatchSectionCallbacks(),
+                    uiState = SettingsUiState(openFoodFactsEnabled = true),
+                    onToggleOpenFoodFacts = { toggledTo = it }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("settings_list")
+            .performScrollToNode(hasTestTag("settings_open_food_facts_switch"))
+        composeRule.onNodeWithTag("settings_open_food_facts_switch").assertIsDisplayed().performClick()
+        assertEquals(false, toggledTo)
     }
 }

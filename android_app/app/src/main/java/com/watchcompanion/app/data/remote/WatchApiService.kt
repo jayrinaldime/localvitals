@@ -22,6 +22,7 @@ import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
+import okhttp3.RequestBody
 import okhttp3.Response
 import okhttp3.ResponseBody
 import okhttp3.logging.HttpLoggingInterceptor
@@ -100,6 +101,13 @@ interface WatchApiService {
 
     @GET("api/v1/diet/barcode/{code}")
     suspend fun lookupBarcode(@Path("code") code: String, @Query("user_id") userId: String? = null): FoodItemResponseDto
+
+    @POST("api/v1/diet/pending-photos/{clientUuid}/image")
+    suspend fun uploadPendingMealPhotoImage(
+        @Path("clientUuid") clientUuid: String,
+        @Body body: RequestBody,
+        @Query("user_id") userId: String? = null
+    ): ResponseBody
 }
 
 /**

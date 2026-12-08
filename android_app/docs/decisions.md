@@ -33,6 +33,9 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 | AD-023 | 2026-12-07 | Web `/workouts` analytics & draft-protected split builder (`api/workouts.ts`), `TodayDashboardResponse.workouts` 24h HR/band overlay, `build_health_report()` workout summary, and `watch_api.py workouts save-plan` AI planner | Accepted |
 | AD-024 | 2026-12-07 | Top-right `WatchTopBar` Profile Avatar entry to full-screen `SettingsScreen`, daily-only `FloatingNavPill` (`Today · Workout · Logs`), and Watch-in-Settings consolidation (`WatchSectionCallbacks.kt`) | Accepted |
 | AD-025 | 2026-12-07 | Promote `Diet`, `Notes`, and `Body` into top-level `FloatingNavPill` tabs (`Today · Workout · Diet · Body · Notes`) and remove the `Logs` tab & 3-way segmented toggle | Accepted |
+| AD-026 | 2026-12-09 | Room `v4` (`MIGRATION_3_4`) `pending_meal_photos`, unified `Snap / Scan` smart cascade (Barcode → OCR → Pending Meal), `ACTION_SEND`/`SEND_MULTIPLE` Share Sheet, and in-slot photo gallery | Accepted |
+| AD-027 | 2026-12-09 | Per-profile `open_food_facts_disabled_user_ids` opt-out DataStore persistence (`-1L` migration) and standalone `HttpOpenFoodFactsClient` for Open Food Facts v2 | Accepted |
+| AD-028 | 2026-12-09 | LAN/VPN-gated parallel `1 > 2 > 3` `BarcodeLookupRepository` arbitration (`SyncState.PENDING_PUSH` on Tier 3 hits) and per-profile Settings toggle | Accepted |
 
 ---
 
@@ -220,3 +223,35 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 - **Status:** Accepted
 - **Decision:** Replace `WatchRoute.Logs` / `TopLevelTab.LOGS` and the 3-way `LogsScreen` segmented toggle with three direct top-level daily tabs (`WatchRoute.Diet`, `WatchRoute.Notes`, `WatchRoute.Body`) in `FloatingNavPill` (`Today · Workout · Diet · Body · Notes`), backed by standalone `DietScreen`, `NotesScreen`, and `BodyScreen` composables sharing `rememberBleFirstRefreshState` and synchronized date stepping between `Diet` and `Notes`.
 - **Rationale:** Eliminates an extra tap on every Diet, Notes, or Body entry while keeping all 5 bottom-pill tabs focused on daily health tracking.
+
+---
+
+### AD-026: Room `v4` Meal Photo Inbox, Unified `Snap / Scan` Smart Cascade & Share Sheet
+- **Date:** 2026-12-09
+- **Status:** Accepted
+- **Decision:**
+  1. Upgrade `WatchDatabase` to `version = 4` (`MIGRATION_3_4`, exporting `4.json`) with `PendingMealPhotoEntity`, store `<= 1024px` EXIF-stripped JPEGs in `filesDir/meal_photos/`, extract EXIF `DateTimeOriginal` & GPS (or device last-known GPS for in-app snaps) via `MealPhotoImporter`, and upload JPEGs in `DietSyncHandler.uploadPendingMealPhotoImages` after `mobile/push` (extracting `AvatarSyncHelper.kt` from `SyncCoordinator.kt`).
+  2. Streamline `DietQuickActionsRow` to `Snap / Scan` + `1-Tap` (removing `AI Text` from `FoodPickerScreen`), unify `DietScannerScreen` into a Google-Translate-style smart cascade (live barcode + `Snap Photo` + `Gallery` `PickMultipleVisualMedia`: Barcode → Label OCR with *Save to Pending Instead* → Pending Meal with multi-angle `mealGroupUuid`), and register `ACTION_SEND`/`ACTION_SEND_MULTIPLE` (`image/*`) on `MainActivity` with `ShareIntentParser` + `ShareImportSheet`.
+  3. Render `PendingMealGroup` rows directly inside `MealSlotCard` with `Pending` badge, `+N` angle count, and GPS `Map` pin, plus `PendingMealDetailSheet` (editable slot/time, Google Maps intent, photo discard) and `LoggedMealDetailSheet` (scrollable photo gallery + discard + macro breakdown).
+- **Rationale:** Removes capture friction in the field while preserving offline-first reliability and multi-angle recall for home AI resolution.
+
+---
+
+### AD-027: Per-Profile Open Food Facts Opt-Out Persistence & Direct `HttpOpenFoodFactsClient`
+- **Date:** 2026-12-09
+- **Status:** Accepted
+- **Decision:**
+  1. Persist Open Food Facts opt-outs per profile in `PreferencesRepository` (`open_food_facts_disabled_user_ids` `stringSetPreferencesKey`), so every profile defaults to enabled (`true`) without requiring a Room schema bump, and migrate opt-out state via `migrateOpenFoodFactsPreference(OFFLINE_USER_ID, targetUserId)` in `SettingsViewModel` and `OnboardingViewModel`.
+  2. Implement `OpenFoodFactsClient` / `HttpOpenFoodFactsClient` using OkHttp (`6s` connect/read timeouts, `WatchCompanion/<versionName> (Android)` `User-Agent`) and `kotlinx.serialization.json` (`JsonObject` nutriment extraction with serving → 100g, kJ → kcal, and salt → sodium fallbacks), wired into `DefaultAppContainer`.
+- **Rationale:** Storing opt-out IDs in DataStore keeps per-profile preferences lightweight and independent of server sync, while isolating Open Food Facts v2 HTTP parsing behind `OpenFoodFactsClient` enables deterministic `MockWebServer` testing and clean injection into `BarcodeLookupRepository` in Story 18.2.
+
+---
+
+### AD-028: LAN/VPN-Gated Parallel `1 > 2 > 3` Barcode Arbitration & Per-Profile Settings Toggle
+- **Date:** 2026-12-09
+- **Status:** Accepted
+- **Decision:**
+  1. Gate Tier 2 (`GET /api/v1/diet/barcode/{code}`) in `BarcodeLookupRepository` on `BleHandoffController.handoffState` (`AtHome` or `AwayOnline`), skipping Tier 2 with zero server-probe delay when `AwayOffline` or `LocalOnly`.
+  2. On LAN or VPN, execute Tier 2 and Tier 3 (`OpenFoodFactsClient.lookupProduct`) concurrently via `coroutineScope`, cancelling Tier 3 on a Tier 2 hit (`SyncState.SYNCED`) and falling back to Tier 3 (`source = "open_food_facts"`, `SyncState.PENDING_PUSH`) on Tier 2 miss/503/error.
+  3. Expose the per-profile **Open Food Facts Lookup** `Switch` in `SettingsScreen` (`SettingsViewModel.setOpenFoodFactsEnabled`) and update `diet_scanner_barcode_off_disabled` for per-profile opt-out feedback with 1-tap Label OCR handoff.
+- **Rationale:** Eliminates home-server probe latency when away without VPN while preserving server-cache priority (`1 > 2 > 3`) at home and seamless `PENDING_PUSH` syncback of mobile lookups.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Float,
     ForeignKey,
@@ -846,6 +847,52 @@ class MealEntry(Base):
     deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
+class PendingMealPhoto(Base):
+    """Queued meal photo (with optional multi-angle group & GPS) awaiting AI or manual logging."""
+
+    __tablename__ = "pending_meal_photos"
+    __table_args__ = (
+        CheckConstraint(
+            "meal_type IN "
+            "('breakfast', 'lunch', 'dinner', 'snack', 'pre_workout', 'post_workout')",
+            name="ck_pending_meal_photos_meal_type",
+        ),
+        CheckConstraint(
+            "status IN ('pending', 'logged', 'dismissed')",
+            name="ck_pending_meal_photos_status",
+        ),
+        Index("ix_pending_meal_photos_user_status", "user_id", "status", "captured_ts_utc"),
+        Index("ix_pending_meal_photos_user_date", "user_id", "local_date", "captured_ts_utc"),
+        Index("ix_pending_meal_photos_group", "user_id", "meal_group_uuid"),
+        Index(
+            "uq_pending_meal_photos_user_client_uuid",
+            "user_id",
+            "client_uuid",
+            unique=True,
+        ),
+    )
+
+    photo_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    client_uuid: Mapped[str] = mapped_column(String(36), nullable=False)
+    meal_group_uuid: Mapped[str] = mapped_column(String(36), nullable=False)
+    local_date: Mapped[str] = mapped_column(String(10), nullable=False)
+    captured_ts_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    meal_type: Mapped[str] = mapped_column(String(24), nullable=False, default="snack")
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    location_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    meal_entry_client_uuid: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    has_image: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
 class WaterLog(Base):
     """Timestamped hydration intake entry owned by a user profile."""
 
@@ -1328,6 +1375,7 @@ EXPORTABLE_TABLES: dict[str, type[Base]] = {
     "meal_combo_items": MealComboItem,
     "nutrition_goals": NutritionGoal,
     "meal_entries": MealEntry,
+    "pending_meal_photos": PendingMealPhoto,
     "water_logs": WaterLog,
     "workout_exercises": WorkoutExercise,
     "workout_plans": WorkoutPlan,

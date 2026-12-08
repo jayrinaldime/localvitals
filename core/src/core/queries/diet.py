@@ -6,7 +6,7 @@ import datetime as dt
 from dataclasses import dataclass
 from typing import Literal, cast
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -18,6 +18,7 @@ from core.db.models import (
     MealComboItem,
     MealEntry,
     NutritionGoal,
+    PendingMealPhoto,
     User,
     WaterLog,
 )
@@ -139,6 +140,9 @@ class MealEntryDto(BaseModel):
     alcohol_kcal: float | None = None
     source: FoodSource = "manual"
     notes: str = ""
+    photo_uuids: list[str] = Field(default_factory=list)
+    latitude: float | None = None
+    longitude: float | None = None
     created_utc: int
     updated_utc: int
 
@@ -389,7 +393,12 @@ def serialize_food_item(
     )
 
 
-def serialize_meal_entry(row: MealEntry) -> MealEntryDto:
+def serialize_meal_entry(
+    row: MealEntry,
+    photo_uuids: list[str] | None = None,
+    latitude: float | None = None,
+    longitude: float | None = None,
+) -> MealEntryDto:
     return MealEntryDto(
         entry_id=row.entry_id,
         user_id=row.user_id,
@@ -411,6 +420,9 @@ def serialize_meal_entry(row: MealEntry) -> MealEntryDto:
         alcohol_kcal=row.alcohol_kcal,
         source=cast(FoodSource, row.source),
         notes=row.notes,
+        photo_uuids=photo_uuids or [],
+        latitude=latitude,
+        longitude=longitude,
         created_utc=row.created_utc,
         updated_utc=row.updated_utc,
     )
@@ -774,7 +786,33 @@ def query_diet_day(session: Session, user_id: int, local_date: str) -> DietDayRe
         .all()
     )
 
-    entries = [serialize_meal_entry(r) for r in entry_rows]
+    entry_uuids = [r.client_uuid for r in entry_rows if r.client_uuid]
+    photos_by_entry: dict[str, list[PendingMealPhoto]] = {}
+    if entry_uuids:
+        linked_photos = (
+            session.execute(
+                select(PendingMealPhoto)
+                .where(
+                    PendingMealPhoto.user_id == user_id,
+                    PendingMealPhoto.meal_entry_client_uuid.in_(entry_uuids),
+                    PendingMealPhoto.deleted_utc.is_(None),
+                )
+                .order_by(PendingMealPhoto.captured_ts_utc.asc(), PendingMealPhoto.photo_id.asc())
+            )
+            .scalars()
+            .all()
+        )
+        for p in linked_photos:
+            if p.meal_entry_client_uuid:
+                photos_by_entry.setdefault(p.meal_entry_client_uuid, []).append(p)
+
+    entries: list[MealEntryDto] = []
+    for r in entry_rows:
+        linked = photos_by_entry.get(r.client_uuid or "", [])
+        p_uuids = [p.client_uuid for p in linked if p.has_image]
+        lat = next((p.latitude for p in linked if p.latitude is not None and p.longitude is not None), None)
+        lon = next((p.longitude for p in linked if p.latitude is not None and p.longitude is not None), None)
+        entries.append(serialize_meal_entry(r, photo_uuids=p_uuids, latitude=lat, longitude=lon))
     water_logs = [serialize_water_log(r) for r in water_rows]
 
     totals = DailyNutritionTotals(

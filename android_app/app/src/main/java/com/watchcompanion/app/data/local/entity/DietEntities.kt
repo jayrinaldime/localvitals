@@ -250,3 +250,53 @@ data class WaterLogEntity(
     @ColumnInfo(name = "sync_state")
     val syncState: String = SyncState.PENDING_PUSH
 )
+
+@Entity(
+    tableName = "pending_meal_photos",
+    primaryKeys = ["user_id", "client_uuid"],
+    indices = [
+        Index(value = ["user_id", "status", "captured_ts_utc"]),
+        Index(value = ["user_id", "local_date", "captured_ts_utc"]),
+        Index(value = ["user_id", "meal_group_uuid"]),
+        Index(value = ["user_id", "meal_entry_client_uuid"]),
+        Index(value = ["sync_state"])
+    ]
+)
+data class PendingMealPhotoEntity(
+    @ColumnInfo(name = "user_id")
+    val userId: Long,
+    @ColumnInfo(name = "client_uuid")
+    val clientUuid: String,
+    @ColumnInfo(name = "meal_group_uuid")
+    val mealGroupUuid: String,
+    @ColumnInfo(name = "local_date")
+    val localDate: String,
+    @ColumnInfo(name = "captured_ts_utc")
+    val capturedTsUtc: Long,
+    @ColumnInfo(name = "meal_type")
+    val mealType: String = "snack",
+    @ColumnInfo(name = "notes")
+    val notes: String = "",
+    @ColumnInfo(name = "location_label")
+    val locationLabel: String? = null,
+    @ColumnInfo(name = "latitude")
+    val latitude: Double? = null,
+    @ColumnInfo(name = "longitude")
+    val longitude: Double? = null,
+    @ColumnInfo(name = "status")
+    val status: String = "pending",
+    @ColumnInfo(name = "meal_entry_client_uuid")
+    val mealEntryClientUuid: String? = null,
+    @ColumnInfo(name = "has_image")
+    val hasImage: Boolean = false,
+    @ColumnInfo(name = "image_synced")
+    val imageSynced: Boolean = false,
+    @ColumnInfo(name = "created_utc")
+    val createdUtc: Long,
+    @ColumnInfo(name = "updated_utc")
+    val updatedUtc: Long,
+    @ColumnInfo(name = "deleted_utc")
+    val deletedUtc: Long? = null,
+    @ColumnInfo(name = "sync_state")
+    val syncState: String = SyncState.PENDING_PUSH
+)

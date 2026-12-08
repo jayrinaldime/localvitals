@@ -2,17 +2,12 @@
 src_apk/
 
 # Personal health SQLite database, WAL files, backups, avatars & raw BLE captures
-data/watch_health.db
-data/watch_health.db-shm
-data/watch_health.db-wal
-data/watch_health.db.*
-data/backups/
-data/avatars/
-data/clothing_products/
-data/workout_plan*.md
-data/feature_priority*.md
-data/workouts/
-data/adv_log_*.csv
+*.db
+*.db-shm
+*.db-wal
+*.sqlite*
+sqlite:/
+data/
 
 # Secrets, local environment & personal host inventory
 .env

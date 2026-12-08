@@ -7,6 +7,7 @@ import com.watchcompanion.app.core.Clock
 import com.watchcompanion.app.core.CoroutineDispatchers
 import com.watchcompanion.app.core.DefaultCoroutineDispatchers
 import com.watchcompanion.app.core.SystemClock
+import com.watchcompanion.app.data.diet.MealPhotoStorage
 import com.watchcompanion.app.data.local.AvatarStorage
 import com.watchcompanion.app.data.local.WatchDatabase
 import com.watchcompanion.app.data.local.entity.AvatarSyncState
@@ -38,9 +39,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.MultipartBody
-import okhttp3.RequestBody.Companion.asRequestBody
 import retrofit2.HttpException
 
 enum class SyncStep {
@@ -83,6 +81,7 @@ data class SyncCoordinatorDependencies(
     val endpointResolver: ServerEndpointResolver,
     val apiClientFactory: WatchApiClientFactory,
     val avatarStorage: AvatarStorage,
+    val mealPhotoStorage: MealPhotoStorage? = null,
     val retentionPruner: RetentionPruner,
     val bleHandoffController: BleHandoffController,
     val applicationScope: CoroutineScope,
@@ -181,6 +180,13 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
         _syncProgress.value = SyncProgress.Pushing
         pushPendingProfileAndAssignments(service, activeUserId)
         pushPendingMutationsAndTelemetry(service, activeUserId, userSlug, clientId)
+        DietSyncHandler.uploadPendingMealPhotoImages(
+            service = service,
+            database = database,
+            mealPhotoStorage = deps.mealPhotoStorage,
+            userId = activeUserId,
+            userSlug = userSlug
+        )
 
         val (lastPull, pagesPulled) = pullPaginatedAndMerge(
             service = service,
@@ -191,7 +197,13 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
             forceFullBackfill = forceFullBackfill
         )
 
-        reconcileProfileAvatar(service, activeUserId, lastPull.profile.avatarUpdatedUtc)
+        AvatarSyncHelper.reconcileProfileAvatar(
+            service = service,
+            database = database,
+            avatarStorage = avatarStorage,
+            userId = activeUserId,
+            serverAvatarUpdatedUtc = lastPull.profile.avatarUpdatedUtc
+        )
         ProfileDirectorySync.refreshProfileDirectory(service, database.profileDao(), clock)
         retentionPruner.prune(prefs.retentionDays)
 
@@ -518,7 +530,7 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
         if (page.deviceConfigs.isNotEmpty()) {
             configDao.upsertActualConfigs(page.deviceConfigs.map { it.toSyncedEntity() })
         }
-        DietSyncHandler.mergePulledPage(database, userId, page)
+        DietSyncHandler.mergePulledPage(database, userId, page, deps.mealPhotoStorage)
         WorkoutSyncHandler.mergePulledPage(database, userId, page)
     }
 
@@ -625,72 +637,6 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
         }
     }
 
-    private suspend fun reconcileProfileAvatar(service: WatchApiService, userId: Long, serverAvatarUpdatedUtc: Long?) {
-        val profileDao = database.profileDao()
-        val profile = profileDao.getProfile(userId) ?: return
-        when (profile.avatarSyncState) {
-            AvatarSyncState.PENDING_UPLOAD -> {
-                val localFile = avatarStorage.getAvatarFile(userId)
-                if (localFile != null) {
-                    val part = MultipartBody.Part.createFormData(
-                        name = "file",
-                        filename = localFile.name,
-                        body = localFile.asRequestBody(WEBP_MEDIA_TYPE)
-                    )
-                    val updated = service.uploadUserAvatar(userId, part)
-                    profileDao.markAvatarSynced(userId, updated.avatarUpdatedUtc)
-                }
-            }
-            AvatarSyncState.PENDING_DELETE -> {
-                service.deleteUserAvatar(userId)
-                avatarStorage.deleteAvatar(userId)
-                profileDao.upsertProfile(
-                    profile.copy(
-                        localAvatarPath = null,
-                        avatarUpdatedUtc = null,
-                        avatarSyncState = AvatarSyncState.SYNCED
-                    )
-                )
-            }
-            else -> reconcileServerAvatar(service, profile, serverAvatarUpdatedUtc)
-        }
-    }
-
-    private suspend fun reconcileServerAvatar(
-        service: WatchApiService,
-        profile: UserProfileEntity,
-        serverAvatarUpdatedUtc: Long?
-    ) {
-        val profileDao = database.profileDao()
-        val userId = profile.userId
-        val localFile = avatarStorage.getAvatarFile(userId)
-        if (serverAvatarUpdatedUtc != null &&
-            (profile.avatarUpdatedUtc != serverAvatarUpdatedUtc || localFile == null)
-        ) {
-            val response = service.getUserAvatar(userId)
-            val bytes = response.body()?.bytes()
-            if (response.isSuccessful && bytes != null && bytes.isNotEmpty()) {
-                avatarStorage.saveAvatarBytes(userId, bytes)
-                profileDao.upsertProfile(
-                    profile.copy(
-                        localAvatarPath = avatarStorage.relativePathFor(userId),
-                        avatarUpdatedUtc = serverAvatarUpdatedUtc,
-                        avatarSyncState = AvatarSyncState.SYNCED
-                    )
-                )
-            }
-        } else if (serverAvatarUpdatedUtc == null && (profile.localAvatarPath != null || localFile != null)) {
-            avatarStorage.deleteAvatar(userId)
-            profileDao.upsertProfile(
-                profile.copy(
-                    localAvatarPath = null,
-                    avatarUpdatedUtc = null,
-                    avatarSyncState = AvatarSyncState.SYNCED
-                )
-            )
-        }
-    }
-
     /**
      * Fetches the full server profile directory (`GET /api/v1/users`) and caches it in Room,
      * preserving any local `PENDING_PUSH` profile edits and avatar state.
@@ -746,6 +692,5 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
     companion object {
         const val PULL_PAGE_DAYS = 30
         private const val MAX_PULL_PAGES = 60
-        private val WEBP_MEDIA_TYPE = "image/webp".toMediaType()
     }
 }

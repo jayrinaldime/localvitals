@@ -78,23 +78,23 @@ MVP v1 delivers the complete offline-first mobile foundation, bidirectional sync
 2. **Workout (`WorkoutHomeScreen` + Execution Flows, Epics 12–14):**
    - Pinned `WatchDateHeader` (`allowFutureDates = true`), Mon–Sun weekly split strip (`Edit Split` mode + date overrides), Plan Goal/Why card, dismissible Readiness Nudge, Resume Active Session banner, Quick Start (`Cardio` / `Strength`), Exercise Manager (`beginner_exercises.json` seed + custom CRUD), and `WorkoutPlanBuilderScreen`.
    - `ActiveWorkoutChecklistScreen` (non-linear execution, Room persistence), `StrengthExecutionScreen` (per-set weight/reps/timed holds, `Last time`, double-progression hint, rest timer, YouTube form demo), and `CardioExecutionScreen` (`WorkoutBleForegroundService` streaming `0x77`/`0x78` live HR, Tanaka zones, zone drift alerts, calorie source override).
-3. **Diet (`DietScreen` + `FoodPickerScreen` + `DietScannerScreen`, Epics 8–10):**
+3. **Diet (`DietScreen` + `FoodPickerScreen` + `DietScannerScreen`, Epics 8–10, 17–18):**
    - Pinned `WatchDateHeader` (`allowFutureDates = true`), Compose `Canvas` calorie ring with 5 goal-mode polarity colors, `0%`/`50%` eat-back toggle, P/C/F + optional Fiber/Sugar/Sodium/BF%, `#alcohol` `daily_notes` auto-tagging, `+250ml` hydration bar, `Copy Yesterday`, `Save as Combo`, and `NutritionGoalsSheet`.
-   - `FoodPickerScreen` (`Smart` `★ Favorites` + multipliers, `Combos`, `AI Text`, `Manual`) and `DietScannerScreen` (CameraX Barcode `UPC`/`EAN`/`JAN-13`, EN/JP Nutrition Facts OCR, Photo/VLM fallback).
+   - Streamlined Quick Actions (`Snap / Scan` and `1-Tap`), `FoodPickerScreen` (`Smart` `★ Favorites` + multipliers, `Combos`, `Manual`), unified Google-Translate-style `DietScannerScreen` (live CameraX barcode + `Snap Photo` + `Gallery` picker with priority-ordered `1 > 2 > 3` barcode lookup: Local Room → LAN/VPN-gated Home Server → Direct Mobile Open Food Facts with `PENDING_PUSH` caching and per-profile opt-out → EN/JP OCR [*Save to Pending Instead*] → multi-angle `mealGroupUuid` Pending Meal + GPS), `ACTION_SEND`/`ACTION_SEND_MULTIPLE` Share Sheet (`ShareImportSheet` with editable EXIF eaten time & auto-inferred meal slot), and in-slot Pending Meals + Logged Meal Photo Gallery (`PendingMealDetailSheet`, `LoggedMealDetailSheet` with Google Maps & per-photo discard).
 4. **Body (`BodyScreen`):** Unit-aware (`kg`/`lb`, `cm`/`ft'in"`) Body Weight & Height tracker with BMI readout, 30-day sparkline, and offline add/edit/delete history.
 5. **Notes (`NotesScreen`):** Pinned `WatchDateHeader` (`allowFutureDates = true`), Daily Notes & Sleep Ground-Truth editor (bedtime/wake time, sleep quality 1–5, naps, tags, notes) — 100% offline with draft protection.
 6. **Metric Detail (`MetricDetailScreen`):** Interactive `Canvas` charts + touch scrub readout for Energy, Sleep, Heart Rate, Steps, Stress/HRV, SpO2, Body Weight, and **Watch Battery** (`MetricType.BATTERY`, `1D`/`7D`/`30D` with charging markers), with pinned `WatchDateHeader` date switching and **"Measure Live"** (`0x69`/`0x6A`) directly inside Heart Rate, SpO2, and Stress/HRV views.
 7. **Settings & Watch (`SettingsScreen`, pushed from Top-Right Profile Avatar):**
    - **Profile:** Multi-profile switcher with per-profile watch/data isolation, **Add Profile**, offline-to-server linking (`AD-016`), and `ProfileEditorSheet` (Avatar, Display Name, Units, Timezone, Birth Year + `~Age` preview, Sex).
    - **Watch (`WatchSectionCallbacks.kt`):** Always-available unified paired-watch card (tappable battery pill → `MetricType.BATTERY`, last sync age, `Find Watch`), Watch Sensor Settings (`0x16`/`0x2C`/`0x36`/`0x38`), and configurable Low-Battery Alerts (`5%–50%` threshold, 1x per discharge cycle, auto-dismiss on charge).
-   - **Server & App:** Local & optional Remote/VPN URLs, API token, sync diagnostics, Local Wi-Fi SSIDs (auto-detected), offline retention window (`1M`–`3Y`), Theme (`System`, `Light`, `Dark`), and open-source licenses.
+   - **Server & App:** Local & optional Remote/VPN URLs, API token, sync diagnostics, Local Wi-Fi SSIDs (auto-detected), offline retention window (`1M`–`3Y`), per-profile **Diet & Scanner** (`Open Food Facts Lookup` toggle, default enabled), Theme (`System`, `Light`, `Dark`), and open-source licenses.
 
 ---
 
 ## 4. Extensibility for Future Roadmap Phases
 
-The Room database (`v3`), sync envelope, and Compose navigation are structured so upcoming features plug in cleanly across both `android_app/` and `web_dashboard/`:
-- **Implemented (`Epics 8–16`):** Diet & Calorie Tracking (with CameraX Barcode/EN-JP OCR/VLM) and Gym & Workout Tracking (`0x77`/`0x78` live HR, strength/cardio UIs, weekly split, AI planner).
+The Room database (`v4`), sync envelope, and Compose navigation are structured so upcoming features plug in cleanly across both `android_app/` and `web_dashboard/`:
+- **Implemented (`Epics 8–18`):** Diet & Calorie Tracking (with unified `Snap / Scan`, Share Sheet, multi-angle Meal Photo Inbox, and LAN/VPN-gated direct Open Food Facts lookup) and Gym & Workout Tracking (`0x77`/`0x78` live HR, strength/cardio UIs, weekly split, AI planner).
 - **Upcoming Phases:** Body Circumferences & Blood Pressure, Blood Glucose/CGM, and Local/Watch Measurement & Medication Reminders.
 
 ---

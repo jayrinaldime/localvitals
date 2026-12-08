@@ -53,9 +53,8 @@ Every epic enforces two complementary verification gates before moving on:
 
 ## Master Epic Index (Planned / Active)
 
-> **Completed / Archived Epics (Phase 1 & Epics 1–16):** All prior epics (50 stories across Epics 1–16) are completed and archived in [`done/README.md`](./done/README.md).
+> **Completed / Archived Epics (Phase 1 & Epics 1–18):** All 18 epics (58 stories) are completed and archived in [`done/README.md`](./done/README.md).
 
 | Epic | Title | Stories | Status |
 | --- | --- | --- | --- |
-| [Epic 17](./epic-17-meal-photo-inbox-and-unified-snap/README.md) | Unified Snap / Scan & Meal Photo Inbox (Multi-Angle + GPS + AI Skill) | 5 | `[x]` Completed |
-| [Epic 18](./epic-18-direct-mobile-open-food-facts/README.md) | Direct Mobile Open Food Facts Barcode Lookup (Per-Profile Setting) | 3 | `[x]` Completed |
+| *(None active — all planned epics are archived in [`done/README.md`](./done/README.md))* | — | — | — |

@@ -1,4 +1,4 @@
-# Android Companion App — Completed & Archived Epics (Epics 1–16)
+# Android Companion App — Completed & Archived Epics (Epics 1–18)
 
 > **Master Epics Index:** [`../README.md`](../README.md)  
 > **Reference Specs:** [`android_app/prd.md`](../../docs/prd.md) · [`android_app/architectural_design.md`](../../docs/architectural_design.md) · [`android_app/tech_stack.md`](../../docs/tech_stack.md) · [`android_app/ui_design.md`](../../docs/ui_design.md) · [`android_app/coding_and_testing_guidelines.md`](../../docs/coding_and_testing_guidelines.md)  
@@ -35,10 +35,12 @@ The following server and CI/CD foundation is **implemented and verified** (`uv r
 | **Epic 14:** Android Strength Per-Set UI & Cardio `0x77`/`0x78` Live HR UI | Phase 7 (Gym & Workouts) | 3 | `[x]` Completed | [`epic-14-workout-android-strength-and-cardio-ui/README.md`](./epic-14-workout-android-strength-and-cardio-ui/README.md) |
 | **Epic 15:** Web Dashboard `/workouts`, 24h Overlays & `watch-health` AI Planner | Phase 7 (Gym & Workouts) | 3 | `[x]` Completed | [`epic-15-workout-web-dashboard-and-skill/README.md`](./epic-15-workout-web-dashboard-and-skill/README.md) |
 | **Epic 16:** Navigation Simplification — Top-Right Profile Header & Watch-in-Settings Consolidation | Phase 8 (Nav Polish) | 3 | `[x]` Completed | [`epic-16-navigation-watch-settings-consolidation/README.md`](./epic-16-navigation-watch-settings-consolidation/README.md) |
+| **Epic 17:** Unified `Snap / Scan` & Meal Photo Inbox (Multi-Angle + GPS + AI Skill) | Phase 9 (Diet Photo Inbox) | 5 | `[x]` Completed | [`epic-17-meal-photo-inbox-and-unified-snap/README.md`](./epic-17-meal-photo-inbox-and-unified-snap/README.md) |
+| **Epic 18:** Direct Mobile Open Food Facts Barcode Lookup (Per-Profile Setting) | Phase 10 (Direct Mobile OFF) | 3 | `[x]` Completed | [`epic-18-direct-mobile-open-food-facts/README.md`](./epic-18-direct-mobile-open-food-facts/README.md) |
 
 ---
 
-## Archived Stories Overview (50 Stories)
+## Archived Stories Overview (58 Stories)
 
 ### Epic 1 — Project Scaffold, Quality Toolchain & Design System
 - `[x]` **Story 1.1:** [Gradle Project Scaffold, CI Toolchain & AppContainer](./epic-01-scaffold-design-system/story-1.1-gradle-scaffold-and-ci-toolchain.md)
@@ -121,3 +123,15 @@ The following server and CI/CD foundation is **implemented and verified** (`uv r
 - `[x]` **Story 16.1:** [Top-Right Profile Header Navigation & Streamlined Daily `FloatingNavPill`](./epic-16-navigation-watch-settings-consolidation/story-16.1-top-right-profile-header-and-daily-nav-pill.md)
 - `[x]` **Story 16.2:** [Merge Watch Hardware, Sensor Settings & Battery Alerts into `SettingsScreen`](./epic-16-navigation-watch-settings-consolidation/story-16.2-merge-watch-controls-into-settings-screen.md)
 - `[x]` **Story 16.3:** [Deep-Link Migration, Cross-Tab CTAs, Cleanup & Automated Verification](./epic-16-navigation-watch-settings-consolidation/story-16.3-deeplinks-cleanup-docs-and-verification.md)
+
+### Epic 17 — Unified `Snap / Scan` & Meal Photo Inbox (Multi-Angle + GPS + AI Skill)
+- `[x]` **Story 17.1:** [Backend Schema, Sync & Photo Upload/Serve API](./epic-17-meal-photo-inbox-and-unified-snap/story-17.1-backend-schema-sync-and-photo-api.md)
+- `[x]` **Story 17.2:** [Android Room v4, EXIF/GPS Photo Storage & Image Upload Sync](./epic-17-meal-photo-inbox-and-unified-snap/story-17.2-android-room-v4-storage-gps-and-image-sync.md)
+- `[x]` **Story 17.3:** [Android Unified `Snap / Scan` Smart Cascade & Share Sheet Import](./epic-17-meal-photo-inbox-and-unified-snap/story-17.3-android-unified-snap-scan-and-share-sheet.md)
+- `[x]` **Story 17.4:** [Android In-Slot Pending Meals & Logged Meal Photo Gallery](./epic-17-meal-photo-inbox-and-unified-snap/story-17.4-android-in-slot-pending-meals-and-detail-gallery.md)
+- `[x]` **Story 17.5:** [Web `/diet` Meal Photos, `watch-health` Skill & Verification](./epic-17-meal-photo-inbox-and-unified-snap/story-17.5-web-diet-photos-watch-health-skill-and-verification.md)
+
+### Epic 18 — Direct Mobile Open Food Facts Barcode Lookup (Per-Profile Setting)
+- `[x]` **Story 18.1:** [Per-Profile Open Food Facts Preference & Direct Open Food Facts HTTP Client](./epic-18-direct-mobile-open-food-facts/story-18.1-per-profile-off-preference-and-direct-client.md)
+- `[x]` **Story 18.2:** [Priority-Ordered Parallel Barcode Lookup (`1 > 2 > 3`) & LAN/VPN Gate](./epic-18-direct-mobile-open-food-facts/story-18.2-parallel-priority-barcode-lookup-and-lan-vpn-gate.md)
+- `[x]` **Story 18.3:** [Per-Profile Settings Toggle, Scanner Feedback & Verification Gate](./epic-18-direct-mobile-open-food-facts/story-18.3-settings-toggle-scanner-ux-and-verification.md)

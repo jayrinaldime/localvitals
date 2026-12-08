@@ -1,8 +1,8 @@
 # Story 18.1: Per-Profile Open Food Facts Preference & Direct Open Food Facts HTTP Client
 
 **Epic:** [Epic 18 — Direct Mobile Open Food Facts Barcode Lookup (Per-Profile Setting)](./README.md)  
-**Roadmap Spec:** [`roadmap/android_direct_open_food_facts.md`](../../../roadmap/android_direct_open_food_facts.md)  
-**Status:** `Todo`
+**Roadmap Spec:** [`roadmap/done/android_direct_open_food_facts.md`](../../../roadmap/done/android_direct_open_food_facts.md)  
+**Status:** `Completed`
 
 ## Scope
 Add per-profile persistence for the `open_food_facts_enabled` setting (opt-in / enabled by default, opt-out per profile) and implement a testable, standalone `OpenFoodFactsClient` for querying Open Food Facts v2 directly from Android.
@@ -31,10 +31,10 @@ Add per-profile persistence for the `open_food_facts_enabled` setting (opt-in / 
    - Add `OpenFoodFactsClientTest.kt` using `MockWebServer` to verify `User-Agent` header, full nutriment parsing (serving vs 100g, kJ fallback, salt→sodium conversion), `status == 0` / `404` → `NotFound`, `500` → `HttpError`, and `IOException` → `NetworkError`.
 
 ## Acceptance Criteria
-- [ ] `openFoodFactsEnabled` defaults to `true` for every profile and persists independently per `userId`.
-- [ ] Linking an offline profile (`-1L`) to a server profile preserves its Open Food Facts preference.
-- [ ] `HttpOpenFoodFactsClient` parses real Open Food Facts v2 JSON payloads cleanly with zero real network calls in tests.
-- [ ] `./gradlew ktlintCheck detekt testDebugUnitTest` passes.
+- [x] `openFoodFactsEnabled` defaults to `true` for every profile and persists independently per `userId`.
+- [x] Linking an offline profile (`-1L`) to a server profile preserves its Open Food Facts preference.
+- [x] `HttpOpenFoodFactsClient` parses real Open Food Facts v2 JSON payloads cleanly with zero real network calls in tests.
+- [x] `./gradlew ktlintCheck detekt testDebugUnitTest` passes.
 
 ## Evidence & Artifacts
-- *(To be linked upon completion)*
+- [`story-18.1-verification.log`](./artifacts/story-18.1-verification.log) — `./gradlew ktlintCheck detekt testDebugUnitTest` passing output (`PreferencesRepositoryTest`: 7/7, `OpenFoodFactsClientTest`: 5/5).

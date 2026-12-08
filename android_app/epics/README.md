@@ -58,4 +58,4 @@ Every epic enforces two complementary verification gates before moving on:
 | Epic | Title | Stories | Status |
 | --- | --- | --- | --- |
 | [Epic 17](./epic-17-meal-photo-inbox-and-unified-snap/README.md) | Unified Snap / Scan & Meal Photo Inbox (Multi-Angle + GPS + AI Skill) | 5 | `[x]` Completed |
-| [Epic 18](./epic-18-direct-mobile-open-food-facts/README.md) | Direct Mobile Open Food Facts Barcode Lookup (Per-Profile Setting) | 3 | `[ ]` Todo |
+| [Epic 18](./epic-18-direct-mobile-open-food-facts/README.md) | Direct Mobile Open Food Facts Barcode Lookup (Per-Profile Setting) | 3 | `[x]` Completed |

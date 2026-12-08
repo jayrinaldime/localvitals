@@ -1,6 +1,6 @@
 # Epic 18: Direct Mobile Open Food Facts Barcode Lookup (Per-Profile Setting)
 
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Goal
 Enable fast, reliable packaged-food barcode scanning directly from the Android app even when away from home without VPN (or in standalone local-only mode), while preserving per-profile privacy control and home-server cache priority:
@@ -33,22 +33,22 @@ flowchart TD
 
 | Story | Title | Status |
 | --- | --- | --- |
-| [Story 18.1](./story-18.1-per-profile-off-preference-and-direct-client.md) | Per-Profile Open Food Facts Preference & Direct Open Food Facts HTTP Client | `[ ]` Todo |
-| [Story 18.2](./story-18.2-parallel-priority-barcode-lookup-and-lan-vpn-gate.md) | Priority-Ordered Parallel Barcode Lookup (`1 > 2 > 3`) & LAN/VPN Gate | `[ ]` Todo |
-| [Story 18.3](./story-18.3-settings-toggle-scanner-ux-and-verification.md) | Per-Profile Settings Toggle, Scanner Feedback & Verification Gate | `[ ]` Todo |
+| [Story 18.1](./story-18.1-per-profile-off-preference-and-direct-client.md) | Per-Profile Open Food Facts Preference & Direct Open Food Facts HTTP Client | `[x]` Completed |
+| [Story 18.2](./story-18.2-parallel-priority-barcode-lookup-and-lan-vpn-gate.md) | Priority-Ordered Parallel Barcode Lookup (`1 > 2 > 3`) & LAN/VPN Gate | `[x]` Completed |
+| [Story 18.3](./story-18.3-settings-toggle-scanner-ux-and-verification.md) | Per-Profile Settings Toggle, Scanner Feedback & Verification Gate | `[x]` Completed |
 
 ## Automated Unit Test Criteria (CI Regression Gate)
 
 Run via `./gradlew ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug`:
-- [ ] **Per-Profile Preference:** `PreferencesRepositoryTest` verifies `openFoodFactsEnabled` defaults to `true` per profile, persists independently across multiple profile IDs, and migrates cleanly when remapping `OFFLINE_USER_ID (-1L)` to a server profile ID.
-- [ ] **Direct OFF Client:** `OpenFoodFactsClientTest` (`MockWebServer`) verifies `GET /api/v2/product/{code}.json`, `User-Agent` header, full `nutriments` parsing (`kcal`, `protein`, `carbs`, `fat`, `fiber`, `sugar`, `sodium`/`salt`), `404` / `status: 0` → `NotFound`, and `IOException` handling.
-- [ ] **Parallel `1 > 2 > 3` & LAN/VPN Gate:** `BarcodeAndScannerFlowTest` verifies:
+- [x] **Per-Profile Preference:** `PreferencesRepositoryTest` verifies `openFoodFactsEnabled` defaults to `true` per profile, persists independently across multiple profile IDs, and migrates cleanly when remapping `OFFLINE_USER_ID (-1L)` to a server profile ID.
+- [x] **Direct OFF Client:** `OpenFoodFactsClientTest` (`MockWebServer`) verifies `GET /api/v2/product/{code}.json`, `User-Agent` header, full `nutriments` parsing (`kcal`, `protein`, `carbs`, `fat`, `fiber`, `sugar`, `sodium`/`salt`), `404` / `status: 0` → `NotFound`, and `IOException` handling.
+- [x] **Parallel `1 > 2 > 3` & LAN/VPN Gate:** `BarcodeAndScannerFlowTest` verifies:
   1. Tier 1 local hit makes 0 network calls.
   2. Profile opted out (`false`) returns `OffDisabled` with 0 network calls.
   3. Away / local-only (not on LAN or VPN) skips Tier 2 and hits Tier 3 directly, caching as `PENDING_PUSH`.
   4. On LAN or VPN, Tier 2 and Tier 3 run in parallel and **Tier 2 always wins** when both return a hit (even if Tier 3 finishes first).
   5. On LAN or VPN, when Tier 2 returns `503` or `404` and Tier 3 hits, Tier 3 is returned and cached as `PENDING_PUSH`.
-- [ ] **Settings & Scanner UI:** `SettingsViewModelTest` and Compose tests verify toggling Open Food Facts updates only the active profile and `BarcodeMissCard` displays the updated opt-out message.
+- [x] **Settings & Scanner UI:** `SettingsViewModelTest` and Compose tests verify toggling Open Food Facts updates only the active profile and `BarcodeMissCard` displays the updated opt-out message.
 
 ## User Acceptance Criteria (On-Device APK Testing)
 

@@ -670,7 +670,7 @@
     <string name="diet_scanner_running_vlm">Identifying food with Vision AI…</string>
     <string name="diet_scanner_barcode_not_found">Barcode %1$s not found in catalog or Open Food Facts.</string>
     <string name="diet_scanner_barcode_offline">Offline · Barcode %1$s not in local cache yet.</string>
-    <string name="diet_scanner_barcode_off_disabled">Open Food Facts lookup is disabled on server for %1$s.</string>
+    <string name="diet_scanner_barcode_off_disabled">Open Food Facts lookup is turned off for %1$s. Enable it in Settings or scan the nutrition label.</string>
     <string name="diet_scanner_barcode_network_error">Could not look up %1$s (%2$s).</string>
     <string name="diet_scanner_switch_to_ocr_btn">Scan Label (OCR)</string>
     <string name="diet_scanner_scan_again_btn">Scan Again</string>
@@ -682,6 +682,9 @@
     <string name="diet_scanner_confidence_badge">AI: %1$s</string>
     <string name="diet_scanner_local_matches_title">Matched Local Foods (Offline)</string>
     <string name="diet_scanner_ask_vlm_anyway_btn">Ask Vision AI Instead</string>
+    <string name="settings_section_diet_scanner">DIET &amp; SCANNER</string>
+    <string name="settings_off_lookup_title">Open Food Facts Lookup</string>
+    <string name="settings_off_lookup_subtitle">Look up unknown barcodes via Open Food Facts (for this profile) and cache them locally. Turn off to use only your local Food Library and Label OCR.</string>
     <string name="diet_scanner_vlm_no_server">Connect a home server in Settings to use Vision AI photo estimation.</string>
     <string name="diet_scanner_vlm_offline">Server unreachable or offline. Try Label OCR or Manual entry.</string>
     <string name="diet_scanner_vlm_unavailable">Vision AI unavailable on server (%1$s). Try Label OCR or Manual entry.</string>

@@ -56,7 +56,8 @@ The app supports **Light** and **Dark** themes with 3 clean user-selectable opti
   3. **Server & Sync** — Server URLs + sync diagnostics (Connection mode, Last Watch Sync, Last Server Sync, Pending count).
   4. **Home Wi-Fi** — Home Wi-Fi SSID management for LAN server sync routing.
   5. **Offline Storage** — Local retention window (`1M`–`3Y`) and local DB size.
-  6. **Theme & About** — `System` / `Light` / `Dark` selector, app version, and Open-Source Licenses.
+  6. **Diet & Scanner** — Per-profile **Open Food Facts Lookup** toggle (enabled by default; opt out to restrict barcode lookups to local Food Library and Label OCR).
+  7. **Theme & About** — `System` / `Light` / `Dark` selector, app version, and Open-Source Licenses.
 - **Pinned Shared Date Header (`WatchDateHeader`):** **Today**, **Workout**, **Diet**, **Notes**, and **MetricDetailScreen** share a pinned pill-style date stepper with calendar picker and quick **Today** shortcut (`allowFutureDates = true` on Workout, Diet, and Notes).
 
 ---

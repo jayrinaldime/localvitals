@@ -75,6 +75,7 @@ data class SettingsUiState(
     val retentionDays: Int = AppPreferences.DEFAULT_RETENTION_DAYS,
     val localDbSizeBytes: Long = 0L,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val openFoodFactsEnabled: Boolean = true,
     val syncProgress: SyncProgress = SyncProgress.Idle,
     val lastWatchSyncUtc: Long? = null,
     val lastServerSyncUtc: Long? = null,
@@ -123,6 +124,7 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
                     handoffState = handoff,
                     retentionDays = prefs.retentionDays,
                     themeMode = prefs.themeMode,
+                    openFoodFactsEnabled = active?.let { prefs.isOpenFoodFactsEnabled(it.userId) } ?: true,
                     lastWatchSyncUtc = prefs.lastWatchSyncUtc,
                     nowEpochSeconds = deps.clock.nowEpochSeconds(),
                     currentYear = Instant.ofEpochSecond(deps.clock.nowEpochSeconds())
@@ -165,6 +167,13 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch {
             deps.preferencesRepository.setThemeMode(mode)
+        }
+    }
+
+    fun setOpenFoodFactsEnabled(enabled: Boolean) {
+        val userId = _uiState.value.activeProfile?.userId ?: return
+        viewModelScope.launch {
+            deps.preferencesRepository.setOpenFoodFactsEnabled(userId, enabled)
         }
     }
 
@@ -280,6 +289,7 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
             }
             deps.database.userMigrationDao().remapLocalUserId(OFFLINE_USER_ID, targetProfile.userId)
             deps.avatarStorage.renameAvatar(OFFLINE_USER_ID, targetProfile.userId)
+            deps.preferencesRepository.migrateOpenFoodFactsPreference(OFFLINE_USER_ID, targetProfile.userId)
             deps.database.profileDao().upsertProfile(targetProfile)
             deps.preferencesRepository.setActiveProfile(targetProfile.userId, targetProfile.slug)
             deps.syncCoordinator.triggerForegroundSync(forceFullBackfill = true)

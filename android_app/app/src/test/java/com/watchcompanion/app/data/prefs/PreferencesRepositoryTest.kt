@@ -124,6 +124,45 @@ class PreferencesRepositoryTest {
         }
     }
 
+    @Test
+    fun openFoodFactsEnabled_defaultsTrueAndPersistsIndependentlyPerProfile() = runTest {
+        val repo = createRepository("off_per_profile.preferences_pb", backgroundScope)
+
+        assertTrue(repo.isOpenFoodFactsEnabled(-1L))
+        assertTrue(repo.isOpenFoodFactsEnabled(1L))
+        assertTrue(repo.isOpenFoodFactsEnabled(2L))
+
+        repo.setOpenFoodFactsEnabled(userId = 1L, enabled = false)
+        assertFalse(repo.isOpenFoodFactsEnabled(1L))
+        assertTrue(repo.isOpenFoodFactsEnabled(2L))
+        assertTrue(repo.isOpenFoodFactsEnabled(-1L))
+
+        val prefs = repo.preferencesFlow.first()
+        assertFalse(prefs.isOpenFoodFactsEnabled(1L))
+        assertTrue(prefs.isOpenFoodFactsEnabled(2L))
+
+        repo.setOpenFoodFactsEnabled(userId = 1L, enabled = true)
+        assertTrue(repo.isOpenFoodFactsEnabled(1L))
+        assertTrue(repo.preferencesFlow.first().openFoodFactsDisabledUserIds.isEmpty())
+    }
+
+    @Test
+    fun migrateOpenFoodFactsPreference_preservesOptOutAcrossOfflineLink() = runTest {
+        val repo = createRepository("off_migrate.preferences_pb", backgroundScope)
+
+        // Opted-out offline profile (-1L) migrates its opt-out to server userId 7L
+        repo.setOpenFoodFactsEnabled(userId = -1L, enabled = false)
+        repo.migrateOpenFoodFactsPreference(fromUserId = -1L, toUserId = 7L)
+
+        assertFalse(repo.isOpenFoodFactsEnabled(7L))
+        assertTrue(repo.isOpenFoodFactsEnabled(-1L))
+
+        // Enabled offline profile (-1L) does not overwrite an existing server profile's opt-out
+        repo.setOpenFoodFactsEnabled(userId = 9L, enabled = false)
+        repo.migrateOpenFoodFactsPreference(fromUserId = -1L, toUserId = 9L)
+        assertFalse(repo.isOpenFoodFactsEnabled(9L))
+    }
+
     private fun createRepository(
         fileName: String,
         scope: kotlinx.coroutines.CoroutineScope,

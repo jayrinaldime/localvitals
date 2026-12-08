@@ -271,6 +271,7 @@ class OnboardingViewModel(private val deps: OnboardingDependencies) : ViewModel(
             if (database.profileDao().getProfile(OFFLINE_USER_ID) != null) {
                 database.userMigrationDao().remapLocalUserId(OFFLINE_USER_ID, selected.userId)
                 avatarStorage.renameAvatar(OFFLINE_USER_ID, selected.userId)
+                preferencesRepository.migrateOpenFoodFactsPreference(OFFLINE_USER_ID, selected.userId)
             }
 
             val now = clock.nowEpochSeconds()

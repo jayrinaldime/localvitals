@@ -54,6 +54,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -124,6 +125,7 @@ fun SettingsScreen(
     onRefreshCurrentWifi: () -> Unit,
     onOpenLicensesClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onToggleOpenFoodFacts: (Boolean) -> Unit = {},
     onBackClick: (() -> Unit)? = null,
     watchUiState: WatchUiState = WatchUiState(),
     watchCallbacks: WatchSectionCallbacks = WatchSectionCallbacks(),
@@ -230,6 +232,13 @@ fun SettingsScreen(
                     retentionDays = uiState.retentionDays,
                     localDbSizeBytes = uiState.localDbSizeBytes,
                     onSelectRetentionDays = onSelectRetentionDays
+                )
+            }
+            item { SectionHeader(title = stringResource(R.string.settings_section_diet_scanner)) }
+            item {
+                DietScannerSectionCard(
+                    openFoodFactsEnabled = uiState.openFoodFactsEnabled,
+                    onToggleOpenFoodFacts = onToggleOpenFoodFacts
                 )
             }
             item {
@@ -427,6 +436,39 @@ private fun formatSettingsRelativeTime(nowEpochSeconds: Long, targetEpochSeconds
         deltaMin < 60L -> stringResource(R.string.sync_time_minutes_ago, deltaMin.toInt())
         deltaMin < 1440L -> stringResource(R.string.sync_time_hours_ago, (deltaMin / 60L).toInt())
         else -> stringResource(R.string.sync_time_days_ago, (deltaMin / 1440L).toInt())
+    }
+}
+
+@Composable
+private fun DietScannerSectionCard(openFoodFactsEnabled: Boolean, onToggleOpenFoodFacts: (Boolean) -> Unit) {
+    val colors = WatchTheme.colors
+    WatchCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_off_lookup_title),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.textPrimary
+                )
+                Text(
+                    text = stringResource(R.string.settings_off_lookup_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
+            }
+            Switch(
+                checked = openFoodFactsEnabled,
+                onCheckedChange = onToggleOpenFoodFacts,
+                modifier = Modifier.testTag("settings_open_food_facts_switch")
+            )
+        }
     }
 }
 

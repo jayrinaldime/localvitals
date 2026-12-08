@@ -267,4 +267,46 @@ class SettingsViewModelTest {
         assertEquals("alex", updatedPrefs.activeUserSlug)
         assertNull(database.profileDao().getProfile(OFFLINE_USER_ID))
     }
+
+    @Test
+    fun settingsViewModel_openFoodFactsToggle_updatesOnlyActiveProfileAndReflectsSwitch() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val (vm, prefs, _) = buildSettingsFixture(
+            CoroutineScope(SupervisorJob() + dispatcher),
+            TestCoroutineDispatchers(dispatcher)
+        )
+
+        val profileA = UserProfileEntity(
+            userId = 1L,
+            slug = "alex",
+            displayName = "Alex",
+            isDefault = true,
+            createdUtc = 100L,
+            updatedUtc = 100L
+        )
+        val profileB = UserProfileEntity(
+            userId = 2L,
+            slug = "sam",
+            displayName = "Sam",
+            createdUtc = 100L,
+            updatedUtc = 100L
+        )
+        database.profileDao().upsertProfiles(listOf(profileA, profileB))
+        prefs.setActiveProfile(1L, "alex")
+        val initial = vm.uiState.first { it.activeProfile?.userId == 1L }
+        assertEquals(true, initial.openFoodFactsEnabled)
+
+        vm.setOpenFoodFactsEnabled(false)
+        val afterDisable = vm.uiState.first { it.activeProfile?.userId == 1L && !it.openFoodFactsEnabled }
+        assertEquals(false, afterDisable.openFoodFactsEnabled)
+
+        vm.switchProfile(profileB)
+        val onProfileB = vm.uiState.first { it.activeProfile?.userId == 2L }
+        assertEquals(true, onProfileB.openFoodFactsEnabled)
+
+        vm.switchProfile(profileA)
+        val backOnProfileA = vm.uiState.first { it.activeProfile?.userId == 1L }
+        assertEquals(false, backOnProfileA.openFoodFactsEnabled)
+    }
 }

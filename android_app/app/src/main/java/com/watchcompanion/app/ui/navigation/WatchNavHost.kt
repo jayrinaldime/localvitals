@@ -603,6 +603,7 @@ private fun SettingsTabDestination(
         onRemoveHomeWifiSsid = settingsViewModel::removeHomeWifiSsid,
         onRefreshCurrentWifi = settingsViewModel::refreshCurrentWifiSsid,
         onOpenLicensesClick = onOpenLicensesClick,
+        onToggleOpenFoodFacts = settingsViewModel::setOpenFoodFactsEnabled,
         onBackClick = onBackClick,
         watchUiState = watchState,
         watchCallbacks = watchCallbacks

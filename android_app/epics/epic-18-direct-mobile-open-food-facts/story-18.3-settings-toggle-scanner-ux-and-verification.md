@@ -1,8 +1,8 @@
 # Story 18.3: Per-Profile Settings Toggle, Scanner Feedback & Verification Gate
 
 **Epic:** [Epic 18 — Direct Mobile Open Food Facts Barcode Lookup (Per-Profile Setting)](./README.md)  
-**Roadmap Spec:** [`roadmap/android_direct_open_food_facts.md`](../../../roadmap/android_direct_open_food_facts.md)  
-**Status:** `Todo`
+**Roadmap Spec:** [`roadmap/done/android_direct_open_food_facts.md`](../../../roadmap/done/android_direct_open_food_facts.md)  
+**Status:** `Completed`
 
 ## Scope
 Expose the per-profile **Open Food Facts Barcode Lookup** toggle in `SettingsScreen`, update scanner opt-out copy in `strings.xml`, verify everything with unit/UI tests and the full Android quality gate, and finalize docs/decisions.
@@ -36,10 +36,10 @@ Expose the per-profile **Open Food Facts Barcode Lookup** toggle in `SettingsScr
    - Record decision `AD-XXX` in `android_app/docs/decisions.md`, update `android_app/docs/notes.md`, and archive `roadmap/android_direct_open_food_facts.md` into `roadmap/done/` (AGENTS.md Rule 8).
 
 ## Acceptance Criteria
-- [ ] Settings displays a per-profile **Open Food Facts Lookup** toggle (enabled by default) that updates immediately on profile switch.
-- [ ] Turning the toggle off causes unknown barcode scans to show the clear opt-out message with 1-tap **Scan Label (OCR)** handoff.
-- [ ] `./gradlew ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug` passes with zero errors.
-- [ ] `android_app/docs/decisions.md`, `android_app/docs/notes.md`, and `roadmap/done/` are updated on completion.
+- [x] Settings displays a per-profile **Open Food Facts Lookup** toggle (enabled by default) that updates immediately on profile switch.
+- [x] Turning the toggle off causes unknown barcode scans to show the clear opt-out message with 1-tap **Scan Label (OCR)** handoff.
+- [x] `./gradlew ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug` passes with zero errors.
+- [x] `android_app/docs/decisions.md`, `android_app/docs/notes.md`, and `roadmap/done/` are updated on completion.
 
 ## Evidence & Artifacts
-- *(To be linked upon completion)*
+- [`story-18.3-verification.log`](./artifacts/story-18.3-verification.log) — `./gradlew ktlintFormat && ./gradlew ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug` passing output (`SettingsViewModelTest` 4/4, `WatchScreenUiTest` 8/8, `BarcodeAndScannerFlowTest` 8/8).

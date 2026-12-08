@@ -15,8 +15,10 @@ import com.watchcompanion.app.ble.transport.BleScanner
 import com.watchcompanion.app.ble.transport.GattTransportFactory
 import com.watchcompanion.app.ble.transport.WatchScanner
 import com.watchcompanion.app.data.diet.BarcodeLookupRepository
+import com.watchcompanion.app.data.diet.HttpOpenFoodFactsClient
 import com.watchcompanion.app.data.diet.MealPhotoImporter
 import com.watchcompanion.app.data.diet.MealPhotoStorage
+import com.watchcompanion.app.data.diet.OpenFoodFactsClient
 import com.watchcompanion.app.data.diet.PhotoEstimateRepository
 import com.watchcompanion.app.data.local.AvatarStorage
 import com.watchcompanion.app.data.local.WatchDatabase
@@ -62,6 +64,7 @@ interface AppContainer {
     val watchBleManager: WatchBleManager
     val workoutBleSessionController: WorkoutBleSessionController
     val batteryAlertNotifier: BatteryAlertNotifier
+    val openFoodFactsClient: OpenFoodFactsClient
     val barcodeLookupRepository: BarcodeLookupRepository
     val photoEstimateRepository: PhotoEstimateRepository
     val beginnerExerciseSeeder: BeginnerExerciseSeeder
@@ -151,12 +154,19 @@ class DefaultAppContainer(
         )
     }
 
+    override val openFoodFactsClient: OpenFoodFactsClient by lazy {
+        HttpOpenFoodFactsClient(dispatchers = dispatchers)
+    }
+
     override val barcodeLookupRepository: BarcodeLookupRepository by lazy {
         BarcodeLookupRepository(
             dietDao = database.dietDao(),
             endpointResolver = endpointResolver,
             apiClientFactory = apiClientFactory,
-            clock = clock
+            clock = clock,
+            preferencesRepository = preferencesRepository,
+            openFoodFactsClient = openFoodFactsClient,
+            bleHandoffController = bleHandoffController
         )
     }
 

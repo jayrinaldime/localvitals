@@ -1,8 +1,8 @@
 # Story 18.2: Priority-Ordered Parallel Barcode Lookup (`1 > 2 > 3`) & LAN/VPN Gate
 
 **Epic:** [Epic 18 — Direct Mobile Open Food Facts Barcode Lookup (Per-Profile Setting)](./README.md)  
-**Roadmap Spec:** [`roadmap/android_direct_open_food_facts.md`](../../../roadmap/android_direct_open_food_facts.md)  
-**Status:** `Todo`
+**Roadmap Spec:** [`roadmap/done/android_direct_open_food_facts.md`](../../../roadmap/done/android_direct_open_food_facts.md)  
+**Status:** `Completed`
 
 ## Scope
 Upgrade `BarcodeLookupRepository` to support priority-ordered **`1 > 2 > 3`** resolution with a **LAN/VPN eligibility gate** for Tier 2 and **parallel Tier 2 + Tier 3 execution** when on LAN or VPN, caching direct mobile hits as `SyncState.PENDING_PUSH`.
@@ -39,10 +39,10 @@ Upgrade `BarcodeLookupRepository` to support priority-ordered **`1 > 2 > 3`** re
      - Both Tier 2 and Tier 3 returning not found → `NotFound`.
 
 ## Acceptance Criteria
-- [ ] Strict priority **`1 > 2 > 3`** is preserved in all timing scenarios.
-- [ ] Tier 2 is never called when the phone is not on LAN or VPN (zero wasted probe latency).
-- [ ] Direct mobile Open Food Facts hits are cached in Room with `SyncState.PENDING_PUSH` and sync cleanly to the server later.
-- [ ] `./gradlew ktlintCheck detekt testDebugUnitTest` passes.
+- [x] Strict priority **`1 > 2 > 3`** is preserved in all timing scenarios.
+- [x] Tier 2 is never called when the phone is not on LAN or VPN (zero wasted probe latency).
+- [x] Direct mobile Open Food Facts hits are cached in Room with `SyncState.PENDING_PUSH` and sync cleanly to the server later.
+- [x] `./gradlew ktlintCheck detekt testDebugUnitTest` passes.
 
 ## Evidence & Artifacts
-- *(To be linked upon completion)*
+- [`story-18.3-verification.log`](./artifacts/story-18.3-verification.log) — full Android gate including `BarcodeAndScannerFlowTest` (8/8 passing).

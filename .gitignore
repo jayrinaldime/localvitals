@@ -2,6 +2,11 @@
 src_apk/
 
 # Personal health SQLite database, WAL files, backups, avatars & raw BLE captures
+*.db
+*.db-shm
+*.db-wal
+*.sqlite*
+sqlite:/
 data/watch_health.db
 data/watch_health.db-shm
 data/watch_health.db-wal

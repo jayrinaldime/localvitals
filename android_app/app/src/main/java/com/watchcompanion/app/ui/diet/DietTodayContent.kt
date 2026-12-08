@@ -21,6 +21,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -44,19 +46,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.watchcompanion.app.R
 import com.watchcompanion.app.data.local.entity.MealEntryEntity
+import com.watchcompanion.app.data.local.entity.PendingMealPhotoEntity
 import com.watchcompanion.app.domain.MealSlot
 import com.watchcompanion.app.domain.UnitSystem
 import com.watchcompanion.app.ui.components.MetricPill
 import com.watchcompanion.app.ui.components.WatchCard
 import com.watchcompanion.app.ui.theme.WatchTheme
 import com.watchcompanion.app.ui.theme.tabularNumerals
+import java.io.File
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
@@ -87,16 +93,23 @@ fun DietTodayContent(
         autoTagAlcohol: Boolean
     ) -> Unit,
     modifier: Modifier = Modifier,
-    onOpenScanner: (MealSlot, ScannerMode) -> Unit = { _, _ -> }
+    onOpenScanner: (MealSlot, ScannerMode) -> Unit = { _, _ -> },
+    onUpdatePendingGroupSlot: (String, MealSlot) -> Unit = { _, _ -> },
+    onUpdatePendingGroupTime: (String, Int, Int) -> Unit = { _, _, _ -> },
+    onDiscardMealPhoto: (String) -> Unit = {},
+    photoFileFor: (String) -> File? = { null }
 ) {
     var showGoalsSheet by remember { mutableStateOf(false) }
     var editingEntry by remember { mutableStateOf<MealEntryEntity?>(null) }
+    var selectedPendingGroup by remember { mutableStateOf<PendingMealGroup?>(null) }
     var comboDialogSlot by remember { mutableStateOf<MealSlot?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val visibleSlots = remember(uiState.entriesBySlot) {
+    val visibleSlots = remember(uiState.entriesBySlot, uiState.pendingGroupsBySlot) {
         MealSlot.entries.filter { slot ->
-            slot.isCoreSlot || uiState.entriesBySlot[slot].orEmpty().isNotEmpty()
+            slot.isCoreSlot ||
+                uiState.entriesBySlot[slot].orEmpty().isNotEmpty() ||
+                uiState.pendingGroupsBySlot[slot].orEmpty().isNotEmpty()
         }
     }
 
@@ -120,10 +133,8 @@ fun DietTodayContent(
             }
             item(key = "quick_actions") {
                 DietQuickActionsRow(
-                    onOneTap = { onOpenFoodPicker(MealSlot.LUNCH, FoodPickerTab.SMART) },
-                    onBarcode = { onOpenScanner(MealSlot.LUNCH, ScannerMode.BARCODE) },
-                    onOcr = { onOpenScanner(MealSlot.LUNCH, ScannerMode.LABEL_OCR) },
-                    onAiText = { onOpenFoodPicker(MealSlot.LUNCH, FoodPickerTab.AI_TEXT) }
+                    onSnapScan = { onOpenScanner(MealSlot.LUNCH, ScannerMode.BARCODE) },
+                    onOneTap = { onOpenFoodPicker(MealSlot.LUNCH, FoodPickerTab.SMART) }
                 )
             }
             item(key = "hydration_bar") {
@@ -138,11 +149,15 @@ fun DietTodayContent(
                     MealSlotCard(
                         slot = slot,
                         entries = uiState.entriesBySlot[slot].orEmpty(),
+                        pendingGroups = uiState.pendingGroupsBySlot[slot].orEmpty(),
+                        photosByEntryUuid = uiState.photosByEntryUuid,
+                        photoFileFor = photoFileFor,
                         canCopyYesterday = uiState.yesterdayHasMealsBySlot[slot] == true,
                         onAddClick = { onOpenFoodPicker(slot, FoodPickerTab.SMART) },
                         onCopyYesterday = { onCopyYesterday(slot) },
                         onSaveAsCombo = { comboDialogSlot = slot },
-                        onEntryClick = { entry -> editingEntry = entry }
+                        onEntryClick = { entry -> editingEntry = entry },
+                        onPendingGroupClick = { group -> selectedPendingGroup = group }
                     )
                 }
             }
@@ -165,11 +180,37 @@ fun DietTodayContent(
     }
 
     editingEntry?.let { entry ->
-        EditMealEntrySheet(
+        val attachedPhotos = uiState.photosByEntryUuid[entry.clientUuid].orEmpty()
+        LoggedMealDetailSheet(
             entry = entry,
-            onDismiss = { editingEntry = null },
-            onSave = { mult, slot -> onUpdateMealEntry(entry.clientUuid, mult, slot) },
-            onDelete = { onDeleteMealEntry(entry.clientUuid) }
+            photos = attachedPhotos,
+            photoFileProvider = photoFileFor,
+            onDiscardPhoto = onDiscardMealPhoto,
+            onUpdate = { mult, slot ->
+                onUpdateMealEntry(entry.clientUuid, mult, slot)
+                editingEntry = null
+            },
+            onDelete = {
+                onDeleteMealEntry(entry.clientUuid)
+                editingEntry = null
+            },
+            onDismiss = { editingEntry = null }
+        )
+    }
+
+    selectedPendingGroup?.let { group ->
+        val liveGroup = uiState.pendingGroupsBySlot[group.mealSlot]
+            ?.firstOrNull { it.mealGroupUuid == group.mealGroupUuid }
+            ?: uiState.pendingGroupsBySlot.values.flatten()
+                .firstOrNull { it.mealGroupUuid == group.mealGroupUuid }
+            ?: group
+        PendingMealDetailSheet(
+            group = liveGroup,
+            photoFileProvider = photoFileFor,
+            onUpdateSlot = { newSlot -> onUpdatePendingGroupSlot(liveGroup.mealGroupUuid, newSlot) },
+            onUpdateTime = { h, m -> onUpdatePendingGroupTime(liveGroup.mealGroupUuid, h, m) },
+            onDiscardPhoto = onDiscardMealPhoto,
+            onDismiss = { selectedPendingGroup = null }
         )
     }
 
@@ -502,31 +543,21 @@ private fun DailyGoalSummaryCard(uiState: DietTodayUiState) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DietQuickActionsRow(onOneTap: () -> Unit, onBarcode: () -> Unit, onOcr: () -> Unit, onAiText: () -> Unit) {
-    FlowRow(
+private fun DietQuickActionsRow(onSnapScan: () -> Unit, onOneTap: () -> Unit) {
+    Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        AssistChip(
+            onClick = onSnapScan,
+            label = { Text(stringResource(R.string.diet_action_snap_scan)) },
+            modifier = Modifier.testTag("chip_quick_snap_scan")
+        )
         AssistChip(
             onClick = onOneTap,
             label = { Text(stringResource(R.string.diet_action_one_tap)) },
             modifier = Modifier.testTag("chip_quick_one_tap")
-        )
-        AssistChip(
-            onClick = onBarcode,
-            label = { Text(stringResource(R.string.diet_action_barcode)) }
-        )
-        AssistChip(
-            onClick = onOcr,
-            label = { Text(stringResource(R.string.diet_action_ocr)) }
-        )
-        AssistChip(
-            onClick = onAiText,
-            label = { Text(stringResource(R.string.diet_action_ai_text)) },
-            modifier = Modifier.testTag("chip_quick_ai_text")
         )
     }
 }
@@ -595,17 +626,21 @@ private fun HydrationBarCard(waterMl: Int, waterGoalMl: Int, onAdd250Ml: () -> U
 private fun MealSlotCard(
     slot: MealSlot,
     entries: List<MealEntryEntity>,
+    pendingGroups: List<PendingMealGroup>,
+    photosByEntryUuid: Map<String, List<PendingMealPhotoEntity>>,
+    photoFileFor: (String) -> File?,
     canCopyYesterday: Boolean,
     onAddClick: () -> Unit,
     onCopyYesterday: () -> Unit,
     onSaveAsCombo: () -> Unit,
-    onEntryClick: (MealEntryEntity) -> Unit
+    onEntryClick: (MealEntryEntity) -> Unit,
+    onPendingGroupClick: (PendingMealGroup) -> Unit
 ) {
     val colors = WatchTheme.colors
     val totalKcal = entries.sumOf { it.kcal }.roundToInt()
     val totalProtein = entries.sumOf { it.proteinG ?: 0.0 }.roundToInt()
     val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
-    val firstTime = entries.firstOrNull()?.loggedTsUtc?.let { ts ->
+    val firstTime = (entries.firstOrNull()?.loggedTsUtc ?: pendingGroups.firstOrNull()?.capturedTsUtc)?.let { ts ->
         Instant.ofEpochSecond(ts).atZone(ZoneId.systemDefault()).toLocalTime().format(timeFormatter)
     }
 
@@ -665,7 +700,7 @@ private fun MealSlotCard(
             }
         }
 
-        if (entries.isEmpty()) {
+        if (entries.isEmpty() && pendingGroups.isEmpty()) {
             Spacer(modifier = Modifier.height(4.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -689,7 +724,16 @@ private fun MealSlotCard(
         } else {
             Spacer(modifier = Modifier.height(6.dp))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                pendingGroups.forEach { group ->
+                    PendingMealGroupRow(
+                        group = group,
+                        photoFileFor = photoFileFor,
+                        timeFormatter = timeFormatter,
+                        onClick = { onPendingGroupClick(group) }
+                    )
+                }
                 entries.forEach { entry ->
+                    val attached = photosByEntryUuid[entry.clientUuid].orEmpty()
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -697,9 +741,15 @@ private fun MealSlotCard(
                             .background(colors.bgElevated)
                             .clickable { onEntryClick(entry) }
                             .padding(horizontal = 10.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        if (attached.isNotEmpty()) {
+                            MealPhotoThumbnail(
+                                file = photoFileFor(attached.first().clientUuid),
+                                totalCount = attached.size
+                            )
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = entry.name,
@@ -727,6 +777,116 @@ private fun MealSlotCard(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PendingMealGroupRow(
+    group: PendingMealGroup,
+    photoFileFor: (String) -> File?,
+    timeFormatter: DateTimeFormatter,
+    onClick: () -> Unit
+) {
+    val colors = WatchTheme.colors
+    val timeText = remember(group.capturedTsUtc) {
+        Instant.ofEpochSecond(group.capturedTsUtc).atZone(ZoneId.systemDefault())
+            .toLocalTime().format(timeFormatter)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(colors.bgElevated)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .testTag("pending_meal_row_${group.mealGroupUuid}"),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        MealPhotoThumbnail(
+            file = group.photos.firstOrNull()?.let { photoFileFor(it.clientUuid) },
+            totalCount = group.photos.size
+        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = colors.metricSteps.copy(alpha = 0.2f)
+                ) {
+                    Text(
+                        text = stringResource(R.string.diet_pending_badge),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.metricSteps,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+                Text(
+                    text = timeText,
+                    style = MaterialTheme.typography.labelSmall.tabularNumerals(),
+                    color = colors.textSecondary
+                )
+                if (group.latitude != null && group.longitude != null) {
+                    Icon(
+                        imageVector = Icons.Default.LocationOn,
+                        contentDescription = stringResource(R.string.diet_map_pin_label),
+                        tint = colors.metricEnergy,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+            Text(
+                text = stringResource(R.string.diet_pending_not_processed),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textMuted
+            )
+        }
+    }
+}
+
+@Composable
+private fun MealPhotoThumbnail(file: File?, totalCount: Int) {
+    val colors = WatchTheme.colors
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(colors.bgSurface),
+        contentAlignment = Alignment.Center
+    ) {
+        if (file != null) {
+            AsyncImage(
+                model = file,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Default.PhotoCamera,
+                contentDescription = null,
+                tint = colors.textMuted,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        if (totalCount > 1) {
+            Surface(
+                color = Color.Black.copy(alpha = 0.7f),
+                shape = RoundedCornerShape(4.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(2.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.diet_photo_count_badge, totalCount - 1),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White,
+                    modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
+                )
             }
         }
     }

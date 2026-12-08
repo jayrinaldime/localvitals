@@ -901,6 +901,9 @@ export interface MealEntryDto {
   alcohol_kcal: number | null;
   source: FoodSource;
   notes: string;
+  photo_uuids?: string[];
+  latitude?: number | null;
+  longitude?: number | null;
   created_utc: number;
   updated_utc: number;
 }

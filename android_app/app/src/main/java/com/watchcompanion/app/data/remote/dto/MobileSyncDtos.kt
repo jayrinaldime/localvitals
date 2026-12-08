@@ -492,6 +492,40 @@ data class MobileWaterLogDto(
 )
 
 @Serializable
+data class MobilePendingMealPhotoDto(
+    @SerialName("client_uuid")
+    val clientUuid: String,
+    @SerialName("meal_group_uuid")
+    val mealGroupUuid: String,
+    @SerialName("local_date")
+    val localDate: String,
+    @SerialName("captured_ts_utc")
+    val capturedTsUtc: Long,
+    @SerialName("meal_type")
+    val mealType: String = "snack",
+    @SerialName("notes")
+    val notes: String = "",
+    @SerialName("location_label")
+    val locationLabel: String? = null,
+    @SerialName("latitude")
+    val latitude: Double? = null,
+    @SerialName("longitude")
+    val longitude: Double? = null,
+    @SerialName("status")
+    val status: String = "pending",
+    @SerialName("meal_entry_client_uuid")
+    val mealEntryClientUuid: String? = null,
+    @SerialName("has_image")
+    val hasImage: Boolean = false,
+    @SerialName("created_utc")
+    val createdUtc: Long,
+    @SerialName("updated_utc")
+    val updatedUtc: Long,
+    @SerialName("deleted_utc")
+    val deletedUtc: Long? = null
+)
+
+@Serializable
 data class MobileSyncPushRequestDto(
     @SerialName("schema_version")
     val schemaVersion: Int = MOBILE_SYNC_SCHEMA_VERSION,
@@ -521,6 +555,8 @@ data class MobileSyncPushRequestDto(
     val mealEntries: List<MobileMealEntryDto> = emptyList(),
     @SerialName("water_logs")
     val waterLogs: List<MobileWaterLogDto> = emptyList(),
+    @SerialName("pending_meal_photos")
+    val pendingMealPhotos: List<MobilePendingMealPhotoDto> = emptyList(),
     @SerialName("workout_exercises")
     val workoutExercises: List<MobileWorkoutExerciseDto> = emptyList(),
     @SerialName("workout_plans")
@@ -869,6 +905,8 @@ data class MobileSyncPullResponseDto(
     val mealEntries: List<MobileMealEntryDto> = emptyList(),
     @SerialName("water_logs")
     val waterLogs: List<MobileWaterLogDto> = emptyList(),
+    @SerialName("pending_meal_photos")
+    val pendingMealPhotos: List<MobilePendingMealPhotoDto> = emptyList(),
     @SerialName("workout_exercises")
     val workoutExercises: List<MobileWorkoutExerciseDto> = emptyList(),
     @SerialName("workout_plans")

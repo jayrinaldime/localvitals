@@ -39,7 +39,8 @@ fun DietScannerConfirmationCard(
     onDraftChange: ((ScannerConfirmationDraft) -> ScannerConfirmationDraft) -> Unit,
     onConfirmAndLog: () -> Unit,
     onScanAgain: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSaveToPendingInstead: (() -> Unit)? = null
 ) {
     val colors = WatchTheme.colors
     var showExtended by remember(draft.source) {
@@ -192,6 +193,17 @@ fun DietScannerConfirmationCard(
                             mealSlotLabel(selectedSlot)
                         )
                     )
+                }
+            }
+
+            if (draft.source == "ocr" && onSaveToPendingInstead != null) {
+                OutlinedButton(
+                    onClick = onSaveToPendingInstead,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("scanner_save_pending_instead_btn")
+                ) {
+                    Text(stringResource(R.string.diet_scanner_save_pending_instead))
                 }
             }
         }

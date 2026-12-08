@@ -210,6 +210,7 @@ interface DashboardDao {
                 OR EXISTS(SELECT 1 FROM meal_combo_items WHERE sync_state = '${SyncState.PENDING_PUSH}')
                 OR EXISTS(SELECT 1 FROM nutrition_goals WHERE sync_state = '${SyncState.PENDING_PUSH}')
                 OR EXISTS(SELECT 1 FROM meal_entries WHERE sync_state = '${SyncState.PENDING_PUSH}')
+                OR EXISTS(SELECT 1 FROM pending_meal_photos WHERE sync_state = '${SyncState.PENDING_PUSH}')
                 OR EXISTS(SELECT 1 FROM water_logs WHERE sync_state = '${SyncState.PENDING_PUSH}')
                 THEN 1 ELSE 0 END)
         """

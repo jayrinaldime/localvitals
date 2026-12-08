@@ -84,6 +84,9 @@ interface UserMigrationDao {
     @Query("UPDATE water_logs SET user_id = :toUserId WHERE user_id = :fromUserId")
     suspend fun remapWaterLogs(fromUserId: Long, toUserId: Long)
 
+    @Query("UPDATE pending_meal_photos SET user_id = :toUserId WHERE user_id = :fromUserId")
+    suspend fun remapPendingMealPhotos(fromUserId: Long, toUserId: Long)
+
     @Query("UPDATE workout_exercises SET user_id = :toUserId WHERE user_id = :fromUserId")
     suspend fun remapWorkoutExercises(fromUserId: Long, toUserId: Long)
 
@@ -133,6 +136,7 @@ interface UserMigrationDao {
         remapNutritionGoals(fromUserId, toUserId)
         remapMealEntries(fromUserId, toUserId)
         remapWaterLogs(fromUserId, toUserId)
+        remapPendingMealPhotos(fromUserId, toUserId)
         remapWorkoutExercises(fromUserId, toUserId)
         remapWorkoutPlans(fromUserId, toUserId)
         remapWorkoutPlanItems(fromUserId, toUserId)

@@ -159,6 +159,31 @@ def api_request(
         raise WatchApiError(f"Request timed out calling {method.upper()} {url}") from exc
 
 
+def api_download_bytes(
+    base_url: str,
+    path: str,
+    *,
+    token: str | None = None,
+    params: dict[str, Any] | None = None,
+    timeout: float = 30.0,
+) -> bytes:
+    """Download raw binary bytes (e.g., JPEG meal photo) from the backend API."""
+    url = f"{base_url.rstrip('/')}/{path.lstrip('/')}"
+    parsed_url = urllib.parse.urlparse(url)
+    if parsed_url.scheme not in ("http", "https"):
+        raise WatchApiError(f"Unsupported URL scheme: {parsed_url.scheme!r} (expected http/https)")
+    if params:
+        filtered = {k: str(v) for k, v in params.items() if v is not None}
+        if filtered:
+            url = f"{url}?{urllib.parse.urlencode(filtered)}"
+    headers: dict[str, str] = {"Accept": "*/*"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url, headers=headers, method="GET")  # noqa: S310
+    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
+        return bytes(resp.read())
+
+
 def _require_url(args: argparse.Namespace) -> tuple[str, str | None, str | None]:
     url, token = load_api_config(args.api_url, args.api_token)
     if not url:
@@ -579,6 +604,112 @@ def _cmd_diet_goals(args: argparse.Namespace) -> dict[str, Any]:
         token=token,
         params=_diet_params(user),
         body=payload,
+    )
+
+
+def _cmd_diet_pending_list(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    params: dict[str, Any] = dict(_diet_params(user) or {})
+    params["status"] = args.status
+    res = api_request(url, "/api/v1/diet/pending-photos", token=token, params=params)
+    photos = res.get("data", []) if isinstance(res, dict) else res
+    groups: dict[str, dict[str, Any]] = {}
+    for p in photos if isinstance(photos, list) else []:
+        gid = p.get("meal_group_uuid") or p.get("client_uuid")
+        grp = groups.setdefault(
+            gid,
+            {
+                "meal_group_uuid": gid,
+                "local_date": p.get("local_date"),
+                "captured_ts_utc": p.get("captured_ts_utc"),
+                "meal_type": p.get("meal_type"),
+                "maps_url": p.get("maps_url"),
+                "latitude": p.get("latitude"),
+                "longitude": p.get("longitude"),
+                "status": p.get("status"),
+                "photos": [],
+            },
+        )
+        if not grp.get("maps_url") and p.get("maps_url"):
+            grp["maps_url"] = p.get("maps_url")
+            grp["latitude"] = p.get("latitude")
+            grp["longitude"] = p.get("longitude")
+        grp["photos"].append(
+            {
+                "client_uuid": p.get("client_uuid"),
+                "captured_ts_utc": p.get("captured_ts_utc"),
+                "has_image": p.get("has_image"),
+                "notes": p.get("notes", ""),
+            }
+        )
+    return {"groups": list(groups.values())}
+
+
+def _cmd_diet_pending_get_image(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    raw = api_download_bytes(
+        url,
+        f"/api/v1/diet/pending-photos/{args.client_uuid}/image",
+        token=token,
+        params=_diet_params(user),
+    )
+    out_path = (
+        Path(args.out)
+        if args.out
+        else Path("/tmp") / f"meal_photo_{args.client_uuid}.jpg"  # noqa: S108
+    )
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_bytes(raw)
+    return {"client_uuid": args.client_uuid, "path": str(out_path), "bytes": len(raw)}
+
+
+def _cmd_diet_pending_resolve(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    primary_uuid = args.client_uuids[0]
+    extra_uuids = args.client_uuids[1:]
+    payload: dict[str, Any] = {
+        "meal_type": args.meal,
+        "name": args.name,
+        "serving_label": args.serving,
+        "kcal": args.kcal,
+        "protein_g": args.protein,
+        "carbs_g": args.carbs,
+        "fat_g": args.fat,
+        "notes": args.notes,
+        "extra_client_uuids": extra_uuids,
+        "resolve_group": True,
+    }
+    if args.date:
+        payload["local_date"] = args.date
+    return api_request(
+        url,
+        f"/api/v1/diet/pending-photos/{primary_uuid}/resolve",
+        method="POST",
+        token=token,
+        params=_diet_params(user),
+        body=payload,
+    )
+
+
+def _cmd_diet_pending_dismiss(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    return api_request(
+        url,
+        f"/api/v1/diet/pending-photos/{args.client_uuid}/dismiss",
+        method="POST",
+        token=token,
+        params=_diet_params(user),
+    )
+
+
+def _cmd_diet_pending_delete(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    return api_request(
+        url,
+        f"/api/v1/diet/pending-photos/{args.client_uuid}",
+        method="DELETE",
+        token=token,
+        params=_diet_params(user),
     )
 
 
@@ -1048,6 +1179,49 @@ def build_parser() -> argparse.ArgumentParser:
     p_dg.add_argument("--eatback", type=int, choices=[0, 50], default=None)
     p_dg.add_argument("--water-goal", type=int, default=None, help="Daily water goal in ml")
     p_dg.set_defaults(handler=_cmd_diet_goals)
+
+    p_dp = diet_sub.add_parser(
+        "pending", help="List, inspect, resolve, dismiss, or delete pending meal photos"
+    )
+    dp_sub = p_dp.add_subparsers(dest="pending_action", required=True)
+
+    p_dpl = dp_sub.add_parser("list", help="List pending meal photos grouped by meal_group_uuid")
+    p_dpl.add_argument(
+        "--status", choices=["pending", "logged", "dismissed", "all"], default="pending"
+    )
+    p_dpl.set_defaults(handler=_cmd_diet_pending_list)
+
+    p_dpg = dp_sub.add_parser("get-image", help="Download a pending meal photo JPEG locally")
+    p_dpg.add_argument("client_uuid")
+    p_dpg.add_argument(
+        "--out", default=None, help="Output file path (default: /tmp/meal_photo_<uuid>.jpg)"
+    )
+    p_dpg.set_defaults(handler=_cmd_diet_pending_get_image)
+
+    p_dpr = dp_sub.add_parser("resolve", help="Resolve 1 or more angle photos into 1 MealEntry")
+    p_dpr.add_argument("client_uuids", nargs="+", help="One or more photo client_uuids")
+    p_dpr.add_argument(
+        "--meal",
+        choices=["breakfast", "lunch", "dinner", "snack", "pre_workout", "post_workout"],
+        default=None,
+    )
+    p_dpr.add_argument("--name", required=True)
+    p_dpr.add_argument("--kcal", type=float, required=True)
+    p_dpr.add_argument("--protein", type=float, default=None)
+    p_dpr.add_argument("--carbs", type=float, default=None)
+    p_dpr.add_argument("--fat", type=float, default=None)
+    p_dpr.add_argument("--serving", default="1 serving")
+    p_dpr.add_argument("--date", default=None, help="YYYY-MM-DD override")
+    p_dpr.add_argument("--notes", default="")
+    p_dpr.set_defaults(handler=_cmd_diet_pending_resolve)
+
+    p_dpd = dp_sub.add_parser("dismiss", help="Dismiss a pending meal photo")
+    p_dpd.add_argument("client_uuid")
+    p_dpd.set_defaults(handler=_cmd_diet_pending_dismiss)
+
+    p_dpdel = dp_sub.add_parser("delete", help="Soft-delete a meal photo and remove its JPEG")
+    p_dpdel.add_argument("client_uuid")
+    p_dpdel.set_defaults(handler=_cmd_diet_pending_delete)
 
     p_wo = sub.add_parser("workouts", help="Inspect workouts, PRs, volume, plans, and schedules")
     wo_sub = p_wo.add_subparsers(dest="workouts_action", required=True)

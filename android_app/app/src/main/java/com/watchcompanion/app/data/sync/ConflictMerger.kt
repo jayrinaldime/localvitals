@@ -9,6 +9,7 @@ import com.watchcompanion.app.data.local.entity.MealComboEntity
 import com.watchcompanion.app.data.local.entity.MealComboItemEntity
 import com.watchcompanion.app.data.local.entity.MealEntryEntity
 import com.watchcompanion.app.data.local.entity.NutritionGoalEntity
+import com.watchcompanion.app.data.local.entity.PendingMealPhotoEntity
 import com.watchcompanion.app.data.local.entity.SyncState
 import com.watchcompanion.app.data.local.entity.WaterLogEntity
 import com.watchcompanion.app.data.remote.dto.MobileBodyHeightDto
@@ -20,6 +21,7 @@ import com.watchcompanion.app.data.remote.dto.MobileMealComboDto
 import com.watchcompanion.app.data.remote.dto.MobileMealComboItemDto
 import com.watchcompanion.app.data.remote.dto.MobileMealEntryDto
 import com.watchcompanion.app.data.remote.dto.MobileNutritionGoalDto
+import com.watchcompanion.app.data.remote.dto.MobilePendingMealPhotoDto
 import com.watchcompanion.app.data.remote.dto.MobileWaterLogDto
 
 /**
@@ -180,6 +182,29 @@ object ConflictMerger {
         localTs = if (local == null) 0L else maxOf(local.updatedUtc, local.deletedUtc ?: 0L),
         incomingTs = maxOf(incoming.updatedUtc, incoming.deletedUtc ?: 0L)
     )
+
+    fun mergePendingMealPhoto(
+        local: PendingMealPhotoEntity?,
+        incoming: MobilePendingMealPhotoDto,
+        userId: Long
+    ): PendingMealPhotoEntity {
+        val localHasImage = local?.hasImage == true && incoming.deletedUtc == null
+        val mergedHasImage = incoming.deletedUtc == null && (incoming.hasImage || localHasImage)
+        val mergedImageSynced = when {
+            incoming.deletedUtc != null -> false
+            incoming.hasImage -> true
+            else -> local?.imageSynced == true
+        }
+        val fromServer = incoming.toSyncedEntity(userId, localImageSynced = mergedImageSynced)
+            .copy(hasImage = mergedHasImage)
+        return lwwMerge(
+            local = local,
+            fromServer = fromServer,
+            localSyncState = local?.syncState,
+            localTs = if (local == null) 0L else maxOf(local.updatedUtc, local.deletedUtc ?: 0L),
+            incomingTs = maxOf(incoming.updatedUtc, incoming.deletedUtc ?: 0L)
+        )
+    }
 
     private fun <T> lwwMerge(local: T?, fromServer: T, localSyncState: String?, localTs: Long, incomingTs: Long): T {
         if (local == null || localSyncState == SyncState.SYNCED) {

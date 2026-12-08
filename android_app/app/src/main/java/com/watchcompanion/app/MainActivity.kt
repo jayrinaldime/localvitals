@@ -18,6 +18,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.watchcompanion.app.ble.BleSyncResult
 import com.watchcompanion.app.core.AppContainer
+import com.watchcompanion.app.data.diet.StagedMealPhoto
+import com.watchcompanion.app.ui.diet.ShareIntentParser
 import com.watchcompanion.app.ui.navigation.WatchAppShell
 import com.watchcompanion.app.ui.theme.WatchTheme
 import kotlinx.coroutines.Job
@@ -26,17 +28,21 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private var requestedTabState by mutableStateOf<String?>(null)
+    private var stagedSharePhotosState by mutableStateOf<List<StagedMealPhoto>>(emptyList())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestedTabState = intent?.getStringExtra(EXTRA_INITIAL_TAB)
         enableEdgeToEdge()
         val container = (application as WatchCompanionApp).container
+        handleIncomingShareIntent(intent, container)
         setContent {
             WatchCompanionRoot(
                 container = container,
                 requestedTab = requestedTabState,
-                onConsumeRequestedTab = { requestedTabState = null }
+                onConsumeRequestedTab = { requestedTabState = null },
+                stagedSharePhotos = stagedSharePhotosState,
+                onClearStagedSharePhotos = { stagedSharePhotosState = emptyList() }
             )
         }
     }
@@ -46,6 +52,21 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         intent.getStringExtra(EXTRA_INITIAL_TAB)?.let { tab ->
             requestedTabState = tab
+        }
+        val container = (application as WatchCompanionApp).container
+        handleIncomingShareIntent(intent, container)
+    }
+
+    private fun handleIncomingShareIntent(incoming: Intent?, container: AppContainer) {
+        val uris = ShareIntentParser.extractSharedImageUris(incoming)
+        if (uris.isEmpty()) return
+        val resolver = contentResolver
+        container.applicationScope.launch(container.dispatchers.io) {
+            val staged = container.mealPhotoImporter.stageUris(uris, resolver)
+            if (staged.isNotEmpty()) {
+                stagedSharePhotosState = staged
+                requestedTabState = "diet"
+            }
         }
     }
 
@@ -59,7 +80,9 @@ class MainActivity : ComponentActivity() {
 private fun WatchCompanionRoot(
     container: AppContainer,
     requestedTab: String? = null,
-    onConsumeRequestedTab: () -> Unit = {}
+    onConsumeRequestedTab: () -> Unit = {},
+    stagedSharePhotos: List<StagedMealPhoto> = emptyList(),
+    onClearStagedSharePhotos: () -> Unit = {}
 ) {
     val prefs by container.preferencesRepository.preferencesFlow
         .collectAsStateWithLifecycle(initialValue = null)
@@ -121,7 +144,9 @@ private fun WatchCompanionRoot(
             profileInitials = activeProfile?.displayName?.take(2),
             profileAvatarFile = activeAvatarFile,
             requestedTab = requestedTab,
-            onConsumeRequestedTab = onConsumeRequestedTab
+            onConsumeRequestedTab = onConsumeRequestedTab,
+            stagedSharePhotos = stagedSharePhotos,
+            onClearStagedSharePhotos = onClearStagedSharePhotos
         )
     }
 }

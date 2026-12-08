@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.watchcompanion.app.core.AppContainer
 import com.watchcompanion.app.core.Clock
+import com.watchcompanion.app.data.diet.MealPhotoStorage
 import com.watchcompanion.app.data.local.dao.BodyLogDao
 import com.watchcompanion.app.data.local.dao.DailyNoteDao
 import com.watchcompanion.app.data.local.dao.DashboardDao
@@ -15,6 +16,7 @@ import com.watchcompanion.app.data.local.entity.MealComboEntity
 import com.watchcompanion.app.data.local.entity.MealComboItemEntity
 import com.watchcompanion.app.data.local.entity.MealEntryEntity
 import com.watchcompanion.app.data.local.entity.NutritionGoalEntity
+import com.watchcompanion.app.data.local.entity.PendingMealPhotoEntity
 import com.watchcompanion.app.data.local.entity.SyncState
 import com.watchcompanion.app.data.local.entity.UserProfileEntity
 import com.watchcompanion.app.data.local.entity.WaterLogEntity
@@ -28,8 +30,11 @@ import com.watchcompanion.app.domain.GoalType
 import com.watchcompanion.app.domain.MealSlot
 import com.watchcompanion.app.domain.NutritionGoalCalculator
 import com.watchcompanion.app.domain.UnitSystem
+import java.io.File
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
 import kotlin.math.max
@@ -52,6 +57,7 @@ data class DietTodayDependencies(
     val dailyNoteDao: DailyNoteDao,
     val profileDao: ProfileDao,
     val preferencesRepository: PreferencesRepository,
+    val mealPhotoStorage: MealPhotoStorage? = null,
     val onTriggerForegroundSync: () -> Unit,
     val clock: Clock,
     val zoneId: ZoneId = ZoneId.systemDefault(),
@@ -64,10 +70,20 @@ data class DietTodayDependencies(
         dailyNoteDao = container.database.dailyNoteDao(),
         profileDao = container.database.profileDao(),
         preferencesRepository = container.preferencesRepository,
+        mealPhotoStorage = container.mealPhotoStorage,
         onTriggerForegroundSync = { container.syncCoordinator.triggerForegroundSync() },
         clock = container.clock
     )
 }
+
+data class PendingMealGroup(
+    val mealGroupUuid: String,
+    val mealSlot: MealSlot,
+    val capturedTsUtc: Long,
+    val photos: List<PendingMealPhotoEntity>,
+    val latitude: Double? = null,
+    val longitude: Double? = null
+)
 
 data class DietTodayUiState(
     val activeUserId: Long? = null,
@@ -93,6 +109,8 @@ data class DietTodayUiState(
     val watchBurnKcal: Double = 0.0,
     val steps: Int? = null,
     val entriesBySlot: Map<MealSlot, List<MealEntryEntity>> = emptyMap(),
+    val pendingGroupsBySlot: Map<MealSlot, List<PendingMealGroup>> = emptyMap(),
+    val photosByEntryUuid: Map<String, List<PendingMealPhotoEntity>> = emptyMap(),
     val yesterdayHasMealsBySlot: Map<MealSlot, Boolean> = emptyMap(),
     val adaptiveTdee: AdaptiveTdeeSummary = AdaptiveTdeeSummary(),
     val hasAlcoholTag: Boolean = false,
@@ -161,13 +179,19 @@ class DietTodayViewModel(private val deps: DietTodayDependencies) : ViewModel() 
     }
 
     private fun observeDayRecords(userId: Long, date: LocalDate) = combine(
-        deps.dietDao.observeActiveGoal(userId),
-        deps.dietDao.observeMealEntriesForDate(userId, date.toString()),
-        deps.dietDao.observeMealEntriesForDate(userId, date.minusDays(1).toString()),
-        deps.dietDao.observeWaterTotalForDate(userId, date.toString()),
-        deps.dailyNoteDao.observeNote(userId, date.toString())
-    ) { goal, todayEntries, yesterdayEntries, waterMl, note ->
-        DayRecordBundle(goal, todayEntries, yesterdayEntries, waterMl, note)
+        combine(
+            deps.dietDao.observeActiveGoal(userId),
+            deps.dietDao.observeMealEntriesForDate(userId, date.toString()),
+            deps.dietDao.observeMealEntriesForDate(userId, date.minusDays(1).toString()),
+            deps.dietDao.observeWaterTotalForDate(userId, date.toString()),
+            deps.dailyNoteDao.observeNote(userId, date.toString())
+        ) { goal, todayEntries, yesterdayEntries, waterMl, note ->
+            DayRecordBundle(goal, todayEntries, yesterdayEntries, waterMl, note)
+        },
+        deps.dietDao.observePendingMealPhotosForDate(userId, date.toString()),
+        deps.dietDao.observeLoggedMealPhotosForDate(userId, date.toString())
+    ) { bundle, pendingPhotos, loggedPhotos ->
+        bundle.copy(pendingPhotos = pendingPhotos, loggedPhotos = loggedPhotos)
     }
 
     private fun observeProfileContext(userId: Long, date: LocalDate) = combine(
@@ -214,6 +238,10 @@ class DietTodayViewModel(private val deps: DietTodayDependencies) : ViewModel() 
         val entriesBySlot = MealSlot.entries.associateWith { slot ->
             day.todayEntries.filter { MealSlot.fromWire(it.mealType) == slot }
         }
+        val pendingGroupsBySlot = groupPendingPhotosBySlot(day.pendingPhotos)
+        val photosByEntryUuid = day.loggedPhotos
+            .filter { !it.mealEntryClientUuid.isNullOrBlank() }
+            .groupBy { it.mealEntryClientUuid.orEmpty() }
         val yesterdayHasMeals = MealSlot.entries.associateWith { slot ->
             day.yesterdayEntries.any { MealSlot.fromWire(it.mealType) == slot }
         }
@@ -242,6 +270,8 @@ class DietTodayViewModel(private val deps: DietTodayDependencies) : ViewModel() 
             watchBurnKcal = watchBurnKcal,
             steps = ctx.rollup?.steps,
             entriesBySlot = entriesBySlot,
+            pendingGroupsBySlot = pendingGroupsBySlot,
+            photosByEntryUuid = photosByEntryUuid,
             yesterdayHasMealsBySlot = yesterdayHasMeals,
             adaptiveTdee = adaptiveTdee,
             hasAlcoholTag = totals.alcoholKcal > 0.0 || noteHasAlcohol,
@@ -481,6 +511,52 @@ class DietTodayViewModel(private val deps: DietTodayDependencies) : ViewModel() 
         }
     }
 
+    fun updatePendingGroupSlot(groupUuid: String, newSlot: MealSlot) {
+        val userId = _uiState.value.activeUserId ?: return
+        viewModelScope.launch {
+            deps.dietDao.updatePendingGroupSlot(
+                userId = userId,
+                mealGroupUuid = groupUuid,
+                mealType = newSlot.wireValue,
+                updatedUtc = deps.clock.nowEpochSeconds()
+            )
+            deps.onTriggerForegroundSync()
+        }
+    }
+
+    fun updatePendingGroupTime(groupUuid: String, hour: Int, minute: Int) {
+        val state = _uiState.value
+        val userId = state.activeUserId ?: return
+        viewModelScope.launch {
+            val newEpoch = LocalDateTime.of(state.selectedDate, LocalTime.of(hour, minute))
+                .atZone(deps.zoneId)
+                .toEpochSecond()
+            deps.dietDao.updatePendingGroupTime(
+                userId = userId,
+                mealGroupUuid = groupUuid,
+                capturedTsUtc = newEpoch,
+                localDate = state.selectedDate.toString(),
+                updatedUtc = deps.clock.nowEpochSeconds()
+            )
+            deps.onTriggerForegroundSync()
+        }
+    }
+
+    fun discardMealPhoto(clientUuid: String) {
+        val userId = _uiState.value.activeUserId ?: return
+        viewModelScope.launch {
+            deps.mealPhotoStorage?.delete(clientUuid)
+            deps.dietDao.softDeletePendingMealPhoto(
+                userId = userId,
+                clientUuid = clientUuid,
+                deletedUtc = deps.clock.nowEpochSeconds()
+            )
+            deps.onTriggerForegroundSync()
+        }
+    }
+
+    fun photoFileFor(clientUuid: String): File? = deps.mealPhotoStorage?.getExistingFile(clientUuid)
+
     private suspend fun ensureAlcoholTag(userId: Long, localDate: String, nowUtc: Long) {
         val existing = deps.dailyNoteDao.getNoteIncludingDeleted(userId, localDate)
         if (existing != null && existing.deletedUtc != null) return
@@ -504,6 +580,27 @@ class DietTodayViewModel(private val deps: DietTodayDependencies) : ViewModel() 
         deps.dailyNoteDao.upsert(updated)
     }
 
+    private fun groupPendingPhotosBySlot(
+        pendingPhotos: List<PendingMealPhotoEntity>
+    ): Map<MealSlot, List<PendingMealGroup>> = MealSlot.entries.associateWith { slot ->
+        pendingPhotos
+            .filter { MealSlot.fromWire(it.mealType) == slot }
+            .groupBy { it.mealGroupUuid }
+            .map { (groupUuid, photos) ->
+                val sorted = photos.sortedBy { it.capturedTsUtc }
+                val gps = sorted.firstOrNull { it.latitude != null && it.longitude != null }
+                PendingMealGroup(
+                    mealGroupUuid = groupUuid,
+                    mealSlot = slot,
+                    capturedTsUtc = sorted.first().capturedTsUtc,
+                    photos = sorted,
+                    latitude = gps?.latitude,
+                    longitude = gps?.longitude
+                )
+            }
+            .sortedBy { it.capturedTsUtc }
+    }
+
     private fun round1(value: Double): Double = round(value * 10.0) / 10.0
 
     private data class DayRecordBundle(
@@ -511,7 +608,9 @@ class DietTodayViewModel(private val deps: DietTodayDependencies) : ViewModel() 
         val todayEntries: List<MealEntryEntity>,
         val yesterdayEntries: List<MealEntryEntity>,
         val waterMl: Int,
-        val note: DailyNoteEntity?
+        val note: DailyNoteEntity?,
+        val pendingPhotos: List<PendingMealPhotoEntity> = emptyList(),
+        val loggedPhotos: List<PendingMealPhotoEntity> = emptyList()
     )
 
     private data class ProfileContextBundle(

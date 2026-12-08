@@ -6,6 +6,7 @@ import {
   Copy,
   Droplets,
   Flame,
+  MapPin,
   Pencil,
   Plus,
   Settings2,
@@ -16,10 +17,12 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
+  mealPhotoImageUrl,
   useCopyYesterdayMeals,
   useCreateMealEntry,
   useCreateWaterLog,
   useDeleteMealEntry,
+  useDeleteMealPhoto,
   useDietDay,
   useDietFoods,
   useDietRange,
@@ -33,6 +36,7 @@ import { EChartBox } from "../components/charts/EChartBox";
 import { FoodLibrarySection } from "../components/diet/FoodLibrarySection";
 import { GoalSettingsModal } from "../components/diet/GoalSettingsModal";
 import { usePreferences } from "../state/preferences";
+import { useProfile } from "../state/profile";
 import { shiftIsoDate } from "../state/timeframe";
 import {
   FOOD_SOURCE_LABELS,
@@ -87,6 +91,7 @@ function formatWeightDelta(deltaKg: number | null, units: "metric" | "imperial")
 export function DietPage() {
   const { data: meta } = useMeta();
   const { prefs } = usePreferences();
+  const { activeUserId } = useProfile();
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const [anchorDate, setAnchorDate] = useState<string>(todayIso);
   const [timeframe, setTimeframe] = useState<DietTimeframe>("today");
@@ -128,6 +133,9 @@ export function DietPage() {
   const createMeal = useCreateMealEntry();
   const updateMeal = useUpdateMealEntry();
   const deleteMeal = useDeleteMealEntry();
+  const deleteMealPhoto = useDeleteMealPhoto();
+  const [photoViewerEntryId, setPhotoViewerEntryId] = useState<number | null>(null);
+  const [photoViewerIndex, setPhotoViewerIndex] = useState(0);
   const copyYesterday = useCopyYesterdayMeals();
   const createWater = useCreateWaterLog();
 
@@ -936,12 +944,49 @@ export function DietPage() {
                             className="px-2 py-1 rounded bg-slate-900 border border-white/15 text-slate-100 w-44"
                           />
                         ) : (
-                          <div>
-                            <span className="font-medium text-slate-100">{entry.name}</span>
-                            <span className="text-slate-400 ml-1.5">
-                              ({entry.quantity_mult !== 1 ? `${entry.quantity_mult}× ` : ""}
-                              {entry.serving_label})
-                            </span>
+                          <div className="flex items-center gap-2.5">
+                            {entry.photo_uuids?.[0] && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPhotoViewerEntryId(entry.entry_id);
+                                  setPhotoViewerIndex(0);
+                                }}
+                                className="relative w-10 h-10 rounded-lg overflow-hidden border border-white/15 shrink-0 cursor-pointer hover:border-sky-400/60 transition"
+                                aria-label={`View photos for ${entry.name}`}
+                              >
+                                <img
+                                  src={mealPhotoImageUrl(entry.photo_uuids[0], activeUserId)}
+                                  alt={entry.name}
+                                  className="w-full h-full object-cover"
+                                />
+                                {entry.photo_uuids.length > 1 && (
+                                  <span className="absolute bottom-0 right-0 px-1 text-[9px] font-semibold bg-black/75 text-white rounded-tl">
+                                    +{entry.photo_uuids.length - 1}
+                                  </span>
+                                )}
+                              </button>
+                            )}
+                            <div>
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-medium text-slate-100">{entry.name}</span>
+                                <span className="text-slate-400">
+                                  ({entry.quantity_mult !== 1 ? `${entry.quantity_mult}× ` : ""}
+                                  {entry.serving_label})
+                                </span>
+                                {entry.latitude != null && entry.longitude != null && (
+                                  <a
+                                    href={`https://maps.google.com/?q=${entry.latitude},${entry.longitude}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title="Open in Google Maps"
+                                    className="inline-flex items-center text-sky-400 hover:text-sky-300"
+                                  >
+                                    <MapPin className="w-3.5 h-3.5" />
+                                  </a>
+                                )}
+                              </div>
+                            </div>
                           </div>
                         )}
                       </td>
@@ -1060,6 +1105,105 @@ export function DietPage() {
       <FoodLibrarySection activeDate={anchorDate} />
 
       {goalsOpen && <GoalSettingsModal goal={day.goal} onClose={() => setGoalsOpen(false)} />}
+
+      {(() => {
+        const viewerEntry = day.entries.find((e) => e.entry_id === photoViewerEntryId);
+        const photos = viewerEntry?.photo_uuids ?? [];
+        if (!viewerEntry || photos.length === 0) return null;
+        const safeIdx = Math.min(photoViewerIndex, photos.length - 1);
+        const activeUuid = photos[safeIdx];
+        if (!activeUuid) return null;
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+            <div className="bg-slate-900 border border-white/15 rounded-2xl max-w-lg w-full p-4 space-y-3 shadow-2xl">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-100">{viewerEntry.name}</h3>
+                  <p className="text-xs text-slate-400">
+                    Photo {safeIdx + 1} of {photos.length}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {viewerEntry.latitude != null && viewerEntry.longitude != null && (
+                    <a
+                      href={`https://maps.google.com/?q=${viewerEntry.latitude},${viewerEntry.longitude}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 text-xs hover:bg-sky-500/25"
+                    >
+                      <MapPin className="w-3.5 h-3.5" />
+                      Maps
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setPhotoViewerEntryId(null)}
+                    aria-label="Close photo viewer"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-white/10 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="relative rounded-xl overflow-hidden bg-black flex items-center justify-center max-h-96">
+                <img
+                  src={mealPhotoImageUrl(activeUuid, activeUserId)}
+                  alt={`${viewerEntry.name} angle ${safeIdx + 1}`}
+                  className="max-h-96 w-auto object-contain"
+                />
+              </div>
+
+              {photos.length > 1 && (
+                <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                  {photos.map((puuid, idx) => (
+                    <button
+                      key={puuid}
+                      type="button"
+                      onClick={() => setPhotoViewerIndex(idx)}
+                      className={`w-12 h-12 rounded-lg overflow-hidden border shrink-0 cursor-pointer ${
+                        idx === safeIdx ? "border-sky-400" : "border-white/15 opacity-70"
+                      }`}
+                    >
+                      <img
+                        src={mealPhotoImageUrl(puuid, activeUserId)}
+                        alt={`Angle ${idx + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex items-center justify-between pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    deleteMealPhoto.mutate(activeUuid, {
+                      onSuccess: () => {
+                        if (photos.length <= 1) {
+                          setPhotoViewerEntryId(null);
+                        } else {
+                          setPhotoViewerIndex((i) => Math.max(0, i - 1));
+                        }
+                      },
+                    });
+                  }}
+                  disabled={deleteMealPhoto.isPending}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 text-xs font-medium hover:bg-rose-500/25 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Delete Photo
+                </button>
+                <span className="text-xs text-slate-400">
+                  {Math.round(viewerEntry.kcal)} kcal · P {viewerEntry.protein_g ?? 0}g · C{" "}
+                  {viewerEntry.carbs_g ?? 0}g · F {viewerEntry.fat_g ?? 0}g
+                </span>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

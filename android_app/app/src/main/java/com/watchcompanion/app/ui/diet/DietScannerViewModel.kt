@@ -1,11 +1,14 @@
 package com.watchcompanion.app.ui.diet
 
+import android.graphics.Bitmap
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.watchcompanion.app.core.AppContainer
 import com.watchcompanion.app.core.Clock
 import com.watchcompanion.app.data.diet.BarcodeLookupRepository
 import com.watchcompanion.app.data.diet.BarcodeLookupResult
+import com.watchcompanion.app.data.diet.MealPhotoImporter
 import com.watchcompanion.app.data.diet.PhotoEstimateRepository
 import com.watchcompanion.app.data.diet.PhotoEstimateResult
 import com.watchcompanion.app.data.local.dao.DailyNoteDao
@@ -96,6 +99,7 @@ data class DietScannerDependencies(
     val preferencesRepository: PreferencesRepository,
     val barcodeLookupRepository: BarcodeLookupRepository,
     val photoEstimateRepository: PhotoEstimateRepository,
+    val mealPhotoImporter: MealPhotoImporter? = null,
     val onTriggerForegroundSync: () -> Unit,
     val clock: Clock,
     val uuidGenerator: () -> String = { UUID.randomUUID().toString() }
@@ -107,6 +111,7 @@ data class DietScannerDependencies(
         preferencesRepository = container.preferencesRepository,
         barcodeLookupRepository = container.barcodeLookupRepository,
         photoEstimateRepository = container.photoEstimateRepository,
+        mealPhotoImporter = container.mealPhotoImporter,
         onTriggerForegroundSync = { container.syncCoordinator.triggerForegroundSync() },
         clock = container.clock
     )
@@ -123,7 +128,9 @@ data class DietScannerUiState(
     val autoTagAlcoholEnabled: Boolean = true,
     val localFoods: List<FoodItemEntity> = emptyList(),
     val status: ScannerStatus = ScannerStatus.Idle,
-    val confirmationDraft: ScannerConfirmationDraft? = null
+    val confirmationDraft: ScannerConfirmationDraft? = null,
+    val mealGroupUuid: String = UUID.randomUUID().toString(),
+    val savedAngleCount: Int = 0
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -145,12 +152,16 @@ class DietScannerViewModel(
         DietScannerUiState(
             selectedDate = initialDate,
             selectedSlot = initialSlot,
-            activeMode = initialMode
+            activeMode = initialMode,
+            mealGroupUuid = deps.uuidGenerator()
         )
     )
     val uiState: StateFlow<DietScannerUiState> = _uiState.asStateFlow()
 
     private var lastHandledBarcode: String? = null
+    private var pendingOcrBitmap: Bitmap? = null
+    private var pendingOcrCapturedTs: Long? = null
+    private var pendingOcrCoords: Pair<Double, Double>? = null
 
     init {
         val activeUserFlow = combine(
@@ -266,6 +277,157 @@ class DietScannerViewModel(
 
     fun setRunningOcr() {
         _uiState.update { it.copy(status = ScannerStatus.RunningOcr) }
+    }
+
+    /**
+     * Unified smart cascade for any snapped camera bitmap or single gallery image:
+     * 1. Barcode -> lookup local / Open Food Facts
+     * 2. Nutrition label OCR (`kcal != null && matchedFieldCount >= 2`) -> pre-filled confirm card
+     *    with option to Save to Pending Instead
+     * 3. Meal Photo -> save under session `mealGroupUuid` with GPS & increment angle counter.
+     */
+    fun onUnifiedPhotoCaptured(
+        bitmap: Bitmap,
+        barcode: String?,
+        ocrText: String,
+        capturedEpochSeconds: Long? = null,
+        latitude: Double? = null,
+        longitude: Double? = null
+    ) {
+        val trimmedBarcode = barcode?.trim()?.takeIf { it.isNotEmpty() }
+        if (trimmedBarcode != null) {
+            bitmap.recycle()
+            onBarcodeDetected(trimmedBarcode)
+            return
+        }
+
+        val parsed = NutritionLabelParser.parse(ocrText)
+        if (parsed.kcal != null && parsed.matchedFieldCount >= 2) {
+            pendingOcrBitmap?.recycle()
+            pendingOcrBitmap = bitmap
+            pendingOcrCapturedTs = capturedEpochSeconds
+            pendingOcrCoords = if (latitude != null && longitude != null) latitude to longitude else null
+            onLabelOcrTextExtracted(ocrText)
+            return
+        }
+
+        saveBitmapToPending(
+            bitmap = bitmap,
+            capturedEpochSeconds = capturedEpochSeconds,
+            latitude = latitude,
+            longitude = longitude
+        )
+    }
+
+    fun saveCurrentPhotoToPending() {
+        val bitmap = pendingOcrBitmap ?: return
+        val ts = pendingOcrCapturedTs
+        val coords = pendingOcrCoords
+        pendingOcrBitmap = null
+        pendingOcrCapturedTs = null
+        pendingOcrCoords = null
+        saveBitmapToPending(
+            bitmap = bitmap,
+            capturedEpochSeconds = ts,
+            latitude = coords?.first,
+            longitude = coords?.second
+        )
+    }
+
+    private fun saveBitmapToPending(
+        bitmap: Bitmap,
+        capturedEpochSeconds: Long?,
+        latitude: Double?,
+        longitude: Double?
+    ) {
+        val importer = deps.mealPhotoImporter
+        val userId = _uiState.value.activeUserId
+        if (importer == null || userId == null) {
+            bitmap.recycle()
+            _uiState.update { it.copy(status = ScannerStatus.Idle) }
+            return
+        }
+        val state = _uiState.value
+        viewModelScope.launch {
+            try {
+                importer.importBitmap(
+                    userId = userId,
+                    bitmap = bitmap,
+                    mealGroupUuid = state.mealGroupUuid,
+                    mealTypeOverride = state.selectedSlot.wireValue,
+                    capturedTsUtc = capturedEpochSeconds ?: deps.clock.nowEpochSeconds(),
+                    latitude = latitude,
+                    longitude = longitude
+                )
+                deps.onTriggerForegroundSync()
+                _uiState.update {
+                    it.copy(
+                        status = ScannerStatus.Idle,
+                        confirmationDraft = null,
+                        savedAngleCount = it.savedAngleCount + 1
+                    )
+                }
+            } finally {
+                if (!bitmap.isRecycled) {
+                    bitmap.recycle()
+                }
+            }
+        }
+    }
+
+    fun onGalleryImagesPicked(
+        uris: List<Uri>,
+        analyzeBitmap: (Bitmap, (barcode: String?, ocrText: String) -> Unit) -> Unit
+    ) {
+        if (uris.isEmpty()) return
+        val importer = deps.mealPhotoImporter ?: return
+        val userId = _uiState.value.activeUserId ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(status = ScannerStatus.RunningOcr) }
+            val staged = importer.stageUris(uris)
+            if (staged.isEmpty()) {
+                _uiState.update { it.copy(status = ScannerStatus.Idle) }
+                return@launch
+            }
+            if (staged.size == 1) {
+                val single = staged.first()
+                val bitmap = importer.decodeBitmapFromUri(uris.first())
+                single.tempFile.delete()
+                if (bitmap == null) {
+                    _uiState.update { it.copy(status = ScannerStatus.Idle) }
+                    return@launch
+                }
+                analyzeBitmap(bitmap) { barcode, ocrText ->
+                    onUnifiedPhotoCaptured(
+                        bitmap = bitmap,
+                        barcode = barcode,
+                        ocrText = ocrText,
+                        capturedEpochSeconds = single.capturedEpochSeconds,
+                        latitude = single.latitude,
+                        longitude = single.longitude
+                    )
+                }
+            } else {
+                val state = _uiState.value
+                val first = staged.first()
+                val created = importer.commitStagedPhotos(
+                    userId = userId,
+                    staged = staged,
+                    capturedTsUtc = first.capturedEpochSeconds,
+                    mealType = state.selectedSlot.wireValue
+                )
+                if (created.isNotEmpty()) {
+                    deps.onTriggerForegroundSync()
+                }
+                _uiState.update {
+                    it.copy(
+                        status = ScannerStatus.Idle,
+                        confirmationDraft = null,
+                        savedAngleCount = it.savedAngleCount + created.size
+                    )
+                }
+            }
+        }
     }
 
     fun onLabelOcrTextExtracted(rawText: String) {

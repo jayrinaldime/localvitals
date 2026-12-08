@@ -43,6 +43,7 @@ from core.db.models import (
     MealEntry,
     MobileSyncClient,
     NutritionGoal,
+    PendingMealPhoto,
     SleepSegment,
     SleepSession,
     SpO2Hourly,
@@ -238,6 +239,26 @@ class MobileWaterLogItem(_SyncModel):
     deleted_utc: int | None = None
 
 
+class MobilePendingMealPhotoItem(_SyncModel):
+    client_uuid: str = Field(min_length=8, max_length=36)
+    meal_group_uuid: str = Field(min_length=8, max_length=36)
+    local_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    captured_ts_utc: int
+    meal_type: Literal["breakfast", "lunch", "dinner", "snack", "pre_workout", "post_workout"] = (
+        "snack"
+    )
+    notes: str = ""
+    location_label: str | None = Field(default=None, max_length=200)
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
+    status: Literal["pending", "logged", "dismissed"] = "pending"
+    meal_entry_client_uuid: str | None = Field(default=None, max_length=36)
+    has_image: bool = False
+    created_utc: int
+    updated_utc: int
+    deleted_utc: int | None = None
+
+
 class MobileDeviceConfigItem(_SyncModel):
     device_mac: str
     config_key: str
@@ -276,6 +297,7 @@ class MobileSyncPushRequest(_SyncModel):
     nutrition_goals: list[MobileNutritionGoalItem] = Field(default_factory=list)
     meal_entries: list[MobileMealEntryItem] = Field(default_factory=list)
     water_logs: list[MobileWaterLogItem] = Field(default_factory=list)
+    pending_meal_photos: list[MobilePendingMealPhotoItem] = Field(default_factory=list)
     workout_exercises: list[MobileWorkoutExerciseItem] = Field(default_factory=list)
     workout_plans: list[MobileWorkoutPlanItem] = Field(default_factory=list)
     workout_plan_items: list[MobileWorkoutPlanEntryItem] = Field(default_factory=list)
@@ -427,6 +449,7 @@ class MobileSyncPullResponse(_SyncModel):
     nutrition_goals: list[MobileNutritionGoalItem] = Field(default_factory=list)
     meal_entries: list[MobileMealEntryItem] = Field(default_factory=list)
     water_logs: list[MobileWaterLogItem] = Field(default_factory=list)
+    pending_meal_photos: list[MobilePendingMealPhotoItem] = Field(default_factory=list)
     workout_exercises: list[MobileWorkoutExerciseItem] = Field(default_factory=list)
     workout_plans: list[MobileWorkoutPlanItem] = Field(default_factory=list)
     workout_plan_items: list[MobileWorkoutPlanEntryItem] = Field(default_factory=list)
@@ -623,6 +646,7 @@ def apply_mobile_push(
         "nutrition_goals": 0,
         "meal_entries": 0,
         "water_logs": 0,
+        "pending_meal_photos": 0,
         "workout_exercises": 0,
         "workout_plans": 0,
         "workout_plan_items": 0,
@@ -1096,6 +1120,58 @@ def apply_mobile_push(
             else:
                 conflicts += 1
 
+        # 4h. Diet: Pending Meal Photos
+        for p_item in payload.pending_meal_photos:
+            existing_p = sess.execute(
+                select(PendingMealPhoto).where(
+                    PendingMealPhoto.user_id == user_id,
+                    PendingMealPhoto.client_uuid == p_item.client_uuid,
+                )
+            ).scalar_one_or_none()
+            if existing_p is None:
+                sess.add(
+                    PendingMealPhoto(
+                        user_id=user_id,
+                        client_uuid=p_item.client_uuid,
+                        meal_group_uuid=p_item.meal_group_uuid,
+                        local_date=p_item.local_date,
+                        captured_ts_utc=p_item.captured_ts_utc,
+                        meal_type=p_item.meal_type,
+                        notes=p_item.notes.strip(),
+                        location_label=p_item.location_label,
+                        latitude=p_item.latitude,
+                        longitude=p_item.longitude,
+                        status=p_item.status,
+                        meal_entry_client_uuid=p_item.meal_entry_client_uuid,
+                        has_image=False if p_item.deleted_utc is not None else p_item.has_image,
+                        created_utc=p_item.created_utc,
+                        updated_utc=p_item.updated_utc,
+                        deleted_utc=p_item.deleted_utc,
+                    )
+                )
+                accepted["pending_meal_photos"] += 1
+            elif p_item.updated_utc >= existing_p.updated_utc:
+                existing_p.meal_group_uuid = p_item.meal_group_uuid
+                existing_p.local_date = p_item.local_date
+                existing_p.captured_ts_utc = p_item.captured_ts_utc
+                existing_p.meal_type = p_item.meal_type
+                existing_p.notes = p_item.notes.strip()
+                existing_p.location_label = p_item.location_label
+                existing_p.latitude = p_item.latitude
+                existing_p.longitude = p_item.longitude
+                existing_p.status = p_item.status
+                existing_p.meal_entry_client_uuid = p_item.meal_entry_client_uuid
+                existing_p.has_image = (
+                    False
+                    if p_item.deleted_utc is not None
+                    else (existing_p.has_image or p_item.has_image)
+                )
+                existing_p.updated_utc = p_item.updated_utc
+                existing_p.deleted_utc = p_item.deleted_utc
+                accepted["pending_meal_photos"] += 1
+            else:
+                conflicts += 1
+
         # 4g. Workouts (8 tables in strict dependency order)
         conflicts += apply_workout_push(sess, user_id, payload, accepted)
 
@@ -1344,6 +1420,7 @@ def build_mobile_pull(
     nutrition_goals_pull: list[MobileNutritionGoalItem] = []
     meal_entries_pull: list[MobileMealEntryItem] = []
     water_logs_pull: list[MobileWaterLogItem] = []
+    pending_meal_photos_pull: list[MobilePendingMealPhotoItem] = []
     workout_pull = WorkoutPullBundle([], [], [], [], [], [], [], [])
     daily_rollups: list[DailyMetricRow] = []
 
@@ -1637,6 +1714,37 @@ def build_mobile_pull(
             for r in water_rows
         ]
 
+        pending_photo_rows = session.scalars(
+            select(PendingMealPhoto)
+            .where(
+                PendingMealPhoto.user_id == user_id,
+                PendingMealPhoto.updated_utc > since_utc,
+                PendingMealPhoto.local_date >= start_date,
+                PendingMealPhoto.local_date <= end_date,
+            )
+            .order_by(PendingMealPhoto.captured_ts_utc.asc(), PendingMealPhoto.photo_id.asc())
+        ).all()
+        pending_meal_photos_pull = [
+            MobilePendingMealPhotoItem(
+                client_uuid=r.client_uuid,
+                meal_group_uuid=r.meal_group_uuid,
+                local_date=r.local_date,
+                captured_ts_utc=r.captured_ts_utc,
+                meal_type=r.meal_type,  # type: ignore[arg-type]
+                notes=r.notes,
+                location_label=r.location_label,
+                latitude=r.latitude,
+                longitude=r.longitude,
+                status=r.status,  # type: ignore[arg-type]
+                meal_entry_client_uuid=r.meal_entry_client_uuid,
+                has_image=r.has_image,
+                created_utc=r.created_utc,
+                updated_utc=r.updated_utc,
+                deleted_utc=r.deleted_utc,
+            )
+            for r in pending_photo_rows
+        ]
+
         workout_pull = collect_workout_pull(
             session=session,
             user_id=user_id,
@@ -1883,6 +1991,7 @@ def build_mobile_pull(
         nutrition_goals=nutrition_goals_pull,
         meal_entries=meal_entries_pull,
         water_logs=water_logs_pull,
+        pending_meal_photos=pending_meal_photos_pull,
         workout_exercises=workout_pull.workout_exercises,
         workout_plans=workout_pull.workout_plans,
         workout_plan_items=workout_pull.workout_plan_items,

@@ -1,5 +1,6 @@
 package com.watchcompanion.app.data.sync
 
+import com.watchcompanion.app.data.diet.MealPhotoStorage
 import com.watchcompanion.app.data.local.WatchDatabase
 import com.watchcompanion.app.data.local.entity.BodyHeightEntity
 import com.watchcompanion.app.data.local.entity.BodyWeightEntity
@@ -10,12 +11,17 @@ import com.watchcompanion.app.data.local.entity.MealComboEntity
 import com.watchcompanion.app.data.local.entity.MealComboItemEntity
 import com.watchcompanion.app.data.local.entity.MealEntryEntity
 import com.watchcompanion.app.data.local.entity.NutritionGoalEntity
+import com.watchcompanion.app.data.local.entity.PendingMealPhotoEntity
 import com.watchcompanion.app.data.local.entity.SyncState
 import com.watchcompanion.app.data.local.entity.WaterLogEntity
+import com.watchcompanion.app.data.remote.WatchApiService
 import com.watchcompanion.app.data.remote.dto.MobileSyncPullResponseDto
 import com.watchcompanion.app.data.remote.dto.MobileSyncPushRequestDto
 import com.watchcompanion.app.data.remote.dto.MobileTelemetryPushDto
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.asRequestBody
 
 internal data class PendingDietBatch(
     val foods: List<FoodItemEntity>,
@@ -23,7 +29,8 @@ internal data class PendingDietBatch(
     val comboItems: List<MealComboItemEntity>,
     val goals: List<NutritionGoalEntity>,
     val meals: List<MealEntryEntity>,
-    val water: List<WaterLogEntity>
+    val water: List<WaterLogEntity>,
+    val pendingPhotos: List<PendingMealPhotoEntity> = emptyList()
 ) {
     val isNotEmpty: Boolean
         get() = foods.isNotEmpty() ||
@@ -31,7 +38,8 @@ internal data class PendingDietBatch(
             comboItems.isNotEmpty() ||
             goals.isNotEmpty() ||
             meals.isNotEmpty() ||
-            water.isNotEmpty()
+            water.isNotEmpty() ||
+            pendingPhotos.isNotEmpty()
 }
 
 internal object DietSyncHandler {
@@ -70,6 +78,7 @@ internal object DietSyncHandler {
             nutritionGoals = dietBatch.goals.map { it.toPushDto() },
             mealEntries = dietBatch.meals.map { it.toPushDto() },
             waterLogs = dietBatch.water.map { it.toPushDto() },
+            pendingMealPhotos = dietBatch.pendingPhotos.map { it.toPushDto() },
             workoutExercises = workoutBatch.exercises.map { it.toPushDto() },
             workoutPlans = workoutBatch.plans.map { it.toPushDto() },
             workoutPlanItems = workoutBatch.planItems.map { it.toPushDto() },
@@ -90,7 +99,8 @@ internal object DietSyncHandler {
             comboItems = dao.getPendingComboItemPush(userId),
             goals = dao.getPendingGoalPush(userId),
             meals = dao.getPendingMealPush(userId),
-            water = dao.getPendingWaterPush(userId)
+            water = dao.getPendingWaterPush(userId),
+            pendingPhotos = dao.getPendingMealPhotoPush(userId)
         )
     }
 
@@ -102,9 +112,44 @@ internal object DietSyncHandler {
         if (batch.goals.isNotEmpty()) dao.markGoalsSynced(userId, batch.goals.map { it.clientUuid })
         if (batch.meals.isNotEmpty()) dao.markMealEntriesSynced(userId, batch.meals.map { it.clientUuid })
         if (batch.water.isNotEmpty()) dao.markWaterLogsSynced(userId, batch.water.map { it.clientUuid })
+        if (batch.pendingPhotos.isNotEmpty()) {
+            dao.markPendingMealPhotosSynced(userId, batch.pendingPhotos.map { it.clientUuid })
+        }
     }
 
-    suspend fun mergePulledPage(database: WatchDatabase, userId: Long, page: MobileSyncPullResponseDto) {
+    suspend fun uploadPendingMealPhotoImages(
+        service: WatchApiService,
+        database: WatchDatabase,
+        mealPhotoStorage: MealPhotoStorage?,
+        userId: Long,
+        userSlug: String?
+    ) {
+        if (mealPhotoStorage == null) return
+        val dao = database.dietDao()
+        val unuploaded = dao.getUnuploadedMealPhotos(userId)
+        for (photo in unuploaded) {
+            val file = mealPhotoStorage.getExistingFile(photo.clientUuid) ?: continue
+            try {
+                service.uploadPendingMealPhotoImage(
+                    clientUuid = photo.clientUuid,
+                    body = file.asRequestBody(JPEG_MEDIA_TYPE),
+                    userId = userSlug
+                )
+                dao.markPendingMealPhotoImageSynced(userId, photo.clientUuid)
+            } catch (exc: CancellationException) {
+                throw exc
+            } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                // Keep imageSynced = false so next foreground sync retries automatically.
+            }
+        }
+    }
+
+    suspend fun mergePulledPage(
+        database: WatchDatabase,
+        userId: Long,
+        page: MobileSyncPullResponseDto,
+        mealPhotoStorage: MealPhotoStorage? = null
+    ) {
         val dao = database.dietDao()
         if (page.foodItems.isNotEmpty()) {
             dao.upsertFoodItems(
@@ -162,6 +207,21 @@ internal object DietSyncHandler {
                 }
             )
         }
+        if (page.pendingMealPhotos.isNotEmpty()) {
+            val mergedPhotos = page.pendingMealPhotos.map { incoming ->
+                ConflictMerger.mergePendingMealPhoto(
+                    dao.getPendingMealPhotoIncludingDeleted(userId, incoming.clientUuid),
+                    incoming,
+                    userId
+                )
+            }
+            dao.upsertPendingMealPhotos(mergedPhotos)
+            if (mealPhotoStorage != null) {
+                mergedPhotos
+                    .filter { it.deletedUtc != null }
+                    .forEach { mealPhotoStorage.delete(it.clientUuid) }
+            }
+        }
     }
 
     private suspend fun mergeMealsAndAlcoholTag(
@@ -214,4 +274,6 @@ internal object DietSyncHandler {
         )
         noteDao.upsert(updated)
     }
+
+    private val JPEG_MEDIA_TYPE = "image/jpeg".toMediaType()
 }

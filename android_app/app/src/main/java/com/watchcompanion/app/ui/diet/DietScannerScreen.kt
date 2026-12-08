@@ -3,7 +3,9 @@ package com.watchcompanion.app.ui.diet
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -30,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,11 +41,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -63,7 +62,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.watchcompanion.app.R
-import com.watchcompanion.app.data.diet.ImageCompressor
 import com.watchcompanion.app.data.local.entity.FoodItemEntity
 import com.watchcompanion.app.domain.MealSlot
 import com.watchcompanion.app.ui.theme.WatchTheme
@@ -73,15 +71,14 @@ import com.watchcompanion.app.ui.theme.WatchTheme
 fun DietScannerScreen(
     uiState: DietScannerUiState,
     onBackClick: () -> Unit,
-    onSelectMode: (ScannerMode) -> Unit,
     onSelectSlot: (MealSlot) -> Unit,
     onToggleTorch: () -> Unit,
     onBarcodeDetect: (String) -> Unit,
     onSwitchToLabelOcrWithBarcode: (String) -> Unit,
     onSetRunningOcr: () -> Unit,
-    onLabelOcrTextExtract: (String) -> Unit,
-    onSetRunningVlm: () -> Unit,
-    onPhotoCapture: (ocrText: String, imageBase64: String) -> Unit,
+    onUnifiedCapture: (Bitmap, String?, String) -> Unit,
+    onGalleryImagesPick: (List<Uri>, (Bitmap, (String?, String) -> Unit) -> Unit) -> Unit,
+    onSaveToPendingInstead: () -> Unit,
     onSelectLocalPhotoMatch: (FoodItemEntity) -> Unit,
     onRequestVlmEstimate: (imageBase64: String, hint: String) -> Unit,
     onUpdateDraft: ((ScannerConfirmationDraft) -> ScannerConfirmationDraft) -> Unit,
@@ -103,8 +100,14 @@ fun DietScannerScreen(
     ) { granted ->
         hasCameraPermission = granted
     }
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 10)
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            onGalleryImagesPick(uris, ::analyzeBitmapBarcodeAndOcr)
+        }
+    }
     var cameraController by remember { mutableStateOf<ScannerCameraController?>(null) }
-    var manualBarcode by remember { mutableStateOf("") }
 
     Scaffold(
         modifier = modifier
@@ -170,11 +173,6 @@ fun DietScannerScreen(
                 }
             }
 
-            ScannerModeRow(
-                activeMode = uiState.activeMode,
-                onSelectMode = onSelectMode
-            )
-
             if (!uiState.pendingBarcode.isNullOrBlank()) {
                 Text(
                     text = stringResource(R.string.diet_scanner_pending_barcode_badge, uiState.pendingBarcode),
@@ -192,47 +190,22 @@ fun DietScannerScreen(
             ) {
                 if (hasCameraPermission) {
                     DietScannerCameraPreview(
-                        activeMode = uiState.activeMode,
+                        enableLiveBarcode = uiState.status is ScannerStatus.Idle,
                         torchEnabled = uiState.torchEnabled,
                         onBarcodeScan = onBarcodeDetect,
                         onStillBitmapCapture = { bitmap ->
-                            handleCapturedBitmap(
-                                bitmap = bitmap,
-                                mode = uiState.activeMode,
-                                onSetRunningOcr = onSetRunningOcr,
-                                onLabelOcrTextExtract = onLabelOcrTextExtract,
-                                onSetRunningVlm = onSetRunningVlm,
-                                onPhotoCapture = onPhotoCapture
-                            )
+                            onSetRunningOcr()
+                            analyzeBitmapBarcodeAndOcr(bitmap) { barcode, ocrText ->
+                                onUnifiedCapture(bitmap, barcode, ocrText)
+                            }
                         },
                         onControllerReady = { controller -> cameraController = controller },
                         modifier = Modifier.fillMaxSize()
                     )
 
                     ScannerViewfinderOverlay(
-                        activeMode = uiState.activeMode,
                         modifier = Modifier.fillMaxSize()
                     )
-
-                    if (uiState.activeMode != ScannerMode.BARCODE && uiState.status is ScannerStatus.Idle) {
-                        Button(
-                            onClick = { cameraController?.capture() },
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = 16.dp)
-                                .testTag("scanner_capture_btn")
-                        ) {
-                            Icon(Icons.Default.CameraAlt, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (uiState.activeMode == ScannerMode.LABEL_OCR) {
-                                    stringResource(R.string.diet_scanner_capture_label_btn)
-                                } else {
-                                    stringResource(R.string.diet_scanner_snap_photo_btn)
-                                }
-                            )
-                        }
-                    }
                 } else {
                     CameraPermissionPrompt(
                         onGrantClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
@@ -241,34 +214,55 @@ fun DietScannerScreen(
                 }
             }
 
-            if (uiState.activeMode == ScannerMode.BARCODE && uiState.status is ScannerStatus.Idle) {
+            if (uiState.status is ScannerStatus.Idle) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedTextField(
-                        value = manualBarcode,
-                        onValueChange = { manualBarcode = it },
-                        placeholder = { Text(stringResource(R.string.diet_scanner_manual_barcode_hint)) },
-                        singleLine = true,
+                    Button(
+                        onClick = { cameraController?.capture() },
+                        enabled = hasCameraPermission,
                         modifier = Modifier
                             .weight(1f)
-                            .testTag("scanner_manual_barcode_input")
-                    )
-                    Button(
-                        onClick = { onBarcodeDetect(manualBarcode) },
-                        enabled = manualBarcode.trim().isNotEmpty(),
-                        modifier = Modifier.testTag("scanner_manual_lookup_btn")
+                            .testTag("scanner_capture_btn")
                     ) {
-                        Text(stringResource(R.string.diet_scanner_lookup_btn))
+                        Icon(Icons.Default.CameraAlt, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.diet_scanner_snap_photo_btn))
                     }
+                    OutlinedButton(
+                        onClick = {
+                            galleryLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("scanner_gallery_btn")
+                    ) {
+                        Icon(Icons.Default.PhotoLibrary, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.diet_scanner_gallery_btn))
+                    }
+                }
+            }
+
+            if (uiState.savedAngleCount > 0 && uiState.status is ScannerStatus.Idle) {
+                Button(
+                    onClick = onBackClick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("scanner_done_angles_btn")
+                ) {
+                    Text(stringResource(R.string.diet_scanner_saved_angles_done, uiState.savedAngleCount))
                 }
             }
 
             ScannerStatusArea(
                 uiState = uiState,
                 onSwitchToLabelOcrWithBarcode = onSwitchToLabelOcrWithBarcode,
+                onSaveToPendingInstead = onSaveToPendingInstead,
                 onSelectLocalPhotoMatch = onSelectLocalPhotoMatch,
                 onRequestVlmEstimate = onRequestVlmEstimate,
                 onUpdateDraft = onUpdateDraft,
@@ -281,84 +275,19 @@ fun DietScannerScreen(
     }
 }
 
-private fun handleCapturedBitmap(
-    bitmap: Bitmap,
-    mode: ScannerMode,
-    onSetRunningOcr: () -> Unit,
-    onLabelOcrTextExtract: (String) -> Unit,
-    onSetRunningVlm: () -> Unit,
-    onPhotoCapture: (ocrText: String, imageBase64: String) -> Unit
-) {
-    when (mode) {
-        ScannerMode.LABEL_OCR -> {
-            onSetRunningOcr()
-            recognizeNutritionOrPackText(bitmap) { text ->
-                bitmap.recycle()
-                onLabelOcrTextExtract(text)
-            }
-        }
-        ScannerMode.PHOTO_VLM -> {
-            onSetRunningVlm()
-            val base64 = ImageCompressor.compressToBase64Jpeg(bitmap)
-            recognizeNutritionOrPackText(bitmap) { text ->
-                bitmap.recycle()
-                onPhotoCapture(text, base64)
-            }
-        }
-        ScannerMode.BARCODE -> bitmap.recycle()
-    }
-}
-
 @Composable
-private fun ScannerModeRow(activeMode: ScannerMode, onSelectMode: (ScannerMode) -> Unit) {
-    val modes = listOf(
-        ScannerMode.BARCODE to R.string.diet_scanner_mode_barcode,
-        ScannerMode.PHOTO_VLM to R.string.diet_scanner_mode_photo,
-        ScannerMode.LABEL_OCR to R.string.diet_scanner_mode_label_ocr
-    )
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        modes.forEachIndexed { index, (mode, labelRes) ->
-            SegmentedButton(
-                selected = activeMode == mode,
-                onClick = { onSelectMode(mode) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
-                modifier = Modifier.testTag("scanner_mode_${mode.name.lowercase()}")
-            ) {
-                Text(stringResource(labelRes), maxLines = 1)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ScannerViewfinderOverlay(activeMode: ScannerMode, modifier: Modifier = Modifier) {
+private fun ScannerViewfinderOverlay(modifier: Modifier = Modifier) {
     Box(modifier = modifier.padding(24.dp)) {
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
                 .fillMaxWidth(0.88f)
-                .height(if (activeMode == ScannerMode.BARCODE) 150.dp else 240.dp)
+                .height(220.dp)
                 .border(
                     border = BorderStroke(2.dp, Color.White.copy(alpha = 0.75f)),
                     shape = RoundedCornerShape(14.dp)
                 )
         )
-        Surface(
-            color = Color.Black.copy(alpha = 0.6f),
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.align(Alignment.TopCenter)
-        ) {
-            Text(
-                text = when (activeMode) {
-                    ScannerMode.BARCODE -> stringResource(R.string.diet_scanner_hint_barcode)
-                    ScannerMode.PHOTO_VLM -> stringResource(R.string.diet_scanner_hint_photo)
-                    ScannerMode.LABEL_OCR -> stringResource(R.string.diet_scanner_hint_label_ocr)
-                },
-                style = MaterialTheme.typography.labelMedium,
-                color = Color.White,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-            )
-        }
     }
 }
 
@@ -391,6 +320,7 @@ private fun CameraPermissionPrompt(onGrantClick: () -> Unit, modifier: Modifier 
 private fun ScannerStatusArea(
     uiState: DietScannerUiState,
     onSwitchToLabelOcrWithBarcode: (String) -> Unit,
+    onSaveToPendingInstead: () -> Unit,
     onSelectLocalPhotoMatch: (FoodItemEntity) -> Unit,
     onRequestVlmEstimate: (imageBase64: String, hint: String) -> Unit,
     onUpdateDraft: ((ScannerConfirmationDraft) -> ScannerConfirmationDraft) -> Unit,
@@ -404,7 +334,7 @@ private fun ScannerStatusArea(
             text = stringResource(R.string.diet_scanner_searching_barcode, status.barcode)
         )
         is ScannerStatus.RunningOcr -> LoadingStatusBanner(
-            text = stringResource(R.string.diet_scanner_running_ocr)
+            text = stringResource(R.string.diet_scanner_analyzing_photo)
         )
         is ScannerStatus.RunningVlm -> LoadingStatusBanner(
             text = stringResource(R.string.diet_scanner_running_vlm)
@@ -433,6 +363,7 @@ private fun ScannerStatusArea(
                     onDraftChange = onUpdateDraft,
                     onConfirmAndLog = onConfirmAndLog,
                     onScanAgain = onResetScanner,
+                    onSaveToPendingInstead = onSaveToPendingInstead,
                     modifier = Modifier.heightIn(max = 380.dp)
                 )
             }

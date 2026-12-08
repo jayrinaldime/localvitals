@@ -19,6 +19,7 @@ import com.watchcompanion.app.ui.diet.DietTodayContent
 import com.watchcompanion.app.ui.diet.DietTodayUiState
 import com.watchcompanion.app.ui.diet.FoodPickerTab
 import com.watchcompanion.app.ui.diet.ScannerMode
+import java.io.File
 import java.time.LocalDate
 
 data class DietTodayActions(
@@ -32,6 +33,10 @@ data class DietTodayActions(
     val onUpdateMealEntry: (clientUuid: String, quantityMult: Double, slot: MealSlot) -> Unit = { _, _, _ -> },
     val onDeleteMealEntry: (clientUuid: String) -> Unit = {},
     val onSaveMealAsCombo: (MealSlot, String) -> Unit = { _, _ -> },
+    val onUpdatePendingGroupSlot: (String, MealSlot) -> Unit = { _, _ -> },
+    val onUpdatePendingGroupTime: (String, Int, Int) -> Unit = { _, _, _ -> },
+    val onDiscardMealPhoto: (String) -> Unit = {},
+    val photoFileFor: (String) -> File? = { null },
     val onSaveNutritionGoal: (
         goalType: GoalType,
         targetRateKgPerWeek: Double,
@@ -96,7 +101,11 @@ fun DietScreen(
                 onUpdateMealEntry = dietActions.onUpdateMealEntry,
                 onDeleteMealEntry = dietActions.onDeleteMealEntry,
                 onSaveMealAsCombo = dietActions.onSaveMealAsCombo,
-                onSaveNutritionGoal = dietActions.onSaveNutritionGoal
+                onSaveNutritionGoal = dietActions.onSaveNutritionGoal,
+                onUpdatePendingGroupSlot = dietActions.onUpdatePendingGroupSlot,
+                onUpdatePendingGroupTime = dietActions.onUpdatePendingGroupTime,
+                onDiscardMealPhoto = dietActions.onDiscardMealPhoto,
+                photoFileFor = dietActions.photoFileFor
             )
         }
     }

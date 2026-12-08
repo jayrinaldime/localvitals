@@ -36,6 +36,9 @@ flowchart LR
     E13 --> E14["Epic 14: Strength Per-Set UI<br/>& Cardio 0x77/0x78 Live HR"]
     E12 --> E15["Epic 15: Web /workouts, 24h<br/>Overlays & AI Plan Builder"]
     E7 --> E16["Epic 16: Top-Right Profile Header<br/>& Watch-in-Settings"]
+    E10 --> E17["Epic 17: Unified Snap/Scan<br/>& Meal Photo Inbox"]
+    E11 --> E17
+    E10 --> E18["Epic 18: Direct Mobile<br/>Open Food Facts (Per-Profile)"]
 ```
 
 ---
@@ -50,6 +53,9 @@ Every epic enforces two complementary verification gates before moving on:
 
 ## Master Epic Index (Planned / Active)
 
-> **Completed / Archived Epics (Phase 1 & Epics 1–16):** All planned epics (50 stories across Epics 1–16) are completed and archived in [`done/README.md`](./done/README.md).
+> **Completed / Archived Epics (Phase 1 & Epics 1–16):** All prior epics (50 stories across Epics 1–16) are completed and archived in [`done/README.md`](./done/README.md).
 
-*(No active or pending epics.)*
+| Epic | Title | Stories | Status |
+| --- | --- | --- | --- |
+| [Epic 17](./epic-17-meal-photo-inbox-and-unified-snap/README.md) | Unified Snap / Scan & Meal Photo Inbox (Multi-Angle + GPS + AI Skill) | 5 | `[x]` Completed |
+| [Epic 18](./epic-18-direct-mobile-open-food-facts/README.md) | Direct Mobile Open Food Facts Barcode Lookup (Per-Profile Setting) | 3 | `[ ]` Todo |

@@ -44,7 +44,6 @@ import retrofit2.HttpException
 enum class FoodPickerTab {
     SMART,
     COMBOS,
-    AI_TEXT,
     MANUAL
 }
 

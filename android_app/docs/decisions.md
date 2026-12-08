@@ -33,6 +33,7 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 | AD-023 | 2026-12-07 | Web `/workouts` analytics & draft-protected split builder (`api/workouts.ts`), `TodayDashboardResponse.workouts` 24h HR/band overlay, `build_health_report()` workout summary, and `watch_api.py workouts save-plan` AI planner | Accepted |
 | AD-024 | 2026-12-07 | Top-right `WatchTopBar` Profile Avatar entry to full-screen `SettingsScreen`, daily-only `FloatingNavPill` (`Today · Workout · Logs`), and Watch-in-Settings consolidation (`WatchSectionCallbacks.kt`) | Accepted |
 | AD-025 | 2026-12-07 | Promote `Diet`, `Notes`, and `Body` into top-level `FloatingNavPill` tabs (`Today · Workout · Diet · Body · Notes`) and remove the `Logs` tab & 3-way segmented toggle | Accepted |
+| AD-026 | 2026-12-09 | Room `v4` (`MIGRATION_3_4`) `pending_meal_photos`, unified `Snap / Scan` smart cascade (Barcode → OCR → Pending Meal), `ACTION_SEND`/`SEND_MULTIPLE` Share Sheet, and in-slot photo gallery | Accepted |
 
 ---
 
@@ -220,3 +221,14 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 - **Status:** Accepted
 - **Decision:** Replace `WatchRoute.Logs` / `TopLevelTab.LOGS` and the 3-way `LogsScreen` segmented toggle with three direct top-level daily tabs (`WatchRoute.Diet`, `WatchRoute.Notes`, `WatchRoute.Body`) in `FloatingNavPill` (`Today · Workout · Diet · Body · Notes`), backed by standalone `DietScreen`, `NotesScreen`, and `BodyScreen` composables sharing `rememberBleFirstRefreshState` and synchronized date stepping between `Diet` and `Notes`.
 - **Rationale:** Eliminates an extra tap on every Diet, Notes, or Body entry while keeping all 5 bottom-pill tabs focused on daily health tracking.
+
+---
+
+### AD-026: Room `v4` Meal Photo Inbox, Unified `Snap / Scan` Smart Cascade & Share Sheet
+- **Date:** 2026-12-09
+- **Status:** Accepted
+- **Decision:**
+  1. Upgrade `WatchDatabase` to `version = 4` (`MIGRATION_3_4`, exporting `4.json`) with `PendingMealPhotoEntity`, store `<= 1024px` EXIF-stripped JPEGs in `filesDir/meal_photos/`, extract EXIF `DateTimeOriginal` & GPS (or device last-known GPS for in-app snaps) via `MealPhotoImporter`, and upload JPEGs in `DietSyncHandler.uploadPendingMealPhotoImages` after `mobile/push` (extracting `AvatarSyncHelper.kt` from `SyncCoordinator.kt`).
+  2. Streamline `DietQuickActionsRow` to `Snap / Scan` + `1-Tap` (removing `AI Text` from `FoodPickerScreen`), unify `DietScannerScreen` into a Google-Translate-style smart cascade (live barcode + `Snap Photo` + `Gallery` `PickMultipleVisualMedia`: Barcode → Label OCR with *Save to Pending Instead* → Pending Meal with multi-angle `mealGroupUuid`), and register `ACTION_SEND`/`ACTION_SEND_MULTIPLE` (`image/*`) on `MainActivity` with `ShareIntentParser` + `ShareImportSheet`.
+  3. Render `PendingMealGroup` rows directly inside `MealSlotCard` with `Pending` badge, `+N` angle count, and GPS `Map` pin, plus `PendingMealDetailSheet` (editable slot/time, Google Maps intent, photo discard) and `LoggedMealDetailSheet` (scrollable photo gallery + discard + macro breakdown).
+- **Rationale:** Removes capture friction in the field while preserving offline-first reliability and multi-angle recall for home AI resolution.

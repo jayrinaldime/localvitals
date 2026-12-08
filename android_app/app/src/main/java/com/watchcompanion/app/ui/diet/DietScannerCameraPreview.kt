@@ -45,7 +45,7 @@ class ScannerCameraController(private val onCaptureRequested: () -> Unit) {
 
 @Composable
 fun DietScannerCameraPreview(
-    activeMode: ScannerMode,
+    enableLiveBarcode: Boolean,
     torchEnabled: Boolean,
     onBarcodeScan: (String) -> Unit,
     onStillBitmapCapture: (Bitmap) -> Unit,
@@ -54,7 +54,7 @@ fun DietScannerCameraPreview(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val latestMode by rememberUpdatedState(activeMode)
+    val latestEnableLiveBarcode by rememberUpdatedState(enableLiveBarcode)
     val latestBarcodeCallback by rememberUpdatedState(onBarcodeScan)
     val latestBitmapCallback by rememberUpdatedState(onStillBitmapCapture)
     val latestControllerReady by rememberUpdatedState(onControllerReady)
@@ -123,7 +123,7 @@ fun DietScannerCameraPreview(
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                         .build()
                     analysis.setAnalyzer(executor) { imageProxy ->
-                        if (latestMode != ScannerMode.BARCODE) {
+                        if (!latestEnableLiveBarcode) {
                             imageProxy.close()
                             return@setAnalyzer
                         }
@@ -216,5 +216,38 @@ fun recognizeNutritionOrPackText(bitmap: Bitmap, onResult: (String) -> Unit) {
         }
         .addOnCompleteListener {
             recognizer.close()
+        }
+}
+
+fun analyzeBitmapBarcodeAndOcr(bitmap: Bitmap, onResult: (barcode: String?, ocrText: String) -> Unit) {
+    val options = BarcodeScannerOptions.Builder()
+        .setBarcodeFormats(
+            Barcode.FORMAT_UPC_A,
+            Barcode.FORMAT_UPC_E,
+            Barcode.FORMAT_EAN_8,
+            Barcode.FORMAT_EAN_13
+        )
+        .build()
+    val scanner = BarcodeScanning.getClient(options)
+    val input = InputImage.fromBitmap(bitmap, 0)
+    scanner.process(input)
+        .addOnSuccessListener { barcodes ->
+            val code = barcodes.firstNotNullOfOrNull { it.rawValue?.trim()?.takeIf(String::isNotEmpty) }
+            if (code != null) {
+                scanner.close()
+                onResult(code, "")
+            } else {
+                scanner.close()
+                recognizeNutritionOrPackText(bitmap) { ocrText ->
+                    onResult(null, ocrText)
+                }
+            }
+        }
+        .addOnFailureListener { err ->
+            Log.w(TAG, "ML Kit bitmap barcode failed", err)
+            scanner.close()
+            recognizeNutritionOrPackText(bitmap) { ocrText ->
+                onResult(null, ocrText)
+            }
         }
 }

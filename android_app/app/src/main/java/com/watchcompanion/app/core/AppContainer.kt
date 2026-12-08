@@ -15,6 +15,8 @@ import com.watchcompanion.app.ble.transport.BleScanner
 import com.watchcompanion.app.ble.transport.GattTransportFactory
 import com.watchcompanion.app.ble.transport.WatchScanner
 import com.watchcompanion.app.data.diet.BarcodeLookupRepository
+import com.watchcompanion.app.data.diet.MealPhotoImporter
+import com.watchcompanion.app.data.diet.MealPhotoStorage
 import com.watchcompanion.app.data.diet.PhotoEstimateRepository
 import com.watchcompanion.app.data.local.AvatarStorage
 import com.watchcompanion.app.data.local.WatchDatabase
@@ -48,6 +50,8 @@ interface AppContainer {
     val secureTokenStore: SecureTokenStore
     val tokenProvider: BearerTokenProvider
     val avatarStorage: AvatarStorage
+    val mealPhotoStorage: MealPhotoStorage
+    val mealPhotoImporter: MealPhotoImporter
     val retentionPruner: RetentionPruner
     val apiClientFactory: WatchApiClientFactory
     val endpointResolver: ServerEndpointResolver
@@ -89,6 +93,20 @@ class DefaultAppContainer(
 
     override val avatarStorage: AvatarStorage by lazy {
         AvatarStorage(appContext, dispatchers)
+    }
+
+    override val mealPhotoStorage: MealPhotoStorage by lazy {
+        MealPhotoStorage(appContext, dispatchers)
+    }
+
+    override val mealPhotoImporter: MealPhotoImporter by lazy {
+        MealPhotoImporter(
+            context = appContext,
+            storage = mealPhotoStorage,
+            dietDao = database.dietDao(),
+            clock = clock,
+            dispatchers = dispatchers
+        )
     }
 
     override val retentionPruner: RetentionPruner by lazy {
@@ -165,6 +183,7 @@ class DefaultAppContainer(
                 endpointResolver = endpointResolver,
                 apiClientFactory = apiClientFactory,
                 avatarStorage = avatarStorage,
+                mealPhotoStorage = mealPhotoStorage,
                 retentionPruner = retentionPruner,
                 bleHandoffController = bleHandoffController,
                 applicationScope = applicationScope,

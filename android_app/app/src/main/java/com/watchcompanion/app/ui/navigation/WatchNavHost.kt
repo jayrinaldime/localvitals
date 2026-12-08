@@ -35,6 +35,7 @@ import com.watchcompanion.app.ble.BleSyncStatus
 import com.watchcompanion.app.ble.LiveMeasurementState
 import com.watchcompanion.app.ble.protocol.LiveMetricType
 import com.watchcompanion.app.core.AppContainer
+import com.watchcompanion.app.data.diet.StagedMealPhoto
 import com.watchcompanion.app.data.sync.SyncProgress
 import com.watchcompanion.app.domain.MealSlot
 import com.watchcompanion.app.ui.components.WatchTopBar
@@ -48,6 +49,7 @@ import com.watchcompanion.app.ui.diet.FoodPickerScreen
 import com.watchcompanion.app.ui.diet.FoodPickerTab
 import com.watchcompanion.app.ui.diet.FoodPickerViewModel
 import com.watchcompanion.app.ui.diet.ScannerMode
+import com.watchcompanion.app.ui.diet.ShareImportSheet
 import com.watchcompanion.app.ui.logs.BodyLogsViewModel
 import com.watchcompanion.app.ui.logs.BodyScreen
 import com.watchcompanion.app.ui.logs.DailyNotesViewModel
@@ -112,7 +114,9 @@ fun WatchAppShell(
     profileAvatarFile: File? = null,
     enableBackdropBlur: Boolean = true,
     requestedTab: String? = null,
-    onConsumeRequestedTab: () -> Unit = {}
+    onConsumeRequestedTab: () -> Unit = {},
+    stagedSharePhotos: List<StagedMealPhoto> = emptyList(),
+    onClearStagedSharePhotos: () -> Unit = {}
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -359,6 +363,30 @@ fun WatchAppShell(
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
+
+        if (stagedSharePhotos.isNotEmpty() && isSetupComplete && container != null) {
+            val activeUserId = viewModels.dietToday?.uiState?.collectAsStateWithLifecycle()?.value?.activeUserId
+            ShareImportSheet(
+                stagedPhotos = stagedSharePhotos,
+                onConfirmSave = { capturedTsUtc, slot ->
+                    val uid = activeUserId ?: return@ShareImportSheet
+                    container.applicationScope.launch(container.dispatchers.io) {
+                        container.mealPhotoImporter.commitStagedPhotos(
+                            userId = uid,
+                            staged = stagedSharePhotos,
+                            capturedTsUtc = capturedTsUtc,
+                            mealType = slot.wireValue
+                        )
+                        container.syncCoordinator.triggerForegroundSync()
+                    }
+                    onClearStagedSharePhotos()
+                },
+                onCancel = {
+                    container.mealPhotoImporter.cleanupStaged(stagedSharePhotos)
+                    onClearStagedSharePhotos()
+                }
+            )
+        }
     }
 }
 
@@ -411,6 +439,7 @@ private fun HandleRequestedTabEffect(
         when (requestedTab) {
             "settings", "watch" -> navController.navigate(WatchRoute.Settings) { launchSingleTop = true }
             "workout" -> navigateToTab(navController, TopLevelTab.WORKOUT)
+            "diet" -> navigateToTab(navController, TopLevelTab.DIET)
         }
         latestConsumeTab()
     }
@@ -636,6 +665,10 @@ private fun DietTabDestination(
             onUpdateMealEntry = dietTodayViewModel::updateMealEntry,
             onDeleteMealEntry = dietTodayViewModel::deleteMealEntry,
             onSaveMealAsCombo = dietTodayViewModel::saveMealAsCombo,
+            onUpdatePendingGroupSlot = dietTodayViewModel::updatePendingGroupSlot,
+            onUpdatePendingGroupTime = dietTodayViewModel::updatePendingGroupTime,
+            onDiscardMealPhoto = dietTodayViewModel::discardMealPhoto,
+            photoFileFor = dietTodayViewModel::photoFileFor,
             onSaveNutritionGoal = dietTodayViewModel::saveNutritionGoal
         ),
         isRefreshing = isRefreshing,
@@ -738,8 +771,6 @@ private fun FoodPickerDestination(
         onLogCombo = { combo -> vm.logCombo(combo) },
         onSaveCombo = vm::saveCombo,
         onDeleteCombo = vm::deleteCombo,
-        onAiInputTextChange = vm::setAiInputText,
-        onEstimateWithAi = vm::estimateWithAi,
         onLogManual = { name, label, grams, kcal, p, c, f, fib, sug, sod, alc, save, source ->
             vm.logManualEntry(name, label, grams, kcal, p, c, f, fib, sug, sod, alc, save, source)
         },
@@ -771,15 +802,14 @@ private fun DietScannerDestination(
     DietScannerScreen(
         uiState = state,
         onBackClick = onBackClick,
-        onSelectMode = vm::selectMode,
         onSelectSlot = vm::selectSlot,
         onToggleTorch = vm::toggleTorch,
         onBarcodeDetect = vm::onBarcodeDetected,
         onSwitchToLabelOcrWithBarcode = vm::switchToLabelOcrWithBarcode,
         onSetRunningOcr = vm::setRunningOcr,
-        onLabelOcrTextExtract = vm::onLabelOcrTextExtracted,
-        onSetRunningVlm = vm::setRunningVlm,
-        onPhotoCapture = vm::onPhotoCaptured,
+        onUnifiedCapture = vm::onUnifiedPhotoCaptured,
+        onGalleryImagesPick = vm::onGalleryImagesPicked,
+        onSaveToPendingInstead = vm::saveCurrentPhotoToPending,
         onSelectLocalPhotoMatch = vm::selectLocalPhotoMatch,
         onRequestVlmEstimate = vm::requestVlmEstimate,
         onUpdateDraft = vm::updateConfirmationDraft,

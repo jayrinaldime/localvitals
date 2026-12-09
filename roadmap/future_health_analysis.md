@@ -2,7 +2,7 @@
 
 > **Status:** Planned (Data-Accumulation Phase)  
 > **Target Component:** `core/src/core/analytics/` · `skills/watch-health/` · `sync_server/` (improved HA `sleep_detected`) · optional `web_dashboard/` views  
-> **Related Specs:** [`home_assistant_integration.md`](./home_assistant_integration.md) · [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md) · [`done/diet_and_calorie_tracking.md`](./done/diet_and_calorie_tracking.md) · [`done/gym_workout_tracking.md`](./done/gym_workout_tracking.md)
+> **Related Specs:** [`health_coach_agent.md`](./health_coach_agent.md) · [`home_assistant_integration.md`](./home_assistant_integration.md) · [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md) · [`done/diet_and_calorie_tracking.md`](./done/diet_and_calorie_tracking.md) · [`done/gym_workout_tracking.md`](./done/gym_workout_tracking.md)
 
 ---
 

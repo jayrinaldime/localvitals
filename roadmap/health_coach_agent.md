@@ -1,0 +1,71 @@
+# Feature: Health Coach Agent (`watch-health` → `health-coach`)
+
+> **Status:** Planned  
+> **Target Component:** `skills/health-coach/` (evolved/renamed from `skills/watch-health/`) · `core/src/core/analytics/` · `web_dashboard/` API  
+> **Related Specs:** [`future_health_analysis.md`](./future_health_analysis.md) · [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md) · [`done/diet_and_calorie_tracking.md`](./done/diet_and_calorie_tracking.md) · [`done/gym_workout_tracking.md`](./done/gym_workout_tracking.md)
+
+---
+
+## Overview
+
+As LocalVitals expands beyond smartwatch telemetry into diet tracking, gym training, body measurements, future CGM blood glucose, and supplement/drink trials, the `watch-health` skill name no longer reflects its full scope.
+
+This roadmap evolves and renames `watch-health` into **`health-coach`** — a **Personal Health Coach Agent** that turns longitudinal data from `watch_health.db` into grounded cause-and-effect insights, structured biweekly coaching, and closed-loop updates to your diet and gym plans.
+
+---
+
+## Architecture: Deterministic Analytics + Agentic Coach
+
+Keep math deterministic and coaching conversational:
+
+1. **Deterministic Analytics Engine (`core/src/core/analytics/` + backend API):**
+   - Computes all statistics, time-window alignments (e.g., $t_0$ post-meal HR/Energy/CGM windows, ON vs. OFF supplement effect sizes, 30-day rolling baselines, fatigue/deload indices, sleep error audits).
+   - Returns an explicit **Data Readiness status** per analysis module (`ready`, `calibrating (X/Y days)`, `insufficient_data`) so the coach never over-interprets sparse data.
+2. **Health Coach Agent (`skills/health-coach/`):**
+   - Consumes structured analytics + recent logs via backend scripts.
+   - Translates numbers into personalized **cause-and-effect coaching**, asks for subjective context (how workouts/meals/sleep felt), and proposes concrete adjustments.
+   - **Closed-Loop Action:** Once the user approves, applies updates directly via the backend API (updating active nutrition goals, saving/adjusting gym workout plans & weekly schedules, or logging notes/experiments).
+   - *(Device control commands like sync, vibrate/find, and sensor config remain available in the backend CLI so hardware management still works cleanly without cluttering coaching workflows.)*
+
+---
+
+## Core Coaching Modes
+
+### 1. Daily Readiness & Early-Warning Check-In
+- Evaluates overnight recovery (sleep, RHR, HRV, Energy Score) against personal 30-day baselines.
+- Flags early illness or overstress spikes (2+ consecutive nights of elevated sleeping HR + suppressed HRV) and recommends adjusting today's training load or bedtime.
+
+### 2. Cause-and-Effect Coach
+- Connects daily actions to measurable physiological outcomes using personal data (see [`future_health_analysis.md`](./future_health_analysis.md)):
+  - **Food → HR, Energy & Future CGM:** Explains which specific meals, macros, or late eating times drive post-meal HR elevation, Energy Score crashes, glucose spikes, or poorer overnight recovery—and estimates expected impact for recurring foods.
+  - **Training ↔ Recovery:** Explains what precedes your best gym sessions, when fatigue is accumulating toward a deload, and whether calorie deficits are quietly suppressing daily steps (NEAT).
+  - **Habits & Timing:** Highlights weekday vs. weekend drift ("social jetlag") and its carryover into early-week recovery.
+
+### 3. Biweekly Diet & Gym Coaching Loop (Every 14 Days)
+- Runs on-demand or via a recurring schedule:
+  1. **Goal & Body Check:** Rolling weight/body measurement trend vs. active goal and Weekly Adaptive TDEE.
+  2. **Diet Audit:** Specific foods/drinks/meal slots to remove, reduce, or swap (favoring items already in your Food Library).
+  3. **Gym Plan Audit:** Exercise progression, plateaus, per-muscle volume, body-measurement alignment, and subjective workout feel → concrete exercise/volume/split/deload updates.
+  4. **Apply Approved Changes:** Updates active nutrition targets or gym workout plans directly once confirmed.
+
+### 4. N-of-1 Experiment Coach (Vitamins, Supplements & Functional Drinks)
+- Helps design clean **ON vs. OFF** trials (changing one supplement/drink at a time—e.g., glycine, magnesium, glutathione, jasmine/herbal tea).
+- Tracks adherence and evaluates target metrics (such as nighttime awakenings / WASO, sleep efficiency, HRV, Energy Score, or gym output).
+- Delivers an honest verdict: **Measurable Positive Effect**, **No Measurable Wearable Effect** *(distinguishing "no effect" from micronutrients that need blood labs)*, or **Negative / Timing Tradeoff**.
+
+---
+
+## Guardrails & Coaching Principles
+
+- **Data-Readiness Gating:** Never claim personal correlations before minimum data windows are met; explicitly report calibration progress.
+- **Approval Before Mutation:** Always propose diet-goal or workout-plan edits clearly and wait for user confirmation before writing changes.
+- **Hardware & Medical Honesty:** Only reason over real tracked sensors/logs; provide lifestyle and training coaching, not medical diagnoses, and advise consulting a clinician for persistent anomalies.
+- **Privacy:** All coaching memory, reports, and personal data stay strictly local (never committed to the public repository).
+
+---
+
+## Phased Rollout
+
+1. **Phase 1 — Rename & Biweekly Coaching Workflow:** Rename `skills/watch-health/` → `skills/health-coach/` (keeping CLI compatibility), formalize the structured 14-day diet + gym coaching loop, and add a `readiness` check to `health_report.py`.
+2. **Phase 2 — Cause-and-Effect Analytics Integration:** Wire backend analytics endpoints from [`future_health_analysis.md`](./future_health_analysis.md) (post-meal HR/Energy response, late-meal sleep impact, NEAT drift, fatigue/deload, multi-sensor sleep calibration) into the coach as each data window matures.
+3. **Phase 3 — N-of-1 Experiments & CGM Coaching:** Add structured supplement/drink trial tracking (`supplement_schedules` / `supplement_logs`) and CGM glycemic response coaching (`glucose_readings`) once those data streams are integrated.

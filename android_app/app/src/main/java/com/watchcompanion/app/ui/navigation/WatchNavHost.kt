@@ -209,7 +209,6 @@ fun WatchAppShell(
                     DietTabDestination(
                         container = container,
                         dietTodayViewModel = viewModels.dietToday,
-                        dailyNotesViewModel = viewModels.dailyNotes,
                         onOpenFoodPicker = { slot, tab, date ->
                             navController.navigate(
                                 WatchRoute.FoodPicker(
@@ -233,8 +232,7 @@ fun WatchAppShell(
                 composable<WatchRoute.Notes> {
                     NotesTabDestination(
                         container = container,
-                        dailyNotesViewModel = viewModels.dailyNotes,
-                        dietTodayViewModel = viewModels.dietToday
+                        dailyNotesViewModel = viewModels.dailyNotes
                     )
                 }
                 composable<WatchRoute.Body> {
@@ -643,7 +641,6 @@ private fun rememberBleFirstRefreshState(container: AppContainer): Pair<Boolean,
 private fun DietTabDestination(
     container: AppContainer?,
     dietTodayViewModel: DietTodayViewModel?,
-    dailyNotesViewModel: DailyNotesViewModel?,
     onOpenFoodPicker: (MealSlot, FoodPickerTab, LocalDate) -> Unit,
     onOpenScanner: (MealSlot, ScannerMode, LocalDate) -> Unit
 ) {
@@ -673,18 +670,12 @@ private fun DietTabDestination(
             onSaveNutritionGoal = dietTodayViewModel::saveNutritionGoal
         ),
         isRefreshing = isRefreshing,
-        onRefresh = onRefresh,
-        onStepOtherDate = { delta -> dailyNotesViewModel?.stepDate(delta) },
-        onSelectOtherDate = { date -> dailyNotesViewModel?.selectDate(date) }
+        onRefresh = onRefresh
     )
 }
 
 @Composable
-private fun NotesTabDestination(
-    container: AppContainer?,
-    dailyNotesViewModel: DailyNotesViewModel?,
-    dietTodayViewModel: DietTodayViewModel?
-) {
+private fun NotesTabDestination(container: AppContainer?, dailyNotesViewModel: DailyNotesViewModel?) {
     if (container == null || dailyNotesViewModel == null) {
         NotesPlaceholderScreen()
         return
@@ -710,9 +701,7 @@ private fun NotesTabDestination(
         onNotesTextChange = dailyNotesViewModel::updateNotesText,
         onReloadRemoteNote = dailyNotesViewModel::reloadFromPersisted,
         onSaveNote = dailyNotesViewModel::saveNote,
-        onDeleteNote = dailyNotesViewModel::deleteNote,
-        onStepOtherDate = { delta -> dietTodayViewModel?.stepDate(delta) },
-        onSelectOtherDate = { date -> dietTodayViewModel?.selectDate(date) }
+        onDeleteNote = dailyNotesViewModel::deleteNote
     )
 }
 

@@ -64,8 +64,21 @@ Keep math deterministic and coaching conversational:
 
 ---
 
+## Supporting Capabilities
+
+1. **Coach Memory / Intervention Log (`coach_interventions` table):**
+   - Records every user-approved coaching change (date, change made, hypothesis, target metric, evaluation window) so the coach automatically evaluates 2–4 weeks later whether its previous recommendation actually worked.
+2. **Periodic Blood Lab Results (`lab_results` table):**
+   - Stores dated blood test markers (Vitamin D, B12, iron/ferritin, HbA1c, fasting glucose, lipids, etc.) to close the wearable blind spot for micronutrient/vitamin efficacy and long-term metabolic health.
+3. **Standardized Confounder Tags (`daily_notes`):**
+   - A small set of consistent 1-tap tags (`alcohol`, `late_caffeine`, `sick`, `travel`, `high_work_stress`, `sore`) so longitudinal analyses and N-of-1 trials can automatically control for or exclude noisy days.
+4. **Event-Driven Check-Ins (Beyond the Biweekly Cadence):**
+   - Trigger lightweight proactive check-ins only when a concrete threshold fires: 2+ nights of illness/overstress baseline drift, an N-of-1 supplement trial reaching its evaluation milestone, or a 2-week weight/calorie trend drifting off-goal.
+
+---
+
 ## Phased Rollout
 
-1. **Phase 1 — Rename & Biweekly Coaching Workflow:** Rename `skills/watch-health/` → `skills/health-coach/` (keeping CLI compatibility), formalize the structured 14-day diet + gym coaching loop, and add a `readiness` check to `health_report.py`.
-2. **Phase 2 — Cause-and-Effect Analytics Integration:** Wire backend analytics endpoints from [`future_health_analysis.md`](./future_health_analysis.md) (post-meal HR/Energy response, late-meal sleep impact, NEAT drift, fatigue/deload, multi-sensor sleep calibration) into the coach as each data window matures.
-3. **Phase 3 — N-of-1 Experiments & CGM Coaching:** Add structured supplement/drink trial tracking (`supplement_schedules` / `supplement_logs`) and CGM glycemic response coaching (`glucose_readings`) once those data streams are integrated.
+1. **Phase 1 — Rename & Biweekly Coaching Workflow:** Rename `skills/watch-health/` → `skills/health-coach/` (keeping CLI compatibility), formalize the structured 14-day diet + gym coaching loop, standardize confounder tags in `daily_notes`, and add a `readiness` check to `health_report.py`.
+2. **Phase 2 — Cause-and-Effect Analytics & Coach Memory:** Wire backend analytics endpoints from [`future_health_analysis.md`](./future_health_analysis.md) (post-meal HR/Energy response, late-meal sleep impact, caffeine/fluid cutoff, NEAT drift, fatigue/deload, multi-sensor sleep calibration) plus `coach_interventions` tracking and event-driven check-in triggers.
+3. **Phase 3 — N-of-1 Experiments, Lab Markers & CGM Coaching:** Add structured supplement/drink trial tracking (`supplement_schedules` / `supplement_logs`), `lab_results` storage, and CGM glycemic response coaching (`glucose_readings`).

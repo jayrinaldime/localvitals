@@ -25,6 +25,7 @@ Once sufficient longitudinal data accumulates in `watch_health.db`, use LocalVit
 | **Early Illness / Stress-Spike Detection** | **3–4 weeks** | Overnight `heart_rate_5m`, `hrv_30m`, `stress_30m`, `spo2_hourly` (personal 30-day baseline) |
 | **Post-Meal HR & Energy Response (Food Triggers)** | **3–4 weeks** (~60–90 meals) | Accurately timestamped `food_logs` + `heart_rate_5m`, `energy_scores_5m`, `stress_30m`, `activity_15m` (rest filter) |
 | **Late-Meal & Diet Impact on Sleep** | **4 weeks** (~25–30 nights) | Timestamped `food_logs` + overnight `heart_rate_5m`, `hrv_30m`, `sleep_sessions` (+ `daily_notes` quality) |
+| **Personal Caffeine & Late-Fluid Cutoff** | **4 weeks** (~25–30 nights) | Timestamped drink/caffeine logs (`food_logs` / `water_logs`) + `sleep_sessions` (onset, awakenings/WASO) + `daily_notes` |
 | **NEAT & Deficit Compensation Check** | **4 weeks** | `activity_15m` (steps) + `food_logs` + gym workouts (training vs. rest days) |
 | **Weekday vs. Weekend Drift ("Social Jetlag")** | **4–6 weeks** (4–6 weekends) | `sleep_sessions` / `daily_notes` + `food_logs` + `activity_15m` + morning recovery |
 | **Best Gym Session Predictors** | **6–8 weeks** (~18–24 sessions) | Gym logs + session feel notes + prior 24–48h `food_logs`, `sleep_sessions`, morning `hrv_30m` |
@@ -161,8 +162,12 @@ Keep each biweekly review concise and actionable:
   - *Training & Body:* Gym workout tonnage/PRs, recovery feel, and `body_weight_logs` (e.g., expected water-weight shift with creatine).
   - *Glycemic (if CGM active):* Post-meal ΔGlucose and iAUC.
 - **Explicit Verdict Framework (Including "No Measurable Effect"):**
-  - Compare ON vs. OFF windows while controlling for major confounders (training vs. rest days, alcohol, late meals, illness tags) and require shifts to exceed the personal rolling noise floor ($\sigma_{30}$).
+  - Compare ON vs. OFF windows while controlling for major confounders via standardized `daily_notes` tags (`alcohol`, `late_caffeine`, `sick`, `travel`, `high_work_stress`, `sore`) and training vs. rest days, requiring shifts to exceed the personal rolling noise floor ($\sigma_{30}$).
   - Output one of three verdicts per supplement:
     1. **Measurable Positive Effect:** Consistent improvement in target metrics beyond normal day-to-day variance.
-    2. **No Measurable Wearable Effect:** Metric delta stays within normal noise — explicitly flags whether the supplement shows no observable impact *(noting that some micronutrients like Vitamin D, B12, or iron require periodic blood labs rather than watch sensors to verify efficacy)*.
+    2. **No Measurable Wearable Effect:** Metric delta stays within normal noise — explicitly flags whether the supplement shows no observable impact *(cross-referencing periodic `lab_results` when available, since micronutrients like Vitamin D, B12, or iron require blood labs rather than watch sensors to verify efficacy)*.
     3. **Negative / Timing Tradeoff:** Worsens a secondary metric (e.g., late-day stimulant or B-complex delaying sleep onset or elevating sleeping HR), suggesting a timing change or discontinuation.
+
+### J. Personal Caffeine & Late-Fluid Cutoff Analysis
+- **Minimum Data:** **4 weeks** (~25–30 nights) of timestamped drink/caffeine logs (`food_logs` / `water_logs`) + `sleep_sessions` (sleep onset, deep sleep, nighttime awakening count, WASO) + `daily_notes`.
+- **Question Answered:** After what cutoff hour does caffeine measurably delay your sleep onset or reduce deep sleep/HRV—and does late-evening fluid intake drive nighttime awakenings?

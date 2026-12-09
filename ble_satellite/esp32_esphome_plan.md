@@ -89,7 +89,7 @@ Before touching `sync_server` daemon loops, verify `HK13_XXXX` works reliably th
   - Maintains persistent `APIClient` TCP connections with automatic reconnect to each configured ESP32 proxy (`0..N`).
   - Subscribes to `subscribe_bluetooth_le_raw_advertisements` on each proxy to continuously track `(scanner_id, room, rssi, last_seen_utc)` for every active profile watch (`_load_active_targets()`).
   - Exposes a unified `BLEOperations` interface combining optional local BlueZ + `0..N` ESP32 proxies:
-    - **Presence:** Watch is `home` (`ON`) if *any* scanner (local or proxy) observed it within the freshness window; expose `room` / `scanner_id` in Home Assistant MQTT attributes.
+    - **Presence:** Watch is `home` (`ON`) if *any* scanner (local or proxy) observed it within the freshness window (whole-home presence only; room-level BLE tracking is left to Home Assistant natively over the same ESPHome proxies — see [`roadmap/home_assistant_integration.md`](../roadmap/home_assistant_integration.md)).
     - **Sync & On-Demand Commands (`find_device`, `vibrate`):** Attempt connection via available scanners/proxies that can reach `device_mac` (trying proxies that saw the watch / local adapter); `WatchRepository` handles all deduplication centrally.
     - **Parallel Multi-Room Syncs:** Each ESP32 has its own BLE radio (supporting up to 3 concurrent GATT slots), allowing multiple profiles' watches in different rooms to sync concurrently without blocking each other.
 

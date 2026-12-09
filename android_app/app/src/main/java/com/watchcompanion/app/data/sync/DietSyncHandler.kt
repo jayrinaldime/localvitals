@@ -144,6 +144,35 @@ internal object DietSyncHandler {
         }
     }
 
+    suspend fun downloadMissingMealPhotoImages(
+        service: WatchApiService,
+        database: WatchDatabase,
+        mealPhotoStorage: MealPhotoStorage?,
+        userId: Long,
+        userSlug: String?
+    ) {
+        if (mealPhotoStorage == null) return
+        val dao = database.dietDao()
+        val candidates = dao.getMealPhotosWithImage(userId)
+        for (photo in candidates) {
+            if (mealPhotoStorage.getExistingFile(photo.clientUuid) != null) continue
+            try {
+                val response = service.downloadPendingMealPhotoImage(
+                    clientUuid = photo.clientUuid,
+                    userId = userSlug
+                )
+                val bytes = response.body()?.bytes()
+                if (response.isSuccessful && bytes != null && bytes.isNotEmpty()) {
+                    mealPhotoStorage.saveBytes(photo.clientUuid, bytes)
+                }
+            } catch (exc: CancellationException) {
+                throw exc
+            } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                // Best-effort download; next foreground sync retries any still-missing JPEGs.
+            }
+        }
+    }
+
     suspend fun mergePulledPage(
         database: WatchDatabase,
         userId: Long,

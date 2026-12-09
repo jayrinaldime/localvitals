@@ -108,6 +108,12 @@ interface WatchApiService {
         @Body body: RequestBody,
         @Query("user_id") userId: String? = null
     ): ResponseBody
+
+    @GET("api/v1/diet/pending-photos/{clientUuid}/image")
+    suspend fun downloadPendingMealPhotoImage(
+        @Path("clientUuid") clientUuid: String,
+        @Query("user_id") userId: String? = null
+    ): RetrofitResponse<ResponseBody>
 }
 
 /**

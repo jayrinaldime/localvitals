@@ -196,6 +196,13 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
             retentionDays = prefs.retentionDays,
             forceFullBackfill = forceFullBackfill
         )
+        DietSyncHandler.downloadMissingMealPhotoImages(
+            service = service,
+            database = database,
+            mealPhotoStorage = deps.mealPhotoStorage,
+            userId = activeUserId,
+            userSlug = userSlug
+        )
 
         AvatarSyncHelper.reconcileProfileAvatar(
             service = service,

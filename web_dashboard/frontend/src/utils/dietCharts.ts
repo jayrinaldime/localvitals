@@ -148,5 +148,5 @@ export function formatMealPinTooltipHtml(pin: TimelineMealPin): string {
       return `<div>• <b>${mealLabel}</b>: ${e.name} (${Math.round(e.kcal)} kcal${macroText})</div>`;
     })
     .join("");
-  return `<div style="margin-top:4px;padding-top:4px;border-top:1px solid rgba(56,189,248,0.28);font-size:11px;color:#7dd3fc"><div>🍽 <b>Meal ${pin.timeLabel}</b> · ${pin.totalKcal} kcal</div>${items}</div>`;
+  return `<div style="margin-top:4px;padding-top:4px;border-top:1px solid rgba(56,189,248,0.28);font-size:11px;color:var(--meal-pin-text,#7dd3fc)"><div>🍽 <b>Meal ${pin.timeLabel}</b> · ${pin.totalKcal} kcal</div>${items}</div>`;
 }

@@ -86,7 +86,8 @@ data class TodayDependencies(
     val syncWatch: suspend () -> BleSyncResult,
     val hasPairedWatch: Flow<Boolean>,
     val clock: Clock,
-    val zoneId: ZoneId = ZoneId.systemDefault()
+    val zoneId: ZoneId = ZoneId.systemDefault(),
+    val selectedDateFlow: MutableStateFlow<LocalDate>? = null
 ) {
     constructor(container: AppContainer) : this(
         dashboardDao = container.database.dashboardDao(),
@@ -106,7 +107,8 @@ data class TodayDependencies(
                 container.database.profileDao().observeActiveAssignments(uid).map { it.isNotEmpty() }
             }
         },
-        clock = container.clock
+        clock = container.clock,
+        selectedDateFlow = container.sharedSelectedDate
     )
 }
 
@@ -130,7 +132,7 @@ private data class GroupB(
 class TodayViewModel(private val deps: TodayDependencies) : ViewModel() {
     constructor(container: AppContainer) : this(TodayDependencies(container))
 
-    private val selectedDate = MutableStateFlow(today())
+    private val selectedDate = deps.selectedDateFlow ?: MutableStateFlow(today())
     private val refreshing = MutableStateFlow(false)
     private val _uiState = MutableStateFlow(TodayUiState(selectedDate = selectedDate.value))
     val uiState: StateFlow<TodayUiState> = _uiState.asStateFlow()

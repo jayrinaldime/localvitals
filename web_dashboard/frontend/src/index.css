@@ -9,6 +9,7 @@
   --text-primary: #f1f5f9;
   --text-secondary: #94a3b8;
   --text-muted: #64748b;
+  --meal-pin-text: #7dd3fc;
 
   --metric-energy: #38bdf8;
   --metric-hr: #fb7185;
@@ -36,6 +37,7 @@ html.light {
   --text-primary: #0f172a;
   --text-secondary: #475569;
   --text-muted: #64748b;
+  --meal-pin-text: #0369a1;
   color-scheme: light;
 }
 
@@ -104,6 +106,25 @@ html.light .text-teal-300 {
 html.light .border-white\/5,
 html.light .border-white\/10 {
   border-color: rgba(15, 23, 42, 0.1);
+}
+
+html.light .border-white\/15 {
+  border-color: rgba(15, 23, 42, 0.16);
+}
+
+html.light .border-slate-800\/60 {
+  border-color: var(--border-subtle);
+}
+
+html.light .bg-slate-900 {
+  background-color: var(--bg-surface);
+}
+
+html.light .bg-slate-900\/80,
+html.light .bg-slate-900\/70,
+html.light .bg-slate-900\/50,
+html.light .bg-slate-900\/40 {
+  background-color: var(--bg-elevated);
 }
 
 html.light .divide-white\/5 > :not(:last-child) {

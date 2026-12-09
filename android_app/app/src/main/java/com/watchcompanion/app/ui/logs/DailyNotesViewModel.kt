@@ -32,14 +32,16 @@ data class DailyNotesDependencies(
     val preferencesRepository: PreferencesRepository,
     val onTriggerForegroundSync: () -> Unit,
     val clock: Clock,
-    val zoneId: ZoneId = ZoneId.systemDefault()
+    val zoneId: ZoneId = ZoneId.systemDefault(),
+    val selectedDateFlow: MutableStateFlow<LocalDate>? = null
 ) {
     constructor(container: AppContainer) : this(
         dailyNoteDao = container.database.dailyNoteDao(),
         profileDao = container.database.profileDao(),
         preferencesRepository = container.preferencesRepository,
         onTriggerForegroundSync = { container.syncCoordinator.triggerForegroundSync() },
-        clock = container.clock
+        clock = container.clock,
+        selectedDateFlow = container.sharedSelectedDate
     )
 }
 
@@ -86,7 +88,7 @@ class DailyNotesViewModel(private val deps: DailyNotesDependencies) : ViewModel(
     constructor(container: AppContainer) : this(DailyNotesDependencies(container))
 
     private val initialToday = currentTodayDate()
-    private val selectedDateFlow = MutableStateFlow(initialToday)
+    private val selectedDateFlow = deps.selectedDateFlow ?: MutableStateFlow(initialToday)
     private val _uiState = MutableStateFlow(
         DailyNotesUiState(
             selectedDate = initialToday,

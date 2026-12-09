@@ -279,6 +279,13 @@ interface DietDao {
     suspend fun getUnuploadedMealPhotos(userId: Long): List<PendingMealPhotoEntity>
 
     @Query(
+        "SELECT * FROM pending_meal_photos " +
+            "WHERE user_id = :userId AND has_image = 1 AND deleted_utc IS NULL " +
+            "ORDER BY captured_ts_utc DESC"
+    )
+    suspend fun getMealPhotosWithImage(userId: Long): List<PendingMealPhotoEntity>
+
+    @Query(
         "UPDATE pending_meal_photos SET sync_state = '${SyncState.SYNCED}' " +
             "WHERE user_id = :userId AND client_uuid IN (:clientUuids)"
     )

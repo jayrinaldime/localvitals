@@ -40,6 +40,48 @@ function applyLightThemeOption(opt: EChartsCoreOption): EChartsCoreOption {
       monthLabel: { color: "#475569", fontSize: 10 },
     };
   }
+  if (Array.isArray(next.series)) {
+    next.series = next.series.map((rawSeries) => {
+      if (!rawSeries || typeof rawSeries !== "object") return rawSeries;
+      const series = rawSeries as Record<string, unknown>;
+      if (!series.markLine || typeof series.markLine !== "object") return rawSeries;
+      const markLine = series.markLine as Record<string, unknown>;
+      if (!Array.isArray(markLine.data)) return rawSeries;
+      const adaptedData = markLine.data.map((rawItem) => {
+        if (!rawItem || typeof rawItem !== "object") return rawItem;
+        const item = rawItem as Record<string, unknown>;
+        const lineStyle =
+          item.lineStyle && typeof item.lineStyle === "object"
+            ? (item.lineStyle as Record<string, unknown>)
+            : null;
+        const label =
+          item.label && typeof item.label === "object"
+            ? (item.label as Record<string, unknown>)
+            : null;
+        const nextLineStyle =
+          lineStyle && lineStyle.color === "#38bdf8"
+            ? { ...lineStyle, color: "#0284c7" }
+            : lineStyle;
+        const nextLabel =
+          label && label.backgroundColor === "rgba(17, 22, 34, 0.85)"
+            ? {
+                ...label,
+                color: label.color === "#38bdf8" ? "#0369a1" : label.color,
+                backgroundColor: "rgba(241, 245, 249, 0.92)",
+              }
+            : label;
+        return {
+          ...item,
+          ...(nextLineStyle ? { lineStyle: nextLineStyle } : {}),
+          ...(nextLabel ? { label: nextLabel } : {}),
+        };
+      });
+      return {
+        ...series,
+        markLine: { ...markLine, data: adaptedData },
+      };
+    });
+  }
   return next as EChartsCoreOption;
 }
 

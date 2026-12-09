@@ -103,7 +103,8 @@ data class WorkoutHomeDependencies(
     val beginnerExerciseSeeder: BeginnerExerciseSeeder,
     val clock: Clock,
     val dispatchers: CoroutineDispatchers,
-    val onTriggerSync: () -> Unit = {}
+    val onTriggerSync: () -> Unit = {},
+    val selectedDateFlow: MutableStateFlow<LocalDate>? = null
 ) {
     constructor(container: AppContainer) : this(
         profileDao = container.database.profileDao(),
@@ -113,7 +114,8 @@ data class WorkoutHomeDependencies(
         beginnerExerciseSeeder = container.beginnerExerciseSeeder,
         clock = container.clock,
         dispatchers = container.dispatchers,
-        onTriggerSync = { container.syncCoordinator.triggerForegroundSync() }
+        onTriggerSync = { container.syncCoordinator.triggerForegroundSync() },
+        selectedDateFlow = container.sharedSelectedDate
     )
 }
 
@@ -125,7 +127,7 @@ class WorkoutHomeViewModel(private val deps: WorkoutHomeDependencies) : ViewMode
         Instant.ofEpochSecond(deps.clock.nowEpochSeconds()),
         ZoneId.systemDefault()
     )
-    private val selectedDateFlow = MutableStateFlow(initialToday)
+    private val selectedDateFlow = deps.selectedDateFlow ?: MutableStateFlow(initialToday)
     private val nudgeDismissedFlow = MutableStateFlow(false)
     private val editSplitModeFlow = MutableStateFlow(false)
 

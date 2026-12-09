@@ -34,8 +34,12 @@ import com.watchcompanion.app.data.sync.SyncCoordinatorDependencies
 import com.watchcompanion.app.data.workout.BeginnerExerciseSeeder
 import com.watchcompanion.app.notifications.BatteryAlertNotifier
 import com.watchcompanion.app.notifications.WatchBatteryNotifier
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Manual dependency injection container owned by [com.watchcompanion.app.WatchCompanionApp].
@@ -68,6 +72,7 @@ interface AppContainer {
     val barcodeLookupRepository: BarcodeLookupRepository
     val photoEstimateRepository: PhotoEstimateRepository
     val beginnerExerciseSeeder: BeginnerExerciseSeeder
+    val sharedSelectedDate: MutableStateFlow<LocalDate>
 }
 
 class DefaultAppContainer(
@@ -77,6 +82,11 @@ class DefaultAppContainer(
 ) : AppContainer {
     override val appContext: Context = context.applicationContext
     override val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob() + dispatchers.default)
+    override val sharedSelectedDate: MutableStateFlow<LocalDate> by lazy {
+        MutableStateFlow(
+            Instant.ofEpochSecond(clock.nowEpochSeconds()).atZone(ZoneId.systemDefault()).toLocalDate()
+        )
+    }
 
     override val database: WatchDatabase by lazy {
         WatchDatabase.create(appContext)

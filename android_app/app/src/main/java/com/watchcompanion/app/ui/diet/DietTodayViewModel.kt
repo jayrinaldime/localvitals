@@ -61,7 +61,8 @@ data class DietTodayDependencies(
     val onTriggerForegroundSync: () -> Unit,
     val clock: Clock,
     val zoneId: ZoneId = ZoneId.systemDefault(),
-    val uuidGenerator: () -> String = { UUID.randomUUID().toString() }
+    val uuidGenerator: () -> String = { UUID.randomUUID().toString() },
+    val selectedDateFlow: MutableStateFlow<LocalDate>? = null
 ) {
     constructor(container: AppContainer) : this(
         dietDao = container.database.dietDao(),
@@ -72,7 +73,8 @@ data class DietTodayDependencies(
         preferencesRepository = container.preferencesRepository,
         mealPhotoStorage = container.mealPhotoStorage,
         onTriggerForegroundSync = { container.syncCoordinator.triggerForegroundSync() },
-        clock = container.clock
+        clock = container.clock,
+        selectedDateFlow = container.sharedSelectedDate
     )
 }
 
@@ -125,7 +127,7 @@ data class DietTodayUiState(
 class DietTodayViewModel(private val deps: DietTodayDependencies) : ViewModel() {
     constructor(container: AppContainer) : this(DietTodayDependencies(container))
 
-    private val selectedDateFlow = MutableStateFlow(currentTodayDate())
+    private val selectedDateFlow = deps.selectedDateFlow ?: MutableStateFlow(currentTodayDate())
     private val _uiState =
         MutableStateFlow(DietTodayUiState(selectedDate = selectedDateFlow.value, todayDate = selectedDateFlow.value))
     val uiState: StateFlow<DietTodayUiState> = _uiState.asStateFlow()

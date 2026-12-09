@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.watchcompanion.app.ble.BleHandoffController
 import com.watchcompanion.app.ble.WifiSsidProvider
+import com.watchcompanion.app.data.diet.MealPhotoStorage
 import com.watchcompanion.app.data.local.AvatarStorage
 import com.watchcompanion.app.data.local.WatchDatabase
 import com.watchcompanion.app.data.local.entity.FoodItemEntity
@@ -31,8 +32,12 @@ import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okio.Buffer
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -94,7 +99,128 @@ class SyncCoordinatorDietTest {
         assertTrue(note?.tagsJson?.contains("alcohol") == true)
     }
 
-    private suspend fun buildCoordinator(dispatcher: TestDispatcher, now: Long): SyncCoordinator {
+    @Test
+    fun `syncNow downloads missing meal photo images from server`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val now = 1_765_000_000L
+        val dispatchers = TestCoroutineDispatchers(dispatcher)
+        val photoStorage = MealPhotoStorage(File(tempFolder.root, "meal_photos"), dispatchers)
+        val cachedBytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0x01)
+        val downloadedBytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0x42)
+        photoStorage.saveBytes("photo-cached-2", cachedBytes)
+
+        val coordinator = buildCoordinator(dispatcher, now, mealPhotoStorage = photoStorage)
+        database.profileDao().upsertProfile(
+            UserProfileEntity(
+                userId = 1L,
+                slug = "alice",
+                displayName = "Alice",
+                createdUtc = now,
+                updatedUtc = now
+            )
+        )
+        enqueueMealPhotoPullResponses(downloadedBytes)
+
+        val outcome = coordinator.syncNow()
+        assertTrue("Expected Success but got $outcome", outcome is SyncOutcome.Success)
+
+        val saved = photoStorage.getExistingFile("photo-remote-1")
+        assertNotNull(saved)
+        assertArrayEquals(downloadedBytes, saved!!.readBytes())
+        assertArrayEquals(cachedBytes, photoStorage.getExistingFile("photo-cached-2")!!.readBytes())
+        assertNull(photoStorage.getExistingFile("photo-noimg-3"))
+
+        val recordedPaths = buildList {
+            repeat(server.requestCount) { add(server.takeRequest().path.orEmpty()) }
+        }
+        assertTrue(
+            recordedPaths.any { it.contains("/api/v1/diet/pending-photos/photo-remote-1/image") }
+        )
+        assertTrue(
+            recordedPaths.none { it.contains("/api/v1/diet/pending-photos/photo-cached-2/image") }
+        )
+    }
+
+    private fun enqueueMealPhotoPullResponses(downloadedBytes: ByteArray) {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"sync_version":"v1","server_utc":1765000100}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"sync_version":"v1","server_utc":1765000100}"""))
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """
+                {
+                  "schema_version": 1,
+                  "server_utc": 1765000100,
+                  "sync_version": "v2",
+                  "retention_days": 30,
+                  "since_utc": 0,
+                  "has_more": false,
+                  "profile": {
+                    "user_id": 1,
+                    "slug": "alice",
+                    "display_name": "Alice",
+                    "timezone": "UTC",
+                    "unit_system": "metric",
+                    "assigned_watches": []
+                  },
+                  "pending_meal_photos": [
+                    {
+                      "client_uuid": "photo-remote-1",
+                      "meal_group_uuid": "group-1",
+                      "local_date": "2026-12-09",
+                      "captured_ts_utc": 1765000050,
+                      "meal_type": "lunch",
+                      "status": "logged",
+                      "meal_entry_client_uuid": "meal-1",
+                      "has_image": true,
+                      "created_utc": 1765000050,
+                      "updated_utc": 1765000050
+                    },
+                    {
+                      "client_uuid": "photo-cached-2",
+                      "meal_group_uuid": "group-1",
+                      "local_date": "2026-12-09",
+                      "captured_ts_utc": 1765000040,
+                      "meal_type": "lunch",
+                      "status": "pending",
+                      "has_image": true,
+                      "created_utc": 1765000040,
+                      "updated_utc": 1765000040
+                    },
+                    {
+                      "client_uuid": "photo-noimg-3",
+                      "meal_group_uuid": "group-2",
+                      "local_date": "2026-12-09",
+                      "captured_ts_utc": 1765000030,
+                      "meal_type": "snack",
+                      "status": "pending",
+                      "has_image": false,
+                      "created_utc": 1765000030,
+                      "updated_utc": 1765000030
+                    }
+                  ]
+                }
+                """.trimIndent()
+            )
+        )
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .addHeader("Content-Type", "image/jpeg")
+                .setBody(Buffer().write(downloadedBytes))
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """[{"user_id":1,"slug":"alice","display_name":"Alice",""" +
+                    """"timezone":"UTC","unit_system":"metric","is_default":true,"updated_utc":1765000000}]"""
+            )
+        )
+    }
+
+    private suspend fun buildCoordinator(
+        dispatcher: TestDispatcher,
+        now: Long,
+        mealPhotoStorage: MealPhotoStorage? = null
+    ): SyncCoordinator {
         val dispatchers = TestCoroutineDispatchers(dispatcher)
         val scope = CoroutineScope(dispatcher + SupervisorJob())
         val prefs = PreferencesRepository(
@@ -126,6 +252,7 @@ class SyncCoordinatorDietTest {
                 endpointResolver = endpointResolver,
                 apiClientFactory = apiFactory,
                 avatarStorage = AvatarStorage(File(tempFolder.root, "avatars"), dispatchers),
+                mealPhotoStorage = mealPhotoStorage,
                 retentionPruner = RetentionPruner(
                     retentionDao = database.retentionDao(),
                     clock = FakeClock(now),

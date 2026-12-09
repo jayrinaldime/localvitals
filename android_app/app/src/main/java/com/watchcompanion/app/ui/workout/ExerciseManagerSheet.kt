@@ -34,9 +34,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.watchcompanion.app.R
 import com.watchcompanion.app.data.local.entity.WorkoutExerciseEntity
@@ -173,8 +178,21 @@ fun ExerciseManagerSheet(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                 }
+                val isolateSheetFling = remember {
+                    object : NestedScrollConnection {
+                        override fun onPostScroll(
+                            consumed: Offset,
+                            available: Offset,
+                            source: NestedScrollSource
+                        ): Offset = if (source == NestedScrollSource.SideEffect) available else Offset.Zero
+
+                        override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity = available
+                    }
+                }
                 LazyColumn(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .nestedScroll(isolateSheetFling),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(uiState.exercises, key = { it.clientUuid }) { ex ->

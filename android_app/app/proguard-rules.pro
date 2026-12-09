@@ -29,6 +29,11 @@
 -keep @androidx.room.Entity class *
 -dontwarn androidx.room.paging.**
 
+# Preserve ML Kit / Firebase ComponentRegistrar constructors (R8 full mode strips <init>() otherwise)
+-keep class * implements com.google.firebase.components.ComponentRegistrar {
+    <init>();
+}
+
 # Suppress benign warnings from optional OkHttp / Conscrypt / BouncyCastle classes
 -dontwarn okhttp3.**
 -dontwarn okio.**

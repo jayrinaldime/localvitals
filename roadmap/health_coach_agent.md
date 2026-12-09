@@ -55,6 +55,30 @@ Keep math deterministic and coaching conversational:
 
 ---
 
+## Privacy & Repository Split (Karpathy-Style LLM Wiki Memory)
+
+To keep the public LocalVitals repository 100% free of personal health data while giving the coach rich, version-controlled long-term memory, split the system across **two repositories**:
+
+1. **Public Repo (`LocalVitals` — this repo):**
+   - Owns the data platform, `watch_health.db` schema, deterministic analytics engine (`core/src/core/analytics/`), backend APIs, and the generic `health-coach` skill/CLI client.
+2. **Private Repo (Personal `health-coach` Workspace — future separate repo):**
+   - Holds your personal **LLM-maintained Markdown Wiki / Memory** (inspired by Andrej Karpathy's LLM Wiki pattern), version-controlled in Git so every coaching decision and health shift has a clean diff history:
+     - `index.md` — master catalog of active goals, experiments, and learned personal insights.
+     - `log.md` — chronological append-only log of biweekly reviews, plan changes, and outcome checks.
+     - `goals.md` & `profile.md` — current targets, baselines, constraints/injuries, and food/training preferences.
+     - `triggers/` — learned food → HR / Energy / CGM responses and caffeine/fluid cutoffs.
+     - `training/` — split rationale, deload cadence, and exercise progression notes.
+     - `experiments/` — one page per N-of-1 vitamin/supplement/drink trial (ON/OFF windows, metrics, keep/drop verdict).
+     - `labs/` — structured summaries of periodic blood work (with optional raw PDFs kept locally).
+   - **Workflow:** On each biweekly review or check-in, the coach queries the LocalVitals API as the raw telemetry source of truth, updates the relevant Markdown memory pages in the private repo, evaluates past interventions, and commits the updated memory.
+3. **Public Starter Template (`templates/health-coach-workspace/` or GitHub Template Repo):**
+   - Provide a clean, zero-personal-data starter template containing the folder skeleton (`index.md`, `log.md`, `goals.md`, `profile.md`, `triggers/`, `training/`, `experiments/`, `labs/`), `AGENTS.md` coaching/wiki maintenance rules, `.gitignore`, and `.env.template` (for LocalVitals API URL/token).
+   - Anyone can clone it or click **"Use this template"** to spin up their own **private** Health Coach repo in minutes.
+4. **Model-Agnostic & Local-LLM Ready:**
+   - Because `health-coach` is built on standard Markdown instructions (`SKILL.md`), plain CLI scripts, and plain Markdown memory files—with all heavy math handled deterministically by the backend—users can run it with **any LLM** (Gemini, Claude, OpenAI) or **100% local/offline models** (e.g., Ollama, LM Studio, `llama.cpp`) so personal health data never leaves their own machine.
+
+---
+
 ## Guardrails & Coaching Principles
 
 - **Data-Readiness Gating:** Never claim personal correlations before minimum data windows are met; explicitly report calibration progress.
@@ -79,6 +103,6 @@ Keep math deterministic and coaching conversational:
 
 ## Phased Rollout
 
-1. **Phase 1 — Rename & Biweekly Coaching Workflow:** Rename `skills/watch-health/` → `skills/health-coach/` (keeping CLI compatibility), formalize the structured 14-day diet + gym coaching loop, standardize confounder tags in `daily_notes`, and add a `readiness` check to `health_report.py`.
+1. **Phase 1 — Rename, Template & Biweekly Coaching Workflow:** Rename `skills/watch-health/` → `skills/health-coach/` (keeping CLI compatibility), publish the public starter workspace template for private cloning, formalize the structured 14-day diet + gym coaching loop, standardize confounder tags in `daily_notes`, and add a `readiness` check to `health_report.py`.
 2. **Phase 2 — Cause-and-Effect Analytics & Coach Memory:** Wire backend analytics endpoints from [`future_health_analysis.md`](./future_health_analysis.md) (post-meal HR/Energy response, late-meal sleep impact, caffeine/fluid cutoff, NEAT drift, fatigue/deload, multi-sensor sleep calibration) plus `coach_interventions` tracking and event-driven check-in triggers.
 3. **Phase 3 — N-of-1 Experiments, Lab Markers & CGM Coaching:** Add structured supplement/drink trial tracking (`supplement_schedules` / `supplement_logs`), `lab_results` storage, and CGM glycemic response coaching (`glucose_readings`).

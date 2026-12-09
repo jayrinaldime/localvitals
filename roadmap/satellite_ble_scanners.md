@@ -1,6 +1,7 @@
 # Feature: Satellite Bluetooth Scanners (Remote BLE Proxies)
 
 > **Status:** Planned (Primary Path: **ESP32 + ESPHome Active Bluetooth Proxy**; Optional Fallback: Pi Zero `ble_satellite`)  
+> **Primary Implementation Plan (ESP32 ESPHome):** [`ble_satellite/esp32_esphome_plan.md`](../ble_satellite/esp32_esphome_plan.md)  
 > **Standalone Pi Zero PRD & Design (Fallback):** [`ble_satellite/prd.md`](../ble_satellite/prd.md) · [`ble_satellite/architectural_design.md`](../ble_satellite/architectural_design.md)  
 > **Target Component:** `core/` (`WatchBLEClient` pluggable `BleakClient` backend) + `sync_server/` (`aioesphomeapi` + `bleak-esphome` multi-proxy scanner pool) + ESP32 running stock ESPHome `bluetooth_proxy`
 

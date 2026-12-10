@@ -290,10 +290,11 @@ class BleProtocolGoldenTest {
     @Test
     fun `sleep 0x27 midnight crossing legacy 0x44 spo2 0x2a 0x49 stress 0x37 and hrv 0x39`() {
         // Midnight crossing sleep: endMin = 420 (07:00 on 2026-11-28), totalMin = 480 (8h -> starts 23:00 on 2026-11-27)
+        // Raw wire codes (e8/H1.java): 3=deep (120m), 2=light (240m), 4=rem (90m), 5=awake (30m)
         val block = byteArrayOf(0, 12) +
             u16LeBytes(1380) +
             u16LeBytes(420) +
-            byteArrayOf(1, 120.toByte(), 2, 240.toByte(), 3, 90, 4, 30)
+            byteArrayOf(3, 120.toByte(), 2, 240.toByte(), 4, 90, 5, 30)
         val sleepPayload = byteArrayOf(1) + block
         val sleepRes = SleepCodec.parseSleepBigData(MAC, sleepPayload, LocalDate.of(2026, 11, 28), 540)
         assertEquals(1, sleepRes.fetchedRaw)

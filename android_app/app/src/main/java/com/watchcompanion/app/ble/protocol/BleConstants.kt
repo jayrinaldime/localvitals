@@ -96,13 +96,14 @@ object BleConstants {
         "ring"
     )
 
+    // Verified against QWatch Pro e8/H1.java:m9651f: 0/1=gap, 2=light, 3=deep, 4=rem, 5=awake
     val SLEEP_STAGE_NAMES: Map<Int, String> = mapOf(
         0 to "awake",
-        1 to "deep",
+        1 to "awake",
         2 to "light",
-        3 to "rem",
-        4 to "awake",
-        5 to "nap"
+        3 to "deep",
+        4 to "rem",
+        5 to "awake"
     )
 
     private val MAC_REGEX = Regex("^[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}$")

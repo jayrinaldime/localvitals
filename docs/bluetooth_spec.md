@@ -196,7 +196,7 @@ All commands use the `de5bf728` service (`de5bf72a` write, `de5bf729` notify) an
 
 | BigData Cmd (Hex / Dec) | Feature | Request Payload | Response Payload Format | Source Reference |
 | --- | --- | --- | --- | --- |
-| `0x27` (39) | **New Sleep Protocol** | `[dayFlag, 0x01]` (`dayFlag`: `0x00`=today, `0xFF`=all days) | Concatenated day blocks; each block has header (`dayOffset`, `len`, `startMin`, `endMin`) followed by `(stage, durationMin)` pairs. | [`e8/H1.java`](../src_apk/decompiled/sources/e8/H1.java#L597-L618), [`O6/n.java`](../src_apk/decompiled/sources/O6/n.java#L128-L168) |
+| `0x27` (39) | **New Sleep Protocol** | `[dayFlag, 0x01]` (`dayFlag`: `0x00`=today, `0xFF`=all days) | Concatenated day blocks; each block has header (`dayOffset`, `len`, `startMin`, `endMin`) followed by `(stage, durationMin)` pairs. Raw wire stage codes (`e8/H1.java:m9651f`): `0`/`1`=gap, `2`=Light, `3`=Deep, `4`=REM, `5`=Awake. | [`e8/H1.java`](../src_apk/decompiled/sources/e8/H1.java#L597-L618), [`O6/n.java`](../src_apk/decompiled/sources/O6/n.java#L128-L168) |
 | `0x3E` (62) | **Nap Sleep Data** | Triggered alongside `0x27` | Same block format as `0x27`, with stage `0` = awake gap, non-zero = nap segment duration (min). | [`O6/n.java`](../src_apk/decompiled/sources/O6/n.java#L170-L250) |
 | `0x28` (40) | **Manual Heart Rate Sync** | `[0x00]` (today) or `[0xFF]` (all days) | List of manual HR measurements `(timestamp, bpm)`. | [`e8/S0.java`](../src_apk/decompiled/sources/e8/S0.java#L252-L264) |
 | `0x75` (117) | **Interval Heart Rate Sync** | `[dayOffset, subIndex]` | High-res / configurable interval HR array for `dayOffset`. | [`O6/n.java`](../src_apk/decompiled/sources/O6/n.java#L371-L375), [`e8/S0.java`](../src_apk/decompiled/sources/e8/S0.java#L280-L283) |

@@ -148,7 +148,7 @@ class MockWatchTransport:
                 bytes([1, 0, 10])
                 + (60).to_bytes(2, "little")
                 + (420).to_bytes(2, "little")
-                + bytes([1, 120, 2, 180, 3, 60])
+                + bytes([3, 120, 2, 180, 4, 60])
             )
         elif cmd_id == BD_NAP:
             data = b""

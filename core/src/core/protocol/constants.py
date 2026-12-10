@@ -65,12 +65,13 @@ LIVE_METRICS: dict[str, tuple[int, int, str, str]] = {
     "hrv": (10, 0x25, "HRV", "ms"),
 }
 
-# Sleep stage codes (BigData 0x27 / 0x3E)
+# Sleep stage codes (BigData 0x27 / 0x3E, verified against QWatch Pro e8/H1.java:m9651f)
+# Raw watch wire codes: 0/1 = non-sleep gap, 2 = light, 3 = deep, 4 = rem, 5 = awake
 SLEEP_STAGE_NAMES: dict[int, str] = {
     0: "awake",
-    1: "deep",
+    1: "awake",
     2: "light",
-    3: "rem",
-    4: "awake",
-    5: "nap",
+    3: "deep",
+    4: "rem",
+    5: "awake",
 }

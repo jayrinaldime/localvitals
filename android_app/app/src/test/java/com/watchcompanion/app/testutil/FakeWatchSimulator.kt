@@ -348,7 +348,7 @@ class FakeWatchSimulator(
 
     private fun buildSleepBigDataPayload(): ByteArray {
         if (useLegacySleep) return ByteArray(0)
-        // Count = 1, dayOffset = 0, dataLen = 10, start = 150, end = 420 (07:00), deep=90m, light=120m, rem=60m
+        // Count = 1, dayOffset = 0, dataLen = 10, start = 150, end = 420 (07:00), deep[3]=90m, light[2]=120m, rem[4]=60m
         return byteArrayOf(
             1,
             0,
@@ -357,11 +357,11 @@ class FakeWatchSimulator(
             0,
             (420 and 0xFF).toByte(),
             (420 ushr 8).toByte(),
-            1,
+            3,
             90,
             2,
             120,
-            3,
+            4,
             60
         )
     }

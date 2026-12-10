@@ -34,6 +34,7 @@ A chronological record of all project decisions and **why** we made each choice.
 | D-023 | 2026-12-07 | License the repository under the Apache License 2.0 (`LICENSE`, `pyproject.toml`, `README.md`) | Accepted |
 | D-024 | 2026-12-07 | Rename the project to **LocalVitals** across docs, web/Android UI display names, Android `applicationId` (`io.github.jayrinaldime.localvitals`), APK artifact (`localvitals.apk`), and `docker-compose.yml` GHCR images (`ghcr.io/jayrinaldime/localvitals-*`) while preserving internal Kotlin `namespace` and CLI entrypoints | Accepted |
 | D-025 | 2026-12-09 | Add `pending_meal_photos` ORM model, multi-angle `meal_group_uuid` grouping, GPS coordinates, JPEG disk storage (`data/meal_photos/`), and `watch-health` `diet pending` workflow (Epic 17) | Accepted |
+| D-026 | 2026-12-11 | Fix BigData `0x27` sleep stage wire-code mapping (`2=light, 3=deep, 4=rem, 5=awake, 0/1=gap`) across `core/` and `android_app/` per QWatch Pro `e8/H1.java` and live `HK13_XXXX` telemetry | Accepted |
 
 ---
 
@@ -173,3 +174,8 @@ A chronological record of all project decisions and **why** we made each choice.
 - **Date:** 2026-12-09
 - **Decision:** Add `pending_meal_photos` in `core/src/core/db/models.py` (with `meal_group_uuid`, `latitude`/`longitude`, `status`, `meal_entry_client_uuid`, `has_image`, and `deleted_utc` tombstones), store JPEGs on disk under `<data_dir>/meal_photos/<user_id>/<client_uuid>.jpg`, expose `/api/v1/diet/pending-photos/*` REST endpoints + `MealEntryDto.photo_uuids`/GPS in `query_diet_day()`, and add `diet pending {list,get-image,resolve,dismiss,delete}` to `watch_api.py` + Web `/diet` photo viewer/delete.
 - **Rationale:** Enables zero-wait multi-angle meal photo capture on mobile (with GPS recall) and batched visual nutrition analysis via the `watch-health` skill at home, while keeping all images local and soft-deletable across devices.
+
+### D-026: BigData `0x27` Sleep Stage Wire-Code Mapping Fix
+- **Date:** 2026-12-11
+- **Decision:** Correct `SLEEP_STAGE_NAMES` in `core/src/core/protocol/constants.py` and `android_app/app/src/main/java/com/watchcompanion/app/ble/protocol/BleConstants.kt` from the old UI-code mapping (`1=deep, 2=light, 3=rem, 4=awake, 5=nap`) to the actual BigData `0x27` wire codes (`0/1=gap→awake, 2=light, 3=deep, 4=rem, 5=awake`), update golden/unit tests across `core/tests/` and `android_app/`, and document the verified wire codes in `docs/bluetooth_spec.md`.
+- **Rationale:** Decompilation of QWatch Pro `e8/H1.java:m9651f` (verified against live `HK13_XXXX` `sleep_segments.raw_stage_code` distributions showing 65.6% code `2`, 16.5% code `3`, 15.4% code `4`, 2.5% code `5`, and 0% codes `0`/`1`) proved that Deep Sleep (`3`) was previously mislabeled as REM, REM (`4`) as Awake, and Awake (`5`) as Nap.

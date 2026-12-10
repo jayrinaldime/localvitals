@@ -78,12 +78,12 @@ def test_in_progress_activity_bucket_updates_in_place(tmp_path: Path) -> None:
 
 def test_sleep_session_dedup_and_extension_replaces_segments(tmp_path: Path) -> None:
     repo = _make_repo(tmp_path)
-    # Initial sleep session: 2 segments (60m deep + 60m light = 120m ending at 06:00 -> starts 04:00)
+    # Initial sleep session: 2 segments (60m deep[3] + 60m light[2] = 120m, 04:00->06:00)
     b1 = (
         bytes([1, 0, 8])
         + (240).to_bytes(2, "little")
         + (360).to_bytes(2, "little")
-        + bytes([1, 60, 2, 60])
+        + bytes([3, 60, 2, 60])
     )
     sess1, _, _ = parse_sleep_bigdata(MAC, b1, datetime.date(2026, 11, 28), tz_offset_min=540)
 
@@ -94,12 +94,12 @@ def test_sleep_session_dedup_and_extension_replaces_segments(tmp_path: Path) -> 
     r2 = repo.upsert_sleep_sessions(sess1, fetched_raw=1, skipped_invalid=0)
     assert r2.inserted == 0 and r2.updated == 0 and r2.unchanged == 1
 
-    # User sleeps another 60m REM -> same start (04:00), extended end (07:00), 3 segments
+    # User sleeps another 60m REM[4] -> same start (04:00), extended end (07:00), 3 segments
     b2 = (
         bytes([1, 0, 10])
         + (240).to_bytes(2, "little")
         + (420).to_bytes(2, "little")
-        + bytes([1, 60, 2, 60, 3, 60])
+        + bytes([3, 60, 2, 60, 4, 60])
     )
     sess2, _, _ = parse_sleep_bigdata(MAC, b2, datetime.date(2026, 11, 28), tz_offset_min=540)
     r3 = repo.upsert_sleep_sessions(sess2, fetched_raw=1, skipped_invalid=0)

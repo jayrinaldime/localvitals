@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -lt 1 ]]; then
+    echo "Usage: re-ghidra <binary.so> [output_dir] [function_regex] [project_name]" >&2
+    exit 1
+fi
+
+BIN_PATH="$1"
+if [[ ! -f "$BIN_PATH" ]]; then
+    echo "Error: Binary not found: $BIN_PATH" >&2
+    exit 1
+fi
+
+BASENAME="$(basename "$BIN_PATH")"
+STEM="${BASENAME%.*}"
+OUT_DIR="${2:-/workspace/ghidra_out/${STEM}}"
+FUNC_REGEX="${3:-}"
+PROJ_NAME="${4:-re_${STEM}}"
+PROJ_DIR="/ghidra_projects"
+
+mkdir -p "$OUT_DIR" "$PROJ_DIR"
+
+SCRIPT_ARGS=("$OUT_DIR")
+if [[ -n "$FUNC_REGEX" ]]; then
+    SCRIPT_ARGS+=("$FUNC_REGEX")
+fi
+
+echo "==> Running Ghidra headless analysis on ${BIN_PATH}"
+echo "    Project: ${PROJ_DIR}/${PROJ_NAME}"
+echo "    Output:  ${OUT_DIR}"
+
+analyzeHeadless "$PROJ_DIR" "$PROJ_NAME" \
+    -import "$BIN_PATH" \
+    -overwrite \
+    -scriptPath /opt/re-scripts \
+    -postScript ExportDecompiledC.java "${SCRIPT_ARGS[@]}"
+
+echo "==> Done! Exported files:"
+ls -lh "$OUT_DIR"

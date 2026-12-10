@@ -1,5 +1,7 @@
-# Proprietary APK & decompiled source (never commit)
+# Proprietary APK, extracted binaries & RE outputs (never commit)
 src_apk/
+re_toolkit/workspace/
+re_toolkit/ghidra_projects/
 
 # Personal health SQLite database, WAL files, backups, avatars & raw BLE captures
 *.db

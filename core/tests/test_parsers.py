@@ -144,24 +144,25 @@ def test_hr_0x15_collector() -> None:
 
 
 def test_sleep_0x27_and_spo2_0x2a_0x49_and_stress_hrv() -> None:
-    # Sleep block: count=1, dayOffset=0, dataLen=10 (4B header + 3 pairs), startMin=0, endMin=420 (07:00)
-    # pairs: (1=deep, 90m), (2=light, 120m), (3=rem, 60m) -> total 270m
+    # Sleep block: count=1, dayOffset=0, dataLen=12 (4B hdr + 4 pairs), start=135, end=420 (07:00)
+    # Raw watch codes (e8/H1.java): 3=deep 90m, 2=light 120m, 4=rem 60m, 5=awake 15m -> 285m total
     block = (
-        bytes([0, 10])
-        + (150).to_bytes(2, "little")
+        bytes([0, 12])
+        + (135).to_bytes(2, "little")
         + (420).to_bytes(2, "little")
-        + bytes([1, 90, 2, 120, 3, 60])
+        + bytes([3, 90, 2, 120, 4, 60, 5, 15])
     )
     sleep_payload = bytes([1]) + block
     sessions, f_raw, skip = parse_sleep_bigdata(
         MAC, sleep_payload, datetime.date(2026, 11, 28), tz_offset_min=540
     )
     assert f_raw == 1 and skip == 0 and len(sessions) == 1
-    assert sessions[0].total_min == 270
+    assert sessions[0].total_min == 285
     assert sessions[0].deep_min == 90
     assert sessions[0].light_min == 120
     assert sessions[0].rem_min == 60
-    assert len(sessions[0].segments) == 3
+    assert sessions[0].awake_min == 15
+    assert len(sessions[0].segments) == 4
 
     # Hourly SpO2 0x2A: 1 day (49 bytes), hour 8 -> max=99, min=96
     spo2_rec = bytearray(49)

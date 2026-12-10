@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -lt 1 ]]; then
+    echo "Usage: re-unpack <app.apk> [output_dir]" >&2
+    exit 1
+fi
+
+APK_PATH="$1"
+if [[ ! -f "$APK_PATH" ]]; then
+    echo "Error: APK not found: $APK_PATH" >&2
+    exit 1
+fi
+
+BASENAME="$(basename "$APK_PATH" .apk)"
+OUT_DIR="${2:-/workspace/unpacked/${BASENAME}}"
+
+mkdir -p "$OUT_DIR"
+
+echo "==> [1/3] Decoding resources & smali with apktool -> ${OUT_DIR}/apktool"
+apktool d -f -o "${OUT_DIR}/apktool" "$APK_PATH"
+
+echo "==> [2/3] Decompiling & deobfuscating Java/Kotlin with jadx -> ${OUT_DIR}/jadx"
+jadx \
+    --deobf \
+    --deobf-min 3 \
+    --deobf-max 64 \
+    --deobf-use-sourcename \
+    --rename-flags all \
+    --show-bad-code \
+    --comments-level info \
+    -j "$(nproc)" \
+    -d "${OUT_DIR}/jadx" \
+    "$APK_PATH" || true
+
+echo "==> [3/3] Indexing native .so libraries & JNI exports -> ${OUT_DIR}/native_summary.txt"
+SUMMARY="${OUT_DIR}/native_summary.txt"
+: > "$SUMMARY"
+if [[ -d "${OUT_DIR}/apktool/lib" ]]; then
+    find "${OUT_DIR}/apktool/lib" -type f -name "*.so" | sort | while read -r SO_FILE; do
+        echo "=== ${SO_FILE} ===" >> "$SUMMARY"
+        file "$SO_FILE" >> "$SUMMARY"
+        readelf -Ws "$SO_FILE" 2>/dev/null | grep -E "Java_|JNI_OnLoad|JNI_OnUnload" | head -n 50 >> "$SUMMARY" || true
+        echo "" >> "$SUMMARY"
+    done
+    cat "$SUMMARY"
+else
+    echo "No native lib/*.so directory found in APK." | tee "$SUMMARY"
+fi
+
+echo "==> Done! Output in: ${OUT_DIR}"

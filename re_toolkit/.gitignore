@@ -1,0 +1,4 @@
+# Never commit proprietary APKs, extracted binaries, or Ghidra project databases
+workspace/
+ghidra_projects/
+.env

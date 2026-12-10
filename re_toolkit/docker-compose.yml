@@ -1,0 +1,19 @@
+services:
+  re-toolkit:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: local/re-toolkit:ghidra-12.2
+    container_name: re-toolkit
+    init: true
+    restart: unless-stopped
+    environment:
+      - MAXMEM=${GHIDRA_MAXMEM:-8G}
+      - JAVA_OPTS=${JAVA_OPTS:--Xmx8g}
+      - GHIDRA_INSTALL_DIR=/opt/ghidra
+    volumes:
+      - ./workspace:/workspace
+      - ./ghidra_projects:/ghidra_projects
+    working_dir: /workspace
+    stdin_open: true
+    tty: true

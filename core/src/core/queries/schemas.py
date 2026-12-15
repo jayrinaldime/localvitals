@@ -23,6 +23,7 @@ class UserProfileSummary(BaseModel):
     unit_system: UnitSystem = "metric"
     merge_strategy: MergeStrategy = "max"
     birth_year: int | None = None
+    birth_date: str | None = None
     sex: str | None = None
     height_cm: float | None = None
     avatar_url: str | None = None
@@ -42,6 +43,7 @@ class UserCreateRequest(BaseModel):
     unit_system: UnitSystem = "metric"
     merge_strategy: MergeStrategy = "max"
     birth_year: int | None = Field(default=None, ge=1900, le=2100)
+    birth_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     sex: Literal["male", "female", "other"] | None = None
     height_cm: float | None = Field(default=None, ge=50.0, le=280.0)
     is_default: bool = False
@@ -54,6 +56,9 @@ class UserUpdateRequest(BaseModel):
     unit_system: UnitSystem | None = None
     merge_strategy: MergeStrategy | None = None
     birth_year: int | None = Field(default=None, ge=1900, le=2100)
+    birth_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    birth_year: int | None = Field(default=None, ge=1900, le=2100)
+    birth_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     sex: Literal["male", "female", "other"] | None = None
     height_cm: float | None = Field(default=None, ge=50.0, le=280.0)
     is_default: bool | None = None
@@ -697,6 +702,54 @@ class DeviceActionResponse(BaseModel):
 BodyWeightSource = Literal["manual", "ble_scale", "import"]
 BodyHeightSource = Literal["manual", "import"]
 BmiCategory = Literal["underweight", "normal", "overweight", "obese"]
+BodyRangePreset = Literal["1d", "30d", "90d", "1y", "all"]
+
+
+class BodyCompositionDetailsDto(BaseModel):
+    skeletal_muscle_pct: float | None = None
+    visceral_fat_level: float | None = None
+    bmr_kcal: int | None = None
+    body_age_years: int | None = None
+    subcutaneous_fat_pct: float | None = None
+    skeletal_muscle_arms_pct: float | None = None
+    skeletal_muscle_trunk_pct: float | None = None
+    skeletal_muscle_legs_pct: float | None = None
+    subcutaneous_fat_arms_pct: float | None = None
+    subcutaneous_fat_trunk_pct: float | None = None
+    subcutaneous_fat_legs_pct: float | None = None
+
+
+class DerivedBodyMetricsDto(BaseModel):
+    fat_mass_kg: float | None = None
+    lean_mass_kg: float | None = None
+    skeletal_muscle_mass_kg: float | None = None
+    subcutaneous_fat_mass_kg: float | None = None
+    internal_fat_mass_kg: float | None = None
+    internal_fat_pct: float | None = None
+    ffmi: float | None = None
+    fmi: float | None = None
+    muscle_to_fat_ratio: float | None = None
+
+
+class BodyWeightStatsDto(BaseModel):
+    min_kg: float | None = None
+    max_kg: float | None = None
+    mean_kg: float | None = None
+    median_kg: float | None = None
+    count: int = 0
+
+
+class BodyPeriodDeltasDto(BaseModel):
+    start_date: str | None = None
+    end_date: str | None = None
+    weight_delta_kg: float | None = None
+    bmi_delta: float | None = None
+    body_fat_pct_delta: float | None = None
+    skeletal_muscle_pct_delta: float | None = None
+    visceral_fat_delta: float | None = None
+    bmr_kcal_delta: int | None = None
+    fat_mass_kg_delta: float | None = None
+    lean_mass_kg_delta: float | None = None
 
 
 class BodyWeightLogEntry(BaseModel):
@@ -705,8 +758,13 @@ class BodyWeightLogEntry(BaseModel):
     local_date: str
     measured_ts_utc: int
     weight_kg: float
+    bmi: float | None = None
     body_fat_pct: float | None = None
     source: BodyWeightSource = "manual"
+    source_device_mac: str | None = None
+    scale_slot_index: int | None = None
+    composition: BodyCompositionDetailsDto | None = None
+    derived: DerivedBodyMetricsDto | None = None
     notes: str = ""
     created_utc: int
     updated_utc: int
@@ -716,6 +774,7 @@ class BodyWeightCreateRequest(BaseModel):
     local_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     weight_kg: float = Field(gt=0.0, le=500.0)
     measured_ts_utc: int | None = None
+    bmi: float | None = Field(default=None, gt=0.0, le=100.0)
     body_fat_pct: float | None = Field(default=None, gt=0.0, lt=100.0)
     source: BodyWeightSource = "manual"
     notes: str = Field(default="", max_length=2000)
@@ -725,6 +784,7 @@ class BodyWeightUpdateRequest(BaseModel):
     local_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     weight_kg: float | None = Field(default=None, gt=0.0, le=500.0)
     measured_ts_utc: int | None = None
+    bmi: float | None = Field(default=None, gt=0.0, le=100.0)
     body_fat_pct: float | None = Field(default=None, gt=0.0, lt=100.0)
     notes: str | None = Field(default=None, max_length=2000)
 
@@ -786,11 +846,16 @@ class HeightTrendPoint(BaseModel):
 class BodyMetricsSummaryResponse(BaseModel):
     user_id: int
     unit_system: UnitSystem = "metric"
+    range_key: str = "30d"
     latest_weight: BodyWeightLogEntry | None = None
     latest_height: BodyHeightLogEntry | None = None
     profile_height_cm: float | None = None
     bmi: float | None = None
     bmi_category: BmiCategory | None = None
+    composition: BodyCompositionDetailsDto | None = None
+    derived: DerivedBodyMetricsDto | None = None
+    weight_stats: BodyWeightStatsDto | None = None
+    period_deltas: BodyPeriodDeltasDto | None = None
     weight_delta_30d_kg: float | None = None
     height_delta_total_cm: float | None = None
     weight_count: int = 0

@@ -416,7 +416,12 @@ def _cmd_body_summary(args: argparse.Namespace) -> dict[str, Any]:
         token=token,
         params=_user_params(
             user,
-            {"from": args.start_date, "to": args.end_date, "limit": args.limit},
+            {
+                "range": args.range,
+                "from": args.start_date,
+                "to": args.end_date,
+                "limit": args.limit,
+            },
         ),
     )
 
@@ -431,8 +436,8 @@ def _cmd_body_weight_add(args: argparse.Namespace) -> dict[str, Any]:
         "weight_kg": args.kg,
         "notes": args.notes or "",
     }
-    if args.body_fat is not None:
-        payload["body_fat_pct"] = args.body_fat
+    if getattr(args, "bmi", None) is not None:
+        payload["bmi"] = args.bmi
     return api_request(
         url,
         "/api/v1/body/weight",
@@ -440,6 +445,115 @@ def _cmd_body_weight_add(args: argparse.Namespace) -> dict[str, Any]:
         token=token,
         params=_user_params(user),
         body=payload,
+    )
+
+
+def _cmd_profile_update(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    users = api_request(url, "/api/v1/users", token=token)
+    target = None
+    if user:
+        for u in users:
+            if str(u.get("user_id")) == str(user) or u.get("slug") == user:
+                target = u
+                break
+    else:
+        target = next((u for u in users if u.get("is_default")), users[0] if users else None)
+    if target is None:
+        raise RuntimeError("Target user profile not found.")
+    body: dict[str, Any] = {}
+    if args.birth_date is not None:
+        body["birth_date"] = args.birth_date
+    if args.sex is not None:
+        body["sex"] = args.sex
+    if args.height_cm is not None:
+        body["height_cm"] = args.height_cm
+    return api_request(
+        url,
+        f"/api/v1/users/{target['user_id']}",
+        method="PUT",
+        token=token,
+        body=body,
+    )
+
+
+def _cmd_scale_list(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, _ = _require_url(args)
+    return api_request(url, "/api/v1/scales", token=token)
+
+
+def _cmd_scale_scan(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, _ = _require_url(args)
+    return api_request(
+        url, "/api/v1/scales/scan", method="POST", token=token, body={"timeout_sec": args.timeout}
+    )
+
+
+def _cmd_scale_pair(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, _ = _require_url(args)
+    return api_request(
+        url,
+        "/api/v1/scales/pair",
+        method="POST",
+        token=token,
+        body={"mac": args.mac, "name": args.name},
+    )
+
+
+def _cmd_scale_sync(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, _ = _require_url(args)
+    return api_request(url, f"/api/v1/scales/{args.mac}/sync", method="POST", token=token)
+
+
+def _cmd_scale_inspect(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, _ = _require_url(args)
+    return api_request(url, f"/api/v1/scales/{args.mac}/inspect", token=token)
+
+
+def _cmd_scale_map_slot(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, _ = _require_url(args)
+    uid: int | None = None
+    if args.user_slug and not args.unbind:
+        users = api_request(url, "/api/v1/users", token=token)
+        found = next(
+            (
+                u
+                for u in users
+                if u.get("slug") == args.user_slug or str(u.get("user_id")) == args.user_slug
+            ),
+            None,
+        )
+        if found is None:
+            raise RuntimeError(f"User profile not found: {args.user_slug}")
+        uid = int(found["user_id"])
+    return api_request(
+        url,
+        f"/api/v1/scales/{args.mac}/slots",
+        method="PUT",
+        token=token,
+        body={
+            "slots": [
+                {
+                    "slot_index": args.slot,
+                    "user_id": uid,
+                    "ignore_before_date": args.since,
+                }
+            ]
+        },
+    )
+
+
+def _cmd_scale_settings(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, _ = _require_url(args)
+    body: dict[str, Any] = {}
+    if args.interval is not None:
+        body["sync_interval_minutes"] = args.interval
+    if args.cooldown is not None:
+        body["post_data_cooldown_minutes"] = args.cooldown
+    if args.max_attempts is not None:
+        body["max_daily_attempts"] = args.max_attempts
+    return api_request(
+        url, f"/api/v1/scales/{args.mac}/settings", method="PATCH", token=token, body=body
     )
 
 
@@ -1111,6 +1225,7 @@ def build_parser() -> argparse.ArgumentParser:
     body_sub = p_body.add_subparsers(dest="body_action", required=True)
 
     p_bs = body_sub.add_parser("summary", help="Fetch body weight, height, BMI, and history")
+    p_bs.add_argument("--range", default="30d", choices=["1d", "30d", "90d", "1y", "all"])
     p_bs.add_argument("--from", dest="start_date", default=None)
     p_bs.add_argument("--to", dest="end_date", default=None)
     p_bs.add_argument("--limit", type=int, default=90)
@@ -1121,7 +1236,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_bwa = bw_sub.add_parser("add", help="Log body weight in kg")
     p_bwa.add_argument("kg", type=float)
     p_bwa.add_argument("--date", default=None, help="YYYY-MM-DD (default: today)")
-    p_bwa.add_argument("--body-fat", type=float, default=None, help="Optional body fat percentage")
+    p_bwa.add_argument("--bmi", type=float, default=None, help="Optional BMI")
     p_bwa.add_argument("--notes", default="", help="Optional note")
     p_bwa.set_defaults(handler=_cmd_body_weight_add)
     p_bwd = bw_sub.add_parser("delete", help="Delete a weight log by ID")
@@ -1271,6 +1386,49 @@ def build_parser() -> argparse.ArgumentParser:
     p_wsc.add_argument("--plan-id", type=int, default=None, help="Plan ID (omit for Rest Day)")
     p_wsc.add_argument("--notes", default="")
     p_wsc.set_defaults(handler=_cmd_workouts_schedule)
+
+    p_prof_upd = sub.add_parser("profile-update", help="Update profile birth_date, sex, height_cm")
+    p_prof_upd.add_argument("--birth-date", default=None, help="YYYY-MM-DD")
+    p_prof_upd.add_argument("--sex", choices=["male", "female", "other"], default=None)
+    p_prof_upd.add_argument("--height-cm", type=float, default=None)
+    p_prof_upd.set_defaults(handler=_cmd_profile_update)
+
+    p_scale = sub.add_parser("scale", help="Manage BLE smart scales, slots, and sync")
+    sc_sub = p_scale.add_subparsers(dest="scale_action", required=True)
+    sc_list = sc_sub.add_parser("list", help="List registered smart scales")
+    sc_list.set_defaults(handler=_cmd_scale_list)
+
+    sc_scan = sc_sub.add_parser("scan", help="Scan for BLE smart scales")
+    sc_scan.add_argument("--timeout", type=float, default=10.0)
+    sc_scan.set_defaults(handler=_cmd_scale_scan)
+
+    sc_pair = sc_sub.add_parser("pair", help="Pair/re-pair a BLE smart scale")
+    sc_pair.add_argument("mac")
+    sc_pair.add_argument("--name", default=None)
+    sc_pair.set_defaults(handler=_cmd_scale_pair)
+
+    sc_sync = sc_sub.add_parser("sync", help="Trigger immediate scale sync")
+    sc_sync.add_argument("mac")
+    sc_sync.set_defaults(handler=_cmd_scale_sync)
+
+    sc_insp = sc_sub.add_parser("inspect", help="Run scale GATT/battery/EEPROM diagnostics")
+    sc_insp.add_argument("mac")
+    sc_insp.set_defaults(handler=_cmd_scale_inspect)
+
+    sc_map = sc_sub.add_parser("map-slot", help="Map scale slot 1..4 to a user profile")
+    sc_map.add_argument("mac")
+    sc_map.add_argument("slot", type=int, choices=[1, 2, 3, 4])
+    sc_map.add_argument("--user-slug", default=None)
+    sc_map.add_argument("--unbind", action="store_true")
+    sc_map.add_argument("--since", default=None, help="YYYY-MM-DD watermark")
+    sc_map.set_defaults(handler=_cmd_scale_map_slot)
+
+    sc_set = sc_sub.add_parser("settings", help="Update scale rate-limit settings")
+    sc_set.add_argument("mac")
+    sc_set.add_argument("--interval", type=int, default=None)
+    sc_set.add_argument("--cooldown", type=int, default=None)
+    sc_set.add_argument("--max-attempts", type=int, default=None)
+    sc_set.set_defaults(handler=_cmd_scale_settings)
 
     return parser
 

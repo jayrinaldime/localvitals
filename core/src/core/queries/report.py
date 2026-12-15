@@ -381,18 +381,30 @@ def build_health_report(
             ),
             "bmi": body_summary.bmi,
             "bmi_category": body_summary.bmi_category,
-            "weight_delta_30d_kg": body_summary.weight_delta_30d_kg,
-            "height_delta_total_cm": body_summary.height_delta_total_cm,
+            "composition": (
+                body_summary.composition.model_dump() if body_summary.composition else None
+            ),
+            "derived": body_summary.derived.model_dump() if body_summary.derived else None,
+            "weight_stats": (
+                body_summary.weight_stats.model_dump() if body_summary.weight_stats else None
+            ),
+            "period_deltas": (
+                body_summary.period_deltas.model_dump() if body_summary.period_deltas else None
+            ),
             "recent_weight_logs": [
                 {
                     "log_id": e.log_id,
                     "local_date": e.local_date,
                     "weight_kg": e.weight_kg,
+                    "bmi": e.bmi,
                     "body_fat_pct": e.body_fat_pct,
+                    "source": e.source,
                     "notes": e.notes,
                 }
                 for e in body_summary.weight_logs[:7]
             ],
+            "weight_delta_30d_kg": body_summary.weight_delta_30d_kg,
+            "height_delta_total_cm": body_summary.height_delta_total_cm,
             "recent_height_logs": [
                 {
                     "log_id": e.log_id,

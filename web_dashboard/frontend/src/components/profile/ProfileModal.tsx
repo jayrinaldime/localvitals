@@ -48,6 +48,7 @@ export function ProfileModal({
   const [timezone, setTimezone] = useState(user?.timezone ?? DEFAULT_TZ);
   const [unitSystem, setUnitSystem] = useState<UnitSystem>(user?.unit_system ?? "metric");
   const [mergeStrategy, setMergeStrategy] = useState<MergeStrategy>(user?.merge_strategy ?? "max");
+  const [birthDate, setBirthDate] = useState(user?.birth_date ?? "");
   const [birthYear, setBirthYear] = useState(user?.birth_year ? String(user.birth_year) : "");
   const [sex, setSex] = useState<"" | "male" | "female" | "other">(
     user?.sex === "male" || user?.sex === "female" || user?.sex === "other" ? user.sex : "",
@@ -100,6 +101,7 @@ export function ProfileModal({
           unit_system: unitSystem,
           merge_strategy: mergeStrategy,
           birth_year: parsedBirthYear,
+          birth_date: birthDate.trim() || null,
           sex: sex || null,
           is_default: isDefault,
         });
@@ -118,6 +120,7 @@ export function ProfileModal({
             unit_system: unitSystem,
             merge_strategy: mergeStrategy,
             birth_year: parsedBirthYear,
+            birth_date: birthDate.trim() || null,
             sex: sex || null,
             is_default: isDefault,
           },
@@ -309,7 +312,23 @@ export function ProfileModal({
               </label>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label className="block text-xs">
+                <span className="text-slate-400">Birthday (for Scale)</span>
+                <input
+                  type="date"
+                  value={birthDate}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setBirthDate(val);
+                    if (val.length >= 4) {
+                      setBirthYear(val.slice(0, 4));
+                    }
+                  }}
+                  className="mt-1 w-full rounded-lg px-2.5 py-1.5 text-xs viz-pill"
+                />
+              </label>
+
               <label className="block text-xs">
                 <span className="text-slate-400">
                   Birth Year

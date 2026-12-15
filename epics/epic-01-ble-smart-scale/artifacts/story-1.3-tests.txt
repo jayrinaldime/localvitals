@@ -1,0 +1,21 @@
+All checks passed!
+Success: no issues found in 8 source files
+============================= test session starts ==============================
+platform darwin -- Python 3.14.2, pytest-9.2.0, pluggy-1.7.0 -- /Users/jr/Documents/watch_apk/.venv/bin/python3
+cachedir: .pytest_cache
+rootdir: /Users/jr/Documents/watch_apk
+configfile: pyproject.toml
+plugins: platformdirs-4.14.9, anyio-4.16.0
+collecting ... collected 9 items
+
+sync_server/tests/test_daemon.py::test_daemon_presence_sync_and_commands PASSED [ 11%]
+sync_server/tests/test_daemon.py::test_backup_sqlite_db_creates_and_prunes PASSED [ 22%]
+sync_server/tests/test_daemon.py::test_missed_sync_triggers_immediate_retry_on_presence PASSED [ 33%]
+sync_server/tests/test_daemon.py::test_daemon_dynamically_discovers_multi_user_assignments PASSED [ 44%]
+sync_server/tests/test_mqtt_bridge.py::test_ha_discovery_contains_all_required_entities PASSED [ 55%]
+sync_server/tests/test_mqtt_bridge.py::test_parse_command_payload_variants PASSED [ 66%]
+sync_server/tests/test_mqtt_bridge.py::test_build_notification_packets_chunking PASSED [ 77%]
+sync_server/tests/test_scale_syncer.py::test_scale_sync_sequential_ble_lock_and_rate_limits PASSED [ 88%]
+sync_server/tests/test_scale_syncer.py::test_scale_mqtt_discovery_payloads PASSED [100%]
+
+============================== 9 passed in 1.21s ===============================

@@ -1,0 +1,14 @@
+All checks passed!
+Success: no issues found in 1 source file
+============================= test session starts ==============================
+platform darwin -- Python 3.14.2, pytest-9.2.0, pluggy-1.7.0 -- /Users/jr/Documents/watch_apk/.venv/bin/python3
+cachedir: .pytest_cache
+rootdir: /Users/jr/Documents/watch_apk
+configfile: pyproject.toml
+plugins: platformdirs-4.14.9, anyio-4.16.0
+collecting ... collected 2 items
+
+cli/tests/test_scale_cli.py::test_scale_cli_help_and_subparsers PASSED   [ 50%]
+cli/tests/test_scale_cli.py::test_scale_cli_map_slot_settings_and_mocked_ble PASSED [100%]
+
+============================== 2 passed in 0.54s ===============================

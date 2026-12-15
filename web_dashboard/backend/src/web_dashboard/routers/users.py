@@ -91,6 +91,7 @@ def create_user(request: Request, body: UserCreateRequest) -> UserProfileSummary
             unit_system=body.unit_system,
             merge_strategy=body.merge_strategy,
             birth_year=body.birth_year,
+            birth_date=body.birth_date,
             sex=body.sex,
             height_cm=body.height_cm,
             is_default=body.is_default,

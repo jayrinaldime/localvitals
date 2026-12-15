@@ -10,11 +10,17 @@ import {
   useUpdateHeightLog,
   useUpdateWeightLog,
 } from "../api/client";
-import type { BmiCategory, BodyHeightLogEntry, BodyWeightLogEntry, UnitSystem } from "../api/types";
+import type {
+  BmiCategory,
+  BodyHeightLogEntry,
+  BodyRangePreset,
+  BodyWeightLogEntry,
+  UnitSystem,
+} from "../api/types";
 import { EChartBox } from "../components/charts/EChartBox";
 import { useProfile } from "../state/profile";
 
-type BodyRange = "30d" | "90d" | "1y" | "all";
+type BodyRange = BodyRangePreset;
 
 const KG_TO_LB = 2.2046226218;
 const CM_TO_IN = 0.3937007874;
@@ -25,17 +31,6 @@ function todayIso(): string {
   const m = String(now.getMonth() + 1).padStart(2, "0");
   const d = String(now.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
-}
-
-function rangeStartIso(range: BodyRange): string | undefined {
-  if (range === "all") return undefined;
-  const days = range === "30d" ? 30 : range === "90d" ? 90 : 365;
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
 }
 
 function kgToDisplay(kg: number, unit: UnitSystem): number {
@@ -98,9 +93,9 @@ function bmiBadgeClass(category: BmiCategory | null): string {
 export function BodyPage() {
   const { activeUser } = useProfile();
   const [range, setRange] = useState<BodyRange>("90d");
-  const fromDate = useMemo(() => rangeStartIso(range), [range]);
+  const [showDerived, setShowDerived] = useState(false);
 
-  const { data: summary, isLoading, error } = useBodySummary(fromDate, undefined, 500);
+  const { data: summary, isLoading, error } = useBodySummary(undefined, undefined, 500, range);
   const createWeight = useCreateWeightLog();
   const updateWeight = useUpdateWeightLog();
   const deleteWeight = useDeleteWeightLog();
@@ -112,10 +107,10 @@ export function BodyPage() {
   const weightUnit = unitSystem === "imperial" ? "lb" : "kg";
   const heightUnit = unitSystem === "imperial" ? "in" : "cm";
 
-  // Weight quick-add form state
+  // Weight quick-add form state (manual: Weight + optional BMI + Notes)
   const [wDate, setWDate] = useState(todayIso);
   const [wValue, setWValue] = useState("");
-  const [wFat, setWFat] = useState("");
+  const [wBmi, setWBmi] = useState("");
   const [wNotes, setWNotes] = useState("");
   const [wError, setWError] = useState<string | null>(null);
 
@@ -151,20 +146,20 @@ export function BodyPage() {
       setWError("Weight must be between 0 and 500 kg.");
       return;
     }
-    const parsedFat = wFat.trim() ? Number.parseFloat(wFat) : null;
-    if (parsedFat !== null && (!Number.isFinite(parsedFat) || parsedFat <= 0 || parsedFat >= 100)) {
-      setWError("Body fat % must be between 0 and 100.");
+    const parsedBmi = wBmi.trim() ? Number.parseFloat(wBmi) : null;
+    if (parsedBmi !== null && (!Number.isFinite(parsedBmi) || parsedBmi <= 0 || parsedBmi >= 100)) {
+      setWError("BMI must be between 0 and 100.");
       return;
     }
     try {
       await createWeight.mutateAsync({
         local_date: wDate,
         weight_kg: kg,
-        body_fat_pct: parsedFat,
+        bmi: parsedBmi,
         notes: wNotes.trim(),
       });
       setWValue("");
-      setWFat("");
+      setWBmi("");
       setWNotes("");
     } catch (err) {
       setWError((err as Error).message);
@@ -388,7 +383,7 @@ export function BodyPage() {
         </div>
 
         <div className="flex items-center gap-1 p-1 rounded-xl viz-pill">
-          {(["30d", "90d", "1y", "all"] as BodyRange[]).map((r) => (
+          {(["1d", "30d", "90d", "1y", "all"] as BodyRange[]).map((r) => (
             <button
               key={r}
               type="button"
@@ -489,6 +484,130 @@ export function BodyPage() {
         </div>
       </div>
 
+      {/* Period Weight Stats & Scale Body Composition */}
+      {(summary?.weight_stats?.count ?? 0) > 0 && (
+        <div className="viz-card p-4 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+              Period Weight Statistics ({range.toUpperCase()})
+            </h2>
+            {summary?.period_deltas?.weight_delta_kg !== null &&
+              summary?.period_deltas?.weight_delta_kg !== undefined && (
+                <span className="text-xs text-sky-300">
+                  Change: {formatWeightDelta(summary.period_deltas.weight_delta_kg, unitSystem)} (
+                  {summary.period_deltas.start_date} → {summary.period_deltas.end_date})
+                </span>
+              )}
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div className="rounded-lg bg-slate-900/60 p-2.5">
+              <div className="text-slate-400">Min</div>
+              <div className="text-base font-semibold tabular-nums">
+                {summary?.weight_stats?.min_kg != null
+                  ? `${kgToDisplay(summary.weight_stats.min_kg, unitSystem)} ${weightUnit}`
+                  : "—"}
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-900/60 p-2.5">
+              <div className="text-slate-400">Max</div>
+              <div className="text-base font-semibold tabular-nums">
+                {summary?.weight_stats?.max_kg != null
+                  ? `${kgToDisplay(summary.weight_stats.max_kg, unitSystem)} ${weightUnit}`
+                  : "—"}
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-900/60 p-2.5">
+              <div className="text-slate-400">Mean</div>
+              <div className="text-base font-semibold tabular-nums">
+                {summary?.weight_stats?.mean_kg != null
+                  ? `${kgToDisplay(summary.weight_stats.mean_kg, unitSystem)} ${weightUnit}`
+                  : "—"}
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-900/60 p-2.5">
+              <div className="text-slate-400">Median</div>
+              <div className="text-base font-semibold tabular-nums">
+                {summary?.weight_stats?.median_kg != null
+                  ? `${kgToDisplay(summary.weight_stats.median_kg, unitSystem)} ${weightUnit}`
+                  : "—"}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {summary?.composition && (
+        <div className="viz-card p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+              Latest Scale Body Composition
+            </h2>
+            {summary.derived && (
+              <button
+                type="button"
+                onClick={() => setShowDerived((v) => !v)}
+                className="text-xs text-sky-400 hover:text-sky-300 cursor-pointer"
+              >
+                {showDerived ? "Hide 9 Derived Metrics" : "Show 9 Derived Metrics"}
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+            <div className="rounded-lg bg-slate-900/60 p-2.5">
+              <div className="text-slate-400">Body Fat</div>
+              <div className="text-base font-semibold tabular-nums">
+                {summary.latest_weight?.body_fat_pct != null
+                  ? `${summary.latest_weight.body_fat_pct.toFixed(1)}%`
+                  : "—"}
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-900/60 p-2.5">
+              <div className="text-slate-400">Skeletal Muscle</div>
+              <div className="text-base font-semibold tabular-nums">
+                {summary.composition.skeletal_muscle_pct != null
+                  ? `${summary.composition.skeletal_muscle_pct.toFixed(1)}%`
+                  : "—"}
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-900/60 p-2.5">
+              <div className="text-slate-400">Visceral Fat</div>
+              <div className="text-base font-semibold tabular-nums">
+                {summary.composition.visceral_fat_level != null
+                  ? summary.composition.visceral_fat_level.toFixed(1)
+                  : "—"}
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-900/60 p-2.5">
+              <div className="text-slate-400">BMR</div>
+              <div className="text-base font-semibold tabular-nums">
+                {summary.composition.bmr_kcal != null ? `${summary.composition.bmr_kcal} kcal` : "—"}
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-900/60 p-2.5">
+              <div className="text-slate-400">Body Age</div>
+              <div className="text-base font-semibold tabular-nums">
+                {summary.composition.body_age_years != null
+                  ? `${summary.composition.body_age_years} yr`
+                  : "—"}
+              </div>
+            </div>
+          </div>
+          {showDerived && summary.derived && (
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 border-t border-white/10 pt-3 text-xs">
+              <div>Fat Mass: {summary.derived.fat_mass_kg ?? "—"} kg</div>
+              <div>Lean Mass: {summary.derived.lean_mass_kg ?? "—"} kg</div>
+              <div>Muscle Mass: {summary.derived.skeletal_muscle_mass_kg ?? "—"} kg</div>
+              <div>FFMI: {summary.derived.ffmi ?? "—"}</div>
+              <div>FMI: {summary.derived.fmi ?? "—"}</div>
+              <div>Muscle/Fat: {summary.derived.muscle_to_fat_ratio ?? "—"}</div>
+              <div>Subcut. Mass: {summary.derived.subcutaneous_fat_mass_kg ?? "—"} kg</div>
+              <div>Internal Mass: {summary.derived.internal_fat_mass_kg ?? "—"} kg</div>
+              <div>Internal %: {summary.derived.internal_fat_pct ?? "—"}%</div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="viz-card p-4 space-y-2">
@@ -574,15 +693,15 @@ export function BodyPage() {
               </label>
 
               <label className="block text-xs">
-                <span className="text-slate-400">Body Fat % (opt.)</span>
+                <span className="text-slate-400">BMI (opt.)</span>
                 <input
                   type="number"
                   step="0.1"
                   min="1"
                   max="99"
-                  placeholder="18.5"
-                  value={wFat}
-                  onChange={(e) => setWFat(e.target.value)}
+                  placeholder="22.5"
+                  value={wBmi}
+                  onChange={(e) => setWBmi(e.target.value)}
                   className="mt-1 w-full rounded-lg px-2.5 py-1.5 text-xs viz-pill"
                 />
               </label>

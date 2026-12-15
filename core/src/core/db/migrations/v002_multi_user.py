@@ -140,10 +140,10 @@ def get_schema_version(engine: Engine) -> int:
             ver = conn.execute(
                 text("SELECT COALESCE(MAX(version), 0) FROM schema_migrations")
             ).scalar()
-            if ver and int(ver) >= SCHEMA_VERSION:
+            if ver and int(ver) >= 2:
                 return int(ver)
     if "users" in tables and "device_assignments" in tables:
-        return SCHEMA_VERSION
+        return 3 if "body_composition_details" in tables else 2
     if "devices" in tables or "heart_rate_5m" in tables:
         return 1
     return 0
@@ -175,9 +175,11 @@ def _ensure_additive_sync_columns(engine: Engine) -> None:
         ):
             if table_name not in tables:
                 continue
-            null_ids = conn.execute(
-                text(f"SELECT log_id FROM {table_name} WHERE client_uuid IS NULL")
-            ).scalars().all()
+            null_ids = (
+                conn.execute(text(f"SELECT log_id FROM {table_name} WHERE client_uuid IS NULL"))
+                .scalars()
+                .all()
+            )
             for log_id in null_ids:
                 conn.execute(
                     text(f"UPDATE {table_name} SET client_uuid = :u WHERE log_id = :lid"),
@@ -193,12 +195,21 @@ def _ensure_additive_sync_columns(engine: Engine) -> None:
 
 
 def ensure_schema_v2(engine: Engine, *, create_if_empty: bool = True) -> None:
-    """Fail fast on legacy v1 databases; initialize/sync additive tables on v2 databases."""
+    """Fail fast on legacy v1 databases; initialize/sync additive tables on v2/v3 databases."""
+    from core.db.migrations.v003_ble_scale import ensure_v3_ble_scale_columns, migrate_v2_to_v3
+
     version = get_schema_version(engine)
     if version >= SCHEMA_VERSION:
         if create_if_empty:
             Base.metadata.create_all(engine, checkfirst=True)
             _ensure_additive_sync_columns(engine)
+            ensure_v3_ble_scale_columns(engine)
+        return
+    if version == 2:
+        if create_if_empty:
+            Base.metadata.create_all(engine, checkfirst=True)
+            _ensure_additive_sync_columns(engine)
+            migrate_v2_to_v3(engine)
         return
     if version == 1:
         raise SchemaVersionError(
@@ -214,7 +225,7 @@ def ensure_schema_v2(engine: Engine, *, create_if_empty: bool = True) -> None:
                 sess.add(
                     SchemaMigration(
                         version=SCHEMA_VERSION,
-                        name="multi_user_profiles",
+                        name="ble_scale",
                         applied_utc=now_utc,
                     )
                 )

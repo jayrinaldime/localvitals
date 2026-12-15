@@ -6,6 +6,7 @@ import type { AssignedDeviceSummary } from "../api/types";
 import { EChartBox } from "../components/charts/EChartBox";
 import { AddWatchModal } from "../components/device/AddWatchModal";
 import { RemoveWatchModal } from "../components/device/RemoveWatchModal";
+import { SmartScalesCard } from "../components/device/SmartScalesCard";
 import { WatchConfigCard } from "../components/device/WatchConfigCard";
 import { useProfile } from "../state/profile";
 import { formatRelativeTime } from "../utils/format";
@@ -290,6 +291,8 @@ export function DevicePage() {
           </div>
 
           <WatchConfigCard deviceMac={selectedMac} />
+
+          <SmartScalesCard />
 
           <div className="viz-card p-5 overflow-x-auto">
             <div className="flex items-center gap-2 mb-3">

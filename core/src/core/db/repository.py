@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import datetime
+import hashlib
 import json
 import re
 import time
 import uuid
 from collections.abc import Iterable
 from pathlib import Path
+from typing import TYPE_CHECKING
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 from sqlalchemy import Engine, delete, func, select, update
@@ -20,6 +23,7 @@ from core.db.models import (
     EXPORTABLE_TABLES,
     Activity15m,
     BatteryReading,
+    BodyCompositionDetail,
     BodyHeightLog,
     BodyWeightLog,
     DailyActivitySummary,
@@ -33,6 +37,8 @@ from core.db.models import (
     HRV30m,
     PointMeasurement,
     RawSyncPayload,
+    ScaleSlotMapping,
+    ScaleSyncSetting,
     SleepSegment,
     SleepSession,
     SpO2Hourly,
@@ -41,6 +47,9 @@ from core.db.models import (
     SyncRun,
     User,
 )
+
+if TYPE_CHECKING:
+    from core.ble.scales.base import ScaleSyncResult
 from core.schemas import (
     Activity15mDTO,
     BatteryReadingDTO,
@@ -59,6 +68,26 @@ from core.schemas import (
 
 _SLUG_RE = re.compile(r"[^a-z0-9_-]+")
 _UNSET = object()
+
+
+def compute_profile_sync_hash(
+    birth_date: str | None,
+    sex: str | None,
+    height_cm: float | None,
+) -> str:
+    """Deterministic SHA-256 hash of user profile fields pushed to a scale slot."""
+    height_str = f"{round(float(height_cm), 1):.1f}" if height_cm is not None else ""
+    payload = f"{birth_date or ''}|{sex or ''}|{height_str}"
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _parse_birth_year_from_date(birth_date: str | None) -> int | None:
+    if not birth_date or len(birth_date) < 4:
+        return None
+    try:
+        return int(birth_date[:4])
+    except ValueError:
+        return None
 
 
 def slugify_profile_name(name: str) -> str:
@@ -98,6 +127,7 @@ class WatchRepository:
         unit_system: str = "metric",
         merge_strategy: str = "max",
         birth_year: int | None = None,
+        birth_date: str | None = None,
         sex: str | None = None,
         height_cm: float | None = None,
         is_default: bool | None = None,
@@ -105,6 +135,9 @@ class WatchRepository:
     ) -> User:
         ts = now_utc if now_utc is not None else int(time.time())
         final_slug = slugify_profile_name(slug or display_name)
+        resolved_birth_year = (
+            _parse_birth_year_from_date(birth_date) if birth_date is not None else birth_year
+        )
         with self.session() as sess, sess.begin():
             existing_count = int(sess.scalar(select(func.count()).select_from(User)) or 0)
             make_default = True if existing_count == 0 else bool(is_default)
@@ -116,7 +149,8 @@ class WatchRepository:
                 timezone=timezone.strip() or "UTC",
                 unit_system=unit_system,
                 merge_strategy=merge_strategy,
-                birth_year=birth_year,
+                birth_year=resolved_birth_year,
+                birth_date=birth_date,
                 sex=sex,
                 height_cm=height_cm,
                 is_default=1 if make_default else 0,
@@ -174,6 +208,7 @@ class WatchRepository:
         unit_system: str | object = _UNSET,
         merge_strategy: str | object = _UNSET,
         birth_year: int | None | object = _UNSET,
+        birth_date: str | None | object = _UNSET,
         sex: str | None | object = _UNSET,
         height_cm: float | None | object = _UNSET,
         avatar_path: str | None | object = _UNSET,
@@ -196,7 +231,16 @@ class WatchRepository:
                 user.unit_system = unit_system
             if merge_strategy is not _UNSET and isinstance(merge_strategy, str):
                 user.merge_strategy = merge_strategy
-            if birth_year is not _UNSET:
+            if birth_date is not _UNSET:
+                user.birth_date = birth_date  # type: ignore[assignment]
+                parsed_year = _parse_birth_year_from_date(
+                    birth_date if isinstance(birth_date, str) else None
+                )
+                if parsed_year is not None:
+                    user.birth_year = parsed_year
+                elif birth_date is None and birth_year is _UNSET:
+                    user.birth_year = None
+            if birth_year is not _UNSET and birth_date is _UNSET:
                 user.birth_year = birth_year  # type: ignore[assignment]
             if sex is not _UNSET:
                 user.sex = sex  # type: ignore[assignment]
@@ -1432,6 +1476,7 @@ class WatchRepository:
         local_date: str,
         weight_kg: float,
         measured_ts_utc: int | None = None,
+        bmi: float | None = None,
         body_fat_pct: float | None = None,
         source: str = "manual",
         notes: str = "",
@@ -1444,13 +1489,15 @@ class WatchRepository:
             if measured_ts_utc is not None
             else self._default_measured_ts(local_date, ts)
         )
+        effective_fat = None if source == "manual" else body_fat_pct
         row = BodyWeightLog(
             user_id=user_id,
             client_uuid=client_uuid or str(uuid.uuid4()),
             local_date=local_date,
             measured_ts_utc=measured,
             weight_kg=round(float(weight_kg), 3),
-            body_fat_pct=round(float(body_fat_pct), 2) if body_fat_pct is not None else None,
+            bmi=round(float(bmi), 1) if bmi is not None else None,
+            body_fat_pct=round(float(effective_fat), 2) if effective_fat is not None else None,
             source=source,
             notes=notes.strip(),
             created_utc=ts,
@@ -1471,6 +1518,7 @@ class WatchRepository:
         local_date: str | object = _UNSET,
         measured_ts_utc: int | object = _UNSET,
         weight_kg: float | object = _UNSET,
+        bmi: float | None | object = _UNSET,
         body_fat_pct: float | None | object = _UNSET,
         notes: str | object = _UNSET,
         now_utc: int | None = None,
@@ -1490,7 +1538,9 @@ class WatchRepository:
                 row.measured_ts_utc = measured_ts_utc
             if weight_kg is not _UNSET and isinstance(weight_kg, (int, float)):
                 row.weight_kg = round(float(weight_kg), 3)
-            if body_fat_pct is not _UNSET:
+            if bmi is not _UNSET:
+                row.bmi = round(float(bmi), 1) if isinstance(bmi, (int, float)) else None
+            if body_fat_pct is not _UNSET and row.source != "manual":
                 row.body_fat_pct = (
                     round(float(body_fat_pct), 2)
                     if isinstance(body_fat_pct, (int, float))
@@ -1677,3 +1727,333 @@ class WatchRepository:
             stmt = stmt.where(model.local_date <= date_to)
         with self.engine.connect() as conn:
             return pd.read_sql_query(stmt, conn)
+
+    # ------------------------------------------------------------------
+    # BLE Smart Scales
+    # ------------------------------------------------------------------
+
+    def register_scale_device(
+        self,
+        device_mac: str,
+        *,
+        name: str | None = None,
+        driver_id: str = "omron_krd703t_wlp",
+        os_ble_address: str | None = None,
+        firmware_rev: str | None = None,
+        hardware_rev: str | None = None,
+        now_utc: int | None = None,
+    ) -> Device:
+        ts = now_utc if now_utc is not None else int(time.time())
+        mac = normalize_mac(device_mac)
+        with self.session() as sess, sess.begin():
+            dev = sess.get(Device, mac)
+            if dev is None:
+                dev = Device(
+                    device_mac=mac,
+                    name=name,
+                    device_type="ble_scale",
+                    driver_id=driver_id,
+                    os_ble_address=os_ble_address,
+                    firmware_rev=firmware_rev,
+                    hardware_rev=hardware_rev,
+                    is_archived=0,
+                    first_seen_utc=ts,
+                    last_seen_utc=ts,
+                )
+                sess.add(dev)
+            else:
+                dev.device_type = "ble_scale"
+                dev.driver_id = driver_id
+                if name is not None:
+                    dev.name = name
+                if os_ble_address is not None:
+                    dev.os_ble_address = os_ble_address
+                if firmware_rev is not None:
+                    dev.firmware_rev = firmware_rev
+                if hardware_rev is not None:
+                    dev.hardware_rev = hardware_rev
+                dev.is_archived = 0
+                dev.last_seen_utc = ts
+            if sess.get(ScaleSyncSetting, mac) is None:
+                sess.add(ScaleSyncSetting(device_mac=mac, updated_utc=ts))
+            sess.flush()
+            sess.refresh(dev)
+            return dev
+
+    def list_scale_devices(self, *, include_archived: bool = False) -> list[Device]:
+        with self.session() as sess:
+            stmt = select(Device).where(Device.device_type == "ble_scale")
+            if not include_archived:
+                stmt = stmt.where(Device.is_archived == 0)
+            return list(sess.scalars(stmt.order_by(Device.first_seen_utc.asc())).all())
+
+    def get_scale_slot_mappings(self, device_mac: str) -> list[ScaleSlotMapping]:
+        mac = normalize_mac(device_mac)
+        with self.session() as sess:
+            stmt = (
+                select(ScaleSlotMapping)
+                .where(ScaleSlotMapping.device_mac == mac)
+                .order_by(ScaleSlotMapping.slot_index.asc())
+            )
+            return list(sess.scalars(stmt).all())
+
+    def upsert_scale_slot_mapping(
+        self,
+        device_mac: str,
+        slot_index: int,
+        *,
+        user_id: int | None,
+        ignore_before_utc: int | None | object = _UNSET,
+        now_utc: int | None = None,
+    ) -> ScaleSlotMapping:
+        if not (1 <= slot_index <= 4):
+            raise ValueError(f"slot_index must be 1..4, got {slot_index}")
+        mac = normalize_mac(device_mac)
+        ts = now_utc if now_utc is not None else int(time.time())
+        with self.session() as sess, sess.begin():
+            row = sess.get(ScaleSlotMapping, (mac, slot_index))
+            if row is None:
+                row = ScaleSlotMapping(
+                    device_mac=mac,
+                    slot_index=slot_index,
+                    user_id=user_id,
+                    ignore_before_utc=(
+                        ignore_before_utc if isinstance(ignore_before_utc, int) else None
+                    ),
+                    updated_utc=ts,
+                )
+                sess.add(row)
+            else:
+                if row.user_id != user_id:
+                    row.profile_synced_hash = None
+                    row.profile_synced_utc = None
+                row.user_id = user_id
+                if ignore_before_utc is not _UNSET:
+                    row.ignore_before_utc = (
+                        ignore_before_utc if isinstance(ignore_before_utc, int) else None
+                    )
+                row.updated_utc = ts
+            sess.flush()
+            sess.refresh(row)
+            return row
+
+    def mark_scale_slot_profile_synced(
+        self,
+        device_mac: str,
+        slot_index: int,
+        profile_hash: str,
+        *,
+        synced_utc: int | None = None,
+    ) -> ScaleSlotMapping | None:
+        mac = normalize_mac(device_mac)
+        ts = synced_utc if synced_utc is not None else int(time.time())
+        with self.session() as sess, sess.begin():
+            row = sess.get(ScaleSlotMapping, (mac, slot_index))
+            if row is None:
+                return None
+            row.profile_synced_hash = profile_hash
+            row.profile_synced_utc = ts
+            row.updated_utc = ts
+            sess.flush()
+            sess.refresh(row)
+            return row
+
+    def get_scale_sync_settings(self, device_mac: str) -> ScaleSyncSetting:
+        mac = normalize_mac(device_mac)
+        ts = int(time.time())
+        with self.session() as sess, sess.begin():
+            row = sess.get(ScaleSyncSetting, mac)
+            if row is None:
+                row = ScaleSyncSetting(device_mac=mac, updated_utc=ts)
+                sess.add(row)
+                sess.flush()
+                sess.refresh(row)
+            return row
+
+    def update_scale_sync_settings(
+        self,
+        device_mac: str,
+        *,
+        sync_interval_minutes: int | object = _UNSET,
+        post_data_cooldown_minutes: int | object = _UNSET,
+        max_daily_attempts: int | object = _UNSET,
+        attempts_today_date: str | None | object = _UNSET,
+        attempts_today_count: int | object = _UNSET,
+        last_attempt_utc: int | None | object = _UNSET,
+        last_new_data_utc: int | None | object = _UNSET,
+        cooldown_until_utc: int | None | object = _UNSET,
+        now_utc: int | None = None,
+    ) -> ScaleSyncSetting:
+        mac = normalize_mac(device_mac)
+        ts = now_utc if now_utc is not None else int(time.time())
+        with self.session() as sess, sess.begin():
+            row = sess.get(ScaleSyncSetting, mac)
+            if row is None:
+                row = ScaleSyncSetting(device_mac=mac, updated_utc=ts)
+                sess.add(row)
+            if sync_interval_minutes is not _UNSET and isinstance(sync_interval_minutes, int):
+                row.sync_interval_minutes = sync_interval_minutes
+            if post_data_cooldown_minutes is not _UNSET and isinstance(
+                post_data_cooldown_minutes, int
+            ):
+                row.post_data_cooldown_minutes = post_data_cooldown_minutes
+            if max_daily_attempts is not _UNSET and isinstance(max_daily_attempts, int):
+                row.max_daily_attempts = max_daily_attempts
+            if attempts_today_date is not _UNSET:
+                row.attempts_today_date = attempts_today_date  # type: ignore[assignment]
+            if attempts_today_count is not _UNSET and isinstance(attempts_today_count, int):
+                row.attempts_today_count = attempts_today_count
+            if last_attempt_utc is not _UNSET:
+                row.last_attempt_utc = last_attempt_utc  # type: ignore[assignment]
+            if last_new_data_utc is not _UNSET:
+                row.last_new_data_utc = last_new_data_utc  # type: ignore[assignment]
+            if cooldown_until_utc is not _UNSET:
+                row.cooldown_until_utc = cooldown_until_utc  # type: ignore[assignment]
+            row.updated_utc = ts
+            sess.flush()
+            sess.refresh(row)
+            return row
+
+    def ingest_scale_sync_result(
+        self,
+        result: ScaleSyncResult,
+        *,
+        now_utc: int | None = None,
+    ) -> dict[str, int]:
+        ts = now_utc if now_utc is not None else int(time.time())
+        mac = normalize_mac(result.device_mac)
+        stats = {
+            "inserted": 0,
+            "skipped_unmapped": 0,
+            "skipped_watermark": 0,
+            "skipped_duplicate": 0,
+        }
+        with self.session() as sess, sess.begin():
+            dev = sess.get(Device, mac)
+            if dev is None:
+                dev = Device(
+                    device_mac=mac,
+                    name=result.device_info.model_number or "Omron Smart Scale",
+                    device_type="ble_scale",
+                    driver_id=result.driver_id,
+                    firmware_rev=result.device_info.firmware_revision,
+                    hardware_rev=result.device_info.hardware_revision,
+                    is_archived=0,
+                    first_seen_utc=ts,
+                    last_seen_utc=ts,
+                )
+                sess.add(dev)
+            else:
+                dev.device_type = "ble_scale"
+                dev.driver_id = result.driver_id
+                dev.last_seen_utc = ts
+                if result.device_info.firmware_revision:
+                    dev.firmware_rev = result.device_info.firmware_revision
+                if result.device_info.hardware_revision:
+                    dev.hardware_rev = result.device_info.hardware_revision
+
+            if result.battery_pct is not None:
+                existing_bat = sess.get(BatteryReading, (mac, ts))
+                if existing_bat is None:
+                    sess.add(
+                        BatteryReading(
+                            device_mac=mac,
+                            recorded_ts_utc=ts,
+                            level_pct=result.battery_pct,
+                            is_charging=0,
+                            source="ble_scale",
+                        )
+                    )
+
+            mappings = {
+                m.slot_index: m
+                for m in sess.scalars(
+                    select(ScaleSlotMapping).where(ScaleSlotMapping.device_mac == mac)
+                ).all()
+            }
+            user_cache: dict[int, User] = {}
+
+            for rec in result.records:
+                mapping = mappings.get(rec.slot_index)
+                if mapping is None or mapping.user_id is None:
+                    stats["skipped_unmapped"] += 1
+                    continue
+                if (
+                    mapping.ignore_before_utc is not None
+                    and rec.measured_ts_utc < mapping.ignore_before_utc
+                ):
+                    stats["skipped_watermark"] += 1
+                    continue
+
+                uid = mapping.user_id
+                existing = sess.scalar(
+                    select(BodyWeightLog).where(
+                        BodyWeightLog.user_id == uid,
+                        BodyWeightLog.source_device_mac == mac,
+                        BodyWeightLog.measured_ts_utc == rec.measured_ts_utc,
+                        BodyWeightLog.deleted_utc.is_(None),
+                    )
+                )
+                if existing is not None:
+                    stats["skipped_duplicate"] += 1
+                    continue
+
+                user = user_cache.get(uid)
+                if user is None:
+                    loaded = sess.get(User, uid)
+                    if loaded is None:
+                        stats["skipped_unmapped"] += 1
+                        continue
+                    user = loaded
+                    user_cache[uid] = user
+
+                try:
+                    tz = ZoneInfo(user.timezone or "UTC")
+                except Exception:
+                    tz = ZoneInfo("UTC")
+                local_date = (
+                    datetime.datetime.fromtimestamp(rec.measured_ts_utc, tz=datetime.UTC)
+                    .astimezone(tz)
+                    .date()
+                    .isoformat()
+                )
+
+                log = BodyWeightLog(
+                    user_id=uid,
+                    client_uuid=str(uuid.uuid4()),
+                    local_date=local_date,
+                    measured_ts_utc=rec.measured_ts_utc,
+                    weight_kg=round(float(rec.weight_kg), 3),
+                    bmi=round(float(rec.bmi), 1) if rec.bmi is not None else None,
+                    body_fat_pct=(
+                        round(float(rec.body_fat_pct), 2) if rec.body_fat_pct is not None else None
+                    ),
+                    source="ble_scale",
+                    source_device_mac=mac,
+                    scale_slot_index=rec.slot_index,
+                    notes="",
+                    created_utc=ts,
+                    updated_utc=ts,
+                    deleted_utc=None,
+                )
+                sess.add(log)
+                sess.flush()
+                sess.add(
+                    BodyCompositionDetail(
+                        log_id=log.log_id,
+                        skeletal_muscle_pct=rec.skeletal_muscle_pct,
+                        visceral_fat_level=rec.visceral_fat_level,
+                        bmr_kcal=rec.bmr_kcal,
+                        body_age_years=rec.body_age_years,
+                        subcutaneous_fat_pct=rec.subcutaneous_fat_pct,
+                        skeletal_muscle_arms_pct=rec.skeletal_muscle_arms_pct,
+                        skeletal_muscle_trunk_pct=rec.skeletal_muscle_trunk_pct,
+                        skeletal_muscle_legs_pct=rec.skeletal_muscle_legs_pct,
+                        subcutaneous_fat_arms_pct=rec.subcutaneous_fat_arms_pct,
+                        subcutaneous_fat_trunk_pct=rec.subcutaneous_fat_trunk_pct,
+                        subcutaneous_fat_legs_pct=rec.subcutaneous_fat_legs_pct,
+                        raw_payload_hex=rec.raw_payload_hex,
+                    )
+                )
+                stats["inserted"] += 1
+        return stats

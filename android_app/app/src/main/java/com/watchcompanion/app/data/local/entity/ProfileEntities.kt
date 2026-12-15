@@ -28,6 +28,8 @@ data class UserProfileEntity(
     val mergeStrategy: String = "max",
     @ColumnInfo(name = "birth_year")
     val birthYear: Int? = null,
+    @ColumnInfo(name = "birth_date")
+    val birthDate: String? = null,
     @ColumnInfo(name = "sex")
     val sex: String? = null,
     @ColumnInfo(name = "height_cm")

@@ -27,6 +27,7 @@ from core.db.connection import get_sync_version_token
 from core.db.models import (
     Activity15m,
     BatteryReading,
+    BodyCompositionDetail,
     BodyHeightLog,
     BodyWeightLog,
     DailyNote,
@@ -67,7 +68,7 @@ from core.sync.mobile_workouts import (
     collect_workout_pull,
 )
 from core.queries.rollups import query_daily_rollups
-from core.queries.schemas import DailyMetricRow
+from core.queries.schemas import BodyCompositionDetailsDto, DailyMetricRow
 from core.schemas import (
     Activity15mDTO,
     BatteryReadingDTO,
@@ -110,8 +111,12 @@ class MobileBodyWeightItem(_SyncModel):
     local_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     measured_ts_utc: int
     weight_kg: float = Field(gt=0.0, le=500.0)
+    bmi: float | None = Field(default=None, gt=0.0, le=100.0)
     body_fat_pct: float | None = Field(default=None, gt=0.0, lt=100.0)
     source: Literal["manual", "ble_scale", "import"] = "manual"
+    source_device_mac: str | None = None
+    scale_slot_index: int | None = Field(default=None, ge=1, le=4)
+    composition: BodyCompositionDetailsDto | None = None
     notes: str = ""
     created_utc: int
     updated_utc: int
@@ -335,6 +340,7 @@ class MobileProfileSnapshot(_SyncModel):
     timezone: str
     unit_system: str
     birth_year: int | None = None
+    birth_date: str | None = None
     sex: str | None = None
     height_cm: float | None = None
     avatar_updated_utc: int | None = None
@@ -1402,6 +1408,7 @@ def build_mobile_pull(
         timezone=user.timezone,
         unit_system=user.unit_system,
         birth_year=user.birth_year,
+        birth_date=user.birth_date,
         sex=user.sex,
         height_cm=user.height_cm,
         avatar_updated_utc=user.avatar_updated_utc,
@@ -1454,14 +1461,43 @@ def build_mobile_pull(
                 BodyWeightLog.client_uuid.is_not(None),
             )
         ).all()
+        w_ids = [r.log_id for r in weight_rows]
+        w_details: dict[int, BodyCompositionDetail] = {}
+        if w_ids:
+            w_details = {
+                d.log_id: d
+                for d in session.scalars(
+                    select(BodyCompositionDetail).where(BodyCompositionDetail.log_id.in_(w_ids))
+                ).all()
+            }
         body_weight_logs = [
             MobileBodyWeightItem(
                 client_uuid=r.client_uuid or "",
                 local_date=r.local_date,
                 measured_ts_utc=r.measured_ts_utc,
                 weight_kg=r.weight_kg,
+                bmi=r.bmi,
                 body_fat_pct=r.body_fat_pct,
                 source=r.source,  # type: ignore[arg-type]
+                source_device_mac=r.source_device_mac,
+                scale_slot_index=r.scale_slot_index,
+                composition=(
+                    BodyCompositionDetailsDto(
+                        skeletal_muscle_pct=w_details[r.log_id].skeletal_muscle_pct,
+                        visceral_fat_level=w_details[r.log_id].visceral_fat_level,
+                        bmr_kcal=w_details[r.log_id].bmr_kcal,
+                        body_age_years=w_details[r.log_id].body_age_years,
+                        subcutaneous_fat_pct=w_details[r.log_id].subcutaneous_fat_pct,
+                        skeletal_muscle_arms_pct=w_details[r.log_id].skeletal_muscle_arms_pct,
+                        skeletal_muscle_trunk_pct=w_details[r.log_id].skeletal_muscle_trunk_pct,
+                        skeletal_muscle_legs_pct=w_details[r.log_id].skeletal_muscle_legs_pct,
+                        subcutaneous_fat_arms_pct=w_details[r.log_id].subcutaneous_fat_arms_pct,
+                        subcutaneous_fat_trunk_pct=w_details[r.log_id].subcutaneous_fat_trunk_pct,
+                        subcutaneous_fat_legs_pct=w_details[r.log_id].subcutaneous_fat_legs_pct,
+                    )
+                    if r.log_id in w_details
+                    else None
+                ),
                 notes=r.notes,
                 created_utc=r.created_utc,
                 updated_utc=r.updated_utc,

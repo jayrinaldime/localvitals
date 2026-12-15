@@ -57,6 +57,7 @@ def _get_repo(request: Request) -> WatchRepository:
 def get_body_summary(
     request: Request,
     user_id: Annotated[str | None, Query()] = None,
+    range: Annotated[str, Query(pattern=r"^(1d|30d|90d|1y|all)$")] = "all",
     from_date: Annotated[str | None, Query(alias="from")] = None,
     to_date: Annotated[str | None, Query(alias="to")] = None,
     limit: Annotated[int, Query(ge=1, le=2000)] = 365,
@@ -68,6 +69,7 @@ def get_body_summary(
         return query_body_metrics_summary(
             sess,
             uid,
+            range_key=range,
             from_date=f_date,
             to_date=t_date,
             limit=limit,
@@ -112,7 +114,8 @@ def create_weight_log(
         local_date=local_date,
         weight_kg=body.weight_kg,
         measured_ts_utc=body.measured_ts_utc,
-        body_fat_pct=body.body_fat_pct,
+        bmi=body.bmi,
+        body_fat_pct=None if body.source == "manual" else body.body_fat_pct,
         source=body.source,
         notes=body.notes,
     )

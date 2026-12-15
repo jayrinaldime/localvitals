@@ -84,6 +84,7 @@ def serialize_user_profile(session: Session, user: User) -> UserProfileSummary:
         unit_system=user.unit_system,  # type: ignore[arg-type]
         merge_strategy=user.merge_strategy,  # type: ignore[arg-type]
         birth_year=user.birth_year,
+        birth_date=user.birth_date,
         sex=user.sex,
         height_cm=user.height_cm,
         avatar_url=avatar_url,

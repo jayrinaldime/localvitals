@@ -10,6 +10,7 @@ import sys
 import time
 from pathlib import Path
 
+from cli.scale import handle_scale_command, register_scale_subparser
 from core.analytics.alerts import evaluate_low_battery, evaluate_push_alert
 from core.analytics.energy_score import (
     build_daily_summary,
@@ -1274,6 +1275,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_df.add_argument("--favorites", action="store_true")
     p_df.add_argument("--limit", type=int, default=30)
 
+    register_scale_subparser(sub)
+
     return parser
 
 
@@ -1321,6 +1324,8 @@ def main(argv: list[str] | None = None) -> None:
             rc = _cmd_body(args)
         elif args.command == "diet":
             rc = _cmd_diet(args)
+        elif args.command == "scale":
+            rc = asyncio.run(handle_scale_command(args))
         else:
             parser.error(f"Unknown command: {args.command}")
             rc = 2

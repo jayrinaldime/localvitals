@@ -1,4 +1,4 @@
-"""Main asyncio scheduler daemon with dynamic multi-user watch discovery & single-flight BLE lock."""
+"""Main asyncio scheduler daemon with dynamic multi-user discovery & single-flight BLE lock."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from core.db.verifier import verify_database
 from sync_server.ble_ops import BLEOperationsProtocol, LiveBLEOperations, PresenceResult
 from sync_server.config import SyncServerSettings
 from sync_server.mqtt_bridge import MQTTBridge, MQTTBridgeProtocol
+from sync_server.scale_syncer import ScaleSyncOutcome, ScaleSyncScheduler
 
 LOGGER = logging.getLogger(__name__)
 
@@ -86,6 +87,19 @@ class WatchSyncDaemon:
         self._sync_wakeup = asyncio.Event()
         self._sync_missed: dict[str, bool] = {}
         self._last_presence_by_mac: dict[str, PresenceResult] = {}
+        self._scale_syncer = ScaleSyncScheduler(
+            repo=self._repo,
+            ble_lock=self._ble_lock,
+            adapter=settings.ble_adapter,
+            mqtt_publisher=getattr(self._mqtt, "publish_scale_sync", None),
+        )
+
+    @property
+    def scale_syncer(self) -> ScaleSyncScheduler:
+        return self._scale_syncer
+
+    async def trigger_scale_sync(self, device_mac: str, *, force: bool = True) -> ScaleSyncOutcome:
+        return await self._scale_syncer.trigger_scale_sync(device_mac, force=force)
 
     @property
     def last_presence(self) -> PresenceResult | None:
@@ -285,6 +299,8 @@ class WatchSyncDaemon:
             self.evaluate_and_publish_snapshot(t)
 
         self.touch_heartbeat()
+        if not force:
+            await self._scale_syncer.sync_due_scales()
         return any_synced
 
     async def handle_mqtt_command(self, command: str, payload: dict[str, Any]) -> None:

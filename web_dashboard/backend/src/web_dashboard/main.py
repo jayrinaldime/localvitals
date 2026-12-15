@@ -29,6 +29,7 @@ from web_dashboard.routers import (
     mobile_sync,
     notes,
     report,
+    scales,
     sync,
     trends,
     users,
@@ -135,6 +136,7 @@ def create_app(
     app.include_router(mobile_sync.router)
     app.include_router(notes.router)
     app.include_router(body.router)
+    app.include_router(scales.router)
     app.include_router(diet.router)
     app.include_router(workouts.router)
     app.include_router(report.router)

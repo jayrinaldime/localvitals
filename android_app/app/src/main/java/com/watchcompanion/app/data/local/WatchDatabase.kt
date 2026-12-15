@@ -94,7 +94,7 @@ import com.watchcompanion.app.data.local.entity.WorkoutSetEntity
         WorkoutSetEntity::class,
         WorkoutHrSampleEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class WatchDatabase : RoomDatabase() {
@@ -686,12 +686,32 @@ abstract class WatchDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `users` ADD COLUMN `birth_date` TEXT")
+                db.execSQL("ALTER TABLE `body_weight_logs` ADD COLUMN `bmi` REAL")
+                db.execSQL("ALTER TABLE `body_weight_logs` ADD COLUMN `source_device_mac` TEXT")
+                db.execSQL("ALTER TABLE `body_weight_logs` ADD COLUMN `scale_slot_index` INTEGER")
+                db.execSQL("ALTER TABLE `body_weight_logs` ADD COLUMN `skeletal_muscle_pct` REAL")
+                db.execSQL("ALTER TABLE `body_weight_logs` ADD COLUMN `visceral_fat_level` REAL")
+                db.execSQL("ALTER TABLE `body_weight_logs` ADD COLUMN `bmr_kcal` INTEGER")
+                db.execSQL("ALTER TABLE `body_weight_logs` ADD COLUMN `body_age_years` INTEGER")
+                db.execSQL("ALTER TABLE `body_weight_logs` ADD COLUMN `subcutaneous_fat_pct` REAL")
+                db.execSQL("ALTER TABLE `body_weight_logs` ADD COLUMN `skeletal_muscle_arms_pct` REAL")
+                db.execSQL("ALTER TABLE `body_weight_logs` ADD COLUMN `skeletal_muscle_trunk_pct` REAL")
+                db.execSQL("ALTER TABLE `body_weight_logs` ADD COLUMN `skeletal_muscle_legs_pct` REAL")
+                db.execSQL("ALTER TABLE `body_weight_logs` ADD COLUMN `subcutaneous_fat_arms_pct` REAL")
+                db.execSQL("ALTER TABLE `body_weight_logs` ADD COLUMN `subcutaneous_fat_trunk_pct` REAL")
+                db.execSQL("ALTER TABLE `body_weight_logs` ADD COLUMN `subcutaneous_fat_legs_pct` REAL")
+            }
+        }
+
         fun create(context: Context): WatchDatabase = Room.databaseBuilder(
             context.applicationContext,
             WatchDatabase::class.java,
             DATABASE_NAME
         )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .build()
     }
 }

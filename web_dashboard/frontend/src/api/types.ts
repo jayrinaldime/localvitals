@@ -14,6 +14,7 @@ export interface UserProfileSummary {
   unit_system: UnitSystem;
   merge_strategy: MergeStrategy;
   birth_year: number | null;
+  birth_date?: string | null;
   sex: string | null;
   height_cm: number | null;
   avatar_url: string | null;
@@ -31,6 +32,7 @@ export interface UserCreateRequest {
   unit_system?: UnitSystem;
   merge_strategy?: MergeStrategy;
   birth_year?: number | null;
+  birth_date?: string | null;
   sex?: "male" | "female" | "other" | null;
   height_cm?: number | null;
   is_default?: boolean;
@@ -43,6 +45,7 @@ export interface UserUpdateRequest {
   unit_system?: UnitSystem;
   merge_strategy?: MergeStrategy;
   birth_year?: number | null;
+  birth_date?: string | null;
   sex?: "male" | "female" | "other" | null;
   height_cm?: number | null;
   is_default?: boolean;
@@ -631,6 +634,54 @@ export interface WatchConfigDeleteResponse {
 export type BodyWeightSource = "manual" | "ble_scale" | "import";
 export type BodyHeightSource = "manual" | "import";
 export type BmiCategory = "underweight" | "normal" | "overweight" | "obese";
+export type BodyRangePreset = "1d" | "30d" | "90d" | "1y" | "all";
+
+export interface BodyCompositionDetailsDto {
+  skeletal_muscle_pct: number | null;
+  visceral_fat_level: number | null;
+  bmr_kcal: number | null;
+  body_age_years: number | null;
+  subcutaneous_fat_pct: number | null;
+  skeletal_muscle_arms_pct: number | null;
+  skeletal_muscle_trunk_pct: number | null;
+  skeletal_muscle_legs_pct: number | null;
+  subcutaneous_fat_arms_pct: number | null;
+  subcutaneous_fat_trunk_pct: number | null;
+  subcutaneous_fat_legs_pct: number | null;
+}
+
+export interface DerivedBodyMetricsDto {
+  fat_mass_kg: number | null;
+  lean_mass_kg: number | null;
+  skeletal_muscle_mass_kg: number | null;
+  subcutaneous_fat_mass_kg: number | null;
+  internal_fat_mass_kg: number | null;
+  internal_fat_pct: number | null;
+  ffmi: number | null;
+  fmi: number | null;
+  muscle_to_fat_ratio: number | null;
+}
+
+export interface BodyWeightStatsDto {
+  min_kg: number | null;
+  max_kg: number | null;
+  mean_kg: number | null;
+  median_kg: number | null;
+  count: number;
+}
+
+export interface BodyPeriodDeltasDto {
+  start_date: string | null;
+  end_date: string | null;
+  weight_delta_kg: number | null;
+  bmi_delta: number | null;
+  body_fat_pct_delta: number | null;
+  skeletal_muscle_pct_delta: number | null;
+  visceral_fat_delta: number | null;
+  bmr_kcal_delta: number | null;
+  fat_mass_kg_delta: number | null;
+  lean_mass_kg_delta: number | null;
+}
 
 export interface BodyWeightLogEntry {
   log_id: number;
@@ -638,8 +689,13 @@ export interface BodyWeightLogEntry {
   local_date: string;
   measured_ts_utc: number;
   weight_kg: number;
+  bmi?: number | null;
   body_fat_pct: number | null;
   source: BodyWeightSource;
+  source_device_mac?: string | null;
+  scale_slot_index?: number | null;
+  composition?: BodyCompositionDetailsDto | null;
+  derived?: DerivedBodyMetricsDto | null;
   notes: string;
   created_utc: number;
   updated_utc: number;
@@ -649,6 +705,7 @@ export interface BodyWeightCreateRequest {
   local_date: string;
   weight_kg: number;
   measured_ts_utc?: number | null;
+  bmi?: number | null;
   body_fat_pct?: number | null;
   source?: BodyWeightSource;
   notes?: string;
@@ -658,6 +715,7 @@ export interface BodyWeightUpdateRequest {
   local_date?: string;
   weight_kg?: number;
   measured_ts_utc?: number | null;
+  bmi?: number | null;
   body_fat_pct?: number | null;
   notes?: string;
 }
@@ -709,11 +767,16 @@ export interface HeightTrendPoint {
 export interface BodyMetricsSummaryResponse {
   user_id: number;
   unit_system: UnitSystem;
+  range_key?: string;
   latest_weight: BodyWeightLogEntry | null;
   latest_height: BodyHeightLogEntry | null;
   profile_height_cm: number | null;
   bmi: number | null;
   bmi_category: BmiCategory | null;
+  composition?: BodyCompositionDetailsDto | null;
+  derived?: DerivedBodyMetricsDto | null;
+  weight_stats?: BodyWeightStatsDto | null;
+  period_deltas?: BodyPeriodDeltasDto | null;
   weight_delta_30d_kg: number | null;
   height_delta_total_cm: number | null;
   weight_count: number;
@@ -722,6 +785,47 @@ export interface BodyMetricsSummaryResponse {
   height_trend: HeightTrendPoint[];
   weight_logs: BodyWeightLogEntry[];
   height_logs: BodyHeightLogEntry[];
+}
+
+export interface ScaleSlotInfo {
+  slot_index: number;
+  user_id: number | null;
+  user_slug: string | null;
+  user_display_name: string | null;
+  ignore_before_utc: number | null;
+  profile_sync_status: string;
+  profile_synced_utc: number | null;
+}
+
+export interface ScaleSyncSettingsInfo {
+  sync_interval_minutes: number;
+  post_data_cooldown_minutes: number;
+  max_daily_attempts: number;
+  attempts_today_count: number;
+  last_attempt_utc: number | null;
+  last_new_data_utc: number | null;
+  cooldown_until_utc: number | null;
+}
+
+export interface ScaleDeviceItem {
+  device_mac: string;
+  name: string;
+  driver_id: string;
+  firmware_rev: string | null;
+  hardware_rev: string | null;
+  last_seen_utc: number;
+  battery_pct: number | null;
+  battery_ts_utc: number | null;
+  settings: ScaleSyncSettingsInfo;
+  slots: ScaleSlotInfo[];
+}
+
+export interface ScaleScanItem {
+  mac: string;
+  name: string;
+  rssi: number;
+  driver_id: string;
+  display_name: string;
 }
 
 // ------------------------------------------------------------------

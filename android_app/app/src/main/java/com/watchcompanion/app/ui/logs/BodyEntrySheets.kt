@@ -76,11 +76,6 @@ fun WeightEntrySheet(
             editingEntry?.let { UnitFormatter.formatWeightValue(it.weightKg, unitSystem) }.orEmpty()
         )
     }
-    var bodyFatInput by remember(editingEntry) {
-        mutableStateOf(
-            editingEntry?.bodyFatPct?.let { String.format(Locale.US, "%.1f", it) }.orEmpty()
-        )
-    }
     var notesInput by remember(editingEntry) {
         mutableStateOf(editingEntry?.notes.orEmpty())
     }
@@ -134,20 +129,6 @@ fun WeightEntrySheet(
             )
 
             OutlinedTextField(
-                value = bodyFatInput,
-                onValueChange = {
-                    bodyFatInput = it
-                    validationError = null
-                },
-                label = { Text(text = stringResource(R.string.body_field_body_fat)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("body_fat_input_field")
-            )
-
-            OutlinedTextField(
                 value = notesInput,
                 onValueChange = { notesInput = it },
                 label = { Text(text = stringResource(R.string.body_field_notes)) },
@@ -167,7 +148,7 @@ fun WeightEntrySheet(
                         editingClientUuid = editingEntry?.clientUuid,
                         localDate = selectedDate.toString(),
                         weightInput = weightInput,
-                        bodyFatInput = bodyFatInput,
+                        bodyFatInput = "",
                         notes = notesInput,
                         onSave = onSave
                     )

@@ -1,0 +1,19 @@
+All checks passed!
+Success: no issues found in 4 source files
+============================= test session starts ==============================
+platform darwin -- Python 3.14.2, pytest-9.2.0, pluggy-1.7.0 -- /Users/jr/Documents/watch_apk/.venv/bin/python3
+cachedir: .pytest_cache
+rootdir: /Users/jr/Documents/watch_apk
+configfile: pyproject.toml
+plugins: platformdirs-4.14.9, anyio-4.16.0
+collecting ... collected 7 items
+
+core/tests/test_omron_wlp.py::test_decode_golden_48b_record_and_blank_rejection PASSED [ 14%]
+core/tests/test_omron_wlp.py::test_wlp_response_corrupted_bcc_rejected PASSED [ 28%]
+core/tests/test_omron_wlp.py::test_parse_index_block_and_slot_profiles PASSED [ 42%]
+core/tests/test_omron_wlp.py::test_secret_store_chmod_600_roundtrip PASSED [ 57%]
+core/tests/test_omron_wlp.py::test_driver_registry_matching PASSED       [ 71%]
+core/tests/test_omron_wlp.py::test_omron_driver_pair_sync_and_inspect PASSED [ 85%]
+core/tests/test_omron_wlp.py::test_omron_driver_closes_session_on_read_error_and_rejects_bad_key PASSED [100%]
+
+============================== 7 passed in 0.11s ===============================

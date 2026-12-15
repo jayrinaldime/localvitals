@@ -20,10 +20,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -98,6 +100,8 @@ fun BodyLogsContent(
     var editingWeight by remember { mutableStateOf<BodyWeightEntity?>(null) }
     var showHeightSheet by remember { mutableStateOf(false) }
     var editingHeight by remember { mutableStateOf<BodyHeightEntity?>(null) }
+    var selectedRange by remember { mutableStateOf("30D") }
+    var showScaleDetailSheet by remember { mutableStateOf<BodyWeightEntity?>(null) }
 
     LazyColumn(
         modifier = modifier
@@ -118,6 +122,26 @@ fun BodyLogsContent(
                     showHeightSheet = true
                 }
             )
+        }
+
+        item {
+            ScaleRangeAndStatsCard(
+                weightLogs = uiState.weightLogs,
+                unitSystem = uiState.unitSystem,
+                selectedRange = selectedRange,
+                onSelectRange = { selectedRange = it },
+                todayDate = uiState.todayDate
+            )
+        }
+
+        val latestScale = uiState.weightLogs.firstOrNull { it.source == "ble_scale" }
+        if (latestScale != null) {
+            item {
+                ScaleCompositionCard(
+                    entry = latestScale,
+                    onClickDetails = { showScaleDetailSheet = latestScale }
+                )
+            }
         }
 
         item {
@@ -162,6 +186,14 @@ fun BodyLogsContent(
                 showHeightSheet = false
                 editingHeight = null
             }
+        )
+    }
+
+    showScaleDetailSheet?.let { detailEntry ->
+        ScaleDetailModalSheet(
+            entry = detailEntry,
+            effectiveHeightCm = uiState.effectiveHeightCm,
+            onDismiss = { showScaleDetailSheet = null }
         )
     }
 }
@@ -613,5 +645,173 @@ private fun BmiCategory.accentColor(): Color {
         BmiCategory.NORMAL -> colors.metricHrv
         BmiCategory.OVERWEIGHT -> colors.metricSteps
         BmiCategory.OBESE -> colors.stressHigh
+    }
+}
+
+
+@Composable
+private fun ScaleRangeAndStatsCard(
+    weightLogs: List<BodyWeightEntity>,
+    unitSystem: UnitSystem,
+    selectedRange: String,
+    onSelectRange: (String) -> Unit,
+    todayDate: LocalDate
+) {
+    val colors = WatchTheme.colors
+    val ranges = listOf("1D", "30D", "90D", "1Y")
+    val cutoff = when (selectedRange) {
+        "1D" -> todayDate.minusDays(1)
+        "30D" -> todayDate.minusDays(30)
+        "90D" -> todayDate.minusDays(90)
+        else -> todayDate.minusYears(1)
+    }.toString()
+    val filtered = remember(weightLogs, selectedRange, cutoff) {
+        if (selectedRange == "1D") weightLogs.take(2) else weightLogs.filter { it.localDate >= cutoff }
+    }
+    val weights = filtered.map { it.weightKg }.sorted()
+
+    WatchCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ranges.forEach { r ->
+                FilterChip(
+                    selected = selectedRange == r,
+                    onClick = { onSelectRange(r) },
+                    label = { Text(r, style = MaterialTheme.typography.labelMedium) }
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        if (weights.isNotEmpty()) {
+            val minKg = weights.first()
+            val maxKg = weights.last()
+            val meanKg = weights.average()
+            val medianKg = if (weights.size % 2 == 1) {
+                weights[weights.size / 2]
+            } else {
+                (weights[weights.size / 2 - 1] + weights[weights.size / 2]) / 2.0
+            }
+            val deltaKg = if (filtered.size >= 2) {
+                filtered.first().weightKg - filtered.last().weightKg
+            } else {
+                null
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                StatPill("Min", UnitFormatter.formatWeight(minKg, unitSystem))
+                StatPill("Max", UnitFormatter.formatWeight(maxKg, unitSystem))
+                StatPill("Mean", UnitFormatter.formatWeight(meanKg, unitSystem))
+                StatPill("Med", UnitFormatter.formatWeight(medianKg, unitSystem))
+            }
+            if (deltaKg != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Period delta: ${UnitFormatter.formatWeightDelta(deltaKg, unitSystem)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.metricEnergy
+                )
+            }
+        } else {
+            Text(
+                text = "No weight logs in $selectedRange window.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatPill(label: String, value: String) {
+    val colors = WatchTheme.colors
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+        Text(
+            value,
+            style = MaterialTheme.typography.bodySmall.tabularNumerals(),
+            fontWeight = FontWeight.SemiBold,
+            color = colors.textPrimary
+        )
+    }
+}
+
+@Composable
+private fun ScaleCompositionCard(
+    entry: BodyWeightEntity,
+    onClickDetails: () -> Unit
+) {
+    val colors = WatchTheme.colors
+    WatchCard(modifier = Modifier.clickable(onClick = onClickDetails)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Scale Body Composition",
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.textPrimary
+            )
+            Text(
+                text = "Tap for 9 derived →",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.metricEnergy
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            StatPill("Fat %", entry.bodyFatPct?.let { String.format(Locale.US, "%.1f%%", it) } ?: "—")
+            StatPill("Muscle %", entry.skeletalMusclePct?.let { String.format(Locale.US, "%.1f%%", it) } ?: "—")
+            StatPill("Visceral", entry.visceralFatLevel?.let { String.format(Locale.US, "%.1f", it) } ?: "—")
+            StatPill("BMR", entry.bmrKcal?.let { "$it kcal" } ?: "—")
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ScaleDetailModalSheet(
+    entry: BodyWeightEntity,
+    effectiveHeightCm: Double?,
+    onDismiss: () -> Unit
+) {
+    val colors = WatchTheme.colors
+    val fatMass = entry.bodyFatPct?.let { entry.weightKg * (it / 100.0) }
+    val leanMass = fatMass?.let { entry.weightKg - it }
+    val muscleMass = entry.skeletalMusclePct?.let { entry.weightKg * (it / 100.0) }
+    val heightM = effectiveHeightCm?.takeIf { it > 0 }?.div(100.0)
+    val ffmi = if (leanMass != null && heightM != null) leanMass / (heightM * heightM) else null
+    val fmi = if (fatMass != null && heightM != null) fatMass / (heightM * heightM) else null
+    val ratio = if (muscleMass != null && fatMass != null && fatMass > 0) muscleMass / fatMass else null
+
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.bgSurface) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Scale Details (${entry.localDate})",
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.textPrimary
+            )
+            HorizontalDivider()
+            Text("Fat Mass: ${fatMass?.let { String.format(Locale.US, "%.2f kg", it) } ?: "—"}")
+            Text("Lean Mass: ${leanMass?.let { String.format(Locale.US, "%.2f kg", it) } ?: "—"}")
+            Text("Skeletal Muscle Mass: ${muscleMass?.let { String.format(Locale.US, "%.2f kg", it) } ?: "—"}")
+            Text("FFMI: ${ffmi?.let { String.format(Locale.US, "%.2f", it) } ?: "—"}")
+            Text("FMI: ${fmi?.let { String.format(Locale.US, "%.2f", it) } ?: "—"}")
+            Text("Muscle-to-Fat Ratio: ${ratio?.let { String.format(Locale.US, "%.2f", it) } ?: "—"}")
+            Text("Body Age: ${entry.bodyAgeYears?.let { "$it yr" } ?: "—"}")
+            Spacer(modifier = Modifier.height(16.dp))
+        }
     }
 }

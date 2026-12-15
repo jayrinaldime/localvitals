@@ -16,7 +16,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 class Base(DeclarativeBase):
@@ -60,6 +60,7 @@ class User(Base):
     unit_system: Mapped[str] = mapped_column(String(16), nullable=False, default="metric")
     merge_strategy: Mapped[str] = mapped_column(String(24), nullable=False, default="max")
     birth_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    birth_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
     sex: Mapped[str | None] = mapped_column(String(16), nullable=True)
     height_cm: Mapped[float | None] = mapped_column(Float, nullable=True)
     avatar_path: Mapped[str | None] = mapped_column(String(256), nullable=True)
@@ -71,10 +72,15 @@ class User(Base):
 
 class Device(Base):
     __tablename__ = "devices"
-    __table_args__ = (CheckConstraint("is_archived IN (0, 1)", name="ck_devices_is_archived"),)
+    __table_args__ = (
+        CheckConstraint("is_archived IN (0, 1)", name="ck_devices_is_archived"),
+        CheckConstraint("device_type IN ('watch', 'ble_scale')", name="ck_devices_device_type"),
+    )
 
     device_mac: Mapped[str] = mapped_column(String(32), primary_key=True)
     name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    device_type: Mapped[str] = mapped_column(String(24), nullable=False, default="watch")
+    driver_id: Mapped[str | None] = mapped_column(String(48), nullable=True)
     os_ble_address: Mapped[str | None] = mapped_column(String(64), nullable=True)
     firmware_rev: Mapped[str | None] = mapped_column(String(128), nullable=True)
     hardware_rev: Mapped[str | None] = mapped_column(String(128), nullable=True)
@@ -535,6 +541,15 @@ class BodyWeightLog(Base):
             sqlite_where=text("client_uuid IS NOT NULL"),
             postgresql_where=text("client_uuid IS NOT NULL"),
         ),
+        Index(
+            "uq_body_weight_scale_natural",
+            "user_id",
+            "source_device_mac",
+            "measured_ts_utc",
+            unique=True,
+            sqlite_where=text("source_device_mac IS NOT NULL AND deleted_utc IS NULL"),
+            postgresql_where=text("source_device_mac IS NOT NULL AND deleted_utc IS NULL"),
+        ),
     )
 
     log_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -545,12 +560,87 @@ class BodyWeightLog(Base):
     local_date: Mapped[str] = mapped_column(String(10), nullable=False)
     measured_ts_utc: Mapped[int] = mapped_column(Integer, nullable=False)
     weight_kg: Mapped[float] = mapped_column(Float, nullable=False)
+    bmi: Mapped[float | None] = mapped_column(Float, nullable=True)
     body_fat_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
     source: Mapped[str] = mapped_column(String(24), nullable=False, default="manual")
+    source_device_mac: Mapped[str | None] = mapped_column(
+        String(32), ForeignKey("devices.device_mac", ondelete="RESTRICT"), nullable=True
+    )
+    scale_slot_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
     created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
     updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
     deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class BodyCompositionDetail(Base):
+    """1:1 extended body composition metrics for BLE smart scale readings."""
+
+    __tablename__ = "body_composition_details"
+
+    log_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("body_weight_logs.log_id", ondelete="CASCADE"), primary_key=True
+    )
+    skeletal_muscle_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    visceral_fat_level: Mapped[float | None] = mapped_column(Float, nullable=True)
+    bmr_kcal: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    body_age_years: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    subcutaneous_fat_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    skeletal_muscle_arms_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    skeletal_muscle_trunk_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    skeletal_muscle_legs_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    subcutaneous_fat_arms_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    subcutaneous_fat_trunk_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    subcutaneous_fat_legs_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    raw_payload_hex: Mapped[str | None] = mapped_column(String(128), nullable=True)
+
+
+class ScaleSlotMapping(Base):
+    """Maps a physical BLE scale user slot (1..4) to a LocalVitals user profile."""
+
+    __tablename__ = "scale_slot_mappings"
+    __table_args__ = (
+        CheckConstraint("slot_index >= 1 AND slot_index <= 4", name="ck_scale_slot_index"),
+    )
+
+    device_mac: Mapped[str] = mapped_column(
+        String(32), ForeignKey("devices.device_mac", ondelete="CASCADE"), primary_key=True
+    )
+    slot_index: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    ignore_before_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    profile_synced_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    profile_synced_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class ScaleSyncSetting(Base):
+    """Per-scale battery-saving sync cadence, cooldown, and daily attempt tracking."""
+
+    __tablename__ = "scale_sync_settings"
+    __table_args__ = (
+        CheckConstraint("sync_interval_minutes >= 1", name="ck_scale_sync_interval"),
+        CheckConstraint(
+            "post_data_cooldown_minutes >= 0 AND post_data_cooldown_minutes <= 1440",
+            name="ck_scale_post_data_cooldown",
+        ),
+        CheckConstraint("max_daily_attempts >= 1", name="ck_scale_max_daily_attempts"),
+    )
+
+    device_mac: Mapped[str] = mapped_column(
+        String(32), ForeignKey("devices.device_mac", ondelete="CASCADE"), primary_key=True
+    )
+    sync_interval_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
+    post_data_cooldown_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=240)
+    max_daily_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=8)
+    attempts_today_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    attempts_today_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_attempt_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_new_data_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cooldown_until_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class BodyHeightLog(Base):
@@ -1369,7 +1459,10 @@ EXPORTABLE_TABLES: dict[str, type[Base]] = {
     "energy_scores_5m": EnergyScore5m,
     "daily_notes": DailyNote,
     "body_weight_logs": BodyWeightLog,
+    "body_composition_details": BodyCompositionDetail,
     "body_height_logs": BodyHeightLog,
+    "scale_slot_mappings": ScaleSlotMapping,
+    "scale_sync_settings": ScaleSyncSetting,
     "food_items": FoodItem,
     "meal_combos": MealCombo,
     "meal_combo_items": MealComboItem,

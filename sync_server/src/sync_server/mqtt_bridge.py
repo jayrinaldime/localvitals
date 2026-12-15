@@ -154,6 +154,75 @@ def build_discovery_payloads(
     return entries
 
 
+def build_scale_discovery_payloads(
+    settings: SyncServerSettings,
+    *,
+    device_mac: str,
+    device_name: str = "Omron Smart Scale",
+    profile_slugs: list[str] | None = None,
+) -> list[tuple[str, dict[str, Any]]]:
+    """Generate Home Assistant MQTT Discovery payloads for a BLE smart scale."""
+    mac_slug = device_mac.replace(":", "").replace("-", "").lower()
+    prefix = settings.ha_discovery_prefix
+    avail_topic = f"{settings.mqtt_base_topic}/availability"
+    scale_base = f"{settings.mqtt_base_topic}/scale_{mac_slug}"
+
+    device_block: dict[str, Any] = {
+        "identifiers": [f"scale_{mac_slug}", device_mac.lower()],
+        "name": f"{device_name} ({mac_slug[-4:]})",
+        "manufacturer": "Omron",
+        "model": "KRD-703T / HBF-702T",
+        "sw_version": f"sync-server-{__version__}",
+    }
+
+    entries: list[tuple[str, dict[str, Any]]] = []
+    bat_cfg: dict[str, Any] = {
+        "name": "Scale Battery",
+        "unique_id": f"scale_{mac_slug}_battery",
+        "availability_topic": avail_topic,
+        "payload_available": "online",
+        "payload_not_available": "offline",
+        "device": device_block,
+        "state_topic": f"{scale_base}/battery/state",
+        "device_class": "battery",
+        "unit_of_measurement": "%",
+        "state_class": "measurement",
+    }
+    entries.append((f"{prefix}/sensor/scale_{mac_slug}_battery/config", bat_cfg))
+
+    profile_sensors: list[tuple[str, str, str | None, str | None, str | None, str | None]] = [
+        ("weight", "Weight", "weight", "kg", "measurement", "mdi:scale-bathroom"),
+        ("body_fat_pct", "Body Fat", None, "%", "measurement", "mdi:percent"),
+        ("skeletal_muscle_pct", "Skeletal Muscle", None, "%", "measurement", "mdi:arm-flex"),
+        ("visceral_fat_level", "Visceral Fat", None, None, "measurement", "mdi:stomach"),
+        ("bmr_kcal", "Basal Metabolic Rate", None, "kcal", "measurement", "mdi:fire"),
+        ("last_weigh_in", "Last Weigh-In", "timestamp", None, None, "mdi:clock-outline"),
+    ]
+    for slug in profile_slugs or []:
+        prof_base = f"{scale_base}/{slug}"
+        for key, label, dev_class, unit, state_class, icon in profile_sensors:
+            cfg: dict[str, Any] = {
+                "name": f"{label} ({slug})",
+                "unique_id": f"scale_{mac_slug}_{slug}_{key}",
+                "availability_topic": avail_topic,
+                "payload_available": "online",
+                "payload_not_available": "offline",
+                "device": device_block,
+                "state_topic": f"{prof_base}/{key}/state",
+            }
+            if dev_class:
+                cfg["device_class"] = dev_class
+            if unit:
+                cfg["unit_of_measurement"] = unit
+            if state_class:
+                cfg["state_class"] = state_class
+            if icon:
+                cfg["icon"] = icon
+            entries.append((f"{prefix}/sensor/scale_{mac_slug}_{slug}_{key}/config", cfg))
+
+    return entries
+
+
 def parse_command_payload(raw_payload: bytes) -> dict[str, Any]:
     """Parse an incoming MQTT command payload (plain 'PRESS' or JSON object)."""
     text = raw_payload.decode("utf-8", errors="replace").strip()
@@ -447,3 +516,25 @@ class MQTTBridge:
             ack.model_dump(),
             retain=False,
         )
+
+    def publish_scale_sync(
+        self,
+        device_mac: str,
+        battery_pct: int | None,
+        profile_snapshots: dict[str, dict[str, Any]],
+    ) -> None:
+        mac_slug = device_mac.replace(":", "").replace("-", "").lower()
+        scale_base = f"{self._settings.mqtt_base_topic}/scale_{mac_slug}"
+        for topic, payload in build_scale_discovery_payloads(
+            self._settings,
+            device_mac=device_mac,
+            profile_slugs=list(profile_snapshots.keys()),
+        ):
+            self._publish_json(topic, payload, retain=True)
+        if battery_pct is not None:
+            self._publish(f"{scale_base}/battery/state", battery_pct, retain=True)
+        for slug, metrics in profile_snapshots.items():
+            prof_base = f"{scale_base}/{slug}"
+            for key, value in metrics.items():
+                if value is not None:
+                    self._publish(f"{prof_base}/{key}/state", value, retain=True)

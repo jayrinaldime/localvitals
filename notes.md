@@ -3,7 +3,7 @@
 ## Target APK & Device
 - **APK:** [`src_apk/QWatch+Pro_1.0.3.61_APKPure.apk`](./src_apk/QWatch+Pro_1.0.3.61_APKPure.apk)
 - **Decompiled Source:** [`src_apk/decompiled/`](./src_apk/decompiled/)
-- **BLE Protocol Specification:** [`docs/bluetooth_spec.md`](./docs/bluetooth_spec.md)
+- **BLE Protocol Specification:** [`docs/bluetooth_spec.md`](./docs/bluetooth_spec.md) · [`docs/omron_krd703t_spec.md`](./docs/omron_krd703t_spec.md) (Omron `KRD-703T` / `HBF-702T` WLP)
 - **Feature Analysis (from Source Code):** [`docs/feature_analysis_via_sourcecode.md`](./docs/feature_analysis_via_sourcecode.md)
 - **Watch Capability Investigation:** [`docs/watch_capability_investigation.md`](./docs/watch_capability_investigation.md)
 - **BLE Broadcast & Interval Investigation:** [`docs/broadcast_interval.md`](./docs/broadcast_interval.md) (raw capture: [`data/adv_log_HK13_XXXX.csv`](./data/adv_log_HK13_XXXX.csv))

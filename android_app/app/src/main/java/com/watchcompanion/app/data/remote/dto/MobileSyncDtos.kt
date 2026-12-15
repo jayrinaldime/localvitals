@@ -30,6 +30,32 @@ data class MobileDailyNoteDto(
 )
 
 @Serializable
+data class MobileBodyCompositionDto(
+    @SerialName("skeletal_muscle_pct")
+    val skeletalMusclePct: Double? = null,
+    @SerialName("visceral_fat_level")
+    val visceralFatLevel: Double? = null,
+    @SerialName("bmr_kcal")
+    val bmrKcal: Int? = null,
+    @SerialName("body_age_years")
+    val bodyAgeYears: Int? = null,
+    @SerialName("subcutaneous_fat_pct")
+    val subcutaneousFatPct: Double? = null,
+    @SerialName("skeletal_muscle_arms_pct")
+    val skeletalMuscleArmsPct: Double? = null,
+    @SerialName("skeletal_muscle_trunk_pct")
+    val skeletalMuscleTrunkPct: Double? = null,
+    @SerialName("skeletal_muscle_legs_pct")
+    val skeletalMuscleLegsPct: Double? = null,
+    @SerialName("subcutaneous_fat_arms_pct")
+    val subcutaneousFatArmsPct: Double? = null,
+    @SerialName("subcutaneous_fat_trunk_pct")
+    val subcutaneousFatTrunkPct: Double? = null,
+    @SerialName("subcutaneous_fat_legs_pct")
+    val subcutaneousFatLegsPct: Double? = null
+)
+
+@Serializable
 data class MobileBodyWeightDto(
     @SerialName("client_uuid")
     val clientUuid: String,
@@ -39,10 +65,18 @@ data class MobileBodyWeightDto(
     val measuredTsUtc: Long,
     @SerialName("weight_kg")
     val weightKg: Double,
+    @SerialName("bmi")
+    val bmi: Double? = null,
     @SerialName("body_fat_pct")
     val bodyFatPct: Double? = null,
     @SerialName("source")
     val source: String = "manual",
+    @SerialName("source_device_mac")
+    val sourceDeviceMac: String? = null,
+    @SerialName("scale_slot_index")
+    val scaleSlotIndex: Int? = null,
+    @SerialName("composition")
+    val composition: MobileBodyCompositionDto? = null,
     @SerialName("notes")
     val notes: String = "",
     @SerialName("created_utc")
@@ -625,6 +659,8 @@ data class MobileProfileSnapshotDto(
     val unitSystem: String = "metric",
     @SerialName("birth_year")
     val birthYear: Int? = null,
+    @SerialName("birth_date")
+    val birthDate: String? = null,
     @SerialName("sex")
     val sex: String? = null,
     @SerialName("height_cm")

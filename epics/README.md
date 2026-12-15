@@ -10,4 +10,4 @@
 
 | Epic | Title | Stories | Status |
 | --- | --- | --- | --- |
-| [Epic 1](./epic-01-ble-smart-scale/README.md) | Bluetooth Smart Scale Integration (Omron `KRD-703T` / `HBF-702T`) | 6 | `[ ]` Todo |
+| [Epic 1](./epic-01-ble-smart-scale/README.md) | Bluetooth Smart Scale Integration (Omron `KRD-703T` / `HBF-702T`) | 6 | `[~]` Ongoing |

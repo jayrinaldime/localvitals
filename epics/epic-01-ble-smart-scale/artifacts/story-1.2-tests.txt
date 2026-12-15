@@ -1,0 +1,21 @@
+All checks passed!
+Success: no issues found in 2 source files
+============================= test session starts ==============================
+platform darwin -- Python 3.14.2, pytest-9.2.0, pluggy-1.7.0 -- /Users/jr/Documents/watch_apk/.venv/bin/python3
+cachedir: .pytest_cache
+rootdir: /Users/jr/Documents/watch_apk
+configfile: pyproject.toml
+plugins: platformdirs-4.14.9, anyio-4.16.0
+collecting ... collected 9 items
+
+core/tests/test_ble_scale_db_and_analytics.py::test_v003_migration_idempotent_and_preserves_v2_data PASSED [ 11%]
+core/tests/test_ble_scale_db_and_analytics.py::test_ring_buffer_dedup_watermark_and_source_aware_storage PASSED [ 22%]
+core/tests/test_omron_wlp.py::test_decode_golden_48b_record_and_blank_rejection PASSED [ 33%]
+core/tests/test_omron_wlp.py::test_wlp_response_corrupted_bcc_rejected PASSED [ 44%]
+core/tests/test_omron_wlp.py::test_parse_index_block_and_slot_profiles PASSED [ 55%]
+core/tests/test_omron_wlp.py::test_secret_store_chmod_600_roundtrip PASSED [ 66%]
+core/tests/test_omron_wlp.py::test_driver_registry_matching PASSED       [ 77%]
+core/tests/test_omron_wlp.py::test_omron_driver_pair_sync_and_inspect PASSED [ 88%]
+core/tests/test_omron_wlp.py::test_omron_driver_closes_session_on_read_error_and_rejects_bad_key PASSED [100%]
+
+============================== 9 passed in 0.86s ===============================

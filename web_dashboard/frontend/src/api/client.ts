@@ -11,9 +11,12 @@ import type {
   BodyHeightUpdateRequest,
   BodyMetricDeleteResponse,
   BodyMetricsSummaryResponse,
+  BodyRangePreset,
   BodyWeightCreateRequest,
   BodyWeightLogEntry,
   BodyWeightUpdateRequest,
+  ScaleDeviceItem,
+  ScaleScanItem,
   CorrelationResponse,
   DailyNoteDeleteResponse,
   DailyNoteListResponse,
@@ -625,12 +628,17 @@ export function useUnassignDevice() {
 // Body Weight & Height Logs
 // ------------------------------------------------------------------
 
-export function useBodySummary(fromDate?: string, toDate?: string, limit = 500) {
+export function useBodySummary(
+  fromDate?: string,
+  toDate?: string,
+  limit = 500,
+  range: BodyRangePreset = "all",
+) {
   const { activeUserId } = useProfile();
   return useQuery({
-    queryKey: ["body-summary", activeUserId, fromDate ?? "", toDate ?? "", limit],
+    queryKey: ["body-summary", activeUserId, range, fromDate ?? "", toDate ?? "", limit],
     queryFn: () => {
-      const params = new URLSearchParams({ limit: String(limit) });
+      const params = new URLSearchParams({ limit: String(limit), range });
       if (fromDate) params.set("from", fromDate);
       if (toDate) params.set("to", toDate);
       appendUserParam(params, activeUserId);
@@ -1162,6 +1170,102 @@ export function useDeleteMealCombo() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["diet-combos"] });
       void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+
+// ------------------------------------------------------------------
+// BLE Smart Scales
+// ------------------------------------------------------------------
+
+export function useScales() {
+  return useQuery({
+    queryKey: ["scales"],
+    queryFn: () => fetchJson<{ scales: ScaleDeviceItem[] }>("/api/v1/scales"),
+    staleTime: 30_000,
+  });
+}
+
+export function useScanScales() {
+  return useMutation({
+    mutationFn: (timeoutSec: number = 10) =>
+      fetchJson<{ items: ScaleScanItem[] }>("/api/v1/scales/scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ timeout_sec: timeoutSec }),
+      }),
+  });
+}
+
+export function usePairScale() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { mac: string; name?: string | null; driver_id?: string }) =>
+      fetchJson<ScaleDeviceItem>("/api/v1/scales/pair", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["scales"] });
+    },
+  });
+}
+
+export function useUpdateScaleSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (args: {
+      mac: string;
+      sync_interval_minutes?: number;
+      post_data_cooldown_minutes?: number;
+      max_daily_attempts?: number;
+    }) =>
+      fetchJson<ScaleDeviceItem>(`/api/v1/scales/${encodeURIComponent(args.mac)}/settings`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sync_interval_minutes: args.sync_interval_minutes,
+          post_data_cooldown_minutes: args.post_data_cooldown_minutes,
+          max_daily_attempts: args.max_daily_attempts,
+        }),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["scales"] });
+    },
+  });
+}
+
+export function useUpdateScaleSlots() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (args: {
+      mac: string;
+      slots: Array<{ slot_index: number; user_id: number | null; ignore_before_date?: string | null }>;
+    }) =>
+      fetchJson<ScaleDeviceItem>(`/api/v1/scales/${encodeURIComponent(args.mac)}/slots`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slots: args.slots }),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["scales"] });
+    },
+  });
+}
+
+export function useSyncScaleNow() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (mac: string) =>
+      fetchJson<{ device_mac: string; battery_pct: number | null; stats: Record<string, number> }>(
+        `/api/v1/scales/${encodeURIComponent(mac)}/sync`,
+        { method: "POST" },
+      ),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["scales"] });
+      void qc.invalidateQueries({ queryKey: ["body-summary"] });
     },
   });
 }

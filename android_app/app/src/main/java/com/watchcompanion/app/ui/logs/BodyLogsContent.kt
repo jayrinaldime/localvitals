@@ -648,7 +648,6 @@ private fun BmiCategory.accentColor(): Color {
     }
 }
 
-
 @Composable
 private fun ScaleRangeAndStatsCard(
     weightLogs: List<BodyWeightEntity>,
@@ -740,10 +739,7 @@ private fun StatPill(label: String, value: String) {
 }
 
 @Composable
-private fun ScaleCompositionCard(
-    entry: BodyWeightEntity,
-    onClickDetails: () -> Unit
-) {
+private fun ScaleCompositionCard(entry: BodyWeightEntity, onClickDetails: () -> Unit) {
     val colors = WatchTheme.colors
     WatchCard(modifier = Modifier.clickable(onClick = onClickDetails)) {
         Row(
@@ -775,21 +771,35 @@ private fun ScaleCompositionCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ScaleDetailModalSheet(
-    entry: BodyWeightEntity,
-    effectiveHeightCm: Double?,
-    onDismiss: () -> Unit
-) {
-    val colors = WatchTheme.colors
+private fun formatScaleValue(value: Double?, suffix: String = ""): String =
+    value?.let { String.format(Locale.US, "%.2f%s", it, suffix) } ?: "—"
+
+private fun buildScaleDetailRows(entry: BodyWeightEntity, effectiveHeightCm: Double?): List<Pair<String, String>> {
     val fatMass = entry.bodyFatPct?.let { entry.weightKg * (it / 100.0) }
     val leanMass = fatMass?.let { entry.weightKg - it }
     val muscleMass = entry.skeletalMusclePct?.let { entry.weightKg * (it / 100.0) }
     val heightM = effectiveHeightCm?.takeIf { it > 0 }?.div(100.0)
-    val ffmi = if (leanMass != null && heightM != null) leanMass / (heightM * heightM) else null
-    val fmi = if (fatMass != null && heightM != null) fatMass / (heightM * heightM) else null
+    val heightSq = heightM?.let { it * it }
+    val ffmi = if (leanMass != null && heightSq != null) leanMass / heightSq else null
+    val fmi = if (fatMass != null && heightSq != null) fatMass / heightSq else null
     val ratio = if (muscleMass != null && fatMass != null && fatMass > 0) muscleMass / fatMass else null
+    val bodyAge = entry.bodyAgeYears?.let { "$it yr" } ?: "—"
+    return listOf(
+        "Fat Mass" to formatScaleValue(fatMass, " kg"),
+        "Lean Mass" to formatScaleValue(leanMass, " kg"),
+        "Skeletal Muscle Mass" to formatScaleValue(muscleMass, " kg"),
+        "FFMI" to formatScaleValue(ffmi),
+        "FMI" to formatScaleValue(fmi),
+        "Muscle-to-Fat Ratio" to formatScaleValue(ratio),
+        "Body Age" to bodyAge
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ScaleDetailModalSheet(entry: BodyWeightEntity, effectiveHeightCm: Double?, onDismiss: () -> Unit) {
+    val colors = WatchTheme.colors
+    val rows = remember(entry, effectiveHeightCm) { buildScaleDetailRows(entry, effectiveHeightCm) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.bgSurface) {
         Column(
@@ -804,13 +814,9 @@ private fun ScaleDetailModalSheet(
                 color = colors.textPrimary
             )
             HorizontalDivider()
-            Text("Fat Mass: ${fatMass?.let { String.format(Locale.US, "%.2f kg", it) } ?: "—"}")
-            Text("Lean Mass: ${leanMass?.let { String.format(Locale.US, "%.2f kg", it) } ?: "—"}")
-            Text("Skeletal Muscle Mass: ${muscleMass?.let { String.format(Locale.US, "%.2f kg", it) } ?: "—"}")
-            Text("FFMI: ${ffmi?.let { String.format(Locale.US, "%.2f", it) } ?: "—"}")
-            Text("FMI: ${fmi?.let { String.format(Locale.US, "%.2f", it) } ?: "—"}")
-            Text("Muscle-to-Fat Ratio: ${ratio?.let { String.format(Locale.US, "%.2f", it) } ?: "—"}")
-            Text("Body Age: ${entry.bodyAgeYears?.let { "$it yr" } ?: "—"}")
+            rows.forEach { (label, value) ->
+                Text("$label: $value")
+            }
             Spacer(modifier = Modifier.height(16.dp))
         }
     }

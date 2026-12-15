@@ -54,8 +54,8 @@ WLP_TX_CHARS: tuple[str, ...] = (
 WLP_RX_CHARS: tuple[str, ...] = (
     "49123040-aee8-11e1-a74d-0002a5d5c51b",
     "4d0bf320-aee8-11e1-a0d9-0002a5d5c51b",
-    "5128ce60-aee8-11e1-a1e0-0002a5d5c51b",
-    "560f1420-aee8-11e1-8185-0002a5d5c51b",
+    "5128ce60-aee8-11e1-b84b-0002a5d5c51b",
+    "560f1420-aee8-11e1-8184-0002a5d5c51b",
 )
 
 WLP_SLOT_BASES_703T: tuple[int, ...] = (0x02C0, 0x0890, 0x0E60, 0x1430)

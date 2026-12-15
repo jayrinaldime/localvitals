@@ -8,12 +8,12 @@
 Safely verify how the Omron `KRD-703T` accepts on-device slot profile updates (`birth_date`, `sex`, `height_cm`) without risking EEPROM corruption, then wire automatic profile push from `sync_server` (and `watchctl scale` / `watch-health`) whenever a mapped user's profile changes in LocalVitals.
 
 ## Tasks
-- [ ] **Hardware Protocol Verification Gate (Required First Step):**
-  - Test profile write-back on a single test slot on the live `KRD-703T` using `scripts/omron_scale_proto.py` (evaluating standard BLE User Data Service `0x181C` `0x2A85`/`0x2A8C`/`0x2A8E` + `0x2A9F` UCP vs. WLP EEPROM settings block + checksum/mirror).
-  - Verify clean round-trip readback of DOB, sex, and height while confirming all stored 48-byte measurement records remain intact.
-  - Document the verified write protocol in `docs/omron_krd703t_spec.md` (anonymized vectors only) and save evidence in `epics/epic-01-ble-smart-scale/artifacts/story-1.6-writeback-verification.txt`.
-- [ ] Implement `push_profile(slot_index, birth_date, sex, height_cm)` on `OmronWlpDriver` in `core/src/core/ble/scales/omron_wlp.py` with golden unit tests.
-- [ ] Update `ScaleSyncScheduler` in `sync_server/` to compare each mapped user's current `sha256(birth_date|sex|height_cm)` against `scale_slot_mappings.profile_synced_hash` and automatically push updates on the next scale connection, updating `profile_synced_hash` and `profile_synced_utc` on success.
+- [x] **Hardware Protocol Verification Gate (Required First Step):**
+  - Tested `0x181C` UDS (unbonded: `2a85`/`2a8c`/`2a8e` → GATT `0x80`, `2a9f` UCP → timeout) and WLP `0x01C0` EEPROM writes on empty Slot 4 (`0x0218` 24B, 16B+8B, 8B → all returned `rtype=0x81C0, res=0xE3`, EEPROM unchanged).
+  - Verified live `0x01D0..0x022F` slot layout (`+3` sex: `0x01=Male, 0x00=Female` — fixed `parse_slot_profiles` inversion in `core/src/core/ble/scales/omron_wlp.py`; `+22..+23` checksum: `sum(0..21) & 0xFF` and `^ 0xFF`).
+  - Documented findings in `docs/omron_krd703t_spec.md` and saved evidence in [`epics/epic-01-ble-smart-scale/artifacts/story-1.6-writeback-verification.txt`](./artifacts/story-1.6-writeback-verification.txt).
+- [ ] Implement `push_profile(slot_index, birth_date, sex, height_cm)` via OS-level BLE SMP bonding + `0x181C` UDS (blocked on WLP `0x01C0` returning `res=0xE3`).
+- [ ] Update `ScaleSyncScheduler` in `sync_server/` to push profile updates automatically once `0x181C` bonded write-back is implemented.
 - [x] Expose profile sync status (`Synced` vs. `Pending scale push`) in Web **Settings → Smart Scales** and add `watchctl scale push-profile` + `watch-health` skill support.
 
 ## Acceptance Criteria
@@ -23,4 +23,4 @@ Safely verify how the Omron `KRD-703T` accepts on-device slot profile updates (`
 
 ## Evidence & Artifacts
 - Software hash tracking (`compute_profile_sync_hash`), Web **Settings → Smart Scales** `Synced`/`Pending scale push` status, `watchctl scale push-profile`, and `watch_api.py profile-update` implemented.
-- **Blocked / Pending Live Hardware:** `KRD-703T` live write-back protocol verification (`0x181C` vs. WLP EEPROM settings block) awaits physical scale connection.
+- Live hardware verification evidence: [`story-1.6-writeback-verification.txt`](./artifacts/story-1.6-writeback-verification.txt) (`0x181C` requires BLE bonding; WLP `0x01C0` rejects `0x01D0..0x022F` writes with `res=0xE3`; `parse_slot_profiles` `M`/`F` sex-bit inversion fixed).

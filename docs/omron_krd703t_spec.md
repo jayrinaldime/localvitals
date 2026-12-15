@@ -97,5 +97,13 @@ Erased/unused slots contain all `0xFF` or all `0x00`, or `raw_weight == 0`.
 
 ---
 
-## 6. Phase 6 Profile Write-Back Status
-- Profile write-back (`birth_date`, `sex`, `height_cm` → EEPROM slot settings) is **gated** on live `KRD-703T` hardware verification (evaluating standard UDS `0x181C` vs. WLP EEPROM settings + checksum) before enabling automatic writes in `sync_server`.
+## 6. Phase 6 Profile Write-Back Verification (`KRD-703T`)
+- **Verified `0x01D0..0x022F` Slot Layout (24 bytes/slot, Slots 1–4):**
+  - `+0..+2`: `birth_year - 1900`, `month`, `day`
+  - `+3`: Sex (`0x01` = Male, `0x00` = Female)
+  - `+4..+5`: `height_cm × 10` (`uint16` big-endian)
+  - `+22..+23`: Slot checksum (`byte22 = sum(bytes[0:22]) & 0xFF`, `byte23 = byte22 ^ 0xFF`)
+- **Write-Back Gate Findings (`2026-12-16`):**
+  - WLP `0x01C0` EEPROM writes to `0x0218` (24B, 16B+8B, and 8B) all return `rtype=0x81C0, res=0xE3` (rejected; EEPROM unchanged).
+  - Standard BLE User Data Service (`0x181C`) is present (`0x2A9F`, `0x2A85`, `0x2A8C`, `0x2A8E`, `0x2A99`, `0x2A9A`), but returns GATT `0x80` / UCP timeout without OS-level BLE SMP bonding.
+  - Therefore WLP remains strictly read-only; automated profile push is deferred unless OS-level BLE bonding + `0x181C` UDS is added.

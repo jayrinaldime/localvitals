@@ -228,11 +228,11 @@ def test_parse_index_block_and_slot_profiles() -> None:
     assert idx.unread_counts == [1, 0, 0, 0]
 
     header = bytearray(b"\xff" * 0xF0)
-    # Slot 1: 1995-05-12, Male (0), 175.5 cm
+    # Slot 1: 1995-05-12, Male (1), 175.5 cm
     header[0] = 95
     header[1] = 5
     header[2] = 12
-    header[3] = 0
+    header[3] = 1
     header[4:6] = (1755).to_bytes(2, "big")
     profiles = parse_slot_profiles(bytes(header))
     assert profiles[0].birth_date == "1995-05-12"

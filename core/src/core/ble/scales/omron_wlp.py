@@ -322,7 +322,7 @@ def parse_slot_profiles(
         sex_byte = block[3]
         sex: str | None = None
         if sex_byte in (0, 1):
-            sex = "F" if (sex_byte & 0x01) else "M"
+            sex = "M" if (sex_byte & 0x01) else "F"
 
         raw_height = int.from_bytes(block[4:6], "big")
         height_cm: float | None = None

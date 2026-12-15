@@ -1,0 +1,32 @@
+Story 1.6 Hardware Protocol Verification Gate — Omron KRD-703T
+Date: 2026-12-16
+Device: Omron KRD-703T (BLESmart_0001001100XXXXXXXXXXXX, MAC AA:BB:CC:DD:EE:FF)
+Adapter: Linux BlueZ hci1 (via watch-web-dashboard container)
+
+1. Standard BLE User Data Service (0x181C) Probe (unbonded):
+   - 0x2A9A (User Index): ff
+   - 0x2A85 (Date of Birth): GATT Protocol Error 0x80 (Application-specific Error)
+   - 0x2A8C (Gender): GATT Protocol Error 0x80 (Application-specific Error)
+   - 0x2A8E (Height): GATT Protocol Error 0x80 (Application-specific Error)
+   - 0x2A99 (DB Change Increment): 00000000
+   - 0x2A9F (User Control Point, Consent [0x02, 0x01, 0x00, 0x00]): TimeoutError (no indication)
+   Conclusion: 0x181C UDS requires OS-level BLE SMP bonding + UCP consent; unbonded access is rejected.
+
+2. WLP EEPROM Header Dump (0x01D0..0x022F) & Sex Bit Verification:
+   - Slot 1 (0x01D0..0x01E7): 58 05 06 01 06 8b 81 82 83 85 86 84 00 00 00 00 00 01 ff ff ff ff 07 f8
+     - +0..+2: 1988-05-06 (year-1900, month, day)
+     - +3: 0x01 -> Confirmed Male on physical scale (fixes M/F inversion in parse_slot_profiles)
+     - +4..+5: 0x068B = 1675 -> 167.5 cm
+     - +22..+23: 0x07 0xf8 -> sum(bytes[0:22]) & 0xFF = 0x07, 0x07 ^ 0xFF = 0xf8
+   - Slots 2..4 (empty): ff ff 00 00 00 00 81 82 83 85 86 84 00 00 00 00 00 00 ff ff ff ff 0f f0
+     - +22..+23: 0x0f 0xf0 -> sum(bytes[0:22]) & 0xFF = 0x0f, 0x0f ^ 0xFF = 0xf0
+
+3. WLP 0x01C0 EEPROM Write-Back Probe on Empty Slot 4 (0x0218..0x022F):
+   - 24B write to 0x0218: rtype=0x81C0 raddr=0x0218 res=0xE3 (rejected)
+   - 16B write to 0x0218 + 8B write to 0x0228: both returned rtype=0x81C0 res=0xE3 (rejected)
+   - 8B write to 0x0218: rtype=0x81C0 raddr=0x0218 res=0xE3 (rejected)
+   - Readback after all attempts: ffff00000000818283858684000000000000ffffffff0ff0 (unchanged, zero corruption)
+
+Conclusion:
+On KRD-703T, WLP 0x01C0 EEPROM writes to 0x01D0..0x022F are write-protected (res=0xE3).
+Automated profile write-back cannot use WLP 0x01C0; it would require OS-level BLE SMP bonding + 0x181C UDS.

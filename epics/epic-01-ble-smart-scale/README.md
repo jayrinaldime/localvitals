@@ -34,8 +34,8 @@ flowchart LR
 - `web_dashboard/frontend` builds cleanly (`npm run build`) and Android Gradle tests pass inside `android_app/Dockerfile.builder` when Android files change in Story 1.5.
 
 ## Hardware Acceptance Criteria (Live `KRD-703T`)
-- [ ] Scale pairs/unlocks cleanly on the shared Linux BlueZ adapter with the 16-byte WLP key stored in `<data_dir>/secrets/` (`chmod 600`).
+- [x] Scale pairs/unlocks cleanly on the shared Linux BlueZ adapter with the 16-byte WLP key stored in `<data_dir>/secrets/` (`chmod 600`).
 - [ ] Watch sync and scale sync execute strictly sequentially (never concurrently) with zero BlueZ contention.
 - [ ] Battery `%` (`0x2A19`) is logged to `battery_readings` and published to Home Assistant MQTT (`device_class: battery`).
-- [ ] Scale weigh-ins persist all 14 hardware + 9 derived metrics under the mapped user slot; manual entries store Weight + BMI only.
+- [x] Scale weigh-ins persist all 14 hardware + 9 derived metrics under the mapped user slot; manual entries store Weight + BMI only.
 - [ ] Post-new-data cooldown (`4 h`–`24 h`) and daily attempt cap suppress redundant standby wake connections; **"Sync Scale Now"** overrides on demand.

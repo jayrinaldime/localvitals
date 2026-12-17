@@ -590,7 +590,8 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
                 timezone = snapshot.timezone,
                 unitSystem = snapshot.unitSystem,
                 mergeStrategy = existing?.mergeStrategy ?: "max",
-                birthYear = snapshot.birthYear,
+                birthYear = snapshot.birthYear ?: ProfileDirectorySync.parseBirthYearFromDate(snapshot.birthDate),
+                birthDate = snapshot.birthDate,
                 sex = snapshot.sex,
                 heightCm = snapshot.heightCm,
                 localAvatarPath = existing?.localAvatarPath,
@@ -663,10 +664,12 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
         displayName: String,
         unitSystem: String,
         timezone: String,
-        birthYear: Int?,
-        sex: String?
+        birthYear: Int? = null,
+        sex: String? = null,
+        birthDate: String? = null
     ): Result<UserProfileEntity> = withContext(dispatchers.io) {
         val resolved = resolveReachableBaseUrl().getOrElse { return@withContext Result.failure(it) }
+        val resolvedBirthYear = ProfileDirectorySync.parseBirthYearFromDate(birthDate) ?: birthYear
         runCatching {
             ProfileDirectorySync.createProfile(
                 service = apiClientFactory.createService(resolved),
@@ -676,7 +679,8 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
                     displayName = displayName.trim(),
                     timezone = timezone.trim().ifEmpty { "UTC" },
                     unitSystem = unitSystem,
-                    birthYear = birthYear,
+                    birthYear = resolvedBirthYear,
+                    birthDate = birthDate,
                     sex = sex
                 )
             )

@@ -21,6 +21,7 @@ internal object ProfileDirectorySync {
         put("unit_system", profile.unitSystem)
         put("merge_strategy", profile.mergeStrategy)
         put("birth_year", profile.birthYear?.let { JsonPrimitive(it) } ?: JsonNull)
+        put("birth_date", profile.birthDate?.let { JsonPrimitive(it) } ?: JsonNull)
         put("sex", profile.sex?.let { JsonPrimitive(it) } ?: JsonNull)
         profile.heightCm?.let { put("height_cm", it) }
     }
@@ -66,7 +67,8 @@ internal object ProfileDirectorySync {
             timezone = dto.timezone,
             unitSystem = dto.unitSystem,
             mergeStrategy = dto.mergeStrategy,
-            birthYear = dto.birthYear,
+            birthYear = dto.birthYear ?: parseBirthYearFromDate(dto.birthDate),
+            birthDate = dto.birthDate,
             sex = dto.sex,
             heightCm = dto.heightCm,
             localAvatarPath = existing?.localAvatarPath,
@@ -77,4 +79,9 @@ internal object ProfileDirectorySync {
             updatedUtc = maxOf(dto.updatedUtc, existing?.updatedUtc ?: 0L, now),
             profileSyncState = SyncState.SYNCED
         )
+
+    internal fun parseBirthYearFromDate(birthDate: String?): Int? {
+        if (birthDate.isNullOrBlank() || birthDate.length < 4) return null
+        return birthDate.take(4).toIntOrNull()
+    }
 }

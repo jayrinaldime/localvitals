@@ -49,7 +49,6 @@ export function ProfileModal({
   const [unitSystem, setUnitSystem] = useState<UnitSystem>(user?.unit_system ?? "metric");
   const [mergeStrategy, setMergeStrategy] = useState<MergeStrategy>(user?.merge_strategy ?? "max");
   const [birthDate, setBirthDate] = useState(user?.birth_date ?? "");
-  const [birthYear, setBirthYear] = useState(user?.birth_year ? String(user.birth_year) : "");
   const [sex, setSex] = useState<"" | "male" | "female" | "other">(
     user?.sex === "male" || user?.sex === "female" || user?.sex === "other" ? user.sex : "",
   );
@@ -83,12 +82,17 @@ export function ProfileModal({
       return;
     }
 
-    const parsedBirthYear = birthYear.trim() ? Number.parseInt(birthYear.trim(), 10) : null;
+    const trimmedBirthDate = birthDate.trim() || null;
+    const derivedBirthYear = trimmedBirthDate
+      ? Number.parseInt(trimmedBirthDate.slice(0, 4), 10)
+      : mode === "edit" && !user?.birth_date
+        ? (user?.birth_year ?? null)
+        : null;
     if (
-      parsedBirthYear !== null &&
-      (!Number.isFinite(parsedBirthYear) || parsedBirthYear < 1900 || parsedBirthYear > 2100)
+      derivedBirthYear !== null &&
+      (!Number.isFinite(derivedBirthYear) || derivedBirthYear < 1900 || derivedBirthYear > 2100)
     ) {
-      setErrorMsg("Birth year must be between 1900 and 2100.");
+      setErrorMsg("Date of birth year must be between 1900 and 2100.");
       return;
     }
 
@@ -100,8 +104,8 @@ export function ProfileModal({
           timezone: timezone.trim() || DEFAULT_TZ,
           unit_system: unitSystem,
           merge_strategy: mergeStrategy,
-          birth_year: parsedBirthYear,
-          birth_date: birthDate.trim() || null,
+          birth_year: derivedBirthYear,
+          birth_date: trimmedBirthDate,
           sex: sex || null,
           is_default: isDefault,
         });
@@ -119,8 +123,8 @@ export function ProfileModal({
             timezone: timezone.trim() || DEFAULT_TZ,
             unit_system: unitSystem,
             merge_strategy: mergeStrategy,
-            birth_year: parsedBirthYear,
-            birth_date: birthDate.trim() || null,
+            birth_year: derivedBirthYear,
+            birth_date: trimmedBirthDate,
             sex: sex || null,
             is_default: isDefault,
           },
@@ -312,39 +316,26 @@ export function ProfileModal({
               </label>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="block text-xs">
-                <span className="text-slate-400">Birthday (for Scale)</span>
+                <span className="text-slate-400">
+                  Date of Birth
+                  {(() => {
+                    const yr = birthDate.trim()
+                      ? Number.parseInt(birthDate.trim().slice(0, 4), 10)
+                      : !user?.birth_date
+                        ? (user?.birth_year ?? null)
+                        : null;
+                    if (yr !== null && yr >= 1900 && yr <= new Date().getFullYear()) {
+                      return ` (Age ~${new Date().getFullYear() - yr})`;
+                    }
+                    return " (Optional)";
+                  })()}
+                </span>
                 <input
                   type="date"
                   value={birthDate}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setBirthDate(val);
-                    if (val.length >= 4) {
-                      setBirthYear(val.slice(0, 4));
-                    }
-                  }}
-                  className="mt-1 w-full rounded-lg px-2.5 py-1.5 text-xs viz-pill"
-                />
-              </label>
-
-              <label className="block text-xs">
-                <span className="text-slate-400">
-                  Birth Year
-                  {birthYear.trim() &&
-                  Number.parseInt(birthYear.trim(), 10) >= 1900 &&
-                  Number.parseInt(birthYear.trim(), 10) <= new Date().getFullYear()
-                    ? ` (Age ~${new Date().getFullYear() - Number.parseInt(birthYear.trim(), 10)})`
-                    : " (Optional)"}
-                </span>
-                <input
-                  type="number"
-                  min={1900}
-                  max={2100}
-                  placeholder="1995"
-                  value={birthYear}
-                  onChange={(e) => setBirthYear(e.target.value)}
+                  onChange={(e) => setBirthDate(e.target.value)}
                   className="mt-1 w-full rounded-lg px-2.5 py-1.5 text-xs viz-pill"
                 />
               </label>

@@ -27,6 +27,8 @@ data class UserProfileDto(
     val mergeStrategy: String = "max",
     @SerialName("birth_year")
     val birthYear: Int? = null,
+    @SerialName("birth_date")
+    val birthDate: String? = null,
     @SerialName("sex")
     val sex: String? = null,
     @SerialName("height_cm")
@@ -63,6 +65,8 @@ data class UserCreateRequestDto(
     val mergeStrategy: String = "max",
     @SerialName("birth_year")
     val birthYear: Int? = null,
+    @SerialName("birth_date")
+    val birthDate: String? = null,
     @SerialName("sex")
     val sex: String? = null,
     @SerialName("height_cm")
@@ -85,6 +89,8 @@ data class UserUpdateRequestDto(
     val mergeStrategy: String? = null,
     @SerialName("birth_year")
     val birthYear: Int? = null,
+    @SerialName("birth_date")
+    val birthDate: String? = null,
     @SerialName("sex")
     val sex: String? = null,
     @SerialName("height_cm")

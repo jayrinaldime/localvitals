@@ -27,6 +27,8 @@ import com.watchcompanion.app.data.remote.dto.MobileAssignedWatchDto
 import com.watchcompanion.app.data.remote.dto.MobileProfileSnapshotDto
 import com.watchcompanion.app.data.remote.dto.MobileSyncPullResponseDto
 import com.watchcompanion.app.data.remote.dto.MobileTelemetryPushDto
+import com.watchcompanion.app.data.remote.dto.ScaleInfoDto
+import com.watchcompanion.app.data.remote.dto.ScaleSyncNowResponseDto
 import com.watchcompanion.app.data.remote.dto.UserCreateRequestDto
 import com.watchcompanion.app.notifications.BatteryAlertNotifier
 import com.watchcompanion.app.notifications.NoOpBatteryAlertNotifier
@@ -582,6 +584,9 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
     private suspend fun upsertProfileSnapshot(snapshot: MobileProfileSnapshotDto, serverUtc: Long) {
         val profileDao = database.profileDao()
         val existing = profileDao.getProfile(snapshot.userId)
+        if (existing != null && existing.profileSyncState == SyncState.PENDING_PUSH) {
+            return
+        }
         profileDao.upsertProfile(
             UserProfileEntity(
                 userId = snapshot.userId,
@@ -589,6 +594,9 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
                 displayName = snapshot.displayName,
                 timezone = snapshot.timezone,
                 unitSystem = snapshot.unitSystem,
+                weightUnit = snapshot.weightUnit ?: existing?.weightUnit,
+                heightUnit = snapshot.heightUnit ?: existing?.heightUnit,
+                tapeUnit = snapshot.tapeUnit ?: existing?.tapeUnit,
                 mergeStrategy = existing?.mergeStrategy ?: "max",
                 birthYear = snapshot.birthYear ?: ProfileDirectorySync.parseBirthYearFromDate(snapshot.birthDate),
                 birthDate = snapshot.birthDate,
@@ -666,7 +674,10 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
         timezone: String,
         birthYear: Int? = null,
         sex: String? = null,
-        birthDate: String? = null
+        birthDate: String? = null,
+        weightUnit: String? = null,
+        heightUnit: String? = null,
+        tapeUnit: String? = null
     ): Result<UserProfileEntity> = withContext(dispatchers.io) {
         val resolved = resolveReachableBaseUrl().getOrElse { return@withContext Result.failure(it) }
         val resolvedBirthYear = ProfileDirectorySync.parseBirthYearFromDate(birthDate) ?: birthYear
@@ -679,11 +690,30 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
                     displayName = displayName.trim(),
                     timezone = timezone.trim().ifEmpty { "UTC" },
                     unitSystem = unitSystem,
+                    weightUnit = weightUnit,
+                    heightUnit = heightUnit,
+                    tapeUnit = tapeUnit,
                     birthYear = resolvedBirthYear,
                     birthDate = birthDate,
                     sex = sex
                 )
             )
+        }
+    }
+
+    suspend fun fetchScales(): Result<List<ScaleInfoDto>> = withContext(dispatchers.io) {
+        val resolved = resolveReachableBaseUrl().getOrElse { return@withContext Result.failure(it) }
+        runCatching {
+            apiClientFactory.createService(resolved).getScales().scales
+        }
+    }
+
+    suspend fun triggerRemoteScaleSync(mac: String): Result<ScaleSyncNowResponseDto> = withContext(dispatchers.io) {
+        val resolved = resolveReachableBaseUrl().getOrElse { return@withContext Result.failure(it) }
+        runCatching {
+            val res = apiClientFactory.createService(resolved).syncScaleNow(mac)
+            triggerForegroundSync()
+            res
         }
     }
 

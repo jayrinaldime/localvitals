@@ -89,6 +89,9 @@ def create_user(request: Request, body: UserCreateRequest) -> UserProfileSummary
             slug=body.slug,
             timezone=body.timezone,
             unit_system=body.unit_system,
+            weight_unit=body.weight_unit,
+            height_unit=body.height_unit,
+            tape_unit=body.tape_unit,
             merge_strategy=body.merge_strategy,
             birth_year=body.birth_year,
             birth_date=body.birth_date,
@@ -120,6 +123,11 @@ def update_user(request: Request, user_id: int, body: UserUpdateRequest) -> User
         raise HTTPException(status_code=404, detail=f"User {user_id} not found")
     with request.app.state.session_factory() as sess:
         return serialize_user_profile(sess, updated)
+
+
+@router.patch("/users/{user_id}", response_model=UserProfileSummary)
+def patch_user(request: Request, user_id: int, body: UserUpdateRequest) -> UserProfileSummary:
+    return update_user(request, user_id, body)
 
 
 @router.delete("/users/{user_id}", response_model=UserDeleteResponse)

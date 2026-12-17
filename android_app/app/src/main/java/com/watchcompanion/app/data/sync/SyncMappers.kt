@@ -9,12 +9,15 @@ import com.watchcompanion.app.data.local.entity.DeviceConfigEntity
 import com.watchcompanion.app.data.local.entity.EnergyScore5mEntity
 import com.watchcompanion.app.data.local.entity.SyncState
 import com.watchcompanion.app.data.remote.dto.DailyMetricRowDto
+import com.watchcompanion.app.data.remote.dto.MobileBodyCompositionDto
 import com.watchcompanion.app.data.remote.dto.MobileBodyHeightDto
 import com.watchcompanion.app.data.remote.dto.MobileBodyWeightDto
 import com.watchcompanion.app.data.remote.dto.MobileDailyNoteDto
 import com.watchcompanion.app.data.remote.dto.MobileDesiredConfigDto
 import com.watchcompanion.app.data.remote.dto.MobileDeviceConfigDto
 import com.watchcompanion.app.data.remote.dto.MobileEnergyScoreDto
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 internal fun MobileDailyNoteDto.toSyncedEntity(userId: Long): DailyNoteEntity = DailyNoteEntity(
     userId = userId,
@@ -66,6 +69,7 @@ internal fun MobileBodyWeightDto.toSyncedEntity(userId: Long): BodyWeightEntity 
     subcutaneousFatArmsPct = composition?.subcutaneousFatArmsPct,
     subcutaneousFatTrunkPct = composition?.subcutaneousFatTrunkPct,
     subcutaneousFatLegsPct = composition?.subcutaneousFatLegsPct,
+    ratingsJson = composition?.toRatingsJson(),
     notes = notes,
     createdUtc = createdUtc,
     updatedUtc = updatedUtc,
@@ -196,3 +200,23 @@ internal fun MobileEnergyScoreDto.toEntity(userId: Long): EnergyScore5mEntity = 
     driver = driver,
     computedUtc = computedUtc
 )
+
+internal fun MobileBodyCompositionDto.toRatingsJson(): String? {
+    val entries = listOfNotNull(
+        bmiRating?.let { "bmi_rating" to it },
+        bodyFatRating?.let { "body_fat_rating" to it },
+        visceralFatRating?.let { "visceral_fat_rating" to it },
+        skeletalMuscleRating?.let { "skeletal_muscle_rating" to it },
+        skeletalMuscleArmsRating?.let { "skeletal_muscle_arms_rating" to it },
+        skeletalMuscleTrunkRating?.let { "skeletal_muscle_trunk_rating" to it },
+        skeletalMuscleLegsRating?.let { "skeletal_muscle_legs_rating" to it },
+        subcutaneousFatRating?.let { "subcutaneous_fat_rating" to it },
+        subcutaneousFatArmsRating?.let { "subcutaneous_fat_arms_rating" to it },
+        subcutaneousFatTrunkRating?.let { "subcutaneous_fat_trunk_rating" to it },
+        subcutaneousFatLegsRating?.let { "subcutaneous_fat_legs_rating" to it }
+    )
+    if (entries.isEmpty()) return null
+    return buildJsonObject {
+        entries.forEach { (k, v) -> put(k, v) }
+    }.toString()
+}

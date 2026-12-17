@@ -45,6 +45,7 @@ from core.queries.schemas import (
     SyncRunItem,
     UserProfileSummary,
     WatchConfigResponse,
+    resolve_profile_units,
 )
 
 
@@ -76,12 +77,18 @@ def serialize_user_profile(session: Session, user: User) -> UserProfileSummary:
         if user.avatar_path
         else None
     )
+    w_unit, h_unit, t_unit = resolve_profile_units(
+        user.unit_system, user.weight_unit, user.height_unit, user.tape_unit
+    )
     return UserProfileSummary(
         user_id=user.user_id,
         slug=user.slug,
         display_name=user.display_name,
         timezone=user.timezone,
         unit_system=user.unit_system,  # type: ignore[arg-type]
+        weight_unit=w_unit,
+        height_unit=h_unit,
+        tape_unit=t_unit,
         merge_strategy=user.merge_strategy,  # type: ignore[arg-type]
         birth_year=user.birth_year,
         birth_date=user.birth_date,

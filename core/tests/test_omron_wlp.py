@@ -71,6 +71,17 @@ def _build_golden_48b_record(
     subcutaneous_fat_arms_pct: float = 17.2,
     subcutaneous_fat_trunk_pct: float = 12.1,
     subcutaneous_fat_legs_pct: float = 18.0,
+    bmi_rating_code: int = 6,
+    body_fat_rating_code: int = 9,
+    visceral_fat_rating_code: int = 6,
+    skeletal_muscle_rating_code: int = 3,
+    muscle_arms_rating_code: int = 3,
+    muscle_trunk_rating_code: int = 3,
+    muscle_legs_rating_code: int = 6,
+    subcut_rating_code: int = 9,
+    subcut_arms_rating_code: int = 9,
+    subcut_trunk_rating_code: int = 12,
+    subcut_legs_rating_code: int = 9,
 ) -> bytes:
     rec = bytearray(48)
     _write_bits(rec, 26, 2, 4, 12, round(weight_kg / 0.05))
@@ -93,6 +104,17 @@ def _build_golden_48b_record(
     _write_bits(rec, 36, 2, 6, 10, round(subcutaneous_fat_arms_pct * 10))
     _write_bits(rec, 38, 2, 6, 10, round(subcutaneous_fat_trunk_pct * 10))
     _write_bits(rec, 40, 2, 6, 10, round(subcutaneous_fat_legs_pct * 10))
+    _write_bits(rec, 22, 1, 4, 4, bmi_rating_code)
+    _write_bits(rec, 0, 2, 0, 4, body_fat_rating_code)
+    _write_bits(rec, 4, 2, 0, 4, visceral_fat_rating_code)
+    _write_bits(rec, 11, 1, 4, 4, skeletal_muscle_rating_code)
+    _write_bits(rec, 28, 2, 2, 4, muscle_arms_rating_code)
+    _write_bits(rec, 30, 2, 2, 4, muscle_trunk_rating_code)
+    _write_bits(rec, 32, 2, 2, 4, muscle_legs_rating_code)
+    _write_bits(rec, 34, 2, 2, 4, subcut_rating_code)
+    _write_bits(rec, 36, 2, 2, 4, subcut_arms_rating_code)
+    _write_bits(rec, 38, 2, 2, 4, subcut_trunk_rating_code)
+    _write_bits(rec, 40, 2, 2, 4, subcut_legs_rating_code)
     return bytes(rec)
 
 
@@ -221,6 +243,17 @@ def test_decode_golden_48b_record_and_blank_rejection() -> None:
     assert rec.subcutaneous_fat_arms_pct == 17.2
     assert rec.subcutaneous_fat_trunk_pct == 12.1
     assert rec.subcutaneous_fat_legs_pct == 18.0
+    assert rec.bmi_rating == "normal"
+    assert rec.body_fat_rating == "high"
+    assert rec.visceral_fat_rating == "normal"
+    assert rec.skeletal_muscle_rating == "low"
+    assert rec.skeletal_muscle_arms_rating == "low"
+    assert rec.skeletal_muscle_trunk_rating == "low"
+    assert rec.skeletal_muscle_legs_rating == "normal"
+    assert rec.subcutaneous_fat_rating == "high"
+    assert rec.subcutaneous_fat_arms_rating == "high"
+    assert rec.subcutaneous_fat_trunk_rating == "very_high"
+    assert rec.subcutaneous_fat_legs_rating == "high"
     assert rec.measured_at_iso == "2026-12-01 07:30:15"
     assert len(rec.raw_payload_hex) == 96
 

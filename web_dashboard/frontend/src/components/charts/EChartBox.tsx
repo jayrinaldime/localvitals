@@ -27,6 +27,30 @@ function applyLightThemeOption(opt: EChartsCoreOption): EChartsCoreOption {
       textStyle: { color: "#475569", fontSize: 11 },
     };
   }
+  const adaptAxis = (rawAxis: unknown): unknown => {
+    if (Array.isArray(rawAxis)) return rawAxis.map(adaptAxis);
+    if (!rawAxis || typeof rawAxis !== "object") return rawAxis;
+    const ax = rawAxis as Record<string, unknown>;
+    return {
+      ...ax,
+      axisLabel: {
+        ...((ax.axisLabel as Record<string, unknown>) ?? {}),
+        color: "#475569",
+      },
+      axisLine: {
+        ...((ax.axisLine as Record<string, unknown>) ?? {}),
+        lineStyle: { color: "rgba(15,23,42,0.16)" },
+      },
+      splitLine: ax.splitLine
+        ? {
+            ...(ax.splitLine as Record<string, unknown>),
+            lineStyle: { color: "rgba(15,23,42,0.08)" },
+          }
+        : ax.splitLine,
+    };
+  };
+  if (next.xAxis) next.xAxis = adaptAxis(next.xAxis);
+  if (next.yAxis) next.yAxis = adaptAxis(next.yAxis);
   if (next.calendar && typeof next.calendar === "object") {
     const cal = next.calendar as Record<string, unknown>;
     next.calendar = {

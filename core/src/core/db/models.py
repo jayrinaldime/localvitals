@@ -41,6 +41,15 @@ class User(Base):
     __table_args__ = (
         CheckConstraint("unit_system IN ('metric', 'imperial')", name="ck_users_unit_system"),
         CheckConstraint(
+            "weight_unit IS NULL OR weight_unit IN ('kg', 'lb')", name="ck_users_weight_unit"
+        ),
+        CheckConstraint(
+            "height_unit IS NULL OR height_unit IN ('cm', 'ft_in')", name="ck_users_height_unit"
+        ),
+        CheckConstraint(
+            "tape_unit IS NULL OR tape_unit IN ('cm', 'in')", name="ck_users_tape_unit"
+        ),
+        CheckConstraint(
             "merge_strategy IN ('max', 'priority', 'average')", name="ck_users_merge_strategy"
         ),
         CheckConstraint("is_default IN (0, 1)", name="ck_users_is_default"),
@@ -58,6 +67,9 @@ class User(Base):
     display_name: Mapped[str] = mapped_column(String(128), nullable=False)
     timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="UTC")
     unit_system: Mapped[str] = mapped_column(String(16), nullable=False, default="metric")
+    weight_unit: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    height_unit: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    tape_unit: Mapped[str | None] = mapped_column(String(8), nullable=True)
     merge_strategy: Mapped[str] = mapped_column(String(24), nullable=False, default="max")
     birth_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     birth_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
@@ -592,6 +604,7 @@ class BodyCompositionDetail(Base):
     subcutaneous_fat_arms_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
     subcutaneous_fat_trunk_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
     subcutaneous_fat_legs_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ratings_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     raw_payload_hex: Mapped[str | None] = mapped_column(String(128), nullable=True)
 
 

@@ -23,6 +23,12 @@ data class UserProfileDto(
     val timezone: String = "UTC",
     @SerialName("unit_system")
     val unitSystem: String = "metric",
+    @SerialName("weight_unit")
+    val weightUnit: String? = null,
+    @SerialName("height_unit")
+    val heightUnit: String? = null,
+    @SerialName("tape_unit")
+    val tapeUnit: String? = null,
     @SerialName("merge_strategy")
     val mergeStrategy: String = "max",
     @SerialName("birth_year")
@@ -61,6 +67,12 @@ data class UserCreateRequestDto(
     val timezone: String = "UTC",
     @SerialName("unit_system")
     val unitSystem: String = "metric",
+    @SerialName("weight_unit")
+    val weightUnit: String? = null,
+    @SerialName("height_unit")
+    val heightUnit: String? = null,
+    @SerialName("tape_unit")
+    val tapeUnit: String? = null,
     @SerialName("merge_strategy")
     val mergeStrategy: String = "max",
     @SerialName("birth_year")
@@ -221,4 +233,88 @@ data class EstimatedNutritionResponseDto(
     val source: String = "vision_ai",
     @SerialName("confidence_note")
     val confidenceNote: String = ""
+)
+
+@Serializable
+data class ScaleSettingsDto(
+    @SerialName("sync_interval_minutes")
+    val syncIntervalMinutes: Int = 30,
+    @SerialName("post_data_cooldown_minutes")
+    val postDataCooldownMinutes: Int = 240,
+    @SerialName("max_daily_attempts")
+    val maxDailyAttempts: Int = 6,
+    @SerialName("attempts_today_count")
+    val attemptsTodayCount: Int = 0,
+    @SerialName("last_attempt_utc")
+    val lastAttemptUtc: Long? = null,
+    @SerialName("last_new_data_utc")
+    val lastNewDataUtc: Long? = null,
+    @SerialName("cooldown_until_utc")
+    val cooldownUntilUtc: Long? = null
+)
+
+@Serializable
+data class ScaleSlotDto(
+    @SerialName("slot_index")
+    val slotIndex: Int,
+    @SerialName("user_id")
+    val userId: Long? = null,
+    @SerialName("user_slug")
+    val userSlug: String? = null,
+    @SerialName("user_display_name")
+    val userDisplayName: String? = null,
+    @SerialName("ignore_before_utc")
+    val ignoreBeforeUtc: Long? = null,
+    @SerialName("profile_sync_status")
+    val profileSyncStatus: String = "unmapped",
+    @SerialName("profile_synced_utc")
+    val profileSyncedUtc: Long? = null
+)
+
+@Serializable
+data class ScaleInfoDto(
+    @SerialName("device_mac")
+    val deviceMac: String,
+    @SerialName("name")
+    val name: String = "Omron Smart Scale",
+    @SerialName("driver_id")
+    val driverId: String = "omron_krd703t_wlp",
+    @SerialName("firmware_rev")
+    val firmwareRev: String? = null,
+    @SerialName("hardware_rev")
+    val hardwareRev: String? = null,
+    @SerialName("last_seen_utc")
+    val lastSeenUtc: Long? = null,
+    @SerialName("last_sync_utc")
+    val lastSyncUtc: Long? = null,
+    @SerialName("attempts_today")
+    val attemptsToday: Int = 0,
+    @SerialName("cooldown_until_utc")
+    val cooldownUntilUtc: Long? = null,
+    @SerialName("battery_pct")
+    val batteryPct: Int? = null,
+    @SerialName("battery_ts_utc")
+    val batteryTsUtc: Long? = null,
+    @SerialName("settings")
+    val settings: ScaleSettingsDto = ScaleSettingsDto(),
+    @SerialName("slots")
+    val slots: List<ScaleSlotDto> = emptyList()
+)
+
+@Serializable
+data class ScaleListResponseDto(
+    @SerialName("scales")
+    val scales: List<ScaleInfoDto> = emptyList()
+)
+
+@Serializable
+data class ScaleSyncNowResponseDto(
+    @SerialName("device_mac")
+    val deviceMac: String,
+    @SerialName("battery_pct")
+    val batteryPct: Int? = null,
+    @SerialName("stats")
+    val stats: Map<String, Int> = emptyMap(),
+    @SerialName("scale")
+    val scale: ScaleInfoDto? = null
 )

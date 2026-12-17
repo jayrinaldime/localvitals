@@ -52,7 +52,29 @@ data class MobileBodyCompositionDto(
     @SerialName("subcutaneous_fat_trunk_pct")
     val subcutaneousFatTrunkPct: Double? = null,
     @SerialName("subcutaneous_fat_legs_pct")
-    val subcutaneousFatLegsPct: Double? = null
+    val subcutaneousFatLegsPct: Double? = null,
+    @SerialName("bmi_rating")
+    val bmiRating: String? = null,
+    @SerialName("body_fat_rating")
+    val bodyFatRating: String? = null,
+    @SerialName("visceral_fat_rating")
+    val visceralFatRating: String? = null,
+    @SerialName("skeletal_muscle_rating")
+    val skeletalMuscleRating: String? = null,
+    @SerialName("skeletal_muscle_arms_rating")
+    val skeletalMuscleArmsRating: String? = null,
+    @SerialName("skeletal_muscle_trunk_rating")
+    val skeletalMuscleTrunkRating: String? = null,
+    @SerialName("skeletal_muscle_legs_rating")
+    val skeletalMuscleLegsRating: String? = null,
+    @SerialName("subcutaneous_fat_rating")
+    val subcutaneousFatRating: String? = null,
+    @SerialName("subcutaneous_fat_arms_rating")
+    val subcutaneousFatArmsRating: String? = null,
+    @SerialName("subcutaneous_fat_trunk_rating")
+    val subcutaneousFatTrunkRating: String? = null,
+    @SerialName("subcutaneous_fat_legs_rating")
+    val subcutaneousFatLegsRating: String? = null
 )
 
 @Serializable
@@ -657,6 +679,12 @@ data class MobileProfileSnapshotDto(
     val timezone: String = "UTC",
     @SerialName("unit_system")
     val unitSystem: String = "metric",
+    @SerialName("weight_unit")
+    val weightUnit: String? = null,
+    @SerialName("height_unit")
+    val heightUnit: String? = null,
+    @SerialName("tape_unit")
+    val tapeUnit: String? = null,
     @SerialName("birth_year")
     val birthYear: Int? = null,
     @SerialName("birth_date")

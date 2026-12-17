@@ -250,6 +250,7 @@ class OnboardingViewModel(private val deps: OnboardingDependencies) : ViewModel(
         }
     }
 
+    @Suppress("CyclomaticComplexMethod")
     fun startInitialServerSync(onFinished: () -> Unit) {
         val state = _uiState.value
         val selected = state.selectedProfile ?: return
@@ -285,7 +286,11 @@ class OnboardingViewModel(private val deps: OnboardingDependencies) : ViewModel(
                     timezone = dto.timezone,
                     unitSystem = dto.unitSystem,
                     mergeStrategy = dto.mergeStrategy,
-                    birthYear = dto.birthYear ?: com.watchcompanion.app.data.sync.ProfileDirectorySync.parseBirthYearFromDate(dto.birthDate),
+                    birthYear =
+                    dto.birthYear
+                        ?: com.watchcompanion.app.data.sync.ProfileDirectorySync.parseBirthYearFromDate(
+                            dto.birthDate
+                        ),
                     birthDate = dto.birthDate,
                     sex = dto.sex,
                     heightCm = dto.heightCm,

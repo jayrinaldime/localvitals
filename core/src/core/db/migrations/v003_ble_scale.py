@@ -18,11 +18,15 @@ def ensure_v3_ble_scale_columns(engine: Engine) -> None:
 
     alter_specs: list[tuple[str, str, str]] = [
         ("users", "birth_date", "VARCHAR(10)"),
+        ("users", "weight_unit", "VARCHAR(8)"),
+        ("users", "height_unit", "VARCHAR(8)"),
+        ("users", "tape_unit", "VARCHAR(8)"),
         ("devices", "device_type", "VARCHAR(24) NOT NULL DEFAULT 'watch'"),
         ("devices", "driver_id", "VARCHAR(48)"),
         ("body_weight_logs", "bmi", "FLOAT"),
         ("body_weight_logs", "source_device_mac", "VARCHAR(32)"),
         ("body_weight_logs", "scale_slot_index", "INTEGER"),
+        ("body_composition_details", "ratings_json", "TEXT"),
     ]
 
     with engine.begin() as conn:

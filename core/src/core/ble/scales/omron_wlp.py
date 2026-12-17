@@ -207,6 +207,19 @@ def wlp_read_field(record: bytes, offset: int, size: int, start_bit: int, bit_si
     return (val >> start_bit) & ((1 << bit_size) - 1)
 
 
+def decode_omron_rating(code: int) -> str | None:
+    """Decode an Omron 4-bit judgement code (1..12 in 3-sub-bar tiers) into a rating enum."""
+    if code <= 0 or code > 12:
+        return None
+    if code <= 3:
+        return "low"
+    if code <= 6:
+        return "normal"
+    if code <= 9:
+        return "high"
+    return "very_high"
+
+
 def decode_record_703t(
     record: bytes,
     slot_index: int,
@@ -280,6 +293,17 @@ def decode_record_703t(
         subcutaneous_fat_arms_pct=round(subcut_arms_raw * 0.1, 1) if subcut_arms_raw else None,
         subcutaneous_fat_trunk_pct=round(subcut_trunk_raw * 0.1, 1) if subcut_trunk_raw else None,
         subcutaneous_fat_legs_pct=round(subcut_legs_raw * 0.1, 1) if subcut_legs_raw else None,
+        bmi_rating=decode_omron_rating(wlp_read_field(rec, 22, 1, 4, 4)),
+        body_fat_rating=decode_omron_rating(wlp_read_field(rec, 0, 2, 0, 4)),
+        visceral_fat_rating=decode_omron_rating(wlp_read_field(rec, 4, 2, 0, 4)),
+        skeletal_muscle_rating=decode_omron_rating(wlp_read_field(rec, 11, 1, 4, 4)),
+        skeletal_muscle_arms_rating=decode_omron_rating(wlp_read_field(rec, 28, 2, 2, 4)),
+        skeletal_muscle_trunk_rating=decode_omron_rating(wlp_read_field(rec, 30, 2, 2, 4)),
+        skeletal_muscle_legs_rating=decode_omron_rating(wlp_read_field(rec, 32, 2, 2, 4)),
+        subcutaneous_fat_rating=decode_omron_rating(wlp_read_field(rec, 34, 2, 2, 4)),
+        subcutaneous_fat_arms_rating=decode_omron_rating(wlp_read_field(rec, 36, 2, 2, 4)),
+        subcutaneous_fat_trunk_rating=decode_omron_rating(wlp_read_field(rec, 38, 2, 2, 4)),
+        subcutaneous_fat_legs_rating=decode_omron_rating(wlp_read_field(rec, 40, 2, 2, 4)),
         raw_payload_hex=rec.hex(),
     )
 

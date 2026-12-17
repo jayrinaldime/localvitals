@@ -54,6 +54,20 @@ from core.db.models import (
     WaterLog,
 )
 from core.db.repository import WatchRepository
+from core.queries.body import serialize_composition_detail
+from core.queries.rollups import query_daily_rollups
+from core.queries.schemas import BodyCompositionDetailsDto, DailyMetricRow, resolve_profile_units
+from core.schemas import (
+    Activity15mDTO,
+    BatteryReadingDTO,
+    DailyActivitySummaryDTO,
+    HeartRate5mDTO,
+    HRV30mDTO,
+    PointMeasurementDTO,
+    SleepSessionDTO,
+    SpO2HourlyDTO,
+    Stress30mDTO,
+)
 from core.sync.mobile_workouts import (
     MobileWorkoutExerciseItem,
     MobileWorkoutHrSampleItem,
@@ -66,19 +80,6 @@ from core.sync.mobile_workouts import (
     WorkoutPullBundle,
     apply_workout_push,
     collect_workout_pull,
-)
-from core.queries.rollups import query_daily_rollups
-from core.queries.schemas import BodyCompositionDetailsDto, DailyMetricRow
-from core.schemas import (
-    Activity15mDTO,
-    BatteryReadingDTO,
-    DailyActivitySummaryDTO,
-    HeartRate5mDTO,
-    HRV30mDTO,
-    PointMeasurementDTO,
-    SleepSessionDTO,
-    SpO2HourlyDTO,
-    Stress30mDTO,
 )
 
 MOBILE_SYNC_SCHEMA_VERSION = 1
@@ -339,6 +340,9 @@ class MobileProfileSnapshot(_SyncModel):
     display_name: str
     timezone: str
     unit_system: str
+    weight_unit: str = "kg"
+    height_unit: str = "cm"
+    tape_unit: str = "cm"
     birth_year: int | None = None
     birth_date: str | None = None
     sex: str | None = None
@@ -1401,12 +1405,18 @@ def build_mobile_pull(
         for assign, dev in assign_rows
     ]
 
+    w_unit, h_unit, t_unit = resolve_profile_units(
+        user.unit_system, user.weight_unit, user.height_unit, user.tape_unit
+    )
     profile = MobileProfileSnapshot(
         user_id=user.user_id,
         slug=user.slug,
         display_name=user.display_name,
         timezone=user.timezone,
         unit_system=user.unit_system,
+        weight_unit=w_unit,
+        height_unit=h_unit,
+        tape_unit=t_unit,
         birth_year=user.birth_year,
         birth_date=user.birth_date,
         sex=user.sex,
@@ -1482,19 +1492,7 @@ def build_mobile_pull(
                 source_device_mac=r.source_device_mac,
                 scale_slot_index=r.scale_slot_index,
                 composition=(
-                    BodyCompositionDetailsDto(
-                        skeletal_muscle_pct=w_details[r.log_id].skeletal_muscle_pct,
-                        visceral_fat_level=w_details[r.log_id].visceral_fat_level,
-                        bmr_kcal=w_details[r.log_id].bmr_kcal,
-                        body_age_years=w_details[r.log_id].body_age_years,
-                        subcutaneous_fat_pct=w_details[r.log_id].subcutaneous_fat_pct,
-                        skeletal_muscle_arms_pct=w_details[r.log_id].skeletal_muscle_arms_pct,
-                        skeletal_muscle_trunk_pct=w_details[r.log_id].skeletal_muscle_trunk_pct,
-                        skeletal_muscle_legs_pct=w_details[r.log_id].skeletal_muscle_legs_pct,
-                        subcutaneous_fat_arms_pct=w_details[r.log_id].subcutaneous_fat_arms_pct,
-                        subcutaneous_fat_trunk_pct=w_details[r.log_id].subcutaneous_fat_trunk_pct,
-                        subcutaneous_fat_legs_pct=w_details[r.log_id].subcutaneous_fat_legs_pct,
-                    )
+                    serialize_composition_detail(w_details[r.log_id])
                     if r.log_id in w_details
                     else None
                 ),

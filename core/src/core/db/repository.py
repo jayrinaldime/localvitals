@@ -96,6 +96,31 @@ def slugify_profile_name(name: str) -> str:
     return cleaned[:64] or "user"
 
 
+_SCALE_RATING_FIELDS: tuple[str, ...] = (
+    "bmi_rating",
+    "body_fat_rating",
+    "visceral_fat_rating",
+    "skeletal_muscle_rating",
+    "skeletal_muscle_arms_rating",
+    "skeletal_muscle_trunk_rating",
+    "skeletal_muscle_legs_rating",
+    "subcutaneous_fat_rating",
+    "subcutaneous_fat_arms_rating",
+    "subcutaneous_fat_trunk_rating",
+    "subcutaneous_fat_legs_rating",
+)
+
+
+def _build_scale_ratings_json(rec: object) -> str | None:
+    """Serialize non-null Omron 4-bit rating strings from a ScaleRecord into JSON."""
+    payload = {
+        field: getattr(rec, field)
+        for field in _SCALE_RATING_FIELDS
+        if getattr(rec, field, None) is not None
+    }
+    return json.dumps(payload, sort_keys=True) if payload else None
+
+
 class WatchRepository:
     """Transactional ORM repository guaranteeing zero duplicates across all backends."""
 
@@ -125,6 +150,9 @@ class WatchRepository:
         *,
         timezone: str = "UTC",
         unit_system: str = "metric",
+        weight_unit: str | None = None,
+        height_unit: str | None = None,
+        tape_unit: str | None = None,
         merge_strategy: str = "max",
         birth_year: int | None = None,
         birth_date: str | None = None,
@@ -148,6 +176,9 @@ class WatchRepository:
                 display_name=display_name.strip(),
                 timezone=timezone.strip() or "UTC",
                 unit_system=unit_system,
+                weight_unit=weight_unit,
+                height_unit=height_unit,
+                tape_unit=tape_unit,
                 merge_strategy=merge_strategy,
                 birth_year=resolved_birth_year,
                 birth_date=birth_date,
@@ -206,6 +237,9 @@ class WatchRepository:
         slug: str | object = _UNSET,
         timezone: str | object = _UNSET,
         unit_system: str | object = _UNSET,
+        weight_unit: str | None | object = _UNSET,
+        height_unit: str | None | object = _UNSET,
+        tape_unit: str | None | object = _UNSET,
         merge_strategy: str | object = _UNSET,
         birth_year: int | None | object = _UNSET,
         birth_date: str | None | object = _UNSET,
@@ -229,6 +263,12 @@ class WatchRepository:
                 user.timezone = timezone.strip() or "UTC"
             if unit_system is not _UNSET and isinstance(unit_system, str):
                 user.unit_system = unit_system
+            if weight_unit is not _UNSET:
+                user.weight_unit = weight_unit  # type: ignore[assignment]
+            if height_unit is not _UNSET:
+                user.height_unit = height_unit  # type: ignore[assignment]
+            if tape_unit is not _UNSET:
+                user.tape_unit = tape_unit  # type: ignore[assignment]
             if merge_strategy is not _UNSET and isinstance(merge_strategy, str):
                 user.merge_strategy = merge_strategy
             if birth_date is not _UNSET:
@@ -2011,6 +2051,11 @@ class WatchRepository:
                             if getattr(detail, field_name) is None and new_val is not None:
                                 setattr(detail, field_name, new_val)
                                 changed = True
+                        if detail.ratings_json is None:
+                            new_ratings = _build_scale_ratings_json(rec)
+                            if new_ratings is not None:
+                                detail.ratings_json = new_ratings
+                                changed = True
                         if changed:
                             existing.updated_utc = ts
                     stats["skipped_duplicate"] += 1
@@ -2070,6 +2115,7 @@ class WatchRepository:
                         subcutaneous_fat_arms_pct=rec.subcutaneous_fat_arms_pct,
                         subcutaneous_fat_trunk_pct=rec.subcutaneous_fat_trunk_pct,
                         subcutaneous_fat_legs_pct=rec.subcutaneous_fat_legs_pct,
+                        ratings_json=_build_scale_ratings_json(rec),
                         raw_payload_hex=rec.raw_payload_hex,
                     )
                 )
@@ -2104,7 +2150,10 @@ class WatchRepository:
                 hex_str = (detail.raw_payload_hex or "").strip()
                 if len(hex_str) < WLP_RECORD_SIZE_703T * 2:
                     continue
-                if all(getattr(detail, f) is not None for f in segmental_fields):
+                if (
+                    all(getattr(detail, f) is not None for f in segmental_fields)
+                    and detail.ratings_json is not None
+                ):
                     continue
                 try:
                     raw = bytes.fromhex(hex_str)
@@ -2118,6 +2167,11 @@ class WatchRepository:
                     new_val = getattr(decoded, field_name)
                     if getattr(detail, field_name) is None and new_val is not None:
                         setattr(detail, field_name, new_val)
+                        changed = True
+                if detail.ratings_json is None:
+                    new_ratings = _build_scale_ratings_json(decoded)
+                    if new_ratings is not None:
+                        detail.ratings_json = new_ratings
                         changed = True
                 if changed:
                     log = sess.get(BodyWeightLog, detail.log_id)

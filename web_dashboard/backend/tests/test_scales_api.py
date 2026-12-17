@@ -148,14 +148,39 @@ def test_scales_api_lifecycle_and_body_range_stats(tmp_path: Path) -> None:
     data = sum_res.json()
     assert data["weight_stats"]["count"] == 3
     assert data["period_deltas"]["weight_delta_kg"] == round(72.2 - 74.0, 2)
+    assert data["latest_weight"]["source"] == "manual"
+    assert data["latest_scale_entry"]["source"] == "ble_scale"
+    assert data["composition"] is not None
+    assert len(data["composition_trend"]) == 2
 
-    # Mobile pull includes new scale fields
+    # Independent per-profile units via PATCH /api/v1/users/{user_id}
+    patch_res = client.patch(
+        f"/api/v1/users/{uid}",
+        json={"weight_unit": "lb", "height_unit": "cm", "tape_unit": "in"},
+    )
+    assert patch_res.status_code == 200
+    assert patch_res.json()["weight_unit"] == "lb"
+    assert patch_res.json()["height_unit"] == "cm"
+    assert patch_res.json()["tape_unit"] == "in"
+
+    # GET /api/v1/scales exposes last_sync_utc, attempts_today, cooldown_until_utc
+    scales_list = client.get("/api/v1/scales")
+    assert scales_list.status_code == 200
+    scale_obj = scales_list.json()["scales"][0]
+    assert "last_sync_utc" in scale_obj
+    assert "attempts_today" in scale_obj
+    assert "cooldown_until_utc" in scale_obj
+
+    # Mobile pull includes new scale fields and independent profile units
     pull_res = client.get("/api/v1/sync/mobile/pull?since_utc=0")
     assert pull_res.status_code == 200
     scale_pulls = [w for w in pull_res.json()["body_weight_logs"] if w["source"] == "ble_scale"]
     assert len(scale_pulls) == 2
     assert scale_pulls[0]["composition"]["bmr_kcal"] in (1645, 1660)
     assert pull_res.json()["profile"]["birth_date"] == "1994-06-15"
+    assert pull_res.json()["profile"]["weight_unit"] == "lb"
+    assert pull_res.json()["profile"]["height_unit"] == "cm"
+    assert pull_res.json()["profile"]["tape_unit"] == "in"
 
     # Inspect mocked scale
     fake_insp = ScaleInspectResult(

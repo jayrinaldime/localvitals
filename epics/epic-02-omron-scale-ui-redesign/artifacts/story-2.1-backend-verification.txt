@@ -1,0 +1,27 @@
+Story 2.1 Verification Summary
+Branch: feat/epic-02-omron-scale-ui-redesign
+Date: 2026-12-18
+
+1. Independent Per-Profile Units:
+   - Added nullable `weight_unit`, `height_unit`, `tape_unit` columns + CHECK constraints to `users` (`core/src/core/db/models.py`) and `ensure_v3_ble_scale_columns` (`core/src/core/db/migrations/v003_ble_scale.py`).
+   - Added `resolve_profile_units()` fallback from `unit_system` (`metric` -> `kg/cm/cm`, `imperial` -> `lb/ft_in/in`).
+   - Exposed in `UserProfileSummary`, `UserCreateRequest`, `UserUpdateRequest`, `BodyMetricsSummaryResponse`, `MobileProfileSnapshot`, `PATCH /api/v1/users/{user_id}`, and `GET /api/v1/sync/mobile/pull`.
+
+2. Omron 4-Bit Hardware Rating Codes:
+   - Verified bit positions against real KRD-703T 48-byte packets and Omron threshold cutoffs:
+     - `bmi_rating`: byte 22 bits 4..7
+     - `body_fat_rating`: bytes 0..1 bits 0..3
+     - `visceral_fat_rating`: bytes 4..5 bits 0..3
+     - `skeletal_muscle_rating`: byte 11 bits 4..7
+     - 7 segmental/subcutaneous fields: bytes 28..41 bits 2..5
+     - Tier mapping: 1..3 -> "low", 4..6 -> "normal", 7..9 -> "high", 10..12 -> "very_high", 0 -> None.
+   - Persisted in `body_composition_details.ratings_json`, backfilled in `WatchRepository.backfill_omron_segmental_details()` and `ingest_scale_sync_result()`, and serialized in `BodyCompositionDetailsDto`.
+
+3. Mixed-Mode & Scale Endpoint Queries:
+   - `query_body_metrics_summary` returns `latest_scale_entry`, `composition_trend`, segmental `period_deltas`, and preserves `composition`/`derived` when `latest_weight` is manual.
+   - `GET /api/v1/scales` exposes `last_sync_utc`, `attempts_today`, and `cooldown_until_utc`.
+
+4. Automated Verification:
+   - `uv run pytest core/ web_dashboard/backend/ -q`: 100 passed, 1 warning in 9.74s.
+   - `uv run black --check` on all 14 modified Python files: passed ("14 files would be left unchanged").
+   - `uv run mypy core/src web_dashboard/backend/src`: 0 errors in any modified files.

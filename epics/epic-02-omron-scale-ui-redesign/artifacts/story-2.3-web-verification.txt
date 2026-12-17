@@ -1,0 +1,20 @@
+Story 2.3 Verification Summary
+Branch: feat/epic-02-omron-scale-ui-redesign
+Date: 2026-12-18
+
+1. Dark & Light Mode Theme Parity:
+   - Removed all dark-only `bg-slate-*` / `border-slate-*` / `bg-emerald-900/50` / `bg-amber-900/50` classes from `BodyPage.tsx`, `BodyScaleModals.tsx`, `SmartScalesCard.tsx`, and `ProfileModal.tsx`, replacing them with `.viz-card`, `.viz-pill`, and CSS variables.
+   - Enhanced `EChartBox.tsx` `applyLightThemeOption` to adapt `xAxis` and `yAxis` labels, axis lines, and split lines in Light Mode.
+
+2. Independent Profile Units & Modals:
+   - Updated `ProfileModal.tsx` with independent `Weight Unit (kg | lb)`, `Height Unit (cm | ft / in)`, and `Body Tape (cm | in)` selectors.
+   - Updated `BodyPage.tsx` and `BodyScaleModals.tsx` so all weights, deltas, min/max/mean/med, and all 9 derived mass metrics respect `weight_unit` (`kg | lb`) and height respects `height_unit` (`cm | ft_in`).
+
+3. /body & /device Redesign:
+   - Redesigned `/body` with `Weight & Scale` sub-tab, `1D | 30D | 90D | 1Y | All` range selector, `[+ Log]` dropdown opening `ManualWeightModal` / `HeightLogModal`, 4-card KPI strip, synchronized `connectGroup="body-scale-sync"` Weight + Composition ECharts, 2-column 8-electrode Segmental Zones + 9 Derived Metrics, and `[Weight & Scale | Height]` history tabs with `ScaleWeighInModal`.
+   - Upgraded `SmartScalesCard.tsx` with `Last synced`, `Today: X / Y attempts`, `Cooldown / Ready` badge, and per-slot `Ignore Records Before` date picker.
+
+4. Automated Verification Gate:
+   - `npm run build` (`tsc --noEmit && vite build`): passed (2279 modules transformed).
+   - `npx @biomejs/biome check src/`: passed (47 files checked, 0 errors).
+   - `npx vitest run`: passed (5 test files, 15/15 tests passed).

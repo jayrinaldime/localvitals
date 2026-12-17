@@ -91,6 +91,8 @@ data class BodyWeightEntity(
     val subcutaneousFatTrunkPct: Double? = null,
     @ColumnInfo(name = "subcutaneous_fat_legs_pct")
     val subcutaneousFatLegsPct: Double? = null,
+    @ColumnInfo(name = "ratings_json")
+    val ratingsJson: String? = null,
     @ColumnInfo(name = "notes")
     val notes: String = "",
     @ColumnInfo(name = "created_utc")

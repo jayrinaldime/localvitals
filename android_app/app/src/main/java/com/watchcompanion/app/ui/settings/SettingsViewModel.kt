@@ -20,6 +20,7 @@ import com.watchcompanion.app.data.prefs.SecureTokenStore
 import com.watchcompanion.app.data.remote.BearerTokenProvider
 import com.watchcompanion.app.data.remote.ConnectionTestResult
 import com.watchcompanion.app.data.remote.ServerEndpointResolver
+import com.watchcompanion.app.data.remote.dto.ScaleInfoDto
 import com.watchcompanion.app.data.sync.RetentionPruner
 import com.watchcompanion.app.data.sync.SyncCoordinator
 import com.watchcompanion.app.data.sync.SyncProgress
@@ -85,9 +86,15 @@ data class SettingsUiState(
     val isCreatingProfile: Boolean = false,
     val profileActionError: String? = null,
     val isTestingServer: Boolean = false,
-    val serverTestResult: ConnectionTestResult? = null
+    val serverTestResult: ConnectionTestResult? = null,
+    val scales: List<ScaleInfoDto> = emptyList(),
+    val isLoadingScales: Boolean = false,
+    val isSyncingScale: Boolean = false,
+    val scaleSyncMessage: String? = null,
+    val scaleError: String? = null
 )
 
+@Suppress("TooManyFunctions")
 class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
     constructor(container: AppContainer) : this(SettingsDependencies(container))
 
@@ -201,7 +208,10 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
         unitSystem: String,
         timezone: String,
         birthYear: Int? = null,
-        sex: String? = null
+        sex: String? = null,
+        weightUnit: String? = null,
+        heightUnit: String? = null,
+        tapeUnit: String? = null
     ) {
         val current = _uiState.value.activeProfile ?: return
         val trimmedName = displayName.trim()
@@ -212,6 +222,9 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
             val updated = current.copy(
                 displayName = trimmedName,
                 unitSystem = unitSystem,
+                weightUnit = weightUnit ?: current.weightUnit,
+                heightUnit = heightUnit ?: current.heightUnit,
+                tapeUnit = tapeUnit ?: current.tapeUnit,
                 timezone = timezone.trim().ifEmpty { current.timezone },
                 birthYear = birthYear,
                 sex = normalizedSex,
@@ -220,6 +233,52 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
             )
             deps.database.profileDao().upsertProfile(updated)
             deps.syncCoordinator.triggerForegroundSync()
+        }
+    }
+
+    fun refreshScales() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingScales = true, scaleError = null) }
+            deps.syncCoordinator.fetchScales().fold(
+                onSuccess = { list ->
+                    _uiState.update { it.copy(isLoadingScales = false, scales = list, scaleError = null) }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(isLoadingScales = false, scaleError = err.message)
+                    }
+                }
+            )
+        }
+    }
+
+    fun syncScaleNow(mac: String) {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(isSyncingScale = true, scaleError = null, scaleSyncMessage = null)
+            }
+            deps.syncCoordinator.triggerRemoteScaleSync(mac).fold(
+                onSuccess = { res ->
+                    val inserted = res.stats["inserted"] ?: 0
+                    val updatedList = res.scale?.let { updatedScale ->
+                        _uiState.value.scales.map {
+                            if (it.deviceMac == updatedScale.deviceMac) updatedScale else it
+                        }
+                    } ?: _uiState.value.scales
+                    _uiState.update {
+                        it.copy(
+                            isSyncingScale = false,
+                            scales = updatedList,
+                            scaleSyncMessage = "inserted:$inserted"
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(isSyncingScale = false, scaleError = err.message)
+                    }
+                }
+            )
         }
     }
 
@@ -246,6 +305,9 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
         timezone: String,
         birthYear: Int?,
         sex: String?,
+        weightUnit: String? = null,
+        heightUnit: String? = null,
+        tapeUnit: String? = null,
         onSuccess: () -> Unit = {}
     ) {
         val trimmedName = displayName.trim()
@@ -259,7 +321,10 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
                 unitSystem = unitSystem,
                 timezone = timezone,
                 birthYear = birthYear,
-                sex = normalizedSex
+                sex = normalizedSex,
+                weightUnit = weightUnit,
+                heightUnit = heightUnit,
+                tapeUnit = tapeUnit
             )
             result.fold(
                 onSuccess = { created ->

@@ -11,6 +11,8 @@ import com.watchcompanion.app.data.remote.dto.FoodItemResponseDto
 import com.watchcompanion.app.data.remote.dto.MobileSyncPullResponseDto
 import com.watchcompanion.app.data.remote.dto.MobileSyncPushRequestDto
 import com.watchcompanion.app.data.remote.dto.MobileSyncPushResponseDto
+import com.watchcompanion.app.data.remote.dto.ScaleListResponseDto
+import com.watchcompanion.app.data.remote.dto.ScaleSyncNowResponseDto
 import com.watchcompanion.app.data.remote.dto.UserCreateRequestDto
 import com.watchcompanion.app.data.remote.dto.UserProfileDto
 import com.watchcompanion.app.data.remote.dto.VersionResponseDto
@@ -67,6 +69,12 @@ interface WatchApiService {
 
     @DELETE("api/v1/users/{userId}/avatar")
     suspend fun deleteUserAvatar(@Path("userId") userId: Long): UserProfileDto
+
+    @GET("api/v1/scales")
+    suspend fun getScales(): ScaleListResponseDto
+
+    @POST("api/v1/scales/{mac}/sync")
+    suspend fun syncScaleNow(@Path("mac") mac: String): ScaleSyncNowResponseDto
 
     @POST("api/v1/sync/mobile/push")
     suspend fun mobilePush(

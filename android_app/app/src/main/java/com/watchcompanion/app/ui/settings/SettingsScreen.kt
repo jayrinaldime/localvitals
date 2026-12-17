@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -87,11 +88,12 @@ import com.watchcompanion.app.ble.BleHandoffState
 import com.watchcompanion.app.data.local.entity.AvatarSyncState
 import com.watchcompanion.app.data.local.entity.OFFLINE_USER_ID
 import com.watchcompanion.app.data.local.entity.UserProfileEntity
+import com.watchcompanion.app.data.remote.dto.ScaleInfoDto
+import com.watchcompanion.app.domain.ProfileUnits
 import com.watchcompanion.app.ui.components.SectionHeader
 import com.watchcompanion.app.ui.components.WatchCard
 import com.watchcompanion.app.ui.onboarding.ConnectionTestResultCard
 import com.watchcompanion.app.ui.onboarding.RetentionChipRow
-import com.watchcompanion.app.ui.onboarding.UnitSystemSelector
 import com.watchcompanion.app.ui.theme.ThemeMode
 import com.watchcompanion.app.ui.theme.WatchTheme
 import com.watchcompanion.app.ui.theme.tabularNumerals
@@ -126,6 +128,14 @@ fun SettingsScreen(
     onOpenLicensesClick: () -> Unit,
     modifier: Modifier = Modifier,
     onToggleOpenFoodFacts: (Boolean) -> Unit = {},
+    onUpdateProfileDetailsWithUnits: (
+        (String, String, String, Int?, String?, String, String, String) -> Unit
+    )? = null,
+    onCreateProfileWithUnits: (
+        (String, String, String, Int?, String?, String, String, String, () -> Unit) -> Unit
+    )? = null,
+    onRefreshScales: () -> Unit = {},
+    onSyncScaleNow: (String) -> Unit = {},
     onBackClick: (() -> Unit)? = null,
     watchUiState: WatchUiState = WatchUiState(),
     watchCallbacks: WatchSectionCallbacks = WatchSectionCallbacks(),
@@ -141,6 +151,13 @@ fun SettingsScreen(
     var showServerSheet by remember { mutableStateOf(false) }
     var showWifiSheet by remember { mutableStateOf(false) }
     val hasServerConfigured = uiState.localServerUrl.isNotBlank() || uiState.remoteServerUrl.isNotBlank()
+
+    val latestRefreshScales by rememberUpdatedState(onRefreshScales)
+    LaunchedEffect(hasServerConfigured) {
+        if (hasServerConfigured) {
+            latestRefreshScales()
+        }
+    }
 
     Column(
         modifier = modifier
@@ -203,6 +220,26 @@ fun SettingsScreen(
                 callbacks = watchCallbacks,
                 bleGate = bleGate
             )
+            item {
+                SectionHeader(
+                    title = stringResource(R.string.settings_section_smart_scale),
+                    modifier = Modifier.testTag("settings_section_smart_scale")
+                )
+            }
+            item {
+                SmartScaleSectionCard(
+                    scales = uiState.scales,
+                    activeUserId = uiState.activeProfile?.userId,
+                    hasServerConfigured = hasServerConfigured,
+                    isLoading = uiState.isLoadingScales,
+                    isSyncing = uiState.isSyncingScale,
+                    syncMessage = uiState.scaleSyncMessage,
+                    scaleError = uiState.scaleError,
+                    nowEpochSeconds = uiState.nowEpochSeconds,
+                    onRefresh = onRefreshScales,
+                    onSyncNow = onSyncScaleNow
+                )
+            }
             item {
                 SectionHeader(
                     title = stringResource(R.string.settings_section_server),
@@ -282,8 +319,12 @@ fun SettingsScreen(
                 showProfileSheet = false
                 showAddProfileSheet = true
             },
-            onSaveDetails = { name, units, tz, birthYear, sex ->
-                onUpdateProfileDetails(name, units, tz, birthYear, sex)
+            onSaveDetails = { name, units, tz, birthYear, sex, wUnit, hUnit, tUnit ->
+                if (onUpdateProfileDetailsWithUnits != null) {
+                    onUpdateProfileDetailsWithUnits(name, units, tz, birthYear, sex, wUnit, hUnit, tUnit)
+                } else {
+                    onUpdateProfileDetails(name, units, tz, birthYear, sex)
+                }
                 showProfileSheet = false
             },
             onPickAvatar = onPickAvatar,
@@ -300,9 +341,15 @@ fun SettingsScreen(
                 onClearProfileActionError()
                 showAddProfileSheet = false
             },
-            onCreate = { name, units, tz, birthYear, sex ->
-                onCreateProfile(name, units, tz, birthYear, sex) {
-                    showAddProfileSheet = false
+            onCreate = { name, units, tz, birthYear, sex, wUnit, hUnit, tUnit ->
+                if (onCreateProfileWithUnits != null) {
+                    onCreateProfileWithUnits(name, units, tz, birthYear, sex, wUnit, hUnit, tUnit) {
+                        showAddProfileSheet = false
+                    }
+                } else {
+                    onCreateProfile(name, units, tz, birthYear, sex) {
+                        showAddProfileSheet = false
+                    }
                 }
             }
         )
@@ -719,19 +766,30 @@ private fun ProfileEditorSheet(
     onLinkOfflineProfile: (UserProfileEntity) -> Unit,
     onRefreshProfiles: () -> Unit,
     onOpenAddProfile: () -> Unit,
-    onSaveDetails: (String, String, String, Int?, String?) -> Unit,
+    onSaveDetails: (String, String, String, Int?, String?, String, String, String) -> Unit,
     onPickAvatar: (android.content.ContentResolver, android.net.Uri) -> Unit,
     onRemoveAvatar: () -> Unit
 ) {
     val colors = WatchTheme.colors
     val context = LocalContext.current
-    var displayName by remember(activeProfile) { mutableStateOf(activeProfile?.displayName.orEmpty()) }
-    var unitSystem by remember(activeProfile) { mutableStateOf(activeProfile?.unitSystem ?: "metric") }
-    var timezone by remember(activeProfile) { mutableStateOf(activeProfile?.timezone ?: "UTC") }
-    var birthYearInput by remember(activeProfile) {
+    var displayName by remember(activeProfile?.userId) { mutableStateOf(activeProfile?.displayName.orEmpty()) }
+    val resolvedUnits = remember(activeProfile?.userId) {
+        ProfileUnits.resolve(
+            activeProfile?.unitSystem,
+            activeProfile?.weightUnit,
+            activeProfile?.heightUnit,
+            activeProfile?.tapeUnit
+        )
+    }
+    var weightUnit by remember(activeProfile?.userId) { mutableStateOf(resolvedUnits.weightUnit.dbValue) }
+    var heightUnit by remember(activeProfile?.userId) { mutableStateOf(resolvedUnits.heightUnit.dbValue) }
+    var tapeUnit by remember(activeProfile?.userId) { mutableStateOf(resolvedUnits.tapeUnit.dbValue) }
+    val unitSystem = if (weightUnit == "lb" && heightUnit == "ft_in") "imperial" else "metric"
+    var timezone by remember(activeProfile?.userId) { mutableStateOf(activeProfile?.timezone ?: "UTC") }
+    var birthYearInput by remember(activeProfile?.userId) {
         mutableStateOf(activeProfile?.birthYear?.toString().orEmpty())
     }
-    var sex by remember(activeProfile) { mutableStateOf(activeProfile?.sex) }
+    var sex by remember(activeProfile?.userId) { mutableStateOf(activeProfile?.sex) }
     val (parsedBirthYear, isBirthYearValid) = parseBirthYearInput(birthYearInput)
     val isOfflineActive = activeProfile?.userId == OFFLINE_USER_ID
 
@@ -781,7 +839,14 @@ private fun ProfileEditorSheet(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            UnitSystemSelector(selectedUnitSystem = unitSystem, onSelect = { unitSystem = it })
+            IndependentUnitsPicker(
+                weightUnit = weightUnit,
+                onWeightUnitChange = { weightUnit = it },
+                heightUnit = heightUnit,
+                onHeightUnitChange = { heightUnit = it },
+                tapeUnit = tapeUnit,
+                onTapeUnitChange = { tapeUnit = it }
+            )
             OutlinedTextField(
                 value = timezone,
                 onValueChange = { timezone = it },
@@ -799,7 +864,18 @@ private fun ProfileEditorSheet(
             SexSelector(selectedSex = sex, onSelect = { sex = it })
 
             Button(
-                onClick = { onSaveDetails(displayName, unitSystem, timezone, parsedBirthYear, sex) },
+                onClick = {
+                    onSaveDetails(
+                        displayName,
+                        unitSystem,
+                        timezone,
+                        parsedBirthYear,
+                        sex,
+                        weightUnit,
+                        heightUnit,
+                        tapeUnit
+                    )
+                },
                 enabled = displayName.isNotBlank() && isBirthYearValid && activeProfile != null,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1002,11 +1078,14 @@ private fun AddProfileSheet(
     isCreating: Boolean,
     errorMessage: String?,
     onDismiss: () -> Unit,
-    onCreate: (String, String, String, Int?, String?) -> Unit
+    onCreate: (String, String, String, Int?, String?, String, String, String) -> Unit
 ) {
     val colors = WatchTheme.colors
     var displayName by remember { mutableStateOf("") }
-    var unitSystem by remember { mutableStateOf("metric") }
+    var weightUnit by remember { mutableStateOf("kg") }
+    var heightUnit by remember { mutableStateOf("cm") }
+    var tapeUnit by remember { mutableStateOf("cm") }
+    val unitSystem = if (weightUnit == "lb" && heightUnit == "ft_in") "imperial" else "metric"
     var timezone by remember { mutableStateOf(ZoneId.systemDefault().id) }
     var birthYearInput by remember { mutableStateOf("") }
     var sex by remember { mutableStateOf<String?>(null) }
@@ -1040,7 +1119,14 @@ private fun AddProfileSheet(
                     .fillMaxWidth()
                     .testTag("add_profile_name_input")
             )
-            UnitSystemSelector(selectedUnitSystem = unitSystem, onSelect = { unitSystem = it })
+            IndependentUnitsPicker(
+                weightUnit = weightUnit,
+                onWeightUnitChange = { weightUnit = it },
+                heightUnit = heightUnit,
+                onHeightUnitChange = { heightUnit = it },
+                tapeUnit = tapeUnit,
+                onTapeUnitChange = { tapeUnit = it }
+            )
             OutlinedTextField(
                 value = timezone,
                 onValueChange = { timezone = it },
@@ -1066,7 +1152,18 @@ private fun AddProfileSheet(
             }
 
             Button(
-                onClick = { onCreate(displayName, unitSystem, timezone, parsedBirthYear, sex) },
+                onClick = {
+                    onCreate(
+                        displayName,
+                        unitSystem,
+                        timezone,
+                        parsedBirthYear,
+                        sex,
+                        weightUnit,
+                        heightUnit,
+                        tapeUnit
+                    )
+                },
                 enabled = displayName.isNotBlank() && isBirthYearValid && !isCreating,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1526,4 +1623,266 @@ internal fun unavailableWifiReasonResId(context: Context): Int? {
     val hasWifiOrVpn = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true ||
         capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
     return if (!hasWifiOrVpn) R.string.settings_wifi_not_connected else null
+}
+
+@Composable
+private fun IndependentUnitsPicker(
+    weightUnit: String,
+    onWeightUnitChange: (String) -> Unit,
+    heightUnit: String,
+    onHeightUnitChange: (String) -> Unit,
+    tapeUnit: String,
+    onTapeUnitChange: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        UnitSegmentedRow(
+            label = stringResource(R.string.settings_unit_weight_label),
+            options = listOf(
+                "kg" to stringResource(R.string.settings_unit_kg),
+                "lb" to stringResource(R.string.settings_unit_lb)
+            ),
+            selected = weightUnit,
+            onSelect = onWeightUnitChange
+        )
+        UnitSegmentedRow(
+            label = stringResource(R.string.settings_unit_height_label),
+            options = listOf(
+                "cm" to stringResource(R.string.settings_unit_cm),
+                "ft_in" to stringResource(R.string.settings_unit_ft_in)
+            ),
+            selected = heightUnit,
+            onSelect = onHeightUnitChange
+        )
+        UnitSegmentedRow(
+            label = stringResource(R.string.settings_unit_tape_label),
+            options = listOf(
+                "cm" to stringResource(R.string.settings_unit_cm),
+                "in" to stringResource(R.string.settings_unit_in)
+            ),
+            selected = tapeUnit,
+            onSelect = onTapeUnitChange
+        )
+    }
+}
+
+@Composable
+private fun UnitSegmentedRow(
+    label: String,
+    options: List<Pair<String, String>>,
+    selected: String,
+    onSelect: (String) -> Unit
+) {
+    val colors = WatchTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.textSecondary
+        )
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            options.forEachIndexed { idx, (value, title) ->
+                SegmentedButton(
+                    selected = selected == value,
+                    onClick = { onSelect(value) },
+                    shape = SegmentedButtonDefaults.itemShape(index = idx, count = options.size)
+                ) {
+                    Text(title)
+                }
+            }
+        }
+    }
+}
+
+@Suppress("CyclomaticComplexMethod", "LongMethod")
+@Composable
+private fun SmartScaleSectionCard(
+    scales: List<ScaleInfoDto>,
+    activeUserId: Long?,
+    hasServerConfigured: Boolean,
+    isLoading: Boolean,
+    isSyncing: Boolean,
+    syncMessage: String?,
+    scaleError: String?,
+    nowEpochSeconds: Long,
+    onRefresh: () -> Unit,
+    onSyncNow: (String) -> Unit
+) {
+    val colors = WatchTheme.colors
+    WatchCard(modifier = Modifier.testTag("settings_smart_scale_card")) {
+        if (!hasServerConfigured) {
+            Text(
+                text = stringResource(R.string.settings_scale_offline),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textMuted
+            )
+            return@WatchCard
+        }
+
+        if (isLoading && scales.isEmpty()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                Text(
+                    text = stringResource(R.string.settings_scale_syncing),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
+            }
+            return@WatchCard
+        }
+
+        if (scales.isEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_scale_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textMuted,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = onRefresh) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = null,
+                        tint = colors.metricEnergy
+                    )
+                }
+            }
+            return@WatchCard
+        }
+
+        scales.forEachIndexed { idx, scale ->
+            if (idx > 0) {
+                HorizontalDivider(
+                    color = colors.borderSubtle,
+                    modifier = Modifier.padding(vertical = 10.dp)
+                )
+            }
+            val assignedSlot = scale.slots.firstOrNull { it.userId != null && it.userId == activeUserId }
+            val cooldownActive = scale.cooldownUntilUtc != null &&
+                nowEpochSeconds > 0L &&
+                scale.cooldownUntilUtc > nowEpochSeconds
+            val lastSyncText = scale.lastSyncUtc?.let { ts ->
+                java.time.Instant.ofEpochSecond(ts)
+                    .atZone(java.time.ZoneId.systemDefault())
+                    .format(java.time.format.DateTimeFormatter.ofPattern("MMM d, HH:mm", Locale.getDefault()))
+            } ?: stringResource(R.string.settings_scale_never_synced)
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = scale.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.textPrimary
+                        )
+                        Text(
+                            text = scale.deviceMac,
+                            style = MaterialTheme.typography.labelSmall.tabularNumerals(),
+                            color = colors.textMuted
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        scale.batteryPct?.let { bat ->
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = colors.metricHrv.copy(alpha = 0.14f)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.settings_scale_battery_format, bat),
+                                    style = MaterialTheme.typography.labelSmall.tabularNumerals(),
+                                    color = colors.metricHrv,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        assignedSlot?.let { slot ->
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = colors.metricEnergy.copy(alpha = 0.14f)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.settings_scale_slot_format, slot.slotIndex),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.metricEnergy,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_scale_last_sync_format, lastSyncText),
+                        style = MaterialTheme.typography.labelSmall.tabularNumerals(),
+                        color = colors.textSecondary
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.settings_scale_attempts_format,
+                            scale.attemptsToday,
+                            scale.settings.maxDailyAttempts
+                        ),
+                        style = MaterialTheme.typography.labelSmall.tabularNumerals(),
+                        color = colors.textSecondary
+                    )
+                }
+
+                Text(
+                    text = stringResource(
+                        if (cooldownActive) R.string.settings_scale_cooldown_active else R.string.settings_scale_ready
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (cooldownActive) colors.metricSteps else colors.metricHrv
+                )
+
+                if (syncMessage != null && syncMessage.startsWith("inserted:")) {
+                    val count = syncMessage.removePrefix("inserted:").toIntOrNull() ?: 0
+                    Text(
+                        text = stringResource(R.string.settings_scale_sync_success_format, count),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.metricHrv
+                    )
+                }
+
+                if (!scaleError.isNullOrBlank()) {
+                    Text(
+                        text = scaleError,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.stressHigh
+                    )
+                }
+
+                Button(
+                    onClick = { onSyncNow(scale.deviceMac) },
+                    enabled = hasServerConfigured && !isSyncing,
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.metricEnergy),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_scale_sync_btn")
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (isSyncing) R.string.settings_scale_syncing else R.string.settings_scale_sync_now
+                        ),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+    }
 }

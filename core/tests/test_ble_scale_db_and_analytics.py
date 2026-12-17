@@ -289,3 +289,112 @@ def test_backfill_omron_segmental_details(tmp_path: Path) -> None:
         assert detail.subcutaneous_fat_arms_pct == 17.2
         assert detail.subcutaneous_fat_trunk_pct == 12.1
         assert detail.subcutaneous_fat_legs_pct == 18.0
+        assert detail.ratings_json is not None
+        assert '"bmi_rating": "normal"' in detail.ratings_json
+        assert '"subcutaneous_fat_trunk_rating": "very_high"' in detail.ratings_json
+
+
+def test_mixed_scale_and_manual_summary_preserves_scale_composition_and_trends(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "mixed_body.db"
+    rw_engine = build_app_write_engine(db_path)
+    migrate_v2_to_v3(rw_engine)
+    repo = WatchRepository(rw_engine)
+
+    user = repo.create_user(
+        "Bob",
+        "bob",
+        timezone="UTC",
+        unit_system="metric",
+        weight_unit="lb",
+        height_unit="cm",
+        tape_unit="in",
+        height_cm=175.0,
+    )
+    repo.register_scale_device(
+        DUMMY_SCALE_MAC, name="Omron KRD-703T", driver_id="omron_krd703t_wlp"
+    )
+    repo.upsert_scale_slot_mapping(DUMMY_SCALE_MAC, 1, user_id=user.user_id)
+
+    rec1 = ScaleRecord(
+        slot_index=1,
+        measured_ts_utc=1_796_000_000,
+        measured_at_iso="2026-11-30 07:00:00",
+        weight_kg=74.0,
+        bmi=24.2,
+        body_fat_pct=20.0,
+        skeletal_muscle_pct=37.0,
+        visceral_fat_level=7.0,
+        bmr_kcal=1660,
+        subcutaneous_fat_pct=14.5,
+        skeletal_muscle_arms_pct=40.0,
+        skeletal_muscle_trunk_pct=30.0,
+        skeletal_muscle_legs_pct=51.0,
+        subcutaneous_fat_arms_pct=18.0,
+        subcutaneous_fat_trunk_pct=13.0,
+        subcutaneous_fat_legs_pct=19.0,
+        bmi_rating="normal",
+        body_fat_rating="high",
+        raw_payload_hex="00" * 48,
+    )
+    rec2 = ScaleRecord(
+        slot_index=1,
+        measured_ts_utc=1_796_100_000,
+        measured_at_iso="2026-12-01 07:00:00",
+        weight_kg=73.0,
+        bmi=23.8,
+        body_fat_pct=19.2,
+        skeletal_muscle_pct=37.6,
+        visceral_fat_level=6.5,
+        bmr_kcal=1655,
+        subcutaneous_fat_pct=14.0,
+        skeletal_muscle_arms_pct=40.5,
+        skeletal_muscle_trunk_pct=30.4,
+        skeletal_muscle_legs_pct=51.5,
+        subcutaneous_fat_arms_pct=17.5,
+        subcutaneous_fat_trunk_pct=12.6,
+        subcutaneous_fat_legs_pct=18.5,
+        bmi_rating="normal",
+        body_fat_rating="normal",
+        raw_payload_hex="00" * 48,
+    )
+    repo.ingest_scale_sync_result(
+        ScaleSyncResult(
+            device_mac=DUMMY_SCALE_MAC,
+            driver_id="omron_krd703t_wlp",
+            records=[rec1, rec2],
+        ),
+        now_utc=1_796_100_100,
+    )
+    # Newer manual weigh-in (e.g. while traveling)
+    repo.create_body_weight_log(
+        user_id=user.user_id,
+        local_date="2026-12-05",
+        weight_kg=72.5,
+        measured_ts_utc=1_796_400_000,
+        bmi=23.7,
+        source="manual",
+    )
+
+    with repo.session() as sess:
+        summary = query_body_metrics_summary(sess, user.user_id, range_key="30d")
+
+    assert summary.weight_unit == "lb"
+    assert summary.height_unit == "cm"
+    assert summary.tape_unit == "in"
+    assert summary.latest_weight is not None
+    assert summary.latest_weight.source == "manual"
+    assert summary.latest_scale_entry is not None
+    assert summary.latest_scale_entry.source == "ble_scale"
+    assert summary.latest_scale_entry.weight_kg == 73.0
+    assert summary.composition is not None
+    assert summary.composition.bmi_rating == "normal"
+    assert summary.derived is not None
+    assert len(summary.composition_trend) == 2
+    assert summary.composition_trend[0].body_fat_pct == 20.0
+    assert summary.composition_trend[1].body_fat_pct == 19.2
+    assert summary.period_deltas is not None
+    assert summary.period_deltas.weight_delta_kg == round(72.5 - 74.0, 2)
+    assert summary.period_deltas.skeletal_muscle_arms_pct_delta == 0.5
+    assert summary.period_deltas.subcutaneous_fat_trunk_pct_delta == -0.4

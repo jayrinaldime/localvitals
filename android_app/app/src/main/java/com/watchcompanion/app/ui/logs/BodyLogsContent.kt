@@ -1,14 +1,18 @@
 package com.watchcompanion.app.ui.logs
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,17 +20,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,6 +48,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -55,9 +60,13 @@ import com.watchcompanion.app.data.local.entity.BodyHeightEntity
 import com.watchcompanion.app.data.local.entity.BodyWeightEntity
 import com.watchcompanion.app.data.local.entity.SyncState
 import com.watchcompanion.app.domain.BmiCategory
+import com.watchcompanion.app.domain.BodyMetricsCalculator
+import com.watchcompanion.app.domain.HeightUnit
+import com.watchcompanion.app.domain.OmronRating
+import com.watchcompanion.app.domain.OmronRatings
 import com.watchcompanion.app.domain.UnitFormatter
-import com.watchcompanion.app.domain.UnitSystem
 import com.watchcompanion.app.domain.WeightTrendPoint
+import com.watchcompanion.app.domain.WeightUnit
 import com.watchcompanion.app.ui.components.SectionHeader
 import com.watchcompanion.app.ui.components.WatchCard
 import com.watchcompanion.app.ui.theme.WatchTheme
@@ -65,9 +74,19 @@ import com.watchcompanion.app.ui.theme.tabularNumerals
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private val BodyNavClearance = 104.dp
 
+private enum class BodyRangeOption(val key: String, val labelRes: Int) {
+    ONE_DAY("1D", R.string.body_range_1d),
+    THIRTY_DAYS("30D", R.string.body_range_30d),
+    NINETY_DAYS("90D", R.string.body_range_90d),
+    ONE_YEAR("1Y", R.string.body_range_1y),
+    ALL("ALL", R.string.body_range_all)
+}
+
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 fun BodyLogsContent(
     uiState: BodyLogsUiState,
@@ -94,14 +113,47 @@ fun BodyLogsContent(
         notes: String
     ) -> BodyValidationError?,
     onDeleteHeight: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onUpdateScaleNotes: (String, String) -> Unit = { _, _ -> }
 ) {
     var showWeightSheet by remember { mutableStateOf(false) }
     var editingWeight by remember { mutableStateOf<BodyWeightEntity?>(null) }
+    var inspectingScaleWeight by remember { mutableStateOf<BodyWeightEntity?>(null) }
     var showHeightSheet by remember { mutableStateOf(false) }
     var editingHeight by remember { mutableStateOf<BodyHeightEntity?>(null) }
-    var selectedRange by remember { mutableStateOf("30D") }
+    var selectedRange by remember { mutableStateOf(BodyRangeOption.THIRTY_DAYS) }
     var showScaleDetailSheet by remember { mutableStateOf<BodyWeightEntity?>(null) }
+
+    val anchorDate = remember(uiState.latestWeight?.localDate, uiState.todayDate) {
+        uiState.latestWeight?.localDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            ?: uiState.todayDate
+    }
+    val cutoffDate = remember(selectedRange, anchorDate) {
+        when (selectedRange) {
+            BodyRangeOption.ONE_DAY -> anchorDate.minusDays(1).toString()
+            BodyRangeOption.THIRTY_DAYS -> anchorDate.minusDays(30).toString()
+            BodyRangeOption.NINETY_DAYS -> anchorDate.minusDays(90).toString()
+            BodyRangeOption.ONE_YEAR -> anchorDate.minusYears(1).toString()
+            BodyRangeOption.ALL -> null
+        }
+    }
+    val rangeWeightsDesc = remember(uiState.weightLogs, selectedRange, cutoffDate) {
+        when {
+            selectedRange == BodyRangeOption.ONE_DAY -> uiState.weightLogs.take(2)
+            cutoffDate != null -> uiState.weightLogs.filter { it.localDate >= cutoffDate }
+            else -> uiState.weightLogs
+        }
+    }
+    val rangeScaleDesc = remember(uiState.weightLogs, selectedRange, cutoffDate) {
+        val allScale = uiState.weightLogs.filter { it.source == "ble_scale" }
+        when {
+            selectedRange == BodyRangeOption.ONE_DAY -> allScale.take(2)
+            cutoffDate != null -> allScale.filter { it.localDate >= cutoffDate }
+            else -> allScale
+        }
+    }
+    val latestScale = uiState.latestScaleEntry
+        ?: remember(uiState.weightLogs) { uiState.weightLogs.firstOrNull { it.source == "ble_scale" } }
 
     LazyColumn(
         modifier = modifier
@@ -111,8 +163,17 @@ fun BodyLogsContent(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            BodySummaryCard(
+            BodyRangeSelectorBar(
+                selectedRange = selectedRange,
+                onSelectRange = { selectedRange = it }
+            )
+        }
+
+        item {
+            WeightSummaryCard(
                 uiState = uiState,
+                selectedRange = selectedRange,
+                rangeWeightsDesc = rangeWeightsDesc,
                 onAddWeightClick = {
                     editingWeight = null
                     showWeightSheet = true
@@ -124,21 +185,14 @@ fun BodyLogsContent(
             )
         }
 
-        item {
-            ScaleRangeAndStatsCard(
-                weightLogs = uiState.weightLogs,
-                unitSystem = uiState.unitSystem,
-                selectedRange = selectedRange,
-                onSelectRange = { selectedRange = it },
-                todayDate = uiState.todayDate
-            )
-        }
-
-        val latestScale = uiState.weightLogs.firstOrNull { it.source == "ble_scale" }
         if (latestScale != null) {
             item {
+                val baselineScale = rangeScaleDesc.lastOrNull()?.takeIf { it.clientUuid != latestScale.clientUuid }
                 ScaleCompositionCard(
                     entry = latestScale,
+                    baselineEntry = baselineScale,
+                    isMixedMode = uiState.latestWeight != null && uiState.latestWeight.source != "ble_scale",
+                    weightUnit = uiState.weightUnit,
                     onClickDetails = { showScaleDetailSheet = latestScale }
                 )
             }
@@ -148,7 +202,8 @@ fun BodyLogsContent(
             BodyRecentEntriesSection(
                 uiState = uiState,
                 onSelectFilter = onSelectFilter,
-                onEditWeight = { entry ->
+                onInspectScaleWeight = { entry -> inspectingScaleWeight = entry },
+                onEditManualWeight = { entry ->
                     editingWeight = entry
                     showWeightSheet = true
                 },
@@ -163,6 +218,7 @@ fun BodyLogsContent(
     if (showWeightSheet) {
         WeightEntrySheet(
             unitSystem = uiState.unitSystem,
+            weightUnit = uiState.weightUnit,
             defaultDate = uiState.todayDate,
             editingEntry = editingWeight,
             onSave = onSaveWeight,
@@ -174,9 +230,27 @@ fun BodyLogsContent(
         )
     }
 
+    (inspectingScaleWeight ?: showScaleDetailSheet)?.let { detailEntry ->
+        val baselineScale = rangeScaleDesc.lastOrNull()?.takeIf { it.clientUuid != detailEntry.clientUuid }
+        ScaleDetailModalSheet(
+            entry = detailEntry,
+            scaleHistoryDesc = rangeScaleDesc,
+            baselineEntry = baselineScale,
+            effectiveHeightCm = uiState.effectiveHeightCm,
+            weightUnit = uiState.weightUnit,
+            onSaveNotes = onUpdateScaleNotes,
+            onDelete = onDeleteWeight,
+            onDismiss = {
+                inspectingScaleWeight = null
+                showScaleDetailSheet = null
+            }
+        )
+    }
+
     if (showHeightSheet) {
         HeightEntrySheet(
             unitSystem = uiState.unitSystem,
+            heightUnit = uiState.heightUnit,
             defaultDate = uiState.todayDate,
             editingEntry = editingHeight,
             onSaveMetric = onSaveHeightMetric,
@@ -188,19 +262,43 @@ fun BodyLogsContent(
             }
         )
     }
+}
 
-    showScaleDetailSheet?.let { detailEntry ->
-        ScaleDetailModalSheet(
-            entry = detailEntry,
-            effectiveHeightCm = uiState.effectiveHeightCm,
-            onDismiss = { showScaleDetailSheet = null }
-        )
+@Composable
+private fun BodyRangeSelectorBar(selectedRange: BodyRangeOption, onSelectRange: (BodyRangeOption) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("body_range_bar"),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        BodyRangeOption.entries.forEach { option ->
+            FilterChip(
+                selected = selectedRange == option,
+                onClick = { onSelectRange(option) },
+                label = {
+                    Text(
+                        text = stringResource(option.labelRes),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                },
+                modifier = Modifier.testTag("body_range_${option.key.lowercase(Locale.US)}")
+            )
+        }
     }
 }
 
 @Composable
-private fun BodySummaryCard(uiState: BodyLogsUiState, onAddWeightClick: () -> Unit, onAddHeightClick: () -> Unit) {
+private fun WeightSummaryCard(
+    uiState: BodyLogsUiState,
+    selectedRange: BodyRangeOption,
+    rangeWeightsDesc: List<BodyWeightEntity>,
+    onAddWeightClick: () -> Unit,
+    onAddHeightClick: () -> Unit
+) {
     val colors = WatchTheme.colors
+    val trendPoints = remember(rangeWeightsDesc) { BodyMetricsCalculator.buildWeightTrend(rangeWeightsDesc) }
+
     WatchCard(modifier = Modifier.testTag("body_summary_card")) {
         val latestWeight = uiState.latestWeight
         if (latestWeight == null) {
@@ -222,7 +320,7 @@ private fun BodySummaryCard(uiState: BodyLogsUiState, onAddWeightClick: () -> Un
                     Text(
                         text = stringResource(
                             R.string.body_height_summary_format,
-                            UnitFormatter.formatHeight(heightCm, uiState.unitSystem)
+                            UnitFormatter.formatHeight(heightCm, uiState.heightUnit)
                         ),
                         style = MaterialTheme.typography.labelMedium.tabularNumerals(),
                         color = colors.textMuted
@@ -233,16 +331,31 @@ private fun BodySummaryCard(uiState: BodyLogsUiState, onAddWeightClick: () -> Un
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom
+                verticalAlignment = Alignment.Top
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.body_section_weight).uppercase(),
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.textMuted
+                        )
+                        SourceTagPill(
+                            label = stringResource(
+                                if (latestWeight.source == "ble_scale") {
+                                    R.string.body_source_omron_scale
+                                } else {
+                                    R.string.body_source_manual
+                                }
+                            ),
+                            isScale = latestWeight.source == "ble_scale"
+                        )
+                    }
                     Text(
-                        text = stringResource(R.string.body_section_weight).uppercase(),
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = colors.textMuted
-                    )
-                    Text(
-                        text = UnitFormatter.formatWeight(latestWeight.weightKg, uiState.unitSystem),
+                        text = UnitFormatter.formatWeight(latestWeight.weightKg, uiState.weightUnit),
                         style = MaterialTheme.typography.headlineMedium.tabularNumerals(),
                         color = colors.textPrimary,
                         modifier = Modifier.testTag("body_latest_weight")
@@ -253,7 +366,7 @@ private fun BodySummaryCard(uiState: BodyLogsUiState, onAddWeightClick: () -> Un
                     Text(
                         text = stringResource(
                             R.string.body_height_summary_format,
-                            UnitFormatter.formatHeight(heightCm, uiState.unitSystem)
+                            UnitFormatter.formatHeight(heightCm, uiState.heightUnit)
                         ),
                         style = MaterialTheme.typography.labelMedium.tabularNumerals(),
                         color = colors.textSecondary
@@ -263,15 +376,27 @@ private fun BodySummaryCard(uiState: BodyLogsUiState, onAddWeightClick: () -> Un
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            BodyMetricsSubtitleRow(uiState = uiState)
+            BodyMetricsSubtitleRow(
+                uiState = uiState,
+                rangeWeightsDesc = rangeWeightsDesc,
+                selectedRange = selectedRange
+            )
 
-            if (uiState.sparklinePoints.isNotEmpty()) {
+            if (trendPoints.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
                 BodyWeightSparkline(
-                    points = uiState.sparklinePoints,
-                    unitSystem = uiState.unitSystem
+                    points = trendPoints,
+                    weightUnit = uiState.weightUnit
                 )
             }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            WeightRangeStatsFooter(
+                selectedRange = selectedRange,
+                rangeWeightsDesc = rangeWeightsDesc,
+                weightUnit = uiState.weightUnit
+            )
         }
 
         Spacer(modifier = Modifier.height(14.dp))
@@ -305,8 +430,37 @@ private fun BodySummaryCard(uiState: BodyLogsUiState, onAddWeightClick: () -> Un
 }
 
 @Composable
-private fun BodyMetricsSubtitleRow(uiState: BodyLogsUiState) {
+private fun SourceTagPill(label: String, isScale: Boolean) {
     val colors = WatchTheme.colors
+    val tint = if (isScale) colors.metricEnergy else colors.textSecondary
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = tint.copy(alpha = 0.14f),
+        border = BorderStroke(1.dp, tint.copy(alpha = 0.35f))
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = tint,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+        )
+    }
+}
+
+@Composable
+private fun BodyMetricsSubtitleRow(
+    uiState: BodyLogsUiState,
+    rangeWeightsDesc: List<BodyWeightEntity>,
+    selectedRange: BodyRangeOption
+) {
+    val colors = WatchTheme.colors
+    val deltaKg = remember(rangeWeightsDesc, selectedRange, uiState.weightDelta30dKg) {
+        if (rangeWeightsDesc.size >= 2) {
+            rangeWeightsDesc.first().weightKg - rangeWeightsDesc.last().weightKg
+        } else {
+            uiState.weightDelta30dKg
+        }
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -323,10 +477,10 @@ private fun BodyMetricsSubtitleRow(uiState: BodyLogsUiState) {
             )
         }
 
-        uiState.weightDelta30dKg?.let { deltaKg ->
-            val deltaText = UnitFormatter.formatWeightDelta(deltaKg, uiState.unitSystem)
+        deltaKg?.let { dKg ->
+            val deltaText = UnitFormatter.formatWeightDelta(dKg, uiState.weightUnit)
             Text(
-                text = stringResource(R.string.body_delta_30d_format, deltaText),
+                text = stringResource(R.string.body_period_delta_format, deltaText),
                 style = MaterialTheme.typography.bodySmall.tabularNumerals(),
                 color = colors.textSecondary,
                 modifier = Modifier.testTag("body_delta_30d")
@@ -336,22 +490,73 @@ private fun BodyMetricsSubtitleRow(uiState: BodyLogsUiState) {
 }
 
 @Composable
-private fun BodyWeightSparkline(points: List<WeightTrendPoint>, unitSystem: UnitSystem) {
+private fun WeightRangeStatsFooter(
+    selectedRange: BodyRangeOption,
+    rangeWeightsDesc: List<BodyWeightEntity>,
+    weightUnit: WeightUnit
+) {
+    val colors = WatchTheme.colors
+    if (rangeWeightsDesc.isEmpty()) {
+        Text(
+            text = stringResource(R.string.body_no_logs_in_range, stringResource(selectedRange.labelRes)),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textMuted
+        )
+    } else if (selectedRange == BodyRangeOption.ONE_DAY) {
+        if (rangeWeightsDesc.size >= 2) {
+            val delta = rangeWeightsDesc[0].weightKg - rangeWeightsDesc[1].weightKg
+            val deltaStr = UnitFormatter.formatWeightDelta(delta, weightUnit)
+            Text(
+                text = stringResource(R.string.body_prev_weigh_in_format, deltaStr, rangeWeightsDesc[1].localDate),
+                style = MaterialTheme.typography.bodySmall.tabularNumerals(),
+                color = colors.textSecondary
+            )
+        }
+    } else {
+        val sorted = remember(rangeWeightsDesc) { rangeWeightsDesc.map { it.weightKg }.sorted() }
+        val minKg = sorted.first()
+        val maxKg = sorted.last()
+        val meanKg = sorted.average()
+        val medKg = if (sorted.size % 2 == 1) {
+            sorted[sorted.size / 2]
+        } else {
+            (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2.0
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            StatPill(stringResource(R.string.body_stat_min), UnitFormatter.formatWeight(minKg, weightUnit))
+            StatPill(stringResource(R.string.body_stat_max), UnitFormatter.formatWeight(maxKg, weightUnit))
+            StatPill(stringResource(R.string.body_stat_mean), UnitFormatter.formatWeight(meanKg, weightUnit))
+            StatPill(stringResource(R.string.body_stat_med), UnitFormatter.formatWeight(medKg, weightUnit))
+        }
+    }
+}
+
+@Composable
+private fun BodyWeightSparkline(points: List<WeightTrendPoint>, weightUnit: WeightUnit) {
     val colors = WatchTheme.colors
     val minKg = remember(points) { points.minOf { it.weightKg } }
     val maxKg = remember(points) { points.maxOf { it.weightKg } }
     val lineColor = colors.metricEnergy
     val guideColor = colors.borderSubtle
+    var scrubbedIndex by remember(points) { mutableStateOf<Int?>(null) }
+    val activeIdx = scrubbedIndex?.coerceIn(0, points.lastIndex)
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
+            val topText = activeIdx?.let { idx ->
+                val pt = points[idx]
+                "${pt.localDate} · ${UnitFormatter.formatWeight(pt.weightKg, weightUnit)}"
+            } ?: UnitFormatter.formatWeight(maxKg, weightUnit)
             Text(
-                text = UnitFormatter.formatWeight(maxKg, unitSystem),
+                text = topText,
                 style = MaterialTheme.typography.labelSmall.tabularNumerals(),
-                color = colors.textMuted
+                color = if (activeIdx != null) colors.textPrimary else colors.textMuted
             )
             Text(
                 text = stringResource(R.string.body_sparkline_min_max_hint),
@@ -364,6 +569,25 @@ private fun BodyWeightSparkline(points: List<WeightTrendPoint>, unitSystem: Unit
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
+                .pointerInput(points) {
+                    detectTapGestures { offset ->
+                        if (points.size > 1) {
+                            val ratio = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                            scrubbedIndex = (ratio * (points.size - 1)).roundToInt()
+                        }
+                    }
+                }
+                .pointerInput(points) {
+                    detectDragGestures(
+                        onDragEnd = { scrubbedIndex = null },
+                        onDragCancel = { scrubbedIndex = null }
+                    ) { change, _ ->
+                        if (points.size > 1) {
+                            val ratio = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                            scrubbedIndex = (ratio * (points.size - 1)).roundToInt()
+                        }
+                    }
+                }
                 .testTag("body_weight_sparkline")
         ) {
             val padX = 8.dp.toPx()
@@ -424,15 +648,189 @@ private fun BodyWeightSparkline(points: List<WeightTrendPoint>, unitSystem: Unit
                 )
             }
 
-            val last = coords.last()
-            drawCircle(color = lineColor, radius = 4.dp.toPx(), center = last)
+            val focusCoord = coords[activeIdx ?: coords.lastIndex]
+            drawCircle(color = lineColor, radius = 4.dp.toPx(), center = focusCoord)
         }
 
         Text(
-            text = UnitFormatter.formatWeight(minKg, unitSystem),
+            text = UnitFormatter.formatWeight(minKg, weightUnit),
             style = MaterialTheme.typography.labelSmall.tabularNumerals(),
             color = colors.textMuted
         )
+    }
+}
+
+@Suppress("CyclomaticComplexMethod")
+@Composable
+private fun ScaleCompositionCard(
+    entry: BodyWeightEntity,
+    baselineEntry: BodyWeightEntity?,
+    isMixedMode: Boolean,
+    weightUnit: WeightUnit,
+    onClickDetails: () -> Unit
+) {
+    val colors = WatchTheme.colors
+    val ratings = remember(entry.ratingsJson) { OmronRatings.fromJson(entry.ratingsJson) }
+    val fatMassKg = entry.bodyFatPct?.let { entry.weightKg * (it / 100.0) }
+    val leanMassKg = fatMassKg?.let { entry.weightKg - it }
+
+    WatchCard(
+        modifier = Modifier
+            .clickable(onClick = onClickDetails)
+            .testTag("scale_composition_card")
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(
+                    text = stringResource(R.string.body_scale_comp_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.textPrimary
+                )
+                if (isMixedMode) {
+                    Text(
+                        text = stringResource(R.string.body_scale_comp_latest_date, entry.localDate),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textMuted
+                    )
+                }
+            }
+            Text(
+                text = stringResource(R.string.body_scale_comp_details_cta),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.metricEnergy
+            )
+        }
+
+        if (leanMassKg != null && fatMassKg != null && entry.weightKg > 0.0) {
+            Spacer(modifier = Modifier.height(10.dp))
+            val leanFraction = (leanMassKg / entry.weightKg).toFloat().coerceIn(0.05f, 0.95f)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(colors.metricSteps.copy(alpha = 0.85f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(leanFraction)
+                        .fillMaxHeight()
+                        .background(colors.metricHrv)
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = stringResource(
+                    R.string.body_lean_vs_fat_label,
+                    UnitFormatter.formatWeight(leanMassKg, weightUnit),
+                    UnitFormatter.formatWeight(fatMassKg, weightUnit)
+                ),
+                style = MaterialTheme.typography.labelSmall.tabularNumerals(),
+                color = colors.textMuted
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                CompTile(
+                    label = stringResource(R.string.body_metric_fat_pct),
+                    value = entry.bodyFatPct?.let { String.format(Locale.US, "%.1f%%", it) } ?: "—",
+                    rating = ratings.bodyFat,
+                    isPositiveHigh = false,
+                    modifier = Modifier.weight(1f)
+                )
+                CompTile(
+                    label = stringResource(R.string.body_metric_muscle_pct),
+                    value = entry.skeletalMusclePct?.let { String.format(Locale.US, "%.1f%%", it) } ?: "—",
+                    rating = ratings.skeletalMuscle,
+                    isPositiveHigh = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                CompTile(
+                    label = stringResource(R.string.body_metric_visceral),
+                    value = entry.visceralFatLevel?.let { String.format(Locale.US, "%.1f", it) } ?: "—",
+                    rating = ratings.visceralFat,
+                    isPositiveHigh = false,
+                    modifier = Modifier.weight(1f)
+                )
+                CompTile(
+                    label = stringResource(R.string.body_metric_bmr),
+                    value = entry.bmrKcal?.let { stringResource(R.string.body_metric_bmr_kcal_format, it) } ?: "—",
+                    rating = null,
+                    isPositiveHigh = false,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                val leanDelta = if (leanMassKg != null && baselineEntry?.bodyFatPct != null) {
+                    val baseLean = baselineEntry.weightKg * (1.0 - baselineEntry.bodyFatPct / 100.0)
+                    UnitFormatter.formatWeightDelta(leanMassKg - baseLean, weightUnit)
+                } else {
+                    null
+                }
+                CompTile(
+                    label = stringResource(R.string.body_metric_lean_mass),
+                    value = leanMassKg?.let { UnitFormatter.formatWeight(it, weightUnit) } ?: "—",
+                    subLabel = leanDelta,
+                    modifier = Modifier.weight(1f)
+                )
+                CompTile(
+                    label = stringResource(R.string.body_metric_fat_mass),
+                    value = fatMassKg?.let { UnitFormatter.formatWeight(it, weightUnit) } ?: "—",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    rating: OmronRating? = null,
+    isPositiveHigh: Boolean = false,
+    subLabel: String? = null
+) {
+    val colors = WatchTheme.colors
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(text = label, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium.tabularNumerals().copy(fontWeight = FontWeight.SemiBold),
+                color = colors.textPrimary
+            )
+            rating?.let { OmronRatingBadge(rating = it, isPositiveHigh = isPositiveHigh) }
+        }
+        if (subLabel != null) {
+            Text(
+                text = subLabel,
+                style = MaterialTheme.typography.labelSmall.tabularNumerals(),
+                color = colors.textMuted
+            )
+        }
     }
 }
 
@@ -440,7 +838,8 @@ private fun BodyWeightSparkline(points: List<WeightTrendPoint>, unitSystem: Unit
 private fun BodyRecentEntriesSection(
     uiState: BodyLogsUiState,
     onSelectFilter: (BodyHistoryFilter) -> Unit,
-    onEditWeight: (BodyWeightEntity) -> Unit,
+    onInspectScaleWeight: (BodyWeightEntity) -> Unit,
+    onEditManualWeight: (BodyWeightEntity) -> Unit,
     onEditHeight: (BodyHeightEntity) -> Unit
 ) {
     val colors = WatchTheme.colors
@@ -478,8 +877,14 @@ private fun BodyRecentEntriesSection(
                     uiState.weightLogs.forEachIndexed { index, entry ->
                         WeightLogRow(
                             entry = entry,
-                            unitSystem = uiState.unitSystem,
-                            onClick = { onEditWeight(entry) }
+                            weightUnit = uiState.weightUnit,
+                            onClick = {
+                                if (entry.source == "ble_scale") {
+                                    onInspectScaleWeight(entry)
+                                } else {
+                                    onEditManualWeight(entry)
+                                }
+                            }
                         )
                         if (index < uiState.weightLogs.lastIndex) {
                             HorizontalDivider(color = colors.borderSubtle)
@@ -498,7 +903,7 @@ private fun BodyRecentEntriesSection(
                     uiState.heightLogs.forEachIndexed { index, entry ->
                         HeightLogRow(
                             entry = entry,
-                            unitSystem = uiState.unitSystem,
+                            heightUnit = uiState.heightUnit,
                             onClick = { onEditHeight(entry) }
                         )
                         if (index < uiState.heightLogs.lastIndex) {
@@ -519,14 +924,16 @@ private fun BodyRecentEntriesSection(
 }
 
 @Composable
-private fun WeightLogRow(entry: BodyWeightEntity, unitSystem: UnitSystem, onClick: () -> Unit) {
+private fun WeightLogRow(entry: BodyWeightEntity, weightUnit: WeightUnit, onClick: () -> Unit) {
     val colors = WatchTheme.colors
     val dateLabel = remember(entry.localDate) { formatShortEntryDate(entry.localDate) }
     val primaryText = buildString {
-        append(UnitFormatter.formatWeight(entry.weightKg, unitSystem))
-        entry.bodyFatPct?.let { bf ->
-            append(" · ")
-            append(UnitFormatter.formatBodyFat(bf))
+        append(UnitFormatter.formatWeight(entry.weightKg, weightUnit))
+        if (entry.source == "ble_scale") {
+            entry.bodyFatPct?.let { bf ->
+                append(" · ")
+                append(UnitFormatter.formatBodyFat(bf))
+            }
         }
     }
 
@@ -537,12 +944,18 @@ private fun WeightLogRow(entry: BodyWeightEntity, unitSystem: UnitSystem, onClic
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .testTag("body_entry_${entry.clientUuid}"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
             text = dateLabel,
             style = MaterialTheme.typography.labelMedium.tabularNumerals(),
             color = colors.textSecondary
+        )
+        SourceTagPill(
+            label = stringResource(
+                if (entry.source == "ble_scale") R.string.body_source_scale_short else R.string.body_source_manual
+            ),
+            isScale = entry.source == "ble_scale"
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -564,7 +977,7 @@ private fun WeightLogRow(entry: BodyWeightEntity, unitSystem: UnitSystem, onClic
 }
 
 @Composable
-private fun HeightLogRow(entry: BodyHeightEntity, unitSystem: UnitSystem, onClick: () -> Unit) {
+private fun HeightLogRow(entry: BodyHeightEntity, heightUnit: HeightUnit, onClick: () -> Unit) {
     val colors = WatchTheme.colors
     val dateLabel = remember(entry.localDate) { formatShortEntryDate(entry.localDate) }
 
@@ -584,7 +997,7 @@ private fun HeightLogRow(entry: BodyHeightEntity, unitSystem: UnitSystem, onClic
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = UnitFormatter.formatHeight(entry.heightCm, unitSystem),
+                text = UnitFormatter.formatHeight(entry.heightCm, heightUnit),
                 style = MaterialTheme.typography.bodyMedium.tabularNumerals().copy(fontWeight = FontWeight.Medium),
                 color = colors.textPrimary
             )
@@ -598,6 +1011,20 @@ private fun HeightLogRow(entry: BodyHeightEntity, unitSystem: UnitSystem, onClic
             }
         }
         EntrySyncBadge(clientUuid = entry.clientUuid, syncState = entry.syncState)
+    }
+}
+
+@Composable
+private fun StatPill(label: String, value: String) {
+    val colors = WatchTheme.colors
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+        Text(
+            value,
+            style = MaterialTheme.typography.bodySmall.tabularNumerals(),
+            fontWeight = FontWeight.SemiBold,
+            color = colors.textPrimary
+        )
     }
 }
 
@@ -645,179 +1072,5 @@ private fun BmiCategory.accentColor(): Color {
         BmiCategory.NORMAL -> colors.metricHrv
         BmiCategory.OVERWEIGHT -> colors.metricSteps
         BmiCategory.OBESE -> colors.stressHigh
-    }
-}
-
-@Composable
-private fun ScaleRangeAndStatsCard(
-    weightLogs: List<BodyWeightEntity>,
-    unitSystem: UnitSystem,
-    selectedRange: String,
-    onSelectRange: (String) -> Unit,
-    todayDate: LocalDate
-) {
-    val colors = WatchTheme.colors
-    val ranges = listOf("1D", "30D", "90D", "1Y")
-    val cutoff = when (selectedRange) {
-        "1D" -> todayDate.minusDays(1)
-        "30D" -> todayDate.minusDays(30)
-        "90D" -> todayDate.minusDays(90)
-        else -> todayDate.minusYears(1)
-    }.toString()
-    val filtered = remember(weightLogs, selectedRange, cutoff) {
-        if (selectedRange == "1D") weightLogs.take(2) else weightLogs.filter { it.localDate >= cutoff }
-    }
-    val weights = filtered.map { it.weightKg }.sorted()
-
-    WatchCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            ranges.forEach { r ->
-                FilterChip(
-                    selected = selectedRange == r,
-                    onClick = { onSelectRange(r) },
-                    label = { Text(r, style = MaterialTheme.typography.labelMedium) }
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        if (weights.isNotEmpty()) {
-            val minKg = weights.first()
-            val maxKg = weights.last()
-            val meanKg = weights.average()
-            val medianKg = if (weights.size % 2 == 1) {
-                weights[weights.size / 2]
-            } else {
-                (weights[weights.size / 2 - 1] + weights[weights.size / 2]) / 2.0
-            }
-            val deltaKg = if (filtered.size >= 2) {
-                filtered.first().weightKg - filtered.last().weightKg
-            } else {
-                null
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                StatPill("Min", UnitFormatter.formatWeight(minKg, unitSystem))
-                StatPill("Max", UnitFormatter.formatWeight(maxKg, unitSystem))
-                StatPill("Mean", UnitFormatter.formatWeight(meanKg, unitSystem))
-                StatPill("Med", UnitFormatter.formatWeight(medianKg, unitSystem))
-            }
-            if (deltaKg != null) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Period delta: ${UnitFormatter.formatWeightDelta(deltaKg, unitSystem)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.metricEnergy
-                )
-            }
-        } else {
-            Text(
-                text = "No weight logs in $selectedRange window.",
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.textSecondary
-            )
-        }
-    }
-}
-
-@Composable
-private fun StatPill(label: String, value: String) {
-    val colors = WatchTheme.colors
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
-        Text(
-            value,
-            style = MaterialTheme.typography.bodySmall.tabularNumerals(),
-            fontWeight = FontWeight.SemiBold,
-            color = colors.textPrimary
-        )
-    }
-}
-
-@Composable
-private fun ScaleCompositionCard(entry: BodyWeightEntity, onClickDetails: () -> Unit) {
-    val colors = WatchTheme.colors
-    WatchCard(modifier = Modifier.clickable(onClick = onClickDetails)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Scale Body Composition",
-                style = MaterialTheme.typography.titleSmall,
-                color = colors.textPrimary
-            )
-            Text(
-                text = "Tap for 9 derived →",
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.metricEnergy
-            )
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            StatPill("Fat %", entry.bodyFatPct?.let { String.format(Locale.US, "%.1f%%", it) } ?: "—")
-            StatPill("Muscle %", entry.skeletalMusclePct?.let { String.format(Locale.US, "%.1f%%", it) } ?: "—")
-            StatPill("Visceral", entry.visceralFatLevel?.let { String.format(Locale.US, "%.1f", it) } ?: "—")
-            StatPill("BMR", entry.bmrKcal?.let { "$it kcal" } ?: "—")
-        }
-    }
-}
-
-private fun formatScaleValue(value: Double?, suffix: String = ""): String =
-    value?.let { String.format(Locale.US, "%.2f%s", it, suffix) } ?: "—"
-
-private fun buildScaleDetailRows(entry: BodyWeightEntity, effectiveHeightCm: Double?): List<Pair<String, String>> {
-    val fatMass = entry.bodyFatPct?.let { entry.weightKg * (it / 100.0) }
-    val leanMass = fatMass?.let { entry.weightKg - it }
-    val muscleMass = entry.skeletalMusclePct?.let { entry.weightKg * (it / 100.0) }
-    val heightM = effectiveHeightCm?.takeIf { it > 0 }?.div(100.0)
-    val heightSq = heightM?.let { it * it }
-    val ffmi = if (leanMass != null && heightSq != null) leanMass / heightSq else null
-    val fmi = if (fatMass != null && heightSq != null) fatMass / heightSq else null
-    val ratio = if (muscleMass != null && fatMass != null && fatMass > 0) muscleMass / fatMass else null
-    val bodyAge = entry.bodyAgeYears?.let { "$it yr" } ?: "—"
-    return listOf(
-        "Fat Mass" to formatScaleValue(fatMass, " kg"),
-        "Lean Mass" to formatScaleValue(leanMass, " kg"),
-        "Skeletal Muscle Mass" to formatScaleValue(muscleMass, " kg"),
-        "FFMI" to formatScaleValue(ffmi),
-        "FMI" to formatScaleValue(fmi),
-        "Muscle-to-Fat Ratio" to formatScaleValue(ratio),
-        "Body Age" to bodyAge
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ScaleDetailModalSheet(entry: BodyWeightEntity, effectiveHeightCm: Double?, onDismiss: () -> Unit) {
-    val colors = WatchTheme.colors
-    val rows = remember(entry, effectiveHeightCm) { buildScaleDetailRows(entry, effectiveHeightCm) }
-
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.bgSurface) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = "Scale Details (${entry.localDate})",
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.textPrimary
-            )
-            HorizontalDivider()
-            rows.forEach { (label, value) ->
-                Text("$label: $value")
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-        }
     }
 }

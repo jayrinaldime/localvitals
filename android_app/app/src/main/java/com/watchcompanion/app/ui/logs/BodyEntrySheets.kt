@@ -41,8 +41,10 @@ import androidx.compose.ui.unit.dp
 import com.watchcompanion.app.R
 import com.watchcompanion.app.data.local.entity.BodyHeightEntity
 import com.watchcompanion.app.data.local.entity.BodyWeightEntity
+import com.watchcompanion.app.domain.HeightUnit
 import com.watchcompanion.app.domain.UnitFormatter
 import com.watchcompanion.app.domain.UnitSystem
+import com.watchcompanion.app.domain.WeightUnit
 import com.watchcompanion.app.ui.theme.WatchTheme
 import com.watchcompanion.app.ui.theme.tabularNumerals
 import java.time.LocalDate
@@ -63,7 +65,8 @@ fun WeightEntrySheet(
         notes: String
     ) -> BodyValidationError?,
     onDelete: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    weightUnit: WeightUnit = if (unitSystem == UnitSystem.IMPERIAL) WeightUnit.LB else WeightUnit.KG
 ) {
     val colors = WatchTheme.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -71,9 +74,9 @@ fun WeightEntrySheet(
     var selectedDate by remember(editingEntry) {
         mutableStateOf(editingEntry?.let { LocalDate.parse(it.localDate) } ?: defaultDate)
     }
-    var weightInput by remember(editingEntry, unitSystem) {
+    var weightInput by remember(editingEntry, weightUnit) {
         mutableStateOf(
-            editingEntry?.let { UnitFormatter.formatWeightValue(it.weightKg, unitSystem) }.orEmpty()
+            editingEntry?.let { UnitFormatter.formatWeightValue(it.weightKg, weightUnit) }.orEmpty()
         )
     }
     var notesInput by remember(editingEntry) {
@@ -109,7 +112,7 @@ fun WeightEntrySheet(
                 onClick = { showDatePicker = true }
             )
 
-            val weightLabelRes = if (unitSystem == UnitSystem.IMPERIAL) {
+            val weightLabelRes = if (weightUnit == WeightUnit.LB) {
                 R.string.body_field_weight_lb
             } else {
                 R.string.body_field_weight_kg
@@ -205,7 +208,8 @@ fun HeightEntrySheet(
         notes: String
     ) -> BodyValidationError?,
     onDelete: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    heightUnit: HeightUnit = if (unitSystem == UnitSystem.IMPERIAL) HeightUnit.FT_IN else HeightUnit.CM
 ) {
     val colors = WatchTheme.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -237,9 +241,6 @@ fun HeightEntrySheet(
             }.orEmpty()
         )
     }
-    var notesInput by remember(editingEntry) {
-        mutableStateOf(editingEntry?.notes.orEmpty())
-    }
     var validationError by remember(editingEntry) { mutableStateOf<BodyValidationError?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
 
@@ -270,7 +271,7 @@ fun HeightEntrySheet(
                 onClick = { showDatePicker = true }
             )
 
-            if (unitSystem == UnitSystem.METRIC) {
+            if (heightUnit == HeightUnit.CM) {
                 OutlinedTextField(
                     value = cmInput,
                     onValueChange = {
@@ -318,16 +319,6 @@ fun HeightEntrySheet(
                 }
             }
 
-            OutlinedTextField(
-                value = notesInput,
-                onValueChange = { notesInput = it },
-                label = { Text(text = stringResource(R.string.body_field_notes)) },
-                maxLines = 3,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("height_notes_input_field")
-            )
-
             validationError?.let { error ->
                 ValidationErrorLabel(error = error)
             }
@@ -335,13 +326,13 @@ fun HeightEntrySheet(
             Button(
                 onClick = {
                     val result = submitHeightForm(
-                        unitSystem = unitSystem,
+                        heightUnit = heightUnit,
                         editingClientUuid = editingEntry?.clientUuid,
                         localDate = selectedDate.toString(),
                         cmInput = cmInput,
                         feetInput = feetInput,
                         inchesInput = inchesInput,
-                        notes = notesInput,
+                        notes = editingEntry?.notes.orEmpty(),
                         onSaveMetric = onSaveMetric,
                         onSaveImperial = onSaveImperial
                     )
@@ -458,7 +449,7 @@ private fun submitWeightForm(
 
 @Suppress("LongParameterList")
 private fun submitHeightForm(
-    unitSystem: UnitSystem,
+    heightUnit: HeightUnit,
     editingClientUuid: String?,
     localDate: String,
     cmInput: String,
@@ -467,7 +458,7 @@ private fun submitHeightForm(
     notes: String,
     onSaveMetric: (String?, String, Double?, String) -> BodyValidationError?,
     onSaveImperial: (String?, String, Int?, Double?, String) -> BodyValidationError?
-): BodyValidationError? = if (unitSystem == UnitSystem.METRIC) {
+): BodyValidationError? = if (heightUnit == HeightUnit.CM) {
     onSaveMetric(editingClientUuid, localDate, cmInput.trim().toDoubleOrNull(), notes)
 } else {
     val parsedInches = if (inchesInput.isBlank()) 0.0 else inchesInput.trim().toDoubleOrNull()

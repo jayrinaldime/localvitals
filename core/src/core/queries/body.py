@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import statistics
 from typing import cast
 
@@ -20,10 +21,13 @@ from core.queries.schemas import (
     BodyWeightLogEntry,
     BodyWeightSource,
     BodyWeightStatsDto,
+    CompositionTrendPoint,
     DerivedBodyMetricsDto,
     HeightTrendPoint,
+    OmronRating,
     UnitSystem,
     WeightTrendPoint,
+    resolve_profile_units,
 )
 
 
@@ -108,6 +112,54 @@ def compute_derived_body_metrics(
     )
 
 
+_VALID_OMRON_RATINGS = frozenset({"low", "normal", "high", "very_high"})
+
+
+def _parse_ratings_json(raw: str | None) -> dict[str, OmronRating]:
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+    except (ValueError, TypeError):
+        return {}
+    if not isinstance(parsed, dict):
+        return {}
+    return {
+        str(k): cast(OmronRating, v)
+        for k, v in parsed.items()
+        if isinstance(v, str) and v in _VALID_OMRON_RATINGS
+    }
+
+
+def serialize_composition_detail(detail: BodyCompositionDetail) -> BodyCompositionDetailsDto:
+    """Serialize a BodyCompositionDetail ORM row including decoded 4-bit Omron ratings."""
+    ratings = _parse_ratings_json(detail.ratings_json)
+    return BodyCompositionDetailsDto(
+        skeletal_muscle_pct=detail.skeletal_muscle_pct,
+        visceral_fat_level=detail.visceral_fat_level,
+        bmr_kcal=detail.bmr_kcal,
+        body_age_years=detail.body_age_years,
+        subcutaneous_fat_pct=detail.subcutaneous_fat_pct,
+        skeletal_muscle_arms_pct=detail.skeletal_muscle_arms_pct,
+        skeletal_muscle_trunk_pct=detail.skeletal_muscle_trunk_pct,
+        skeletal_muscle_legs_pct=detail.skeletal_muscle_legs_pct,
+        subcutaneous_fat_arms_pct=detail.subcutaneous_fat_arms_pct,
+        subcutaneous_fat_trunk_pct=detail.subcutaneous_fat_trunk_pct,
+        subcutaneous_fat_legs_pct=detail.subcutaneous_fat_legs_pct,
+        bmi_rating=ratings.get("bmi_rating"),
+        body_fat_rating=ratings.get("body_fat_rating"),
+        visceral_fat_rating=ratings.get("visceral_fat_rating"),
+        skeletal_muscle_rating=ratings.get("skeletal_muscle_rating"),
+        skeletal_muscle_arms_rating=ratings.get("skeletal_muscle_arms_rating"),
+        skeletal_muscle_trunk_rating=ratings.get("skeletal_muscle_trunk_rating"),
+        skeletal_muscle_legs_rating=ratings.get("skeletal_muscle_legs_rating"),
+        subcutaneous_fat_rating=ratings.get("subcutaneous_fat_rating"),
+        subcutaneous_fat_arms_rating=ratings.get("subcutaneous_fat_arms_rating"),
+        subcutaneous_fat_trunk_rating=ratings.get("subcutaneous_fat_trunk_rating"),
+        subcutaneous_fat_legs_rating=ratings.get("subcutaneous_fat_legs_rating"),
+    )
+
+
 def serialize_weight_log(
     row: BodyWeightLog,
     *,
@@ -117,19 +169,7 @@ def serialize_weight_log(
     composition: BodyCompositionDetailsDto | None = None
     derived: DerivedBodyMetricsDto | None = None
     if row.source == "ble_scale" and detail is not None:
-        composition = BodyCompositionDetailsDto(
-            skeletal_muscle_pct=detail.skeletal_muscle_pct,
-            visceral_fat_level=detail.visceral_fat_level,
-            bmr_kcal=detail.bmr_kcal,
-            body_age_years=detail.body_age_years,
-            subcutaneous_fat_pct=detail.subcutaneous_fat_pct,
-            skeletal_muscle_arms_pct=detail.skeletal_muscle_arms_pct,
-            skeletal_muscle_trunk_pct=detail.skeletal_muscle_trunk_pct,
-            skeletal_muscle_legs_pct=detail.skeletal_muscle_legs_pct,
-            subcutaneous_fat_arms_pct=detail.subcutaneous_fat_arms_pct,
-            subcutaneous_fat_trunk_pct=detail.subcutaneous_fat_trunk_pct,
-            subcutaneous_fat_legs_pct=detail.subcutaneous_fat_legs_pct,
-        )
+        composition = serialize_composition_detail(detail)
         derived = compute_derived_body_metrics(row.weight_kg, row.body_fat_pct, detail, height_cm)
     return BodyWeightLogEntry(
         log_id=row.log_id,
@@ -288,6 +328,44 @@ def _build_height_trend(entries_desc: list[BodyHeightLogEntry]) -> list[HeightTr
     ]
 
 
+def _build_composition_trend(entries_desc: list[BodyWeightLogEntry]) -> list[CompositionTrendPoint]:
+    """Collapse same-day ble_scale readings (latest per day) in ascending date order."""
+    by_date: dict[str, BodyWeightLogEntry] = {}
+    for entry in entries_desc:
+        if (
+            entry.source == "ble_scale"
+            and entry.composition is not None
+            and entry.local_date not in by_date
+        ):
+            by_date[entry.local_date] = entry
+    out: list[CompositionTrendPoint] = []
+    for d in sorted(by_date.keys()):
+        e = by_date[d]
+        c = e.composition
+        drv = e.derived
+        if c is None:
+            continue
+        out.append(
+            CompositionTrendPoint(
+                local_date=d,
+                body_fat_pct=e.body_fat_pct,
+                skeletal_muscle_pct=c.skeletal_muscle_pct,
+                visceral_fat_level=c.visceral_fat_level,
+                bmr_kcal=c.bmr_kcal,
+                lean_mass_kg=drv.lean_mass_kg if drv else None,
+                fat_mass_kg=drv.fat_mass_kg if drv else None,
+                skeletal_muscle_arms_pct=c.skeletal_muscle_arms_pct,
+                skeletal_muscle_trunk_pct=c.skeletal_muscle_trunk_pct,
+                skeletal_muscle_legs_pct=c.skeletal_muscle_legs_pct,
+                subcutaneous_fat_pct=c.subcutaneous_fat_pct,
+                subcutaneous_fat_arms_pct=c.subcutaneous_fat_arms_pct,
+                subcutaneous_fat_trunk_pct=c.subcutaneous_fat_trunk_pct,
+                subcutaneous_fat_legs_pct=c.subcutaneous_fat_legs_pct,
+            )
+        )
+    return out
+
+
 def _resolve_range_dates(
     range_key: str,
     from_date: str | None,
@@ -334,6 +412,7 @@ def _compute_period_deltas(
     range_key: str,
     window_entries_desc: list[BodyWeightLogEntry],
     latest_weight: BodyWeightLogEntry | None,
+    latest_scale_entry: BodyWeightLogEntry | None,
     effective_height_cm: float | None,
 ) -> BodyPeriodDeltasDto | None:
     if latest_weight is None:
@@ -370,10 +449,46 @@ def _compute_period_deltas(
     if baseline is None:
         return None
 
-    nc = newest.composition
-    bc = baseline.composition
-    nd = newest.derived
-    bd = baseline.derived
+    # Resolve scale-specific newest/baseline so manual weigh-ins do not zero out composition deltas
+    scale_newest: BodyWeightLogEntry | None = None
+    scale_baseline: BodyWeightLogEntry | None = None
+    if rk == "1d":
+        if latest_scale_entry is not None:
+            scale_newest = latest_scale_entry
+            prev_scale_row = session.execute(
+                select(BodyWeightLog)
+                .where(
+                    BodyWeightLog.user_id == user_id,
+                    BodyWeightLog.deleted_utc.is_(None),
+                    BodyWeightLog.source == "ble_scale",
+                    BodyWeightLog.log_id != latest_scale_entry.log_id,
+                )
+                .order_by(
+                    BodyWeightLog.local_date.desc(),
+                    BodyWeightLog.measured_ts_utc.desc(),
+                    BodyWeightLog.log_id.desc(),
+                )
+                .limit(1)
+            ).scalar_one_or_none()
+            if prev_scale_row is not None:
+                prev_scale_detail = session.get(BodyCompositionDetail, prev_scale_row.log_id)
+                scale_baseline = serialize_weight_log(
+                    prev_scale_row, detail=prev_scale_detail, height_cm=effective_height_cm
+                )
+    else:
+        scale_entries = [
+            e for e in window_entries_desc if e.source == "ble_scale" and e.composition
+        ]
+        if len(scale_entries) >= 2:
+            scale_newest = scale_entries[0]
+            scale_baseline = scale_entries[-1]
+
+    nc = scale_newest.composition if scale_newest else newest.composition
+    bc = scale_baseline.composition if scale_baseline else baseline.composition
+    nd = scale_newest.derived if scale_newest else newest.derived
+    bd = scale_baseline.derived if scale_baseline else baseline.derived
+    bf_newest = scale_newest.body_fat_pct if scale_newest else newest.body_fat_pct
+    bf_base = scale_baseline.body_fat_pct if scale_baseline else baseline.body_fat_pct
     bmr_delta = (
         nc.bmr_kcal - bc.bmr_kcal
         if nc and bc and nc.bmr_kcal is not None and bc.bmr_kcal is not None
@@ -384,7 +499,7 @@ def _compute_period_deltas(
         end_date=newest.local_date,
         weight_delta_kg=_opt_delta(newest.weight_kg, baseline.weight_kg),
         bmi_delta=_opt_delta(newest.bmi, baseline.bmi, 1),
-        body_fat_pct_delta=_opt_delta(newest.body_fat_pct, baseline.body_fat_pct, 1),
+        body_fat_pct_delta=_opt_delta(bf_newest, bf_base, 1),
         skeletal_muscle_pct_delta=_opt_delta(
             nc.skeletal_muscle_pct if nc else None,
             bc.skeletal_muscle_pct if bc else None,
@@ -401,6 +516,36 @@ def _compute_period_deltas(
         ),
         lean_mass_kg_delta=_opt_delta(
             nd.lean_mass_kg if nd else None, bd.lean_mass_kg if bd else None
+        ),
+        skeletal_muscle_arms_pct_delta=_opt_delta(
+            nc.skeletal_muscle_arms_pct if nc else None,
+            bc.skeletal_muscle_arms_pct if bc else None,
+            1,
+        ),
+        skeletal_muscle_trunk_pct_delta=_opt_delta(
+            nc.skeletal_muscle_trunk_pct if nc else None,
+            bc.skeletal_muscle_trunk_pct if bc else None,
+            1,
+        ),
+        skeletal_muscle_legs_pct_delta=_opt_delta(
+            nc.skeletal_muscle_legs_pct if nc else None,
+            bc.skeletal_muscle_legs_pct if bc else None,
+            1,
+        ),
+        subcutaneous_fat_arms_pct_delta=_opt_delta(
+            nc.subcutaneous_fat_arms_pct if nc else None,
+            bc.subcutaneous_fat_arms_pct if bc else None,
+            1,
+        ),
+        subcutaneous_fat_trunk_pct_delta=_opt_delta(
+            nc.subcutaneous_fat_trunk_pct if nc else None,
+            bc.subcutaneous_fat_trunk_pct if bc else None,
+            1,
+        ),
+        subcutaneous_fat_legs_pct_delta=_opt_delta(
+            nc.subcutaneous_fat_legs_pct if nc else None,
+            bc.subcutaneous_fat_legs_pct if bc else None,
+            1,
         ),
     )
 
@@ -420,6 +565,12 @@ def query_body_metrics_summary(
         cast(UnitSystem, user.unit_system)
         if user and user.unit_system in ("metric", "imperial")
         else "metric"
+    )
+    weight_unit, height_unit, tape_unit = resolve_profile_units(
+        unit_system,
+        user.weight_unit if user else None,
+        user.height_unit if user else None,
+        user.tape_unit if user else None,
     )
     profile_height_cm = user.height_cm if user is not None else None
 
@@ -461,6 +612,36 @@ def query_body_metrics_summary(
         else None
     )
 
+    if latest_weight is not None and latest_weight.source == "ble_scale":
+        latest_scale_entry: BodyWeightLogEntry | None = latest_weight
+    else:
+        latest_scale_row = session.execute(
+            select(BodyWeightLog)
+            .where(
+                BodyWeightLog.user_id == user_id,
+                BodyWeightLog.deleted_utc.is_(None),
+                BodyWeightLog.source == "ble_scale",
+            )
+            .order_by(
+                BodyWeightLog.local_date.desc(),
+                BodyWeightLog.measured_ts_utc.desc(),
+                BodyWeightLog.log_id.desc(),
+            )
+            .limit(1)
+        ).scalar_one_or_none()
+        latest_scale_detail = (
+            session.get(BodyCompositionDetail, latest_scale_row.log_id)
+            if latest_scale_row is not None
+            else None
+        )
+        latest_scale_entry = (
+            serialize_weight_log(
+                latest_scale_row, detail=latest_scale_detail, height_cm=effective_height_cm
+            )
+            if latest_scale_row is not None
+            else None
+        )
+
     eff_from, eff_to = _resolve_range_dates(
         range_key,
         from_date,
@@ -486,7 +667,13 @@ def query_body_metrics_summary(
     bmi_category = classify_bmi(bmi)
     weight_stats = _compute_weight_stats(weight_logs)
     period_deltas = _compute_period_deltas(
-        session, user_id, range_key, weight_logs, latest_weight, effective_height_cm
+        session,
+        user_id,
+        range_key,
+        weight_logs,
+        latest_weight,
+        latest_scale_entry,
+        effective_height_cm,
     )
 
     # 30-day weight delta: latest weight vs closest reading on or before (latest_date - 30d),
@@ -553,14 +740,18 @@ def query_body_metrics_summary(
     return BodyMetricsSummaryResponse(
         user_id=user_id,
         unit_system=unit_system,
+        weight_unit=weight_unit,
+        height_unit=height_unit,
+        tape_unit=tape_unit,
         range_key=range_key,
         latest_weight=latest_weight,
+        latest_scale_entry=latest_scale_entry,
         latest_height=latest_height,
         profile_height_cm=effective_height_cm,
         bmi=bmi,
         bmi_category=bmi_category,
-        composition=latest_weight.composition if latest_weight else None,
-        derived=latest_weight.derived if latest_weight else None,
+        composition=latest_scale_entry.composition if latest_scale_entry else None,
+        derived=latest_scale_entry.derived if latest_scale_entry else None,
         weight_stats=weight_stats,
         period_deltas=period_deltas,
         weight_delta_30d_kg=weight_delta_30d_kg,
@@ -569,6 +760,7 @@ def query_body_metrics_summary(
         height_count=height_count,
         weight_trend=_build_weight_trend(weight_logs),
         height_trend=_build_height_trend(height_logs),
+        composition_trend=_build_composition_trend(weight_logs),
         weight_logs=weight_logs,
         height_logs=height_logs,
     )

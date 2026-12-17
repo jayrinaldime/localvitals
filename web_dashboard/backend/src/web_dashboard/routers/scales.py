@@ -182,6 +182,9 @@ def _serialize_scale(request: Request, dev: Any) -> dict[str, Any]:
         "firmware_rev": dev.firmware_rev,
         "hardware_rev": dev.hardware_rev,
         "last_seen_utc": dev.last_seen_utc,
+        "last_sync_utc": settings.last_attempt_utc or dev.last_seen_utc,
+        "attempts_today": settings.attempts_today_count,
+        "cooldown_until_utc": settings.cooldown_until_utc,
         "battery_pct": bat.level_pct if bat else None,
         "battery_ts_utc": bat.recorded_ts_utc if bat else None,
         "settings": {

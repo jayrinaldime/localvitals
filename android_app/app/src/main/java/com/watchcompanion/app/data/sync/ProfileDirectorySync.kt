@@ -19,6 +19,9 @@ internal object ProfileDirectorySync {
         put("display_name", profile.displayName)
         put("timezone", profile.timezone)
         put("unit_system", profile.unitSystem)
+        profile.weightUnit?.let { put("weight_unit", it) }
+        profile.heightUnit?.let { put("height_unit", it) }
+        profile.tapeUnit?.let { put("tape_unit", it) }
         put("merge_strategy", profile.mergeStrategy)
         put("birth_year", profile.birthYear?.let { JsonPrimitive(it) } ?: JsonNull)
         put("birth_date", profile.birthDate?.let { JsonPrimitive(it) } ?: JsonNull)
@@ -66,6 +69,9 @@ internal object ProfileDirectorySync {
             displayName = dto.displayName,
             timezone = dto.timezone,
             unitSystem = dto.unitSystem,
+            weightUnit = dto.weightUnit ?: existing?.weightUnit,
+            heightUnit = dto.heightUnit ?: existing?.heightUnit,
+            tapeUnit = dto.tapeUnit ?: existing?.tapeUnit,
             mergeStrategy = dto.mergeStrategy,
             birthYear = dto.birthYear ?: parseBirthYearFromDate(dto.birthDate),
             birthDate = dto.birthDate,

@@ -4,6 +4,9 @@ import com.watchcompanion.app.data.local.entity.BodyWeightEntity
 import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.round
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 enum class UnitSystem(val dbValue: String) {
     METRIC("metric"),
@@ -11,6 +14,115 @@ enum class UnitSystem(val dbValue: String) {
 
     companion object {
         fun fromDbValue(raw: String?): UnitSystem = if (raw == IMPERIAL.dbValue) IMPERIAL else METRIC
+    }
+}
+
+enum class WeightUnit(val dbValue: String, val label: String) {
+    KG("kg", "kg"),
+    LB("lb", "lb");
+
+    companion object {
+        fun fromDbValue(raw: String?, fallback: UnitSystem = UnitSystem.METRIC): WeightUnit = when (raw) {
+            KG.dbValue -> KG
+            LB.dbValue -> LB
+            else -> if (fallback == UnitSystem.IMPERIAL) LB else KG
+        }
+    }
+}
+
+enum class HeightUnit(val dbValue: String) {
+    CM("cm"),
+    FT_IN("ft_in");
+
+    companion object {
+        fun fromDbValue(raw: String?, fallback: UnitSystem = UnitSystem.METRIC): HeightUnit = when (raw) {
+            CM.dbValue -> CM
+            FT_IN.dbValue -> FT_IN
+            else -> if (fallback == UnitSystem.IMPERIAL) FT_IN else CM
+        }
+    }
+}
+
+enum class TapeUnit(val dbValue: String, val label: String) {
+    CM("cm", "cm"),
+    IN("in", "in");
+
+    companion object {
+        fun fromDbValue(raw: String?, fallback: UnitSystem = UnitSystem.METRIC): TapeUnit = when (raw) {
+            CM.dbValue -> CM
+            IN.dbValue -> IN
+            else -> if (fallback == UnitSystem.IMPERIAL) IN else CM
+        }
+    }
+}
+
+data class ProfileUnits(
+    val weightUnit: WeightUnit = WeightUnit.KG,
+    val heightUnit: HeightUnit = HeightUnit.CM,
+    val tapeUnit: TapeUnit = TapeUnit.CM
+) {
+    companion object {
+        fun resolve(
+            unitSystem: String?,
+            weightUnit: String? = null,
+            heightUnit: String? = null,
+            tapeUnit: String? = null
+        ): ProfileUnits {
+            val sys = UnitSystem.fromDbValue(unitSystem)
+            return ProfileUnits(
+                weightUnit = WeightUnit.fromDbValue(weightUnit, sys),
+                heightUnit = HeightUnit.fromDbValue(heightUnit, sys),
+                tapeUnit = TapeUnit.fromDbValue(tapeUnit, sys)
+            )
+        }
+    }
+}
+
+enum class OmronRating(val wireValue: String) {
+    LOW("low"),
+    NORMAL("normal"),
+    HIGH("high"),
+    VERY_HIGH("very_high");
+
+    companion object {
+        fun fromWire(raw: String?): OmronRating? = entries.firstOrNull { it.wireValue == raw }
+    }
+}
+
+data class OmronRatings(
+    val bmi: OmronRating? = null,
+    val bodyFat: OmronRating? = null,
+    val visceralFat: OmronRating? = null,
+    val skeletalMuscle: OmronRating? = null,
+    val skeletalMuscleArms: OmronRating? = null,
+    val skeletalMuscleTrunk: OmronRating? = null,
+    val skeletalMuscleLegs: OmronRating? = null,
+    val subcutaneousFat: OmronRating? = null,
+    val subcutaneousFatArms: OmronRating? = null,
+    val subcutaneousFatTrunk: OmronRating? = null,
+    val subcutaneousFatLegs: OmronRating? = null
+) {
+    companion object {
+        fun fromJson(raw: String?): OmronRatings {
+            if (raw.isNullOrBlank()) return OmronRatings()
+            return runCatching {
+                val obj = Json.parseToJsonElement(raw).jsonObject
+                fun get(key: String) = OmronRating.fromWire(obj[key]?.jsonPrimitive?.content)
+                OmronRatings(
+                    bmi = get("bmi_rating"),
+                    bodyFat = get("body_fat_rating"),
+                    visceralFat = get("visceral_fat_rating"),
+                    skeletalMuscle = get("skeletal_muscle_rating"),
+                    skeletalMuscleArms = get("skeletal_muscle_arms_rating"),
+                    skeletalMuscleTrunk = get("skeletal_muscle_trunk_rating"),
+                    skeletalMuscleLegs = get("skeletal_muscle_legs_rating"),
+                    subcutaneousFat = get("subcutaneous_fat_rating"),
+                    subcutaneousFatArms = get("subcutaneous_fat_arms_rating"),
+                    subcutaneousFatTrunk = get("subcutaneous_fat_trunk_rating"),
+                    subcutaneousFatLegs = get("subcutaneous_fat_legs_rating")
+                )
+            }.getOrDefault(OmronRatings())
+        }
     }
 }
 
@@ -52,27 +164,39 @@ object UnitFormatter {
 
     fun feetInchesToCm(feet: Int, inches: Double): Double = (feet * INCHES_PER_FOOT + inches) * CM_PER_INCH
 
-    fun formatWeight(weightKg: Double, unitSystem: UnitSystem): String = when (unitSystem) {
-        UnitSystem.METRIC -> String.format(Locale.US, "%.1f kg", weightKg)
-        UnitSystem.IMPERIAL -> String.format(Locale.US, "%.1f lb", kgToLb(weightKg))
+    fun formatWeight(weightKg: Double, unitSystem: UnitSystem): String =
+        formatWeight(weightKg, if (unitSystem == UnitSystem.IMPERIAL) WeightUnit.LB else WeightUnit.KG)
+
+    fun formatWeight(weightKg: Double, weightUnit: WeightUnit): String = when (weightUnit) {
+        WeightUnit.KG -> String.format(Locale.US, "%.1f kg", weightKg)
+        WeightUnit.LB -> String.format(Locale.US, "%.1f lb", kgToLb(weightKg))
     }
 
-    fun formatWeightValue(weightKg: Double, unitSystem: UnitSystem): String = when (unitSystem) {
-        UnitSystem.METRIC -> String.format(Locale.US, "%.1f", weightKg)
-        UnitSystem.IMPERIAL -> String.format(Locale.US, "%.1f", kgToLb(weightKg))
+    fun formatWeightValue(weightKg: Double, unitSystem: UnitSystem): String =
+        formatWeightValue(weightKg, if (unitSystem == UnitSystem.IMPERIAL) WeightUnit.LB else WeightUnit.KG)
+
+    fun formatWeightValue(weightKg: Double, weightUnit: WeightUnit): String = when (weightUnit) {
+        WeightUnit.KG -> String.format(Locale.US, "%.1f", weightKg)
+        WeightUnit.LB -> String.format(Locale.US, "%.1f", kgToLb(weightKg))
     }
 
-    fun formatWeightDelta(deltaKg: Double, unitSystem: UnitSystem): String {
-        val value = if (unitSystem == UnitSystem.IMPERIAL) kgToLb(deltaKg) else deltaKg
-        val unit = if (unitSystem == UnitSystem.IMPERIAL) "lb" else "kg"
+    fun formatWeightDelta(deltaKg: Double, unitSystem: UnitSystem): String =
+        formatWeightDelta(deltaKg, if (unitSystem == UnitSystem.IMPERIAL) WeightUnit.LB else WeightUnit.KG)
+
+    fun formatWeightDelta(deltaKg: Double, weightUnit: WeightUnit): String {
+        val value = if (weightUnit == WeightUnit.LB) kgToLb(deltaKg) else deltaKg
+        val unit = weightUnit.label
         val rounded = round(value * 10.0) / 10.0
         val sign = if (rounded > 0.0) "+" else ""
         return String.format(Locale.US, "%s%.1f %s", sign, rounded, unit)
     }
 
-    fun formatHeight(heightCm: Double, unitSystem: UnitSystem): String = when (unitSystem) {
-        UnitSystem.METRIC -> String.format(Locale.US, "%.1f cm", heightCm)
-        UnitSystem.IMPERIAL -> {
+    fun formatHeight(heightCm: Double, unitSystem: UnitSystem): String =
+        formatHeight(heightCm, if (unitSystem == UnitSystem.IMPERIAL) HeightUnit.FT_IN else HeightUnit.CM)
+
+    fun formatHeight(heightCm: Double, heightUnit: HeightUnit): String = when (heightUnit) {
+        HeightUnit.CM -> String.format(Locale.US, "%.1f cm", heightCm)
+        HeightUnit.FT_IN -> {
             val fi = cmToFeetInches(heightCm)
             val inchesStr = if (fi.inches % 1.0 == 0.0) {
                 fi.inches.toInt().toString()
@@ -81,6 +205,11 @@ object UnitFormatter {
             }
             "${fi.feet}'$inchesStr\""
         }
+    }
+
+    fun formatTape(cm: Double, tapeUnit: TapeUnit): String = when (tapeUnit) {
+        TapeUnit.CM -> String.format(Locale.US, "%.1f cm", cm)
+        TapeUnit.IN -> String.format(Locale.US, "%.1f in", cm / CM_PER_INCH)
     }
 
     fun formatBodyFat(bodyFatPct: Double): String = String.format(Locale.US, "%.1f%%", bodyFatPct)

@@ -1,0 +1,22 @@
+Story 2.2 Verification Summary
+Branch: feat/epic-02-omron-scale-ui-redesign
+Date: 2026-12-18
+
+1. Room v6 & Sync Updates:
+   - Added nullable `weight_unit`, `height_unit`, `tape_unit` on `UserProfileEntity` and `ratings_json` on `BodyWeightEntity` with `WatchDatabase` `version = 6` + `MIGRATION_5_6` (exported `app/schemas/com.watchcompanion.app.data.local.WatchDatabase/6.json`).
+   - Updated `ApiDtos.kt`, `MobileSyncDtos.kt`, `WatchApiService.kt`, `ProfileDirectorySync.kt`, `SyncCoordinator.kt`, and `SyncMappers.kt` to sync per-profile units, 11 Omron rating fields, and `GET /api/v1/scales` + `POST /api/v1/scales/{mac}/sync`.
+   - Extended `UnitFormatter` with `WeightUnit`, `HeightUnit`, `TapeUnit`, `ProfileUnits.resolve()`, and `OmronRatings.fromJson()`.
+
+2. Body Tab Redesign & Sheets:
+   - Updated `BodyLogsViewModel.kt` with `weightUnit`, `heightUnit`, `tapeUnit`, `latestScaleEntry`, and `updateScaleNotes`.
+   - Redesigned `BodyLogsContent.kt` with unified `1D | 30D | 90D | 1Y | All` range bar, merged `WeightSummaryCard` (source badge + scrubbable sparkline + range stats / 1D prev comparison), 2-column `ScaleCompositionCard` with Lean-vs-Fat bar, polarity-aware `OmronRatingBadge`, mixed-mode `Latest Scale · <date>`, and `[Scale]` / `[Manual]` history badges.
+   - Created `BodyScaleSheets.kt` with 3-tab `ScaleDetailModalSheet` (`Trends | Segmental | All Metrics`) and read-only `WeighInDetailSheet` (with editable Notes + Delete).
+   - Externalized all new strings into `strings.xml`.
+
+3. Settings -> Profile & Smart Scale:
+   - Replaced `UnitSystemSelector` in `Edit Profile` and `Add Profile` with `IndependentUnitsPicker` (`Weight: kg | lb`, `Height: cm | ft / in`, `Body Tape: cm | in`).
+   - Added `SmartScaleSectionCard` below Watch in `SettingsScreen.kt` with battery %, slot badge, last synced time, daily attempt count, cooldown/ready status, and remote `Sync Scale Now`.
+
+4. Automated Verification Gate:
+   - `./gradlew ktlintFormat` -> BUILD SUCCESSFUL.
+   - `./gradlew ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug` -> BUILD SUCCESSFUL in 2m 2s (70 actionable tasks).

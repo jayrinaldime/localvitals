@@ -28,6 +28,17 @@ class ScaleRecord(BaseModel):
     subcutaneous_fat_arms_pct: float | None = None
     subcutaneous_fat_trunk_pct: float | None = None
     subcutaneous_fat_legs_pct: float | None = None
+    bmi_rating: str | None = None
+    body_fat_rating: str | None = None
+    visceral_fat_rating: str | None = None
+    skeletal_muscle_rating: str | None = None
+    skeletal_muscle_arms_rating: str | None = None
+    skeletal_muscle_trunk_rating: str | None = None
+    skeletal_muscle_legs_rating: str | None = None
+    subcutaneous_fat_rating: str | None = None
+    subcutaneous_fat_arms_rating: str | None = None
+    subcutaneous_fat_trunk_rating: str | None = None
+    subcutaneous_fat_legs_rating: str | None = None
     raw_payload_hex: str
 
 

@@ -94,7 +94,7 @@ import com.watchcompanion.app.data.local.entity.WorkoutSetEntity
         WorkoutSetEntity::class,
         WorkoutHrSampleEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 abstract class WatchDatabase : RoomDatabase() {
@@ -706,12 +706,21 @@ abstract class WatchDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `users` ADD COLUMN `weight_unit` TEXT")
+                db.execSQL("ALTER TABLE `users` ADD COLUMN `height_unit` TEXT")
+                db.execSQL("ALTER TABLE `users` ADD COLUMN `tape_unit` TEXT")
+                db.execSQL("ALTER TABLE `body_weight_logs` ADD COLUMN `ratings_json` TEXT")
+            }
+        }
+
         fun create(context: Context): WatchDatabase = Room.databaseBuilder(
             context.applicationContext,
             WatchDatabase::class.java,
             DATABASE_NAME
         )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
             .build()
     }
 }

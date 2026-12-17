@@ -216,7 +216,8 @@ fun BodyScreen(
         notes: String
     ) -> BodyValidationError?,
     onDeleteHeight: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onUpdateScaleNotes: (String, String) -> Unit = { _, _ -> }
 ) {
     PullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -232,7 +233,8 @@ fun BodyScreen(
             onDeleteWeight = onDeleteWeight,
             onSaveHeightMetric = onSaveHeightMetric,
             onSaveHeightImperial = onSaveHeightImperial,
-            onDeleteHeight = onDeleteHeight
+            onDeleteHeight = onDeleteHeight,
+            onUpdateScaleNotes = onUpdateScaleNotes
         )
     }
 }

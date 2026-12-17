@@ -5,6 +5,10 @@ export type RangePreset = "7d" | "30d" | "90d" | "1y";
 export type TrendRangePreset = "7d" | "30d" | "90d" | "1y";
 export type MergeStrategy = "max" | "priority" | "average";
 export type UnitSystem = "metric" | "imperial";
+export type WeightUnit = "kg" | "lb";
+export type HeightUnit = "cm" | "ft_in";
+export type TapeUnit = "cm" | "in";
+export type OmronRating = "low" | "normal" | "high" | "very_high";
 
 export interface UserProfileSummary {
   user_id: number;
@@ -12,6 +16,9 @@ export interface UserProfileSummary {
   display_name: string;
   timezone: string;
   unit_system: UnitSystem;
+  weight_unit?: WeightUnit;
+  height_unit?: HeightUnit;
+  tape_unit?: TapeUnit;
   merge_strategy: MergeStrategy;
   birth_year: number | null;
   birth_date?: string | null;
@@ -30,6 +37,9 @@ export interface UserCreateRequest {
   slug?: string | null;
   timezone?: string;
   unit_system?: UnitSystem;
+  weight_unit?: WeightUnit | null;
+  height_unit?: HeightUnit | null;
+  tape_unit?: TapeUnit | null;
   merge_strategy?: MergeStrategy;
   birth_year?: number | null;
   birth_date?: string | null;
@@ -43,6 +53,9 @@ export interface UserUpdateRequest {
   slug?: string;
   timezone?: string;
   unit_system?: UnitSystem;
+  weight_unit?: WeightUnit | null;
+  height_unit?: HeightUnit | null;
+  tape_unit?: TapeUnit | null;
   merge_strategy?: MergeStrategy;
   birth_year?: number | null;
   birth_date?: string | null;
@@ -648,6 +661,17 @@ export interface BodyCompositionDetailsDto {
   subcutaneous_fat_arms_pct: number | null;
   subcutaneous_fat_trunk_pct: number | null;
   subcutaneous_fat_legs_pct: number | null;
+  bmi_rating?: OmronRating | null;
+  body_fat_rating?: OmronRating | null;
+  visceral_fat_rating?: OmronRating | null;
+  skeletal_muscle_rating?: OmronRating | null;
+  skeletal_muscle_arms_rating?: OmronRating | null;
+  skeletal_muscle_trunk_rating?: OmronRating | null;
+  skeletal_muscle_legs_rating?: OmronRating | null;
+  subcutaneous_fat_rating?: OmronRating | null;
+  subcutaneous_fat_arms_rating?: OmronRating | null;
+  subcutaneous_fat_trunk_rating?: OmronRating | null;
+  subcutaneous_fat_legs_rating?: OmronRating | null;
 }
 
 export interface DerivedBodyMetricsDto {
@@ -681,6 +705,12 @@ export interface BodyPeriodDeltasDto {
   bmr_kcal_delta: number | null;
   fat_mass_kg_delta: number | null;
   lean_mass_kg_delta: number | null;
+  skeletal_muscle_arms_pct_delta?: number | null;
+  skeletal_muscle_trunk_pct_delta?: number | null;
+  skeletal_muscle_legs_pct_delta?: number | null;
+  subcutaneous_fat_arms_pct_delta?: number | null;
+  subcutaneous_fat_trunk_pct_delta?: number | null;
+  subcutaneous_fat_legs_pct_delta?: number | null;
 }
 
 export interface BodyWeightLogEntry {
@@ -764,11 +794,32 @@ export interface HeightTrendPoint {
   height_cm: number;
 }
 
+export interface CompositionTrendPoint {
+  local_date: string;
+  body_fat_pct: number | null;
+  skeletal_muscle_pct: number | null;
+  visceral_fat_level: number | null;
+  bmr_kcal: number | null;
+  lean_mass_kg: number | null;
+  fat_mass_kg: number | null;
+  skeletal_muscle_arms_pct: number | null;
+  skeletal_muscle_trunk_pct: number | null;
+  skeletal_muscle_legs_pct: number | null;
+  subcutaneous_fat_pct: number | null;
+  subcutaneous_fat_arms_pct: number | null;
+  subcutaneous_fat_trunk_pct: number | null;
+  subcutaneous_fat_legs_pct: number | null;
+}
+
 export interface BodyMetricsSummaryResponse {
   user_id: number;
   unit_system: UnitSystem;
+  weight_unit?: WeightUnit;
+  height_unit?: HeightUnit;
+  tape_unit?: TapeUnit;
   range_key?: string;
   latest_weight: BodyWeightLogEntry | null;
+  latest_scale_entry?: BodyWeightLogEntry | null;
   latest_height: BodyHeightLogEntry | null;
   profile_height_cm: number | null;
   bmi: number | null;
@@ -783,6 +834,7 @@ export interface BodyMetricsSummaryResponse {
   height_count: number;
   weight_trend: WeightTrendPoint[];
   height_trend: HeightTrendPoint[];
+  composition_trend?: CompositionTrendPoint[];
   weight_logs: BodyWeightLogEntry[];
   height_logs: BodyHeightLogEntry[];
 }
@@ -813,7 +865,10 @@ export interface ScaleDeviceItem {
   driver_id: string;
   firmware_rev: string | null;
   hardware_rev: string | null;
-  last_seen_utc: number;
+  last_seen_utc: number | null;
+  last_sync_utc?: number | null;
+  attempts_today?: number;
+  cooldown_until_utc?: number | null;
   battery_pct: number | null;
   battery_ts_utc: number | null;
   settings: ScaleSyncSettingsInfo;

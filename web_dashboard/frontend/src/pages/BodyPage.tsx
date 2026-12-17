@@ -1,5 +1,5 @@
 import type { EChartsCoreOption } from "echarts";
-import { Check, Pencil, Plus, Ruler, Scale, Trash2, X } from "lucide-react";
+import { ChevronDown, Plus, Ruler, Scale, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   useBodySummary,
@@ -15,15 +15,27 @@ import type {
   BodyHeightLogEntry,
   BodyRangePreset,
   BodyWeightLogEntry,
-  UnitSystem,
+  HeightUnit,
+  OmronRating,
+  WeightUnit,
 } from "../api/types";
+import {
+  HeightLogModal,
+  ManualWeightModal,
+  OmronRatingPill,
+  ScaleWeighInModal,
+  formatHeightVal,
+  formatWeightNum,
+  formatWeightVal,
+} from "../components/body/BodyScaleModals";
 import { EChartBox } from "../components/charts/EChartBox";
 import { useProfile } from "../state/profile";
 
 type BodyRange = BodyRangePreset;
+type CompChartMode = "fat_muscle" | "lean_fat" | "visceral" | "segmental";
+type HistoryTab = "weight" | "height";
 
 const KG_TO_LB = 2.2046226218;
-const CM_TO_IN = 0.3937007874;
 
 function todayIso(): string {
   const now = new Date();
@@ -33,67 +45,50 @@ function todayIso(): string {
   return `${y}-${m}-${d}`;
 }
 
-function kgToDisplay(kg: number, unit: UnitSystem): number {
-  return unit === "imperial" ? Number((kg * KG_TO_LB).toFixed(1)) : Number(kg.toFixed(1));
-}
-
-function displayToKg(val: number, unit: UnitSystem): number {
-  return unit === "imperial" ? Number((val / KG_TO_LB).toFixed(3)) : Number(val.toFixed(3));
-}
-
-function cmToDisplay(cm: number, unit: UnitSystem): number {
-  return unit === "imperial" ? Number((cm * CM_TO_IN).toFixed(1)) : Number(cm.toFixed(1));
-}
-
-function displayToCm(val: number, unit: UnitSystem): number {
-  return unit === "imperial" ? Number((val / CM_TO_IN).toFixed(2)) : Number(val.toFixed(2));
-}
-
-function formatHeightDisplay(cm: number, unit: UnitSystem): string {
-  if (unit === "imperial") {
-    const totalIn = cm * CM_TO_IN;
-    const ft = Math.floor(totalIn / 12);
-    const remIn = totalIn - ft * 12;
-    return `${ft}'${remIn.toFixed(1)}" (${totalIn.toFixed(1)} in)`;
-  }
-  return `${cm.toFixed(1)} cm`;
-}
-
-function formatWeightDelta(deltaKg: number | null, unit: UnitSystem): string {
-  if (deltaKg === null) return "—";
-  const val = unit === "imperial" ? deltaKg * KG_TO_LB : deltaKg;
-  const u = unit === "imperial" ? "lb" : "kg";
+function formatWeightDelta(deltaKg: number | null | undefined, unit: WeightUnit): string {
+  if (deltaKg == null) return "—";
+  const val = unit === "lb" ? deltaKg * KG_TO_LB : deltaKg;
   const sign = val > 0 ? "+" : "";
-  return `${sign}${val.toFixed(1)} ${u}`;
+  return `${sign}${val.toFixed(1)} ${unit}`;
 }
 
-function formatHeightDelta(deltaCm: number | null, unit: UnitSystem): string {
-  if (deltaCm === null) return "—";
-  const val = unit === "imperial" ? deltaCm * CM_TO_IN : deltaCm;
-  const u = unit === "imperial" ? "in" : "cm";
-  const sign = val > 0 ? "+" : "";
-  return `${sign}${val.toFixed(1)} ${u}`;
+function formatPctDelta(delta: number | null | undefined): string | null {
+  if (delta == null) return null;
+  const sign = delta > 0 ? "+" : "";
+  return `${sign}${delta.toFixed(1)}%`;
 }
 
 function bmiBadgeClass(category: BmiCategory | null): string {
   switch (category) {
     case "normal":
-      return "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
+      return "bg-emerald-500/15 text-emerald-400 border-emerald-500/30";
     case "underweight":
-      return "bg-sky-500/15 text-sky-300 border-sky-500/30";
+      return "bg-sky-500/15 text-sky-400 border-sky-500/30";
     case "overweight":
-      return "bg-amber-500/15 text-amber-300 border-amber-500/30";
+      return "bg-amber-500/15 text-amber-400 border-amber-500/30";
     case "obese":
-      return "bg-rose-500/15 text-rose-300 border-rose-500/30";
+      return "bg-rose-500/15 text-rose-400 border-rose-500/30";
     default:
-      return "bg-slate-500/15 text-slate-400 border-slate-500/30";
+      return "viz-pill text-[var(--text-secondary)]";
   }
 }
 
 export function BodyPage() {
   const { activeUser } = useProfile();
   const [range, setRange] = useState<BodyRange>("90d");
-  const [showDerived, setShowDerived] = useState(false);
+  const [compMode, setCompMode] = useState<CompChartMode>("fat_muscle");
+  const [historyTab, setHistoryTab] = useState<HistoryTab>("weight");
+  const [logMenuOpen, setLogMenuOpen] = useState(false);
+
+  const [weightModalState, setWeightModalState] = useState<{
+    open: boolean;
+    editing: BodyWeightLogEntry | null;
+  }>({ open: false, editing: null });
+  const [heightModalState, setHeightModalState] = useState<{
+    open: boolean;
+    editing: BodyHeightLogEntry | null;
+  }>({ open: false, editing: null });
+  const [scaleDetailEntry, setScaleDetailEntry] = useState<BodyWeightLogEntry | null>(null);
 
   const { data: summary, isLoading, error } = useBodySummary(undefined, undefined, 500, range);
   const createWeight = useCreateWeightLog();
@@ -103,885 +98,890 @@ export function BodyPage() {
   const updateHeight = useUpdateHeightLog();
   const deleteHeight = useDeleteHeightLog();
 
-  const unitSystem: UnitSystem = summary?.unit_system ?? activeUser?.unit_system ?? "metric";
-  const weightUnit = unitSystem === "imperial" ? "lb" : "kg";
-  const heightUnit = unitSystem === "imperial" ? "in" : "cm";
+  const unitSystem = summary?.unit_system ?? activeUser?.unit_system ?? "metric";
+  const weightUnit: WeightUnit =
+    summary?.weight_unit ?? activeUser?.weight_unit ?? (unitSystem === "imperial" ? "lb" : "kg");
+  const heightUnit: HeightUnit =
+    summary?.height_unit ?? activeUser?.height_unit ?? (unitSystem === "imperial" ? "ft_in" : "cm");
 
-  // Weight quick-add form state (manual: Weight + optional BMI + Notes)
-  const [wDate, setWDate] = useState(todayIso);
-  const [wValue, setWValue] = useState("");
-  const [wBmi, setWBmi] = useState("");
-  const [wNotes, setWNotes] = useState("");
-  const [wError, setWError] = useState<string | null>(null);
+  const latestWeight = summary?.latest_weight ?? null;
+  const latestScale =
+    summary?.latest_scale_entry ?? (latestWeight?.source === "ble_scale" ? latestWeight : null);
+  const comp = summary?.composition ?? latestScale?.composition ?? null;
+  const derived = summary?.derived ?? latestScale?.derived ?? null;
+  const stats = summary?.weight_stats ?? null;
+  const deltas = summary?.period_deltas ?? null;
+  const effectiveHeightCm = summary?.profile_height_cm ?? summary?.latest_height?.height_cm ?? null;
+  const isMixedMode = Boolean(latestWeight && latestWeight.source !== "ble_scale" && latestScale);
 
-  // Height quick-add form state
-  const [hDate, setHDate] = useState(todayIso);
-  const [hValue, setHValue] = useState("");
-  const [hNotes, setHNotes] = useState("");
-  const [hError, setHError] = useState<string | null>(null);
-
-  // Inline edit state for weight
-  const [editWeightId, setEditWeightId] = useState<number | null>(null);
-  const [editWDate, setEditWDate] = useState("");
-  const [editWValue, setEditWValue] = useState("");
-  const [editWFat, setEditWFat] = useState("");
-  const [editWNotes, setEditWNotes] = useState("");
-
-  // Inline edit state for height
-  const [editHeightId, setEditHeightId] = useState<number | null>(null);
-  const [editHDate, setEditHDate] = useState("");
-  const [editHValue, setEditHValue] = useState("");
-  const [editHNotes, setEditHNotes] = useState("");
-
-  const handleAddWeight = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setWError(null);
-    const parsedVal = Number.parseFloat(wValue);
-    if (!Number.isFinite(parsedVal) || parsedVal <= 0) {
-      setWError(`Enter a valid weight in ${weightUnit}.`);
-      return;
-    }
-    const kg = displayToKg(parsedVal, unitSystem);
-    if (kg <= 0 || kg > 500) {
-      setWError("Weight must be between 0 and 500 kg.");
-      return;
-    }
-    const parsedBmi = wBmi.trim() ? Number.parseFloat(wBmi) : null;
-    if (parsedBmi !== null && (!Number.isFinite(parsedBmi) || parsedBmi <= 0 || parsedBmi >= 100)) {
-      setWError("BMI must be between 0 and 100.");
-      return;
-    }
-    try {
-      await createWeight.mutateAsync({
-        local_date: wDate,
-        weight_kg: kg,
-        bmi: parsedBmi,
-        notes: wNotes.trim(),
-      });
-      setWValue("");
-      setWBmi("");
-      setWNotes("");
-    } catch (err) {
-      setWError((err as Error).message);
-    }
-  };
-
-  const handleAddHeight = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setHError(null);
-    const parsedVal = Number.parseFloat(hValue);
-    if (!Number.isFinite(parsedVal) || parsedVal <= 0) {
-      setHError(`Enter a valid height in ${heightUnit}.`);
-      return;
-    }
-    const cm = displayToCm(parsedVal, unitSystem);
-    if (cm <= 0 || cm > 300) {
-      setHError("Height must be between 0 and 300 cm.");
-      return;
-    }
-    try {
-      await createHeight.mutateAsync({
-        local_date: hDate,
-        height_cm: cm,
-        notes: hNotes.trim(),
-      });
-      setHValue("");
-      setHNotes("");
-    } catch (err) {
-      setHError((err as Error).message);
-    }
-  };
-
-  const startEditWeight = (entry: BodyWeightLogEntry) => {
-    setEditWeightId(entry.log_id);
-    setEditWDate(entry.local_date);
-    setEditWValue(String(kgToDisplay(entry.weight_kg, unitSystem)));
-    setEditWFat(entry.body_fat_pct !== null ? String(entry.body_fat_pct) : "");
-    setEditWNotes(entry.notes);
-  };
-
-  const saveEditWeight = async (logId: number) => {
-    const parsedVal = Number.parseFloat(editWValue);
-    if (!Number.isFinite(parsedVal) || parsedVal <= 0) return;
-    const parsedFat = editWFat.trim() ? Number.parseFloat(editWFat) : null;
-    await updateWeight.mutateAsync({
-      logId,
-      payload: {
-        local_date: editWDate,
-        weight_kg: displayToKg(parsedVal, unitSystem),
-        body_fat_pct: parsedFat,
-        notes: editWNotes.trim(),
-      },
-    });
-    setEditWeightId(null);
-  };
-
-  const startEditHeight = (entry: BodyHeightLogEntry) => {
-    setEditHeightId(entry.log_id);
-    setEditHDate(entry.local_date);
-    setEditHValue(String(cmToDisplay(entry.height_cm, unitSystem)));
-    setEditHNotes(entry.notes);
-  };
-
-  const saveEditHeight = async (logId: number) => {
-    const parsedVal = Number.parseFloat(editHValue);
-    if (!Number.isFinite(parsedVal) || parsedVal <= 0) return;
-    await updateHeight.mutateAsync({
-      logId,
-      payload: {
-        local_date: editHDate,
-        height_cm: displayToCm(parsedVal, unitSystem),
-        notes: editHNotes.trim(),
-      },
-    });
-    setEditHeightId(null);
-  };
-
-  const weightChartOption = useMemo<EChartsCoreOption>(() => {
+  const weightOption = useMemo<EChartsCoreOption>(() => {
     const pts = summary?.weight_trend ?? [];
-    const dates = pts.map((p) => p.local_date);
-    const rawVals = pts.map((p) => kgToDisplay(p.weight_kg, unitSystem));
-    const avgVals = pts.map((p) =>
-      p.rolling_7d_avg_kg !== null ? kgToDisplay(p.rolling_7d_avg_kg, unitSystem) : null,
-    );
     return {
+      backgroundColor: "transparent",
       tooltip: {
         trigger: "axis",
-        backgroundColor: "#0f172a",
-        borderColor: "rgba(148,163,184,0.2)",
-        textStyle: { color: "#f8fafc", fontSize: 12 },
+        backgroundColor: "#111622",
+        borderColor: "rgba(255,255,255,0.12)",
+        textStyle: { color: "#f1f5f9", fontSize: 12 },
       },
       legend: {
+        data: [`Weight (${weightUnit})`, `7D Avg (${weightUnit})`],
         top: 0,
-        right: 8,
         textStyle: { color: "#94a3b8", fontSize: 11 },
       },
-      grid: { top: 30, right: 18, bottom: 28, left: 48 },
+      grid: { left: 48, right: 20, top: 34, bottom: 26 },
       xAxis: {
         type: "category",
-        data: dates,
-        axisLine: { lineStyle: { color: "rgba(148,163,184,0.2)" } },
+        data: pts.map((p) => p.local_date),
         axisLabel: { color: "#94a3b8", fontSize: 11 },
+        axisLine: { lineStyle: { color: "rgba(255,255,255,0.12)" } },
       },
       yAxis: {
         type: "value",
         scale: true,
-        name: weightUnit,
-        nameTextStyle: { color: "#94a3b8", fontSize: 11 },
-        splitLine: { lineStyle: { color: "rgba(148,163,184,0.1)" } },
         axisLabel: { color: "#94a3b8", fontSize: 11 },
+        splitLine: { lineStyle: { color: "rgba(255,255,255,0.06)" } },
       },
       series: [
         {
           name: `Weight (${weightUnit})`,
           type: "line",
-          data: rawVals,
-          symbol: "circle",
+          smooth: true,
           symbolSize: 6,
-          smooth: 0.2,
+          data: pts.map((p) => formatWeightNum(p.weight_kg, weightUnit)),
           itemStyle: { color: "#38bdf8" },
-          lineStyle: { color: "#38bdf8", width: 2 },
-          areaStyle: {
-            color: {
-              type: "linear",
-              x: 0,
-              y: 0,
-              x2: 0,
-              y2: 1,
-              colorStops: [
-                { offset: 0, color: "rgba(56,189,248,0.24)" },
-                { offset: 1, color: "rgba(56,189,248,0.0)" },
-              ],
-            },
-          },
+          lineStyle: { width: 2.5, color: "#38bdf8" },
+          areaStyle: { color: "rgba(56, 189, 248, 0.12)" },
         },
         {
-          name: "7D Avg",
+          name: `7D Avg (${weightUnit})`,
           type: "line",
-          data: avgVals,
+          smooth: true,
           symbol: "none",
-          smooth: 0.3,
-          itemStyle: { color: "#a78bfa" },
-          lineStyle: { color: "#a78bfa", width: 2, type: "dashed" },
+          data: pts.map((p) =>
+            p.rolling_7d_avg_kg != null ? formatWeightNum(p.rolling_7d_avg_kg, weightUnit) : null,
+          ),
+          lineStyle: { width: 2, type: "dashed", color: "#34d399" },
+          itemStyle: { color: "#34d399" },
         },
       ],
     };
-  }, [summary?.weight_trend, unitSystem, weightUnit]);
+  }, [summary?.weight_trend, weightUnit]);
 
-  const heightChartOption = useMemo<EChartsCoreOption>(() => {
-    const pts = summary?.height_trend ?? [];
+  const compOption = useMemo<EChartsCoreOption>(() => {
+    const pts = summary?.composition_trend ?? [];
     const dates = pts.map((p) => p.local_date);
-    const vals = pts.map((p) => cmToDisplay(p.height_cm, unitSystem));
+    let series: Record<string, unknown>[] = [];
+    let legendData: string[] = [];
+
+    if (compMode === "fat_muscle") {
+      legendData = ["Body Fat %", "Skeletal Muscle %"];
+      series = [
+        {
+          name: "Body Fat %",
+          type: "line",
+          smooth: true,
+          data: pts.map((p) => p.body_fat_pct),
+          itemStyle: { color: "#fbbf24" },
+          lineStyle: { width: 2.5, color: "#fbbf24" },
+        },
+        {
+          name: "Skeletal Muscle %",
+          type: "line",
+          smooth: true,
+          data: pts.map((p) => p.skeletal_muscle_pct),
+          itemStyle: { color: "#34d399" },
+          lineStyle: { width: 2.5, color: "#34d399" },
+        },
+      ];
+    } else if (compMode === "lean_fat") {
+      legendData = [`Lean Mass (${weightUnit})`, `Fat Mass (${weightUnit})`];
+      series = [
+        {
+          name: `Lean Mass (${weightUnit})`,
+          type: "line",
+          smooth: true,
+          data: pts.map((p) =>
+            p.lean_mass_kg != null ? formatWeightNum(p.lean_mass_kg, weightUnit) : null,
+          ),
+          itemStyle: { color: "#34d399" },
+          lineStyle: { width: 2.5, color: "#34d399" },
+        },
+        {
+          name: `Fat Mass (${weightUnit})`,
+          type: "line",
+          smooth: true,
+          data: pts.map((p) =>
+            p.fat_mass_kg != null ? formatWeightNum(p.fat_mass_kg, weightUnit) : null,
+          ),
+          itemStyle: { color: "#fb7185" },
+          lineStyle: { width: 2.5, color: "#fb7185" },
+        },
+      ];
+    } else if (compMode === "visceral") {
+      legendData = ["Visceral Fat Level"];
+      series = [
+        {
+          name: "Visceral Fat Level",
+          type: "line",
+          smooth: true,
+          data: pts.map((p) => p.visceral_fat_level),
+          itemStyle: { color: "#a855f7" },
+          lineStyle: { width: 2.5, color: "#a855f7" },
+          areaStyle: { color: "rgba(168, 85, 247, 0.12)" },
+        },
+      ];
+    } else {
+      legendData = ["Arms Muscle %", "Trunk Muscle %", "Legs Muscle %"];
+      series = [
+        {
+          name: "Arms Muscle %",
+          type: "line",
+          smooth: true,
+          data: pts.map((p) => p.skeletal_muscle_arms_pct),
+          itemStyle: { color: "#38bdf8" },
+        },
+        {
+          name: "Trunk Muscle %",
+          type: "line",
+          smooth: true,
+          data: pts.map((p) => p.skeletal_muscle_trunk_pct),
+          itemStyle: { color: "#34d399" },
+        },
+        {
+          name: "Legs Muscle %",
+          type: "line",
+          smooth: true,
+          data: pts.map((p) => p.skeletal_muscle_legs_pct),
+          itemStyle: { color: "#818cf8" },
+        },
+      ];
+    }
+
     return {
+      backgroundColor: "transparent",
       tooltip: {
         trigger: "axis",
-        backgroundColor: "#0f172a",
-        borderColor: "rgba(148,163,184,0.2)",
-        textStyle: { color: "#f8fafc", fontSize: 12 },
+        backgroundColor: "#111622",
+        borderColor: "rgba(255,255,255,0.12)",
+        textStyle: { color: "#f1f5f9", fontSize: 12 },
       },
-      grid: { top: 24, right: 18, bottom: 28, left: 48 },
+      legend: {
+        data: legendData,
+        top: 0,
+        textStyle: { color: "#94a3b8", fontSize: 11 },
+      },
+      grid: { left: 48, right: 20, top: 34, bottom: 26 },
       xAxis: {
         type: "category",
         data: dates,
-        axisLine: { lineStyle: { color: "rgba(148,163,184,0.2)" } },
         axisLabel: { color: "#94a3b8", fontSize: 11 },
+        axisLine: { lineStyle: { color: "rgba(255,255,255,0.12)" } },
       },
       yAxis: {
         type: "value",
         scale: true,
-        name: heightUnit,
-        nameTextStyle: { color: "#94a3b8", fontSize: 11 },
-        splitLine: { lineStyle: { color: "rgba(148,163,184,0.1)" } },
         axisLabel: { color: "#94a3b8", fontSize: 11 },
+        splitLine: { lineStyle: { color: "rgba(255,255,255,0.06)" } },
       },
-      series: [
-        {
-          name: `Height (${heightUnit})`,
-          type: "line",
-          data: vals,
-          symbol: "circle",
-          symbolSize: 7,
-          smooth: 0.15,
-          itemStyle: { color: "#34d399" },
-          lineStyle: { color: "#34d399", width: 2.5 },
-          areaStyle: {
-            color: {
-              type: "linear",
-              x: 0,
-              y: 0,
-              x2: 0,
-              y2: 1,
-              colorStops: [
-                { offset: 0, color: "rgba(52,211,153,0.22)" },
-                { offset: 1, color: "rgba(52,211,153,0.0)" },
-              ],
-            },
-          },
-        },
-      ],
+      series,
     };
-  }, [summary?.height_trend, unitSystem, heightUnit]);
+  }, [summary?.composition_trend, compMode, weightUnit]);
 
-  const effectiveHeightCm = summary?.latest_height?.height_cm ?? summary?.profile_height_cm ?? null;
+  const weightLogs = summary?.weight_logs ?? [];
+  const heightLogs = summary?.height_logs ?? [];
+  const latest1d = weightLogs[0];
+  const prev1d = weightLogs[1];
 
   return (
     <div className="space-y-6">
-      {/* Header + Range selector */}
+      {/* Top Sub-Tab + Range Bar + [+ Log] Dropdown */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold flex items-center gap-2">
-            <Scale className="w-5 h-5 text-sky-400" />
-            Body Weight &amp; Height
-          </h1>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Track dated body weight and height entries for{" "}
-            <span className="text-slate-200 font-medium">
-              {activeUser?.display_name ?? "this profile"}
-            </span>{" "}
-            ({unitSystem === "imperial" ? "Imperial: lb / in" : "Metric: kg / cm"}).
-          </p>
+        <div className="flex items-center gap-3">
+          <div className="viz-pill inline-flex rounded-xl p-1 text-xs font-medium">
+            <span className="rounded-lg bg-sky-500/20 px-3 py-1 text-sky-400">
+              Weight &amp; Scale
+            </span>
+          </div>
+          <div className="viz-pill inline-flex rounded-xl p-1 text-xs">
+            {(["1d", "30d", "90d", "1y", "all"] as BodyRange[]).map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setRange(r)}
+                className={`rounded-lg px-2.5 py-1 uppercase transition ${
+                  range === r
+                    ? "bg-sky-500/20 font-semibold text-sky-400"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="flex items-center gap-1 p-1 rounded-xl viz-pill">
-          {(["1d", "30d", "90d", "1y", "all"] as BodyRange[]).map((r) => (
-            <button
-              key={r}
-              type="button"
-              onClick={() => setRange(r)}
-              className={`px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
-                range === r
-                  ? "bg-sky-500/20 text-sky-300 border border-sky-500/30"
-                  : "text-slate-400 hover:text-slate-200"
-              }`}
-            >
-              {r === "all" ? "All" : r.toUpperCase()}
-            </button>
-          ))}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setLogMenuOpen((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Log
+            <ChevronDown className="h-3.5 w-3.5" />
+          </button>
+          {logMenuOpen && (
+            <div className="viz-card absolute right-0 z-30 mt-2 w-48 p-1.5 shadow-xl text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setLogMenuOpen(false);
+                  setWeightModalState({ open: true, editing: null });
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[var(--text-primary)] hover:bg-sky-500/10"
+              >
+                <Scale className="h-3.5 w-3.5 text-sky-400" />
+                Log Manual Weight
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLogMenuOpen(false);
+                  setHeightModalState({ open: true, editing: null });
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[var(--text-primary)] hover:bg-sky-500/10"
+              >
+                <Ruler className="h-3.5 w-3.5 text-emerald-400" />
+                Log Height
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
+      {isLoading && (
+        <div className="viz-card p-6 text-sm text-[var(--text-secondary)]">
+          Loading body metrics...
+        </div>
+      )}
       {error && (
-        <div className="viz-card p-4 border-rose-500/30 text-xs text-rose-300">
+        <div className="viz-card p-6 text-sm text-rose-400">
           Failed to load body metrics: {(error as Error).message}
         </div>
       )}
 
-      {/* KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="viz-card p-4 space-y-1">
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>Latest Weight</span>
-            <Scale className="w-4 h-4 text-sky-400" />
-          </div>
-          <div className="text-2xl font-semibold tabular-nums">
-            {summary?.latest_weight
-              ? `${kgToDisplay(summary.latest_weight.weight_kg, unitSystem)} ${weightUnit}`
-              : "—"}
-          </div>
-          <div className="text-[11px] text-slate-400 flex items-center justify-between">
-            <span>{summary?.latest_weight?.local_date ?? "No logs yet"}</span>
-            {summary?.weight_delta_30d_kg !== null &&
-              summary?.weight_delta_30d_kg !== undefined && (
-                <span className="text-slate-300">
-                  30d: {formatWeightDelta(summary.weight_delta_30d_kg, unitSystem)}
+      {!isLoading && !error && (
+        <>
+          {/* 4-Card KPI Strip */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div className="viz-card p-4 space-y-2">
+              <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
+                <span>Latest Weight</span>
+                {latestWeight && (
+                  <span className="viz-pill rounded-full px-2 py-0.5 text-[10px]">
+                    {latestWeight.source === "ble_scale" ? "Smart Scale" : "Manual"}
+                  </span>
+                )}
+              </div>
+              <div className="text-2xl font-bold tabular-nums text-[var(--text-primary)]">
+                {latestWeight ? formatWeightVal(latestWeight.weight_kg, weightUnit) : "—"}
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)] tabular-nums">
+                <span>Delta: {formatWeightDelta(deltas?.weight_delta_kg, weightUnit)}</span>
+                {stats?.min_kg != null && stats?.median_kg != null && (
+                  <span>
+                    Min {formatWeightNum(stats.min_kg, weightUnit)} · Med{" "}
+                    {formatWeightNum(stats.median_kg, weightUnit)}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="viz-card p-4 space-y-2">
+              <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
+                <span>Body Fat &amp; Lean Mass</span>
+                <OmronRatingPill rating={comp?.body_fat_rating} />
+              </div>
+              <div className="flex items-baseline gap-2.5 tabular-nums">
+                <span className="text-2xl font-bold text-[var(--text-primary)]">
+                  {latestScale?.body_fat_pct != null
+                    ? `${latestScale.body_fat_pct.toFixed(1)}%`
+                    : "—"}
                 </span>
-              )}
-          </div>
-        </div>
-
-        <div className="viz-card p-4 space-y-1">
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>Latest Height</span>
-            <Ruler className="w-4 h-4 text-emerald-400" />
-          </div>
-          <div className="text-2xl font-semibold tabular-nums">
-            {effectiveHeightCm !== null ? formatHeightDisplay(effectiveHeightCm, unitSystem) : "—"}
-          </div>
-          <div className="text-[11px] text-slate-400 flex items-center justify-between">
-            <span>{summary?.latest_height?.local_date ?? "No logs yet"}</span>
-            {summary?.height_delta_total_cm !== null &&
-              summary?.height_delta_total_cm !== undefined && (
-                <span className="text-emerald-300">
-                  Total: {formatHeightDelta(summary.height_delta_total_cm, unitSystem)}
+                <span className="text-xs text-emerald-400 font-medium">
+                  Lean{" "}
+                  {derived?.lean_mass_kg != null
+                    ? formatWeightVal(derived.lean_mass_kg, weightUnit)
+                    : "—"}
                 </span>
-              )}
-          </div>
-        </div>
-
-        <div className="viz-card p-4 space-y-1">
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>BMI</span>
-            {summary?.bmi_category && (
-              <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-medium border capitalize ${bmiBadgeClass(
-                  summary.bmi_category,
-                )}`}
-              >
-                {summary.bmi_category}
-              </span>
-            )}
-          </div>
-          <div className="text-2xl font-semibold tabular-nums">
-            {summary?.bmi !== null && summary?.bmi !== undefined ? summary.bmi.toFixed(1) : "—"}
-          </div>
-          <div className="text-[11px] text-slate-400">
-            {summary?.bmi !== null && summary?.bmi !== undefined
-              ? "Derived from latest weight & height"
-              : "Log both weight & height to calculate"}
-          </div>
-        </div>
-
-        <div className="viz-card p-4 space-y-1">
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>Logged Entries</span>
-          </div>
-          <div className="text-2xl font-semibold tabular-nums">
-            {(summary?.weight_count ?? 0) + (summary?.height_count ?? 0)}
-          </div>
-          <div className="text-[11px] text-slate-400">
-            {summary?.weight_count ?? 0} weight · {summary?.height_count ?? 0} height
-          </div>
-        </div>
-      </div>
-
-      {/* Period Weight Stats & Scale Body Composition */}
-      {(summary?.weight_stats?.count ?? 0) > 0 && (
-        <div className="viz-card p-4 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-              Period Weight Statistics ({range.toUpperCase()})
-            </h2>
-            {summary?.period_deltas?.weight_delta_kg !== null &&
-              summary?.period_deltas?.weight_delta_kg !== undefined && (
-                <span className="text-xs text-sky-300">
-                  Change: {formatWeightDelta(summary.period_deltas.weight_delta_kg, unitSystem)} (
-                  {summary.period_deltas.start_date} → {summary.period_deltas.end_date})
-                </span>
-              )}
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <div className="rounded-lg bg-slate-900/60 p-2.5">
-              <div className="text-slate-400">Min</div>
-              <div className="text-base font-semibold tabular-nums">
-                {summary?.weight_stats?.min_kg != null
-                  ? `${kgToDisplay(summary.weight_stats.min_kg, unitSystem)} ${weightUnit}`
-                  : "—"}
+              </div>
+              <div className="text-[11px] text-[var(--text-secondary)]">
+                {isMixedMode && latestScale
+                  ? `Latest Scale · ${latestScale.local_date}`
+                  : comp?.skeletal_muscle_pct != null
+                    ? `Muscle ${comp.skeletal_muscle_pct.toFixed(1)}%`
+                    : "No scale reading yet"}
               </div>
             </div>
-            <div className="rounded-lg bg-slate-900/60 p-2.5">
-              <div className="text-slate-400">Max</div>
-              <div className="text-base font-semibold tabular-nums">
-                {summary?.weight_stats?.max_kg != null
-                  ? `${kgToDisplay(summary.weight_stats.max_kg, unitSystem)} ${weightUnit}`
-                  : "—"}
-              </div>
-            </div>
-            <div className="rounded-lg bg-slate-900/60 p-2.5">
-              <div className="text-slate-400">Mean</div>
-              <div className="text-base font-semibold tabular-nums">
-                {summary?.weight_stats?.mean_kg != null
-                  ? `${kgToDisplay(summary.weight_stats.mean_kg, unitSystem)} ${weightUnit}`
-                  : "—"}
-              </div>
-            </div>
-            <div className="rounded-lg bg-slate-900/60 p-2.5">
-              <div className="text-slate-400">Median</div>
-              <div className="text-base font-semibold tabular-nums">
-                {summary?.weight_stats?.median_kg != null
-                  ? `${kgToDisplay(summary.weight_stats.median_kg, unitSystem)} ${weightUnit}`
-                  : "—"}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
-      {summary?.composition && (
-        <div className="viz-card p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-              Latest Scale Body Composition
-            </h2>
-            {summary.derived && (
-              <button
-                type="button"
-                onClick={() => setShowDerived((v) => !v)}
-                className="text-xs text-sky-400 hover:text-sky-300 cursor-pointer"
-              >
-                {showDerived ? "Hide 9 Derived Metrics" : "Show 9 Derived Metrics"}
-              </button>
-            )}
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
-            <div className="rounded-lg bg-slate-900/60 p-2.5">
-              <div className="text-slate-400">Body Fat</div>
-              <div className="text-base font-semibold tabular-nums">
-                {summary.latest_weight?.body_fat_pct != null
-                  ? `${summary.latest_weight.body_fat_pct.toFixed(1)}%`
-                  : "—"}
-              </div>
-            </div>
-            <div className="rounded-lg bg-slate-900/60 p-2.5">
-              <div className="text-slate-400">Skeletal Muscle</div>
-              <div className="text-base font-semibold tabular-nums">
-                {summary.composition.skeletal_muscle_pct != null
-                  ? `${summary.composition.skeletal_muscle_pct.toFixed(1)}%`
-                  : "—"}
-              </div>
-            </div>
-            <div className="rounded-lg bg-slate-900/60 p-2.5">
-              <div className="text-slate-400">Visceral Fat</div>
-              <div className="text-base font-semibold tabular-nums">
-                {summary.composition.visceral_fat_level != null
-                  ? summary.composition.visceral_fat_level.toFixed(1)
-                  : "—"}
-              </div>
-            </div>
-            <div className="rounded-lg bg-slate-900/60 p-2.5">
-              <div className="text-slate-400">BMR</div>
-              <div className="text-base font-semibold tabular-nums">
-                {summary.composition.bmr_kcal != null ? `${summary.composition.bmr_kcal} kcal` : "—"}
-              </div>
-            </div>
-            <div className="rounded-lg bg-slate-900/60 p-2.5">
-              <div className="text-slate-400">Body Age</div>
-              <div className="text-base font-semibold tabular-nums">
-                {summary.composition.body_age_years != null
-                  ? `${summary.composition.body_age_years} yr`
-                  : "—"}
-              </div>
-            </div>
-          </div>
-          {showDerived && summary.derived && (
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 border-t border-white/10 pt-3 text-xs">
-              <div>Fat Mass: {summary.derived.fat_mass_kg ?? "—"} kg</div>
-              <div>Lean Mass: {summary.derived.lean_mass_kg ?? "—"} kg</div>
-              <div>Muscle Mass: {summary.derived.skeletal_muscle_mass_kg ?? "—"} kg</div>
-              <div>FFMI: {summary.derived.ffmi ?? "—"}</div>
-              <div>FMI: {summary.derived.fmi ?? "—"}</div>
-              <div>Muscle/Fat: {summary.derived.muscle_to_fat_ratio ?? "—"}</div>
-              <div>Subcut. Mass: {summary.derived.subcutaneous_fat_mass_kg ?? "—"} kg</div>
-              <div>Internal Mass: {summary.derived.internal_fat_mass_kg ?? "—"} kg</div>
-              <div>Internal %: {summary.derived.internal_fat_pct ?? "—"}%</div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="viz-card p-4 space-y-2">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Weight Trend</h2>
-            <span className="text-[11px] text-slate-400">
-              {summary?.weight_trend.length ?? 0} days
-            </span>
-          </div>
-          {isLoading ? (
-            <div className="h-[240px] flex items-center justify-center text-xs text-slate-400">
-              Loading weight trend…
-            </div>
-          ) : (summary?.weight_trend.length ?? 0) > 0 ? (
-            <EChartBox option={weightChartOption} height={240} />
-          ) : (
-            <div className="h-[240px] flex items-center justify-center text-xs text-slate-500">
-              Add a weight entry below to visualize your weight trend.
-            </div>
-          )}
-        </div>
-
-        <div className="viz-card p-4 space-y-2">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Height History</h2>
-            <span className="text-[11px] text-slate-400">
-              {summary?.height_trend.length ?? 0} days
-            </span>
-          </div>
-          {isLoading ? (
-            <div className="h-[240px] flex items-center justify-center text-xs text-slate-400">
-              Loading height history…
-            </div>
-          ) : (summary?.height_trend.length ?? 0) > 0 ? (
-            <EChartBox option={heightChartOption} height={240} />
-          ) : (
-            <div className="h-[240px] flex items-center justify-center text-xs text-slate-500">
-              Add a height entry below to track height over time.
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Entry Forms & History Lists */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Weight Card */}
-        <section className="viz-card p-4 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold flex items-center gap-2">
-              <Scale className="w-4 h-4 text-sky-400" />
-              Log Body Weight
-            </h2>
-            <span className="text-[11px] text-slate-400">
-              Stored in kg · Displayed in {weightUnit}
-            </span>
-          </div>
-
-          <form onSubmit={(e) => void handleAddWeight(e)} className="space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <label className="block text-xs">
-                <span className="text-slate-400">Date</span>
-                <input
-                  type="date"
-                  required
-                  value={wDate}
-                  onChange={(e) => setWDate(e.target.value)}
-                  className="mt-1 w-full rounded-lg px-2.5 py-1.5 text-xs viz-pill"
-                />
-              </label>
-
-              <label className="block text-xs">
-                <span className="text-slate-400">Weight ({weightUnit}) *</span>
-                <input
-                  type="number"
-                  step="0.1"
-                  min="0.1"
-                  required
-                  placeholder={unitSystem === "imperial" ? "155.0" : "70.5"}
-                  value={wValue}
-                  onChange={(e) => setWValue(e.target.value)}
-                  className="mt-1 w-full rounded-lg px-2.5 py-1.5 text-xs viz-pill"
-                />
-              </label>
-
-              <label className="block text-xs">
-                <span className="text-slate-400">BMI (opt.)</span>
-                <input
-                  type="number"
-                  step="0.1"
-                  min="1"
-                  max="99"
-                  placeholder="22.5"
-                  value={wBmi}
-                  onChange={(e) => setWBmi(e.target.value)}
-                  className="mt-1 w-full rounded-lg px-2.5 py-1.5 text-xs viz-pill"
-                />
-              </label>
-            </div>
-
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={wNotes}
-                onChange={(e) => setWNotes(e.target.value)}
-                placeholder="Optional note (e.g., morning fasted)"
-                className="flex-1 rounded-lg px-2.5 py-1.5 text-xs viz-pill"
-              />
-              <button
-                type="submit"
-                disabled={createWeight.isPending}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 hover:bg-sky-500/30 border border-sky-500/35 cursor-pointer disabled:opacity-50"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                {createWeight.isPending ? "Saving…" : "Add"}
-              </button>
-            </div>
-            {wError && <p className="text-xs text-rose-400">{wError}</p>}
-          </form>
-
-          {/* Weight History */}
-          <div className="border-t border-slate-800/70 pt-3 space-y-2 max-h-[340px] overflow-y-auto">
-            {(summary?.weight_logs ?? []).length === 0 ? (
-              <p className="text-xs text-slate-500 py-4 text-center">
-                No weight logs in this range.
-              </p>
-            ) : (
-              (summary?.weight_logs ?? []).map((entry) => (
-                <div
-                  key={entry.log_id}
-                  className="rounded-lg px-3 py-2 bg-slate-900/40 border border-slate-800/60 flex items-center justify-between gap-2 text-xs"
-                >
-                  {editWeightId === entry.log_id ? (
-                    <div className="flex-1 flex flex-wrap items-center gap-2">
-                      <input
-                        type="date"
-                        value={editWDate}
-                        onChange={(e) => setEditWDate(e.target.value)}
-                        className="rounded px-2 py-1 text-xs viz-pill"
-                      />
-                      <input
-                        type="number"
-                        step="0.1"
-                        value={editWValue}
-                        onChange={(e) => setEditWValue(e.target.value)}
-                        className="w-20 rounded px-2 py-1 text-xs viz-pill"
-                      />
-                      <input
-                        type="number"
-                        step="0.1"
-                        placeholder="BF%"
-                        value={editWFat}
-                        onChange={(e) => setEditWFat(e.target.value)}
-                        className="w-16 rounded px-2 py-1 text-xs viz-pill"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Note"
-                        value={editWNotes}
-                        onChange={(e) => setEditWNotes(e.target.value)}
-                        className="flex-1 min-w-[100px] rounded px-2 py-1 text-xs viz-pill"
-                      />
-                      <button
-                        type="button"
-                        aria-label="Save weight edit"
-                        onClick={() => void saveEditWeight(entry.log_id)}
-                        className="p-1 text-emerald-400 hover:text-emerald-300 cursor-pointer"
-                      >
-                        <Check className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Cancel weight edit"
-                        onClick={() => setEditWeightId(null)}
-                        className="p-1 text-slate-400 hover:text-slate-200 cursor-pointer"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-slate-400">{entry.local_date}</span>
-                          <span className="font-semibold text-slate-100 tabular-nums">
-                            {kgToDisplay(entry.weight_kg, unitSystem)} {weightUnit}
-                          </span>
-                          {entry.body_fat_pct !== null && (
-                            <span className="text-[11px] text-slate-400 tabular-nums">
-                              · {entry.body_fat_pct.toFixed(1)}% BF
-                            </span>
-                          )}
-                        </div>
-                        {entry.notes && (
-                          <p className="text-[11px] text-slate-400 truncate mt-0.5">
-                            {entry.notes}
-                          </p>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          aria-label="Edit weight entry"
-                          onClick={() => startEditWeight(entry)}
-                          className="p-1 text-slate-400 hover:text-sky-300 cursor-pointer"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Delete weight entry"
-                          onClick={() => void deleteWeight.mutateAsync(entry.log_id)}
-                          className="p-1 text-slate-400 hover:text-rose-400 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </>
+            <div className="viz-card p-4 space-y-2">
+              <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
+                <span>BMI &amp; Height</span>
+                <div className="flex items-center gap-1.5">
+                  <OmronRatingPill rating={comp?.bmi_rating} />
+                  {summary?.bmi_category && (
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[10px] capitalize ${bmiBadgeClass(summary.bmi_category)}`}
+                    >
+                      {summary.bmi_category}
+                    </span>
                   )}
                 </div>
-              ))
+              </div>
+              <div className="flex items-baseline gap-2.5 tabular-nums">
+                <span className="text-2xl font-bold text-[var(--text-primary)]">
+                  {summary?.bmi != null ? summary.bmi.toFixed(1) : "—"}
+                </span>
+                <span className="text-xs text-[var(--text-secondary)]">
+                  Height{" "}
+                  {effectiveHeightCm != null ? formatHeightVal(effectiveHeightCm, heightUnit) : "—"}
+                </span>
+              </div>
+              <div className="text-[11px] text-[var(--text-secondary)] tabular-nums">
+                Muscle{" "}
+                {comp?.skeletal_muscle_pct != null
+                  ? `${comp.skeletal_muscle_pct.toFixed(1)}%`
+                  : "—"}{" "}
+                <OmronRatingPill rating={comp?.skeletal_muscle_rating} positiveHigh />
+              </div>
+            </div>
+
+            <div className="viz-card p-4 space-y-2">
+              <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
+                <span>Visceral &amp; BMR</span>
+                <OmronRatingPill rating={comp?.visceral_fat_rating} />
+              </div>
+              <div className="flex items-baseline gap-2.5 tabular-nums">
+                <span className="text-2xl font-bold text-[var(--text-primary)]">
+                  {comp?.visceral_fat_level != null ? comp.visceral_fat_level.toFixed(1) : "—"}
+                </span>
+                <span className="text-xs text-[var(--text-secondary)]">
+                  BMR {comp?.bmr_kcal != null ? `${comp.bmr_kcal} kcal` : "—"}
+                </span>
+              </div>
+              <div className="text-[11px] text-[var(--text-secondary)] tabular-nums">
+                Body Age {comp?.body_age_years != null ? `${comp.body_age_years} yr` : "—"}
+              </div>
+            </div>
+          </div>
+
+          {/* Synchronized Stacked Charts */}
+          <div className="space-y-4">
+            <div className="viz-card p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-[var(--text-primary)]">Weight Trend</h2>
+                {stats && stats.count > 0 && (
+                  <div className="flex flex-wrap gap-3 text-[11px] text-[var(--text-secondary)] tabular-nums">
+                    <span>
+                      Min {stats.min_kg != null ? formatWeightVal(stats.min_kg, weightUnit) : "—"}
+                    </span>
+                    <span>
+                      Max {stats.max_kg != null ? formatWeightVal(stats.max_kg, weightUnit) : "—"}
+                    </span>
+                    <span>
+                      Mean{" "}
+                      {stats.mean_kg != null ? formatWeightVal(stats.mean_kg, weightUnit) : "—"}
+                    </span>
+                    <span>
+                      Med{" "}
+                      {stats.median_kg != null ? formatWeightVal(stats.median_kg, weightUnit) : "—"}
+                    </span>
+                  </div>
+                )}
+              </div>
+              {range === "1d" && latest1d && prev1d ? (
+                <div className="viz-pill rounded-xl p-4 flex items-center justify-between text-xs tabular-nums">
+                  <div>
+                    <div className="text-[var(--text-secondary)]">
+                      Latest ({latest1d.local_date})
+                    </div>
+                    <div className="text-lg font-bold text-[var(--text-primary)]">
+                      {formatWeightVal(latest1d.weight_kg, weightUnit)}
+                    </div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-[var(--text-secondary)]">Change</div>
+                    <div className="text-sm font-semibold text-sky-400">
+                      {formatWeightDelta(latest1d.weight_kg - prev1d.weight_kg, weightUnit)}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-[var(--text-secondary)]">
+                      Previous ({prev1d.local_date})
+                    </div>
+                    <div className="text-lg font-bold text-[var(--text-primary)]">
+                      {formatWeightVal(prev1d.weight_kg, weightUnit)}
+                    </div>
+                  </div>
+                </div>
+              ) : (summary?.weight_trend.length ?? 0) > 0 ? (
+                <EChartBox option={weightOption} height={240} connectGroup="body-scale-sync" />
+              ) : (
+                <p className="text-xs text-[var(--text-muted)] py-8 text-center">
+                  No weight data in this range.
+                </p>
+              )}
+            </div>
+
+            {(summary?.composition_trend?.length ?? 0) > 0 && (
+              <div className="viz-card p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                    Scale Body Composition Trend
+                  </h2>
+                  <div className="viz-pill inline-flex rounded-lg p-0.5 text-[11px]">
+                    {(
+                      [
+                        ["fat_muscle", "Fat % & Muscle %"],
+                        ["lean_fat", "Lean vs Fat"],
+                        ["visceral", "Visceral"],
+                        ["segmental", "Segmental Zones"],
+                      ] as [CompChartMode, string][]
+                    ).map(([mode, label]) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setCompMode(mode)}
+                        className={`rounded-md px-2.5 py-1 transition ${
+                          compMode === mode
+                            ? "bg-sky-500/20 font-semibold text-sky-400"
+                            : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <EChartBox option={compOption} height={230} connectGroup="body-scale-sync" />
+              </div>
             )}
           </div>
-        </section>
 
-        {/* Height Card */}
-        <section className="viz-card p-4 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold flex items-center gap-2">
-              <Ruler className="w-4 h-4 text-emerald-400" />
-              Log Body Height
-            </h2>
-            <span className="text-[11px] text-slate-400">Stored in cm · Syncs to profile</span>
-          </div>
+          {/* 2-Column 8-Electrode Segmental Zones + Derived Metrics */}
+          {latestScale && comp && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="viz-card p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                    8-Electrode Segmental Zones
+                  </h2>
+                  <span className="text-[11px] text-[var(--text-secondary)]">
+                    {latestScale.local_date}
+                  </span>
+                </div>
+                <div className="space-y-3">
+                  <SegmentalZoneCard
+                    title="Whole Body"
+                    musclePct={comp.skeletal_muscle_pct}
+                    muscleDelta={formatPctDelta(deltas?.skeletal_muscle_pct_delta)}
+                    muscleRating={comp.skeletal_muscle_rating}
+                    fatPct={comp.subcutaneous_fat_pct}
+                    fatRating={comp.subcutaneous_fat_rating}
+                  />
+                  <SegmentalZoneCard
+                    title="Both Arms"
+                    musclePct={comp.skeletal_muscle_arms_pct}
+                    muscleDelta={formatPctDelta(deltas?.skeletal_muscle_arms_pct_delta)}
+                    muscleRating={comp.skeletal_muscle_arms_rating}
+                    fatPct={comp.subcutaneous_fat_arms_pct}
+                    fatDelta={formatPctDelta(deltas?.subcutaneous_fat_arms_pct_delta)}
+                    fatRating={comp.subcutaneous_fat_arms_rating}
+                  />
+                  <SegmentalZoneCard
+                    title="Trunk"
+                    musclePct={comp.skeletal_muscle_trunk_pct}
+                    muscleDelta={formatPctDelta(deltas?.skeletal_muscle_trunk_pct_delta)}
+                    muscleRating={comp.skeletal_muscle_trunk_rating}
+                    fatPct={comp.subcutaneous_fat_trunk_pct}
+                    fatDelta={formatPctDelta(deltas?.subcutaneous_fat_trunk_pct_delta)}
+                    fatRating={comp.subcutaneous_fat_trunk_rating}
+                  />
+                  <SegmentalZoneCard
+                    title="Both Legs"
+                    musclePct={comp.skeletal_muscle_legs_pct}
+                    muscleDelta={formatPctDelta(deltas?.skeletal_muscle_legs_pct_delta)}
+                    muscleRating={comp.skeletal_muscle_legs_rating}
+                    fatPct={comp.subcutaneous_fat_legs_pct}
+                    fatDelta={formatPctDelta(deltas?.subcutaneous_fat_legs_pct_delta)}
+                    fatRating={comp.subcutaneous_fat_legs_rating}
+                  />
+                </div>
+              </div>
 
-          <form onSubmit={(e) => void handleAddHeight(e)} className="space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <label className="block text-xs">
-                <span className="text-slate-400">Date</span>
-                <input
-                  type="date"
-                  required
-                  value={hDate}
-                  onChange={(e) => setHDate(e.target.value)}
-                  className="mt-1 w-full rounded-lg px-2.5 py-1.5 text-xs viz-pill"
-                />
-              </label>
-
-              <label className="block text-xs">
-                <span className="text-slate-400">Height ({heightUnit}) *</span>
-                <input
-                  type="number"
-                  step="0.1"
-                  min="1"
-                  required
-                  placeholder={unitSystem === "imperial" ? "69.0" : "175.0"}
-                  value={hValue}
-                  onChange={(e) => setHValue(e.target.value)}
-                  className="mt-1 w-full rounded-lg px-2.5 py-1.5 text-xs viz-pill"
-                />
-              </label>
+              <div className="viz-card p-4 space-y-3">
+                <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                  Body Mass &amp; Ratios
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                  <DerivedTile
+                    label="Fat Mass"
+                    value={
+                      derived?.fat_mass_kg != null
+                        ? formatWeightVal(derived.fat_mass_kg, weightUnit)
+                        : "—"
+                    }
+                    sub={
+                      deltas?.fat_mass_kg_delta != null
+                        ? formatWeightDelta(deltas.fat_mass_kg_delta, weightUnit)
+                        : undefined
+                    }
+                  />
+                  <DerivedTile
+                    label="Lean / Fat-Free Mass"
+                    value={
+                      derived?.lean_mass_kg != null
+                        ? formatWeightVal(derived.lean_mass_kg, weightUnit)
+                        : "—"
+                    }
+                    sub={
+                      deltas?.lean_mass_kg_delta != null
+                        ? formatWeightDelta(deltas.lean_mass_kg_delta, weightUnit)
+                        : undefined
+                    }
+                  />
+                  <DerivedTile
+                    label="Skeletal Muscle Mass"
+                    value={
+                      derived?.skeletal_muscle_mass_kg != null
+                        ? formatWeightVal(derived.skeletal_muscle_mass_kg, weightUnit)
+                        : "—"
+                    }
+                  />
+                  <DerivedTile
+                    label="Subcutaneous Fat Mass"
+                    value={
+                      derived?.subcutaneous_fat_mass_kg != null
+                        ? formatWeightVal(derived.subcutaneous_fat_mass_kg, weightUnit)
+                        : "—"
+                    }
+                  />
+                  <DerivedTile
+                    label="Internal Fat %"
+                    value={
+                      derived?.internal_fat_pct != null
+                        ? `${derived.internal_fat_pct.toFixed(1)}%`
+                        : "—"
+                    }
+                  />
+                  <DerivedTile
+                    label="Internal Fat Mass"
+                    value={
+                      derived?.internal_fat_mass_kg != null
+                        ? formatWeightVal(derived.internal_fat_mass_kg, weightUnit)
+                        : "—"
+                    }
+                  />
+                  <DerivedTile
+                    label="FFMI"
+                    value={derived?.ffmi != null ? `${derived.ffmi.toFixed(1)} kg/m²` : "—"}
+                  />
+                  <DerivedTile
+                    label="FMI"
+                    value={derived?.fmi != null ? `${derived.fmi.toFixed(1)} kg/m²` : "—"}
+                  />
+                  <DerivedTile
+                    label="Muscle-to-Fat Ratio"
+                    value={
+                      derived?.muscle_to_fat_ratio != null
+                        ? derived.muscle_to_fat_ratio.toFixed(2)
+                        : "—"
+                    }
+                  />
+                </div>
+              </div>
             </div>
+          )}
 
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={hNotes}
-                onChange={(e) => setHNotes(e.target.value)}
-                placeholder="Optional note (e.g., annual checkup)"
-                className="flex-1 rounded-lg px-2.5 py-1.5 text-xs viz-pill"
-              />
-              <button
-                type="submit"
-                disabled={createHeight.isPending}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 border border-emerald-500/35 cursor-pointer disabled:opacity-50"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                {createHeight.isPending ? "Saving…" : "Add"}
-              </button>
-            </div>
-            {hError && <p className="text-xs text-rose-400">{hError}</p>}
-          </form>
-
-          {/* Height History */}
-          <div className="border-t border-slate-800/70 pt-3 space-y-2 max-h-[340px] overflow-y-auto">
-            {(summary?.height_logs ?? []).length === 0 ? (
-              <p className="text-xs text-slate-500 py-4 text-center">
-                No height logs in this range.
-              </p>
-            ) : (
-              (summary?.height_logs ?? []).map((entry) => (
-                <div
-                  key={entry.log_id}
-                  className="rounded-lg px-3 py-2 bg-slate-900/40 border border-slate-800/60 flex items-center justify-between gap-2 text-xs"
+          {/* History Section */}
+          <div className="viz-card p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">History</h2>
+              <div className="viz-pill inline-flex rounded-lg p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setHistoryTab("weight")}
+                  className={`rounded-md px-3 py-1 transition ${
+                    historyTab === "weight"
+                      ? "bg-sky-500/20 font-semibold text-sky-400"
+                      : "text-[var(--text-secondary)]"
+                  }`}
                 >
-                  {editHeightId === entry.log_id ? (
-                    <div className="flex-1 flex flex-wrap items-center gap-2">
-                      <input
-                        type="date"
-                        value={editHDate}
-                        onChange={(e) => setEditHDate(e.target.value)}
-                        className="rounded px-2 py-1 text-xs viz-pill"
-                      />
-                      <input
-                        type="number"
-                        step="0.1"
-                        value={editHValue}
-                        onChange={(e) => setEditHValue(e.target.value)}
-                        className="w-24 rounded px-2 py-1 text-xs viz-pill"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Note"
-                        value={editHNotes}
-                        onChange={(e) => setEditHNotes(e.target.value)}
-                        className="flex-1 min-w-[100px] rounded px-2 py-1 text-xs viz-pill"
-                      />
+                  Weight &amp; Scale ({weightLogs.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHistoryTab("height")}
+                  className={`rounded-md px-3 py-1 transition ${
+                    historyTab === "height"
+                      ? "bg-sky-500/20 font-semibold text-sky-400"
+                      : "text-[var(--text-secondary)]"
+                  }`}
+                >
+                  Height ({heightLogs.length})
+                </button>
+              </div>
+            </div>
+
+            {historyTab === "weight" ? (
+              weightLogs.length === 0 ? (
+                <p className="text-xs text-[var(--text-muted)] py-4">No weight logs yet.</p>
+              ) : (
+                <div className="divide-y divide-[var(--border-subtle)] max-h-[380px] overflow-y-auto">
+                  {weightLogs.map((row) => (
+                    <div
+                      key={row.log_id}
+                      className="flex items-center justify-between gap-3 py-2.5 px-2 text-xs rounded-lg hover:bg-[var(--bg-elevated)]"
+                    >
                       <button
                         type="button"
-                        aria-label="Save height edit"
-                        onClick={() => void saveEditHeight(entry.log_id)}
-                        className="p-1 text-emerald-400 hover:text-emerald-300 cursor-pointer"
+                        onClick={() => {
+                          if (row.source === "ble_scale") setScaleDetailEntry(row);
+                          else setWeightModalState({ open: true, editing: row });
+                        }}
+                        className="flex flex-1 items-center gap-2.5 min-w-0 text-left"
                       >
-                        <Check className="w-4 h-4" />
+                        <span className="tabular-nums text-[var(--text-secondary)]">
+                          {row.local_date}
+                        </span>
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                            row.source === "ble_scale"
+                              ? "bg-sky-500/15 border-sky-500/30 text-sky-400"
+                              : "viz-pill text-[var(--text-secondary)]"
+                          }`}
+                        >
+                          {row.source === "ble_scale"
+                            ? `Scale${row.scale_slot_index ? ` · S${row.scale_slot_index}` : ""}`
+                            : "Manual"}
+                        </span>
+                        <span className="font-semibold tabular-nums text-[var(--text-primary)]">
+                          {formatWeightVal(row.weight_kg, weightUnit)}
+                        </span>
+                        {row.source === "ble_scale" && row.body_fat_pct != null && (
+                          <span className="tabular-nums text-[var(--text-secondary)]">
+                            · {row.body_fat_pct.toFixed(1)}%
+                          </span>
+                        )}
+                        {row.notes && (
+                          <span className="truncate text-[var(--text-muted)]">{row.notes}</span>
+                        )}
                       </button>
                       <button
                         type="button"
-                        aria-label="Cancel height edit"
-                        onClick={() => setEditHeightId(null)}
-                        className="p-1 text-slate-400 hover:text-slate-200 cursor-pointer"
+                        onClick={() => {
+                          void deleteWeight.mutateAsync(row.log_id);
+                        }}
+                        className="rounded p-1 text-[var(--text-muted)] hover:text-rose-400"
+                        title="Delete"
                       >
-                        <X className="w-4 h-4" />
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
-                  ) : (
-                    <>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-slate-400">{entry.local_date}</span>
-                          <span className="font-semibold text-slate-100 tabular-nums">
-                            {formatHeightDisplay(entry.height_cm, unitSystem)}
-                          </span>
-                        </div>
-                        {entry.notes && (
-                          <p className="text-[11px] text-slate-400 truncate mt-0.5">
-                            {entry.notes}
-                          </p>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          aria-label="Edit height entry"
-                          onClick={() => startEditHeight(entry)}
-                          className="p-1 text-slate-400 hover:text-emerald-300 cursor-pointer"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Delete height entry"
-                          onClick={() => void deleteHeight.mutateAsync(entry.log_id)}
-                          className="p-1 text-slate-400 hover:text-rose-400 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </>
-                  )}
+                  ))}
                 </div>
-              ))
+              )
+            ) : heightLogs.length === 0 ? (
+              <p className="text-xs text-[var(--text-muted)] py-4">No height logs yet.</p>
+            ) : (
+              <div className="divide-y divide-[var(--border-subtle)] max-h-[380px] overflow-y-auto">
+                {heightLogs.map((row) => (
+                  <div
+                    key={row.log_id}
+                    className="flex items-center justify-between gap-3 py-2.5 px-2 text-xs rounded-lg hover:bg-[var(--bg-elevated)]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setHeightModalState({ open: true, editing: row })}
+                      className="flex flex-1 items-center gap-2.5 min-w-0 text-left"
+                    >
+                      <span className="tabular-nums text-[var(--text-secondary)]">
+                        {row.local_date}
+                      </span>
+                      <span className="font-semibold tabular-nums text-[var(--text-primary)]">
+                        {formatHeightVal(row.height_cm, heightUnit)}
+                      </span>
+                      {row.notes && (
+                        <span className="truncate text-[var(--text-muted)]">{row.notes}</span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void deleteHeight.mutateAsync(row.log_id);
+                      }}
+                      className="rounded p-1 text-[var(--text-muted)] hover:text-rose-400"
+                      title="Delete"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
             )}
           </div>
-        </section>
+        </>
+      )}
+
+      {/* Modals */}
+      {weightModalState.open && (
+        <ManualWeightModal
+          editing={weightModalState.editing}
+          weightUnit={weightUnit}
+          defaultDate={todayIso()}
+          isSaving={createWeight.isPending || updateWeight.isPending || deleteWeight.isPending}
+          onSave={async (payload) => {
+            if (weightModalState.editing) {
+              await updateWeight.mutateAsync({
+                logId: weightModalState.editing.log_id,
+                payload,
+              });
+            } else {
+              await createWeight.mutateAsync(payload);
+            }
+          }}
+          onDelete={
+            weightModalState.editing
+              ? async () => {
+                  if (weightModalState.editing) {
+                    await deleteWeight.mutateAsync(weightModalState.editing.log_id);
+                  }
+                }
+              : undefined
+          }
+          onClose={() => setWeightModalState({ open: false, editing: null })}
+        />
+      )}
+
+      {heightModalState.open && (
+        <HeightLogModal
+          editing={heightModalState.editing}
+          heightUnit={heightUnit}
+          defaultDate={todayIso()}
+          isSaving={createHeight.isPending || updateHeight.isPending || deleteHeight.isPending}
+          onSave={async (payload) => {
+            if (heightModalState.editing) {
+              await updateHeight.mutateAsync({
+                logId: heightModalState.editing.log_id,
+                payload,
+              });
+            } else {
+              await createHeight.mutateAsync(payload);
+            }
+          }}
+          onDelete={
+            heightModalState.editing
+              ? async () => {
+                  if (heightModalState.editing) {
+                    await deleteHeight.mutateAsync(heightModalState.editing.log_id);
+                  }
+                }
+              : undefined
+          }
+          onClose={() => setHeightModalState({ open: false, editing: null })}
+        />
+      )}
+
+      {scaleDetailEntry && (
+        <ScaleWeighInModal
+          entry={scaleDetailEntry}
+          weightUnit={weightUnit}
+          isSaving={updateWeight.isPending || deleteWeight.isPending}
+          onSaveNotes={async (notes) => {
+            await updateWeight.mutateAsync({
+              logId: scaleDetailEntry.log_id,
+              payload: { notes },
+            });
+          }}
+          onDelete={async () => {
+            await deleteWeight.mutateAsync(scaleDetailEntry.log_id);
+          }}
+          onClose={() => setScaleDetailEntry(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function SegmentalZoneCard({
+  title,
+  musclePct,
+  muscleDelta,
+  muscleRating,
+  fatPct,
+  fatDelta,
+  fatRating,
+}: {
+  title: string;
+  musclePct: number | null;
+  muscleDelta?: string | null;
+  muscleRating?: OmronRating | null;
+  fatPct: number | null;
+  fatDelta?: string | null;
+  fatRating?: OmronRating | null;
+}) {
+  return (
+    <div className="viz-pill rounded-xl p-3 space-y-2 text-xs">
+      <div className="font-semibold text-[var(--text-primary)]">{title}</div>
+      <div className="space-y-1">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[var(--text-secondary)]">Skeletal Muscle</span>
+          <div className="flex items-center gap-1.5 tabular-nums">
+            {muscleDelta && (
+              <span className="text-[11px] text-[var(--text-muted)]">{muscleDelta}</span>
+            )}
+            <span className="font-semibold text-[var(--text-primary)]">
+              {musclePct != null ? `${musclePct.toFixed(1)}%` : "—"}
+            </span>
+            <OmronRatingPill rating={muscleRating} positiveHigh />
+          </div>
+        </div>
+        <div className="h-1.5 w-full rounded-full bg-[var(--bg-surface)] overflow-hidden">
+          <div
+            className="h-full rounded-full bg-emerald-400"
+            style={{ width: `${Math.min(100, Math.max(0, ((musclePct ?? 0) / 60) * 100))}%` }}
+          />
+        </div>
       </div>
+      <div className="space-y-1">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[var(--text-secondary)]">Subcutaneous Fat</span>
+          <div className="flex items-center gap-1.5 tabular-nums">
+            {fatDelta && <span className="text-[11px] text-[var(--text-muted)]">{fatDelta}</span>}
+            <span className="font-semibold text-[var(--text-primary)]">
+              {fatPct != null ? `${fatPct.toFixed(1)}%` : "—"}
+            </span>
+            <OmronRatingPill rating={fatRating} />
+          </div>
+        </div>
+        <div className="h-1.5 w-full rounded-full bg-[var(--bg-surface)] overflow-hidden">
+          <div
+            className="h-full rounded-full bg-amber-400"
+            style={{ width: `${Math.min(100, Math.max(0, ((fatPct ?? 0) / 50) * 100))}%` }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DerivedTile({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="viz-pill rounded-xl p-3 space-y-0.5">
+      <div className="text-[11px] text-[var(--text-secondary)]">{label}</div>
+      <div className="text-sm font-semibold tabular-nums text-[var(--text-primary)]">{value}</div>
+      {sub && <div className="text-[10px] tabular-nums text-[var(--text-muted)]">{sub}</div>}
     </div>
   );
 }

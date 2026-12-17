@@ -13,9 +13,13 @@ import com.watchcompanion.app.data.local.entity.UserProfileEntity
 import com.watchcompanion.app.data.prefs.PreferencesRepository
 import com.watchcompanion.app.domain.BmiCategory
 import com.watchcompanion.app.domain.BodyMetricsCalculator
+import com.watchcompanion.app.domain.HeightUnit
+import com.watchcompanion.app.domain.ProfileUnits
+import com.watchcompanion.app.domain.TapeUnit
 import com.watchcompanion.app.domain.UnitFormatter
 import com.watchcompanion.app.domain.UnitSystem
 import com.watchcompanion.app.domain.WeightTrendPoint
+import com.watchcompanion.app.domain.WeightUnit
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -65,7 +69,11 @@ enum class BodyValidationError {
 data class BodyLogsUiState(
     val activeUserId: Long? = null,
     val unitSystem: UnitSystem = UnitSystem.METRIC,
+    val weightUnit: WeightUnit = WeightUnit.KG,
+    val heightUnit: HeightUnit = HeightUnit.CM,
+    val tapeUnit: TapeUnit = TapeUnit.CM,
     val latestWeight: BodyWeightEntity? = null,
+    val latestScaleEntry: BodyWeightEntity? = null,
     val latestHeight: BodyHeightEntity? = null,
     val effectiveHeightCm: Double? = null,
     val bmi: Double? = null,
@@ -134,11 +142,21 @@ class BodyLogsViewModel(private val deps: BodyLogsDependencies) : ViewModel() {
         val bmiCategory = BodyMetricsCalculator.classifyBmi(bmi)
         val delta30d = BodyMetricsCalculator.computeWeightDelta30dKg(weights)
         val sparkline = BodyMetricsCalculator.recent30dTrend(weights)
+        val units = ProfileUnits.resolve(
+            unitSystem = profile?.unitSystem,
+            weightUnit = profile?.weightUnit,
+            heightUnit = profile?.heightUnit,
+            tapeUnit = profile?.tapeUnit
+        )
 
         return BodyLogsUiState(
             activeUserId = profile?.userId,
             unitSystem = UnitSystem.fromDbValue(profile?.unitSystem),
+            weightUnit = units.weightUnit,
+            heightUnit = units.heightUnit,
+            tapeUnit = units.tapeUnit,
             latestWeight = latestWeight,
+            latestScaleEntry = weights.firstOrNull { it.source == "ble_scale" },
             latestHeight = latestHeight,
             effectiveHeightCm = effectiveHeightCm,
             bmi = bmi,
@@ -164,10 +182,11 @@ class BodyLogsViewModel(private val deps: BodyLogsDependencies) : ViewModel() {
         notes: String
     ): BodyValidationError? {
         val uid = _uiState.value.activeUserId ?: return null
-        val validationError = validateWeightInput(weightInputInUnit, bodyFatPct, _uiState.value.unitSystem)
+        val wUnit = _uiState.value.weightUnit
+        val validationError = validateWeightInput(weightInputInUnit, bodyFatPct, wUnit)
         if (validationError != null) return validationError
 
-        val weightKg = normalizeWeightKg(requireNotNull(weightInputInUnit), _uiState.value.unitSystem)
+        val weightKg = normalizeWeightKg(requireNotNull(weightInputInUnit), wUnit)
         val normalizedBodyFat = bodyFatPct?.let { round(it * 100.0) / 100.0 }
         val now = deps.clock.nowEpochSeconds()
 
@@ -179,8 +198,23 @@ class BodyLogsViewModel(private val deps: BodyLogsDependencies) : ViewModel() {
                 localDate = localDate,
                 measuredTsUtc = resolveMeasuredTsUtc(localDate, existing?.localDate, existing?.measuredTsUtc, now),
                 weightKg = weightKg,
+                bmi = existing?.bmi,
                 bodyFatPct = normalizedBodyFat,
                 source = existing?.source ?: "manual",
+                sourceDeviceMac = existing?.sourceDeviceMac,
+                scaleSlotIndex = existing?.scaleSlotIndex,
+                skeletalMusclePct = existing?.skeletalMusclePct,
+                visceralFatLevel = existing?.visceralFatLevel,
+                bmrKcal = existing?.bmrKcal,
+                bodyAgeYears = existing?.bodyAgeYears,
+                subcutaneousFatPct = existing?.subcutaneousFatPct,
+                skeletalMuscleArmsPct = existing?.skeletalMuscleArmsPct,
+                skeletalMuscleTrunkPct = existing?.skeletalMuscleTrunkPct,
+                skeletalMuscleLegsPct = existing?.skeletalMuscleLegsPct,
+                subcutaneousFatArmsPct = existing?.subcutaneousFatArmsPct,
+                subcutaneousFatTrunkPct = existing?.subcutaneousFatTrunkPct,
+                subcutaneousFatLegsPct = existing?.subcutaneousFatLegsPct,
+                ratingsJson = existing?.ratingsJson,
                 notes = notes.trim(),
                 createdUtc = existing?.createdUtc ?: now,
                 updatedUtc = now,
@@ -191,6 +225,22 @@ class BodyLogsViewModel(private val deps: BodyLogsDependencies) : ViewModel() {
             deps.onTriggerForegroundSync()
         }
         return null
+    }
+
+    fun updateScaleNotes(clientUuid: String, notes: String) {
+        val uid = _uiState.value.activeUserId ?: return
+        val now = deps.clock.nowEpochSeconds()
+        viewModelScope.launch {
+            val existing = deps.bodyLogDao.getWeightIncludingDeleted(uid, clientUuid) ?: return@launch
+            deps.bodyLogDao.upsertWeight(
+                existing.copy(
+                    notes = notes.trim(),
+                    updatedUtc = now,
+                    syncState = SyncState.PENDING_PUSH
+                )
+            )
+            deps.onTriggerForegroundSync()
+        }
     }
 
     fun deleteWeight(clientUuid: String) {
@@ -298,12 +348,12 @@ class BodyLogsViewModel(private val deps: BodyLogsDependencies) : ViewModel() {
     private fun validateWeightInput(
         weightInputInUnit: Double?,
         bodyFatPct: Double?,
-        unitSystem: UnitSystem
+        weightUnit: WeightUnit
     ): BodyValidationError? {
         if (weightInputInUnit == null || !weightInputInUnit.isFinite()) {
             return BodyValidationError.INVALID_WEIGHT
         }
-        val weightKg = normalizeWeightKg(weightInputInUnit, unitSystem)
+        val weightKg = normalizeWeightKg(weightInputInUnit, weightUnit)
         return when {
             weightKg !in BodyMetricsCalculator.MIN_WEIGHT_KG..BodyMetricsCalculator.MAX_WEIGHT_KG ->
                 BodyValidationError.INVALID_WEIGHT
@@ -313,8 +363,8 @@ class BodyLogsViewModel(private val deps: BodyLogsDependencies) : ViewModel() {
         }
     }
 
-    private fun normalizeWeightKg(weightInputInUnit: Double, unitSystem: UnitSystem): Double {
-        val rawKg = if (unitSystem == UnitSystem.IMPERIAL) {
+    private fun normalizeWeightKg(weightInputInUnit: Double, weightUnit: WeightUnit): Double {
+        val rawKg = if (weightUnit == WeightUnit.LB) {
             UnitFormatter.lbToKg(weightInputInUnit)
         } else {
             weightInputInUnit

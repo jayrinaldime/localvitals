@@ -13,6 +13,36 @@ TrendRangePreset = Literal["7d", "30d", "90d", "1y"]
 ConfigSyncState = Literal["synced", "pending", "drift", "unconfigured"]
 MergeStrategy = Literal["max", "priority", "average"]
 UnitSystem = Literal["metric", "imperial"]
+WeightUnit = Literal["kg", "lb"]
+HeightUnit = Literal["cm", "ft_in"]
+TapeUnit = Literal["cm", "in"]
+OmronRating = Literal["low", "normal", "high", "very_high"]
+
+
+def resolve_profile_units(
+    unit_system: str | None,
+    weight_unit: str | None = None,
+    height_unit: str | None = None,
+    tape_unit: str | None = None,
+) -> tuple[WeightUnit, HeightUnit, TapeUnit]:
+    """Resolve independent (weight, height, tape) units with unit_system fallback."""
+    is_imp = unit_system == "imperial"
+    w: WeightUnit = (
+        weight_unit  # type: ignore[assignment]
+        if weight_unit in ("kg", "lb")
+        else ("lb" if is_imp else "kg")
+    )
+    h: HeightUnit = (
+        height_unit  # type: ignore[assignment]
+        if height_unit in ("cm", "ft_in")
+        else ("ft_in" if is_imp else "cm")
+    )
+    t: TapeUnit = (
+        tape_unit  # type: ignore[assignment]
+        if tape_unit in ("cm", "in")
+        else ("in" if is_imp else "cm")
+    )
+    return w, h, t
 
 
 class UserProfileSummary(BaseModel):
@@ -21,6 +51,9 @@ class UserProfileSummary(BaseModel):
     display_name: str
     timezone: str = "UTC"
     unit_system: UnitSystem = "metric"
+    weight_unit: WeightUnit = "kg"
+    height_unit: HeightUnit = "cm"
+    tape_unit: TapeUnit = "cm"
     merge_strategy: MergeStrategy = "max"
     birth_year: int | None = None
     birth_date: str | None = None
@@ -41,6 +74,9 @@ class UserCreateRequest(BaseModel):
     slug: str | None = Field(default=None, max_length=64)
     timezone: str = Field(default="UTC", max_length=64)
     unit_system: UnitSystem = "metric"
+    weight_unit: WeightUnit | None = None
+    height_unit: HeightUnit | None = None
+    tape_unit: TapeUnit | None = None
     merge_strategy: MergeStrategy = "max"
     birth_year: int | None = Field(default=None, ge=1900, le=2100)
     birth_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
@@ -54,9 +90,10 @@ class UserUpdateRequest(BaseModel):
     slug: str | None = Field(default=None, max_length=64)
     timezone: str | None = Field(default=None, max_length=64)
     unit_system: UnitSystem | None = None
+    weight_unit: WeightUnit | None = None
+    height_unit: HeightUnit | None = None
+    tape_unit: TapeUnit | None = None
     merge_strategy: MergeStrategy | None = None
-    birth_year: int | None = Field(default=None, ge=1900, le=2100)
-    birth_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     birth_year: int | None = Field(default=None, ge=1900, le=2100)
     birth_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     sex: Literal["male", "female", "other"] | None = None
@@ -717,6 +754,17 @@ class BodyCompositionDetailsDto(BaseModel):
     subcutaneous_fat_arms_pct: float | None = None
     subcutaneous_fat_trunk_pct: float | None = None
     subcutaneous_fat_legs_pct: float | None = None
+    bmi_rating: OmronRating | None = None
+    body_fat_rating: OmronRating | None = None
+    visceral_fat_rating: OmronRating | None = None
+    skeletal_muscle_rating: OmronRating | None = None
+    skeletal_muscle_arms_rating: OmronRating | None = None
+    skeletal_muscle_trunk_rating: OmronRating | None = None
+    skeletal_muscle_legs_rating: OmronRating | None = None
+    subcutaneous_fat_rating: OmronRating | None = None
+    subcutaneous_fat_arms_rating: OmronRating | None = None
+    subcutaneous_fat_trunk_rating: OmronRating | None = None
+    subcutaneous_fat_legs_rating: OmronRating | None = None
 
 
 class DerivedBodyMetricsDto(BaseModel):
@@ -750,6 +798,12 @@ class BodyPeriodDeltasDto(BaseModel):
     bmr_kcal_delta: int | None = None
     fat_mass_kg_delta: float | None = None
     lean_mass_kg_delta: float | None = None
+    skeletal_muscle_arms_pct_delta: float | None = None
+    skeletal_muscle_trunk_pct_delta: float | None = None
+    skeletal_muscle_legs_pct_delta: float | None = None
+    subcutaneous_fat_arms_pct_delta: float | None = None
+    subcutaneous_fat_trunk_pct_delta: float | None = None
+    subcutaneous_fat_legs_pct_delta: float | None = None
 
 
 class BodyWeightLogEntry(BaseModel):
@@ -843,11 +897,32 @@ class HeightTrendPoint(BaseModel):
     height_cm: float
 
 
+class CompositionTrendPoint(BaseModel):
+    local_date: str
+    body_fat_pct: float | None = None
+    skeletal_muscle_pct: float | None = None
+    visceral_fat_level: float | None = None
+    bmr_kcal: int | None = None
+    lean_mass_kg: float | None = None
+    fat_mass_kg: float | None = None
+    skeletal_muscle_arms_pct: float | None = None
+    skeletal_muscle_trunk_pct: float | None = None
+    skeletal_muscle_legs_pct: float | None = None
+    subcutaneous_fat_pct: float | None = None
+    subcutaneous_fat_arms_pct: float | None = None
+    subcutaneous_fat_trunk_pct: float | None = None
+    subcutaneous_fat_legs_pct: float | None = None
+
+
 class BodyMetricsSummaryResponse(BaseModel):
     user_id: int
     unit_system: UnitSystem = "metric"
+    weight_unit: WeightUnit = "kg"
+    height_unit: HeightUnit = "cm"
+    tape_unit: TapeUnit = "cm"
     range_key: str = "30d"
     latest_weight: BodyWeightLogEntry | None = None
+    latest_scale_entry: BodyWeightLogEntry | None = None
     latest_height: BodyHeightLogEntry | None = None
     profile_height_cm: float | None = None
     bmi: float | None = None
@@ -862,5 +937,6 @@ class BodyMetricsSummaryResponse(BaseModel):
     height_count: int = 0
     weight_trend: list[WeightTrendPoint] = Field(default_factory=list)
     height_trend: list[HeightTrendPoint] = Field(default_factory=list)
+    composition_trend: list[CompositionTrendPoint] = Field(default_factory=list)
     weight_logs: list[BodyWeightLogEntry] = Field(default_factory=list)
     height_logs: list[BodyHeightLogEntry] = Field(default_factory=list)

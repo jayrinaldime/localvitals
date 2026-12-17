@@ -15,8 +15,6 @@ import type {
   BodyWeightCreateRequest,
   BodyWeightLogEntry,
   BodyWeightUpdateRequest,
-  ScaleDeviceItem,
-  ScaleScanItem,
   CorrelationResponse,
   DailyNoteDeleteResponse,
   DailyNoteListResponse,
@@ -41,6 +39,8 @@ import type {
   NutritionGoalUpsertRequest,
   RangeDashboardResponse,
   RangePreset,
+  ScaleDeviceItem,
+  ScaleScanItem,
   SyncJobStatus,
   TodayDashboardResponse,
   TrendRangePreset,
@@ -1174,7 +1174,6 @@ export function useDeleteMealCombo() {
   });
 }
 
-
 // ------------------------------------------------------------------
 // BLE Smart Scales
 // ------------------------------------------------------------------
@@ -1189,11 +1188,11 @@ export function useScales() {
 
 export function useScanScales() {
   return useMutation({
-    mutationFn: (timeoutSec: number = 10) =>
+    mutationFn: (timeoutSec?: number) =>
       fetchJson<{ items: ScaleScanItem[] }>("/api/v1/scales/scan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ timeout_sec: timeoutSec }),
+        body: JSON.stringify({ timeout_sec: timeoutSec ?? 10 }),
       }),
   });
 }
@@ -1242,7 +1241,11 @@ export function useUpdateScaleSlots() {
   return useMutation({
     mutationFn: (args: {
       mac: string;
-      slots: Array<{ slot_index: number; user_id: number | null; ignore_before_date?: string | null }>;
+      slots: Array<{
+        slot_index: number;
+        user_id: number | null;
+        ignore_before_date?: string | null;
+      }>;
     }) =>
       fetchJson<ScaleDeviceItem>(`/api/v1/scales/${encodeURIComponent(args.mac)}/slots`, {
         method: "PUT",

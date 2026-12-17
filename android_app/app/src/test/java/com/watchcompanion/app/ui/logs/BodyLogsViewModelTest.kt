@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.watchcompanion.app.data.local.WatchDatabase
+import com.watchcompanion.app.data.local.entity.BodyWeightEntity
 import com.watchcompanion.app.data.local.entity.SyncState
 import com.watchcompanion.app.data.local.entity.UserProfileEntity
 import com.watchcompanion.app.data.prefs.PreferencesRepository
@@ -199,6 +200,78 @@ class BodyLogsViewModelTest {
             BodyValidationError.INVALID_FEET_INCHES,
             vm.saveHeightImperial(null, "2026-12-05", 5, 12.0, "")
         )
+    }
+
+    @Test
+    fun `mixed scale and manual weigh-ins preserve latestScaleEntry and independent units`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val scope = CoroutineScope(SupervisorJob() + dispatcher)
+        val clock = FakeClock(1_796_500_000L)
+        val vm = createViewModel(scope, clock, unitSystem = "metric")
+        database.profileDao().upsertProfile(
+            UserProfileEntity(
+                userId = 1L,
+                slug = "alex",
+                displayName = "Alex",
+                isDefault = true,
+                unitSystem = "metric",
+                weightUnit = "lb",
+                heightUnit = "cm",
+                tapeUnit = "in",
+                createdUtc = 100L,
+                updatedUtc = 100L
+            )
+        )
+        database.bodyLogDao().upsertWeight(
+            BodyWeightEntity(
+                clientUuid = "scale-1",
+                userId = 1L,
+                localDate = "2026-12-01",
+                measuredTsUtc = 1_796_100_000L,
+                weightKg = 72.5,
+                bmi = 23.1,
+                bodyFatPct = 18.4,
+                source = "ble_scale",
+                skeletalMusclePct = 38.2,
+                visceralFatLevel = 6.5,
+                bmrKcal = 1650,
+                ratingsJson = """{"bmi_rating":"normal","body_fat_rating":"high"}""",
+                createdUtc = 100L,
+                updatedUtc = 100L
+            )
+        )
+        database.bodyLogDao().upsertWeight(
+            BodyWeightEntity(
+                clientUuid = "manual-1",
+                userId = 1L,
+                localDate = "2026-12-05",
+                measuredTsUtc = 1_796_400_000L,
+                weightKg = 72.0,
+                source = "manual",
+                createdUtc = 200L,
+                updatedUtc = 200L
+            )
+        )
+
+        val state = vm.uiState.first {
+            it.latestWeight?.clientUuid == "manual-1" &&
+                it.latestScaleEntry?.clientUuid == "scale-1" &&
+                it.weightUnit == com.watchcompanion.app.domain.WeightUnit.LB
+        }
+        assertEquals(com.watchcompanion.app.domain.WeightUnit.LB, state.weightUnit)
+        assertEquals(com.watchcompanion.app.domain.HeightUnit.CM, state.heightUnit)
+        assertEquals(com.watchcompanion.app.domain.TapeUnit.IN, state.tapeUnit)
+        assertEquals("manual-1", state.latestWeight?.clientUuid)
+        assertEquals("scale-1", state.latestScaleEntry?.clientUuid)
+
+        val ratings = com.watchcompanion.app.domain.OmronRatings.fromJson(state.latestScaleEntry?.ratingsJson)
+        assertEquals(com.watchcompanion.app.domain.OmronRating.NORMAL, ratings.bmi)
+        assertEquals(com.watchcompanion.app.domain.OmronRating.HIGH, ratings.bodyFat)
+
+        vm.updateScaleNotes("scale-1", "Morning fasted")
+        val updated = vm.uiState.first { it.latestScaleEntry?.notes == "Morning fasted" }
+        assertEquals("Morning fasted", updated.latestScaleEntry?.notes)
     }
 
     private suspend fun createViewModel(

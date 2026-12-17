@@ -24,6 +24,12 @@ data class UserProfileEntity(
     val timezone: String = "UTC",
     @ColumnInfo(name = "unit_system")
     val unitSystem: String = "metric",
+    @ColumnInfo(name = "weight_unit")
+    val weightUnit: String? = null,
+    @ColumnInfo(name = "height_unit")
+    val heightUnit: String? = null,
+    @ColumnInfo(name = "tape_unit")
+    val tapeUnit: String? = null,
     @ColumnInfo(name = "merge_strategy")
     val mergeStrategy: String = "max",
     @ColumnInfo(name = "birth_year")

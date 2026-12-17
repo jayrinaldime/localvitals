@@ -587,8 +587,14 @@ private fun SettingsTabDestination(
         onSelectThemeMode = settingsViewModel::setThemeMode,
         onSelectRetentionDays = settingsViewModel::setRetentionDays,
         onSwitchProfile = settingsViewModel::switchProfile,
-        onUpdateProfileDetails = settingsViewModel::updateActiveProfileDetails,
-        onCreateProfile = settingsViewModel::createProfile,
+        onUpdateProfileDetails = { name, units, tz, by, sx ->
+            settingsViewModel.updateActiveProfileDetails(name, units, tz, by, sx)
+        },
+        onUpdateProfileDetailsWithUnits = settingsViewModel::updateActiveProfileDetails,
+        onCreateProfile = { name, units, tz, by, sx, cb ->
+            settingsViewModel.createProfile(name, units, tz, by, sx, onSuccess = cb)
+        },
+        onCreateProfileWithUnits = settingsViewModel::createProfile,
         onRefreshProfiles = settingsViewModel::refreshProfiles,
         onLinkOfflineProfile = settingsViewModel::linkOfflineProfileToServer,
         onClearProfileActionError = settingsViewModel::clearProfileActionError,
@@ -602,6 +608,8 @@ private fun SettingsTabDestination(
         onRefreshCurrentWifi = settingsViewModel::refreshCurrentWifiSsid,
         onOpenLicensesClick = onOpenLicensesClick,
         onToggleOpenFoodFacts = settingsViewModel::setOpenFoodFactsEnabled,
+        onRefreshScales = settingsViewModel::refreshScales,
+        onSyncScaleNow = settingsViewModel::syncScaleNow,
         onBackClick = onBackClick,
         watchUiState = watchState,
         watchCallbacks = watchCallbacks
@@ -722,7 +730,8 @@ private fun BodyTabDestination(container: AppContainer?, bodyLogsViewModel: Body
         onDeleteWeight = bodyLogsViewModel::deleteWeight,
         onSaveHeightMetric = bodyLogsViewModel::saveHeightMetric,
         onSaveHeightImperial = bodyLogsViewModel::saveHeightImperial,
-        onDeleteHeight = bodyLogsViewModel::deleteHeight
+        onDeleteHeight = bodyLogsViewModel::deleteHeight,
+        onUpdateScaleNotes = bodyLogsViewModel::updateScaleNotes
     )
 }
 

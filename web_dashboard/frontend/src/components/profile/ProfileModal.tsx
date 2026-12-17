@@ -8,7 +8,14 @@ import {
   useUpdateUser,
   useUploadAvatar,
 } from "../../api/client";
-import type { MergeStrategy, UnitSystem, UserProfileSummary } from "../../api/types";
+import type {
+  HeightUnit,
+  MergeStrategy,
+  TapeUnit,
+  UnitSystem,
+  UserProfileSummary,
+  WeightUnit,
+} from "../../api/types";
 import { useProfile } from "../../state/profile";
 import { AvatarBadge } from "./AvatarBadge";
 
@@ -46,7 +53,18 @@ export function ProfileModal({
   const [slug, setSlug] = useState(user?.slug ?? "");
   const [slugTouched, setSlugTouched] = useState(mode === "edit");
   const [timezone, setTimezone] = useState(user?.timezone ?? DEFAULT_TZ);
-  const [unitSystem, setUnitSystem] = useState<UnitSystem>(user?.unit_system ?? "metric");
+  const defaultImperial = user?.unit_system === "imperial";
+  const [weightUnit, setWeightUnit] = useState<WeightUnit>(
+    user?.weight_unit ?? (defaultImperial ? "lb" : "kg"),
+  );
+  const [heightUnit, setHeightUnit] = useState<HeightUnit>(
+    user?.height_unit ?? (defaultImperial ? "ft_in" : "cm"),
+  );
+  const [tapeUnit, setTapeUnit] = useState<TapeUnit>(
+    user?.tape_unit ?? (defaultImperial ? "in" : "cm"),
+  );
+  const derivedUnitSystem: UnitSystem =
+    weightUnit === "lb" && heightUnit === "ft_in" ? "imperial" : "metric";
   const [mergeStrategy, setMergeStrategy] = useState<MergeStrategy>(user?.merge_strategy ?? "max");
   const [birthDate, setBirthDate] = useState(user?.birth_date ?? "");
   const [sex, setSex] = useState<"" | "male" | "female" | "other">(
@@ -102,7 +120,10 @@ export function ProfileModal({
           display_name: trimmedName,
           slug: slug.trim() || undefined,
           timezone: timezone.trim() || DEFAULT_TZ,
-          unit_system: unitSystem,
+          unit_system: derivedUnitSystem,
+          weight_unit: weightUnit,
+          height_unit: heightUnit,
+          tape_unit: tapeUnit,
           merge_strategy: mergeStrategy,
           birth_year: derivedBirthYear,
           birth_date: trimmedBirthDate,
@@ -121,7 +142,10 @@ export function ProfileModal({
             display_name: trimmedName,
             slug: slug.trim() || user.slug,
             timezone: timezone.trim() || DEFAULT_TZ,
-            unit_system: unitSystem,
+            unit_system: derivedUnitSystem,
+            weight_unit: weightUnit,
+            height_unit: heightUnit,
+            tape_unit: tapeUnit,
             merge_strategy: mergeStrategy,
             birth_year: derivedBirthYear,
             birth_date: trimmedBirthDate,
@@ -292,9 +316,9 @@ export function ProfileModal({
               </label>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3">
               <label className="block text-xs">
-                <span className="text-slate-400">Timezone</span>
+                <span className="text-[var(--text-secondary)]">Timezone</span>
                 <input
                   type="text"
                   value={timezone}
@@ -303,17 +327,41 @@ export function ProfileModal({
                 />
               </label>
 
-              <label className="block text-xs">
-                <span className="text-slate-400">Units</span>
-                <select
-                  value={unitSystem}
-                  onChange={(e) => setUnitSystem(e.target.value as UnitSystem)}
-                  className="mt-1 w-full rounded-lg px-2.5 py-1.5 text-xs viz-pill"
-                >
-                  <option value="metric">Metric (km, cm)</option>
-                  <option value="imperial">Imperial (mi, in)</option>
-                </select>
-              </label>
+              <div className="grid grid-cols-3 gap-2">
+                <label className="block text-xs">
+                  <span className="text-[var(--text-secondary)]">Weight Unit</span>
+                  <select
+                    value={weightUnit}
+                    onChange={(e) => setWeightUnit(e.target.value as WeightUnit)}
+                    className="mt-1 w-full rounded-lg px-2 py-1.5 text-xs viz-pill"
+                  >
+                    <option value="kg">kg</option>
+                    <option value="lb">lb</option>
+                  </select>
+                </label>
+                <label className="block text-xs">
+                  <span className="text-[var(--text-secondary)]">Height Unit</span>
+                  <select
+                    value={heightUnit}
+                    onChange={(e) => setHeightUnit(e.target.value as HeightUnit)}
+                    className="mt-1 w-full rounded-lg px-2 py-1.5 text-xs viz-pill"
+                  >
+                    <option value="cm">cm</option>
+                    <option value="ft_in">ft / in</option>
+                  </select>
+                </label>
+                <label className="block text-xs">
+                  <span className="text-[var(--text-secondary)]">Body Tape</span>
+                  <select
+                    value={tapeUnit}
+                    onChange={(e) => setTapeUnit(e.target.value as TapeUnit)}
+                    className="mt-1 w-full rounded-lg px-2 py-1.5 text-xs viz-pill"
+                  >
+                    <option value="cm">cm</option>
+                    <option value="in">in</option>
+                  </select>
+                </label>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

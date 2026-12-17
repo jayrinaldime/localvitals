@@ -175,10 +175,10 @@ export function BodyPage() {
     let legendData: string[] = [];
 
     if (compMode === "fat_muscle") {
-      legendData = ["Body Fat %", "Skeletal Muscle %"];
+      legendData = ["Body Fat", "Skeletal Muscle"];
       series = [
         {
-          name: "Body Fat %",
+          name: "Body Fat",
           type: "line",
           smooth: true,
           data: pts.map((p) => p.body_fat_pct),
@@ -186,7 +186,7 @@ export function BodyPage() {
           lineStyle: { width: 2.5, color: "#fbbf24" },
         },
         {
-          name: "Skeletal Muscle %",
+          name: "Skeletal Muscle",
           type: "line",
           smooth: true,
           data: pts.map((p) => p.skeletal_muscle_pct),
@@ -543,7 +543,7 @@ export function BodyPage() {
                   <div className="viz-pill inline-flex rounded-lg p-0.5 text-[11px]">
                     {(
                       [
-                        ["fat_muscle", "Fat % & Muscle %"],
+                        ["fat_muscle", "Body Fat & Skeletal Muscle"],
                         ["lean_fat", "Lean vs Fat"],
                         ["visceral", "Visceral"],
                         ["segmental", "Segmental Zones"],
@@ -668,7 +668,7 @@ export function BodyPage() {
                     }
                   />
                   <DerivedTile
-                    label="Internal Fat %"
+                    label="Internal Fat"
                     value={
                       derived?.internal_fat_pct != null
                         ? `${derived.internal_fat_pct.toFixed(1)}%`
@@ -692,7 +692,7 @@ export function BodyPage() {
                     value={derived?.fmi != null ? `${derived.fmi.toFixed(1)} kg/m²` : "—"}
                   />
                   <DerivedTile
-                    label="Muscle-to-Fat Ratio"
+                    label="Skeletal Muscle / Body Fat"
                     value={
                       derived?.muscle_to_fat_ratio != null
                         ? derived.muscle_to_fat_ratio.toFixed(2)
@@ -956,7 +956,7 @@ function SegmentalZoneCard({
       </div>
       <div className="space-y-1">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[var(--text-secondary)]">Subcutaneous Fat</span>
+          <span className="text-[var(--text-secondary)]">Body Fat</span>
           <div className="flex items-center gap-1.5 tabular-nums">
             {fatDelta && <span className="text-[11px] text-[var(--text-muted)]">{fatDelta}</span>}
             <span className="font-semibold text-[var(--text-primary)]">

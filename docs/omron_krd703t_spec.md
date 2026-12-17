@@ -72,28 +72,46 @@ Every WLP request/response is XOR-protected with a trailing Block Check Characte
 
 ## 5. 48-Byte Measurement Record Bitfields (Big-Endian)
 
-Erased/unused slots contain all `0xFF` or all `0x00`, or `raw_weight == 0`.
+Erased/unused slots contain all `0xFF` or all `0x00`, or `raw_weight == 0`. All 14 measurement fields below are verified against the Omron `HBF-702T-JTBK` memory map (`VitalDataIndexes.json`) and live `KRD-703T` hardware packets (`D-029`).
 
-| Field | Byte Offset | Size (B) | Start Bit (LSB=0) | Bit Width | Scale / Unit |
-| --- | --- | --- | --- | --- | --- |
-| `body_fat_pct` | `2` | `2` | `6` | `10` | `× 0.1` % |
-| `visceral_fat_level` | `2` | `2` | `0` | `6` | `× 0.5` level |
-| `bmr_kcal` | `4` | `2` | `4` | `12` | `kcal` |
-| `skeletal_muscle_pct` | `6` | `2` | `6` | `10` | `× 0.1` % |
-| `year` | `7` | `1` | `0` | `6` | `+ 2000` |
-| `bmi` | `8` | `2` | `6` | `10` | `× 0.1` |
-| `minute` | `9` | `1` | `0` | `6` | `0..59` |
-| `body_age_years` | `10` | `1` | `0` | `7` | `years` |
-| `month` | `11` | `1` | `0` | `4` | `1..12` |
-| `day` | `12` | `1` | `3` | `5` | `1..31` |
-| `hour` | `12` | `2` | `6` | `5` | `0..23` |
-| `second` | `13` | `1` | `0` | `6` | `0..59` |
-| `weight_kg` | `26` | `2` | `4` | `12` | `× 0.05` kg |
+| Field | Omron Index | Byte Offset | Size (B) | Start Bit (LSB=0) | Bit Width | Scale / Unit |
+| --- | --- | --- | --- | --- | --- | --- |
+| `body_fat_pct` | `0x0103` | `2` | `2` | `6` | `10` | `× 0.1` % (`0` = absent) |
+| `visceral_fat_level` | `0x0108` | `2` | `2` | `0` | `6` | `× 0.5` level (`0` = absent) |
+| `bmr_kcal` | `0x0104` | `4` | `2` | `4` | `12` | `kcal` (`0` = absent) |
+| `skeletal_muscle_pct` | `0x0105` | `6` | `2` | `6` | `10` | `× 0.1` % (`0` = absent) |
+| `year` | — | `7` | `1` | `0` | `6` | `+ 2000` |
+| `bmi` | `0x0106` | `8` | `2` | `6` | `10` | `× 0.1` (`0` = absent) |
+| `minute` | — | `9` | `1` | `0` | `6` | `0..59` |
+| `body_age_years` | `0x0107` | `10` | `1` | `0` | `7` | `years` (`0` = absent) |
+| `month` | — | `11` | `1` | `0` | `4` | `1..12` |
+| `day` | — | `12` | `1` | `3` | `5` | `1..31` |
+| `hour` | — | `12` | `2` | `6` | `5` | `0..23` |
+| `second` | — | `13` | `1` | `0` | `6` | `0..59` |
+| `weight_kg` | `0x0101` | `26` | `2` | `4` | `12` | `× 0.05` kg |
+| `skeletal_muscle_arms_pct` | `0x0113` | `28` | `2` | `6` | `10` | `× 0.1` % (`0` = absent) |
+| `skeletal_muscle_trunk_pct` | `0x0115` | `30` | `2` | `6` | `10` | `× 0.1` % (`0` = absent) |
+| `skeletal_muscle_legs_pct` | `0x0117` | `32` | `2` | `6` | `10` | `× 0.1` % (`0` = absent) |
+| `subcutaneous_fat_pct` | `0x0119` | `34` | `2` | `6` | `10` | `× 0.1` % (`0` = absent) |
+| `subcutaneous_fat_arms_pct` | `0x011B` | `36` | `2` | `6` | `10` | `× 0.1` % (`0` = absent) |
+| `subcutaneous_fat_trunk_pct` | `0x011D` | `38` | `2` | `6` | `10` | `× 0.1` % (`0` = absent) |
+| `subcutaneous_fat_legs_pct` | `0x011F` | `40` | `2` | `6` | `10` | `× 0.1` % (`0` = absent) |
 
-*Note:* Segmental fields in bytes `14..25` / `28..47` are preserved verbatim in `body_composition_details.raw_payload_hex` pending bit-offset verification against live hardware dumps.
+*Note:* Additional auxiliary fields in the 48-byte record include arm impedance (`0x0121`, bytes `14..15`, `× 0.1` Ω), whole-body impedance (`0x010B`, bytes `42..43`, `× 0.1` Ω), and 4-bit judgement codes (`0x0102`, `0x0109`, `0x010A`, `0x010F`, and bits `2..5` of bytes `28..41`). The full 48-byte raw record continues to be preserved verbatim in `body_composition_details.raw_payload_hex`.
+
+### Derived Metrics (`core/src/core/queries/body.py`)
+For `ble_scale` records, LocalVitals computes 9 derived metrics on top of the 14 hardware metrics:
+- **Fat Mass (`kg`):** `weight_kg × (body_fat_pct / 100)`
+- **Lean / Fat-Free Mass (`kg`):** `weight_kg − fat_mass_kg`
+- **Skeletal Muscle Mass (`kg`):** `weight_kg × (skeletal_muscle_pct / 100)`
+- **Subcutaneous Fat Mass (`kg`):** `weight_kg × (subcutaneous_fat_pct / 100)`
+- **Internal / Non-Subcutaneous Fat (`%` and `kg`):** `body_fat_pct − subcutaneous_fat_pct` and `fat_mass_kg − subcutaneous_fat_mass_kg`
+- **FFMI (`kg/m²`):** `lean_mass_kg / height_m²`
+- **FMI (`kg/m²`):** `fat_mass_kg / height_m²`
+- **Skeletal Muscle-to-Fat Ratio:** `skeletal_muscle_mass_kg / fat_mass_kg`
 
 ### Synthetic Example Vector (`Slot 1`, `UTC`)
-- Weight `72.50 kg` (`raw=1450`), Body Fat `18.4%` (`raw=184`), Skeletal Muscle `38.2%` (`raw=382`), BMI `23.1` (`raw=231`), BMR `1650 kcal`, Visceral Fat `6.5` (`raw=13`), Body Age `31`, Timestamp `2026-12-01 07:30:15`.
+- Weight `72.50 kg` (`raw=1450`), Body Fat `18.4%` (`raw=184`), Skeletal Muscle `38.2%` (`raw=382`), BMI `23.1` (`raw=231`), BMR `1650 kcal`, Visceral Fat `6.5` (`raw=13`), Body Age `31`, Subcutaneous Fat `13.6%` (`raw=136`), Segmental Skeletal Muscle Arms/Trunk/Legs `41.5% / 31.4% / 52.8%`, Segmental Subcutaneous Fat Arms/Trunk/Legs `17.2% / 12.1% / 18.0%`, Timestamp `2026-12-01 07:30:15`.
 
 ---
 

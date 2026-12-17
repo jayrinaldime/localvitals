@@ -254,6 +254,14 @@ def decode_record_703t(
     bmi_raw = wlp_read_field(rec, 8, 2, 6, 10)
     age_raw = wlp_read_field(rec, 10, 1, 0, 7)
 
+    muscle_arms_raw = wlp_read_field(rec, 28, 2, 6, 10)
+    muscle_trunk_raw = wlp_read_field(rec, 30, 2, 6, 10)
+    muscle_legs_raw = wlp_read_field(rec, 32, 2, 6, 10)
+    subcut_fat_raw = wlp_read_field(rec, 34, 2, 6, 10)
+    subcut_arms_raw = wlp_read_field(rec, 36, 2, 6, 10)
+    subcut_trunk_raw = wlp_read_field(rec, 38, 2, 6, 10)
+    subcut_legs_raw = wlp_read_field(rec, 40, 2, 6, 10)
+
     return ScaleRecord(
         slot_index=slot_index,
         measured_ts_utc=measured_ts_utc,
@@ -265,6 +273,13 @@ def decode_record_703t(
         visceral_fat_level=round(visceral_raw * 0.5, 1) if visceral_raw else None,
         bmr_kcal=bmr_raw or None,
         body_age_years=age_raw or None,
+        subcutaneous_fat_pct=round(subcut_fat_raw * 0.1, 1) if subcut_fat_raw else None,
+        skeletal_muscle_arms_pct=round(muscle_arms_raw * 0.1, 1) if muscle_arms_raw else None,
+        skeletal_muscle_trunk_pct=round(muscle_trunk_raw * 0.1, 1) if muscle_trunk_raw else None,
+        skeletal_muscle_legs_pct=round(muscle_legs_raw * 0.1, 1) if muscle_legs_raw else None,
+        subcutaneous_fat_arms_pct=round(subcut_arms_raw * 0.1, 1) if subcut_arms_raw else None,
+        subcutaneous_fat_trunk_pct=round(subcut_trunk_raw * 0.1, 1) if subcut_trunk_raw else None,
+        subcutaneous_fat_legs_pct=round(subcut_legs_raw * 0.1, 1) if subcut_legs_raw else None,
         raw_payload_hex=rec.hex(),
     )
 

@@ -119,7 +119,7 @@ def test_v003_migration_idempotent_and_preserves_v2_data(tmp_path: Path) -> None
 
 def test_ring_buffer_dedup_watermark_and_source_aware_storage(tmp_path: Path) -> None:
     db_path = tmp_path / "scale.db"
-    rw_engine = build_app_write_engine(f"sqlite:///{db_path}")
+    rw_engine = build_app_write_engine(db_path=db_path)
     repo = WatchRepository(rw_engine)
     user = repo.create_user(
         "Athlete",
@@ -208,7 +208,7 @@ def test_ring_buffer_dedup_watermark_and_source_aware_storage(tmp_path: Path) ->
     with repo.session() as sess:
         assert sess.get(BodyCompositionDetail, manual.log_id) is None
 
-    ro_engine = build_readonly_engine(f"sqlite:///{db_path}")
+    ro_engine = build_readonly_engine(db_path=db_path)
     ro_factory = build_session_factory(ro_engine)
     with ro_factory() as sess:
         summary_30d = query_body_metrics_summary(sess, user.user_id, range_key="30d")
@@ -240,3 +240,52 @@ def test_ring_buffer_dedup_watermark_and_source_aware_storage(tmp_path: Path) ->
         report = build_health_report(sess, user_ref=user.user_id)
         assert report["body_metrics"] is not None
         assert report["body_metrics"]["weight_stats"]["count"] > 0
+
+
+def test_backfill_omron_segmental_details(tmp_path: Path) -> None:
+    from test_omron_wlp import _build_golden_48b_record
+
+    db_path = tmp_path / "backfill.db"
+    rw_engine = build_app_write_engine(db_path=db_path)
+    repo = WatchRepository(rw_engine)
+
+    user = repo.create_user("Alice", "alice", timezone="UTC")
+    repo.register_scale_device(
+        DUMMY_SCALE_MAC, name="Omron KRD-703T", driver_id="omron_krd703t_wlp"
+    )
+    repo.upsert_scale_slot_mapping(DUMMY_SCALE_MAC, 1, user_id=user.user_id)
+
+    golden_bytes = _build_golden_48b_record()
+    rec_legacy = ScaleRecord(
+        slot_index=1,
+        measured_ts_utc=1_796_110_215,
+        measured_at_iso="2026-12-01 07:30:15",
+        weight_kg=72.5,
+        bmi=23.1,
+        body_fat_pct=18.4,
+        skeletal_muscle_pct=38.2,
+        visceral_fat_level=6.5,
+        bmr_kcal=1650,
+        body_age_years=31,
+        raw_payload_hex=golden_bytes.hex(),
+    )
+    sync_res = ScaleSyncResult(
+        device_mac=DUMMY_SCALE_MAC,
+        driver_id="omron_krd703t_wlp",
+        records=[rec_legacy],
+    )
+    repo.ingest_scale_sync_result(sync_res, now_utc=1_796_110_300)
+
+    updated = repo.backfill_omron_segmental_details(now_utc=1_796_110_400)
+    assert updated == 1
+    assert repo.backfill_omron_segmental_details(now_utc=1_796_110_500) == 0
+
+    with repo.session() as sess:
+        detail = sess.query(BodyCompositionDetail).one()
+        assert detail.subcutaneous_fat_pct == 13.6
+        assert detail.skeletal_muscle_arms_pct == 41.5
+        assert detail.skeletal_muscle_trunk_pct == 31.4
+        assert detail.skeletal_muscle_legs_pct == 52.8
+        assert detail.subcutaneous_fat_arms_pct == 17.2
+        assert detail.subcutaneous_fat_trunk_pct == 12.1
+        assert detail.subcutaneous_fat_legs_pct == 18.0

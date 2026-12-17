@@ -1995,6 +1995,24 @@ class WatchRepository:
                     )
                 )
                 if existing is not None:
+                    detail = sess.get(BodyCompositionDetail, existing.log_id)
+                    if detail is not None:
+                        changed = False
+                        for field_name in (
+                            "subcutaneous_fat_pct",
+                            "skeletal_muscle_arms_pct",
+                            "skeletal_muscle_trunk_pct",
+                            "skeletal_muscle_legs_pct",
+                            "subcutaneous_fat_arms_pct",
+                            "subcutaneous_fat_trunk_pct",
+                            "subcutaneous_fat_legs_pct",
+                        ):
+                            new_val = getattr(rec, field_name)
+                            if getattr(detail, field_name) is None and new_val is not None:
+                                setattr(detail, field_name, new_val)
+                                changed = True
+                        if changed:
+                            existing.updated_utc = ts
                     stats["skipped_duplicate"] += 1
                     continue
 
@@ -2057,3 +2075,53 @@ class WatchRepository:
                 )
                 stats["inserted"] += 1
         return stats
+
+    def backfill_omron_segmental_details(self, now_utc: int | None = None) -> int:
+        """Backfill subcutaneous fat and segmental metrics from saved 48-byte Omron payloads.
+
+        Returns the number of ``BodyCompositionDetail`` rows updated.
+        """
+        from core.ble.scales.omron_wlp import WLP_RECORD_SIZE_703T, decode_record_703t
+
+        ts = int(now_utc if now_utc is not None else time.time())
+        updated = 0
+        segmental_fields = (
+            "subcutaneous_fat_pct",
+            "skeletal_muscle_arms_pct",
+            "skeletal_muscle_trunk_pct",
+            "skeletal_muscle_legs_pct",
+            "subcutaneous_fat_arms_pct",
+            "subcutaneous_fat_trunk_pct",
+            "subcutaneous_fat_legs_pct",
+        )
+        with self.session() as sess, sess.begin():
+            rows = sess.scalars(
+                select(BodyCompositionDetail).where(
+                    BodyCompositionDetail.raw_payload_hex.is_not(None)
+                )
+            ).all()
+            for detail in rows:
+                hex_str = (detail.raw_payload_hex or "").strip()
+                if len(hex_str) < WLP_RECORD_SIZE_703T * 2:
+                    continue
+                if all(getattr(detail, f) is not None for f in segmental_fields):
+                    continue
+                try:
+                    raw = bytes.fromhex(hex_str)
+                except ValueError:
+                    continue
+                decoded = decode_record_703t(raw, slot_index=1)
+                if decoded is None:
+                    continue
+                changed = False
+                for field_name in segmental_fields:
+                    new_val = getattr(decoded, field_name)
+                    if getattr(detail, field_name) is None and new_val is not None:
+                        setattr(detail, field_name, new_val)
+                        changed = True
+                if changed:
+                    log = sess.get(BodyWeightLog, detail.log_id)
+                    if log is not None:
+                        log.updated_utc = ts
+                    updated += 1
+        return updated

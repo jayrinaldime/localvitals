@@ -37,6 +37,7 @@ A chronological record of all project decisions and **why** we made each choice.
 | D-026 | 2026-12-11 | Fix BigData `0x27` sleep stage wire-code mapping (`2=light, 3=deep, 4=rem, 5=awake, 0/1=gap`) across `core/` and `android_app/` per QWatch Pro `e8/H1.java` and live `HK13_XXXX` telemetry | Accepted |
 | D-027 | 2026-12-16 | Omron `KRD-703T` read-only WLP sync, sequential shared-adapter scheduling, battery-conscious rate limiting, and Phase 6 write-back gate | Accepted |
 | D-028 | 2026-12-16 | Story 1.6 hardware gate: WLP `0x01C0` profile writes rejected (`res=0xE3`), `0x181C` UDS requires BLE bonding, and `KRD-703T` sex bit `0x01=Male` / `0x00=Female` | Accepted |
+| D-029 | 2026-12-18 | Decode remaining 7 Omron `KRD-703T` / `HBF-702T` subcutaneous fat & segmental skeletal muscle bitfields (bytes `28..41`) and add idempotent `raw_payload_hex` backfill | Accepted |
 
 ---
 
@@ -191,3 +192,8 @@ A chronological record of all project decisions and **why** we made each choice.
 - **Date:** 2026-12-16
 - **Decision:** Fix `parse_slot_profiles` in `core/src/core/ble/scales/omron_wlp.py` (`0x01 = Male`, `0x00 = Female`) after live `KRD-703T` Slot 1 verification, document the 24-byte slot block checksum (`byte22 = sum(0..21) & 0xFF`, `byte23 = byte22 ^ 0xFF`) in `docs/omron_krd703t_spec.md`, and keep Phase 6 profile write-back gated until OS-level BLE SMP bonding + `0x181C` UDS is implemented.
 - **Rationale:** Live hardware testing on empty Slot 4 (`0x0218..0x022F`) showed that WLP `0x01C0` writes (24B, 16B+8B, and 8B) all return `res=0xE3` (write-protected) with zero EEPROM modification, while standard BLE `0x181C` User Data Service characteristics reject unbonded access (`GATT 0x80` / UCP timeout).
+
+### D-029: Omron `KRD-703T` / `HBF-702T` Complete 14-Metric Decoding & `raw_payload_hex` Backfill
+- **Date:** 2026-12-18
+- **Decision:** Complete `decode_record_703t` in `core/src/core/ble/scales/omron_wlp.py` with the remaining 7 big-endian 10-bit (`start_bit=6, bit_size=10, × 0.1%`, `0` = absent) fields at byte offsets `28..41` (`skeletal_muscle_arms_pct`, `skeletal_muscle_trunk_pct`, `skeletal_muscle_legs_pct`, `subcutaneous_fat_pct`, `subcutaneous_fat_arms_pct`, `subcutaneous_fat_trunk_pct`, `subcutaneous_fat_legs_pct`), document them in `docs/omron_krd703t_spec.md`, backfill null segmental columns on duplicate re-sync in `ingest_scale_sync_result`, and add `WatchRepository.backfill_omron_segmental_details()` to populate historical rows from saved `body_composition_details.raw_payload_hex` (bumping `body_weight_logs.updated_utc` for mobile sync).
+- **Rationale:** Verified against the Omron Connect `HBF-702T-JTBK` memory map (`VitalDataIndexes.json` codes `0113`/`0115`/`0117`/`0119`/`011B`/`011D`/`011F`) and cross-checked against live saved 48-byte packets. All downstream DB columns, API DTOs, derived metrics (`subcutaneous_fat_mass_kg`, `visceral_plus_other_fat_*`), Web UI, and Android Room/sync mappers were already wired for these 7 metrics.

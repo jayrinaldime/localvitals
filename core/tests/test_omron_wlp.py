@@ -64,6 +64,13 @@ def _build_golden_48b_record(
     bmr_kcal: int = 1650,
     visceral_fat: float = 6.5,
     body_age: int = 31,
+    subcutaneous_fat_pct: float = 13.6,
+    skeletal_muscle_arms_pct: float = 41.5,
+    skeletal_muscle_trunk_pct: float = 31.4,
+    skeletal_muscle_legs_pct: float = 52.8,
+    subcutaneous_fat_arms_pct: float = 17.2,
+    subcutaneous_fat_trunk_pct: float = 12.1,
+    subcutaneous_fat_legs_pct: float = 18.0,
 ) -> bytes:
     rec = bytearray(48)
     _write_bits(rec, 26, 2, 4, 12, round(weight_kg / 0.05))
@@ -79,6 +86,13 @@ def _build_golden_48b_record(
     _write_bits(rec, 6, 2, 6, 10, round(skeletal_muscle_pct * 10))
     _write_bits(rec, 8, 2, 6, 10, round(bmi * 10))
     _write_bits(rec, 10, 1, 0, 7, body_age)
+    _write_bits(rec, 28, 2, 6, 10, round(skeletal_muscle_arms_pct * 10))
+    _write_bits(rec, 30, 2, 6, 10, round(skeletal_muscle_trunk_pct * 10))
+    _write_bits(rec, 32, 2, 6, 10, round(skeletal_muscle_legs_pct * 10))
+    _write_bits(rec, 34, 2, 6, 10, round(subcutaneous_fat_pct * 10))
+    _write_bits(rec, 36, 2, 6, 10, round(subcutaneous_fat_arms_pct * 10))
+    _write_bits(rec, 38, 2, 6, 10, round(subcutaneous_fat_trunk_pct * 10))
+    _write_bits(rec, 40, 2, 6, 10, round(subcutaneous_fat_legs_pct * 10))
     return bytes(rec)
 
 
@@ -200,8 +214,30 @@ def test_decode_golden_48b_record_and_blank_rejection() -> None:
     assert rec.bmr_kcal == 1650
     assert rec.visceral_fat_level == 6.5
     assert rec.body_age_years == 31
+    assert rec.subcutaneous_fat_pct == 13.6
+    assert rec.skeletal_muscle_arms_pct == 41.5
+    assert rec.skeletal_muscle_trunk_pct == 31.4
+    assert rec.skeletal_muscle_legs_pct == 52.8
+    assert rec.subcutaneous_fat_arms_pct == 17.2
+    assert rec.subcutaneous_fat_trunk_pct == 12.1
+    assert rec.subcutaneous_fat_legs_pct == 18.0
     assert rec.measured_at_iso == "2026-12-01 07:30:15"
     assert len(rec.raw_payload_hex) == 96
+
+    no_seg = _build_golden_48b_record(
+        subcutaneous_fat_pct=0.0,
+        skeletal_muscle_arms_pct=0.0,
+        skeletal_muscle_trunk_pct=0.0,
+        skeletal_muscle_legs_pct=0.0,
+        subcutaneous_fat_arms_pct=0.0,
+        subcutaneous_fat_trunk_pct=0.0,
+        subcutaneous_fat_legs_pct=0.0,
+    )
+    rec_no_seg = decode_record_703t(no_seg, slot_index=1, timezone_name="UTC")
+    assert rec_no_seg is not None
+    assert rec_no_seg.subcutaneous_fat_pct is None
+    assert rec_no_seg.skeletal_muscle_arms_pct is None
+    assert rec_no_seg.subcutaneous_fat_legs_pct is None
 
     assert decode_record_703t(b"\x00" * 48, slot_index=1) is None
     assert decode_record_703t(b"\xff" * 48, slot_index=1) is None

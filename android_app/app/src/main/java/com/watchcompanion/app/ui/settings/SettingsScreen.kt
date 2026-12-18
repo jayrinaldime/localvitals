@@ -1988,8 +1988,13 @@ private fun SmartScaleSectionCard(
                 }
 
                 if (!scaleError.isNullOrBlank()) {
+                    val displayError = if (scaleError.contains("was not found", ignoreCase = true)) {
+                        stringResource(R.string.settings_scale_error_not_found)
+                    } else {
+                        scaleError
+                    }
                     Text(
-                        text = scaleError,
+                        text = displayError,
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.stressHigh
                     )

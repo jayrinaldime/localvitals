@@ -41,6 +41,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import retrofit2.HttpException
 
 enum class SyncStep {
@@ -715,10 +719,14 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
 
     suspend fun triggerRemoteScaleSync(mac: String): Result<ScaleSyncNowResponseDto> = withContext(dispatchers.io) {
         val resolved = resolveReachableBaseUrl().getOrElse { return@withContext Result.failure(it) }
-        runCatching {
+        try {
             val res = apiClientFactory.createService(resolved).syncScaleNow(mac)
             triggerForegroundSync()
-            res
+            Result.success(res)
+        } catch (exc: HttpException) {
+            Result.failure(IOException(extractScaleSyncErrorDetail(exc), exc))
+        } catch (exc: IOException) {
+            Result.failure(exc)
         }
     }
 
@@ -739,4 +747,20 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
         const val PULL_PAGE_DAYS = 30
         private const val MAX_PULL_PAGES = 60
     }
+}
+
+private fun extractScaleSyncErrorDetail(exc: HttpException): String {
+    val rawBody = runCatching { exc.response()?.errorBody()?.string() }.getOrNull()
+    if (!rawBody.isNullOrBlank()) {
+        val detail = runCatching {
+            Json.parseToJsonElement(rawBody)
+                .jsonObject["detail"]
+                ?.jsonPrimitive
+                ?.contentOrNull
+        }.getOrNull()
+        if (!detail.isNullOrBlank()) {
+            return detail
+        }
+    }
+    return "Server error (HTTP ${exc.code()})."
 }

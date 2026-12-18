@@ -958,6 +958,7 @@
     <string name="settings_scale_sync_now">Sync Scale Now</string>
     <string name="settings_scale_syncing">Syncing Scale…</string>
     <string name="settings_scale_sync_success_format">Scale synced (%1$d new)</string>
+    <string name="settings_scale_error_not_found">Smart scale could not be found nearby. Step on the scale to wake it and ensure it is within Bluetooth range of the home server.</string>
     <string name="settings_section_smart_tape">Smart Tape Measure</string>
     <string name="settings_tape_title">Renpho R-Y002 (Zero-Pairing)</string>
     <string name="settings_tape_subtitle">Auto-connects when awake during Body Measurement.</string>

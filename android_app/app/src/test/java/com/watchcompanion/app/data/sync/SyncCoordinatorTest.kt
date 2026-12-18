@@ -507,4 +507,32 @@ class SyncCoordinatorTest {
         assertTrue(body.contains("\"birth_year\":null"))
         assertTrue(body.contains("\"sex\":null"))
     }
+
+    @Test
+    fun `triggerRemoteScaleSync surfaces JSON detail on HTTP 502 instead of generic status`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val dispatchers = TestCoroutineDispatchers(dispatcher)
+        val clock = FakeClock(700L)
+        val scope = CoroutineScope(SupervisorJob() + dispatcher)
+        val (coordinator, prefs) = buildCoordinator(scope, dispatchers, clock)
+
+        val baseUrl = server.url("/").toString().trimEnd('/')
+        prefs.setServerUrls(localServerUrl = baseUrl, remoteServerUrl = "")
+
+        // 1=reachability check, 2=POST /api/v1/scales/{mac}/sync
+        server.enqueue(MockResponse().setBody("""{"sync_version":"v2","server_utc":700}"""))
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(502)
+                .setBody("""{"detail":"Scale sync failed: Device with address AA:BB:CC:DD:EE:FF was not found."}""")
+        )
+
+        val result = coordinator.triggerRemoteScaleSync("AA:BB:CC:DD:EE:FF")
+        assertTrue(result.isFailure)
+        val message = result.exceptionOrNull()?.message
+        assertEquals(
+            "Scale sync failed: Device with address AA:BB:CC:DD:EE:FF was not found.",
+            message
+        )
+    }
 }

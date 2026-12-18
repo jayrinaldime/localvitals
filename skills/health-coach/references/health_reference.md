@@ -1,4 +1,4 @@
-# Smartwatch Hardware & Health Metrics Reference
+# Health Coach Hardware, Metrics & Readiness Reference
 
 ## 1. Hardware Capabilities & Limits
 - **Form Factor:** Screenless band (`HK13_V1.0`, no display)
@@ -29,3 +29,22 @@
 | **Diet & Adaptive TDEE** | Goal-aware calorie/macro targets (`fat_loss`, `lean_bulk`, `recomp`, `maintenance`, `performance`), fixed `0%` (or `50%`) workout eat-back, and Weekly Adaptive TDEE estimated from logged intake and weight change over 14–28 days (`7,700 kcal/kg`). Alcoholic drinks auto-tag `#alcohol` in daily notes. |
 | **Workouts & Strength PRs** | App-started cardio streams 5s HR via `0x77`/`0x78` (Tanaka max HR `208 - 0.7 × age`). Strength tracks Epley 1RM (`w × (1 + r/30)`), `per_hand` `×2` tonnage, double-progression readiness (`ready_to_progress`), and weekly working sets by `muscle_group`/`target_muscle`. |
 | **Recovery Strain** | Compound anomaly flag when `z_RHR ≥ +1.2` AND `z_HRV ≤ -1.2` vs. 30-day baseline. |
+
+---
+
+## 3. Data-Readiness Minimum Windows
+
+| Analysis Module | Min. Duration | Required Data Streams |
+| --- | --- | --- |
+| `biweekly_review` | **14 days** | `food_logs` + `body_weight_logs` + workouts + sleep/HR |
+| `early_illness_detection` | **21 days** | Overnight `heart_rate_5m`, `hrv_30m`, `stress_30m`, `spo2_hourly` |
+| `post_meal_hr_energy` | **21 days** (~60 meals) | Timestamped `meal_entries` ($t_0$) + `heart_rate_5m`, `energy_scores_5m`, `activity_15m` |
+| `late_meal_sleep_impact` | **28 days** (~25 nights) | Timestamped `meal_entries` + overnight HR/HRV + `sleep_sessions` / `daily_notes` |
+| `caffeine_fluid_cutoff` | **28 days** (~25 nights) | Timestamped drink/caffeine logs + `water_logs` + `sleep_sessions` + `daily_notes` |
+| `neat_compensation` | **28 days** | `activity_15m` steps + `meal_entries` + `workout_sessions` |
+| `weekend_drift` | **28 days** (4+ weekends) | `sleep_sessions` / `daily_notes` + `meal_entries` + `activity_15m` |
+| `gym_session_predictors` | **42 days** (~18 workouts) | `workout_sessions` + prior 24h `meal_entries`, `sleep_sessions`, morning HRV |
+| `fatigue_deload_timing` | **42 days** | Weekly gym volume + overnight HR, HRV, stress, Energy Score |
+| `multi_sensor_sleep_calibration` | **84 days** (~90 labeled nights) | `daily_notes` ground-truth sleep times + `sleep_sessions`, HR, steps, HRV/stress |
+
+**Standardized `daily_notes` Confounder Tags:** `alcohol`, `late_caffeine`, `sick`, `travel`, `high_work_stress`, `sore`.

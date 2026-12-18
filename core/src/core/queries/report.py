@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from core.analytics.coach import compute_data_readiness
 from core.analytics.correlations import compute_correlation
 from core.analytics.metrics import format_duration_min
 from core.analytics.trends import (
@@ -26,7 +27,6 @@ from core.db.models import (
     WorkoutSession,
 )
 from core.queries.body import query_body_metrics_summary
-from core.queries.tape import query_body_measurements_summary
 from core.queries.device import (
     query_device_status,
     query_meta,
@@ -37,6 +37,7 @@ from core.queries.intraday import query_today_dashboard
 from core.queries.merge import resolve_user_in_session
 from core.queries.rollups import query_daily_rollups
 from core.queries.schemas import DailyMetricRow, TrendRangePreset
+from core.queries.tape import query_body_measurements_summary
 from core.queries.workouts import query_exercise_history_and_prs, query_weekly_volume
 
 REPORT_RANGE_DAYS: dict[TrendRangePreset, int] = {"7d": 7, "30d": 30, "90d": 90, "1y": 365}
@@ -644,5 +645,10 @@ def build_health_report(
         }
     except Exception:
         report["workouts"] = None
+
+    try:
+        report["readiness"] = compute_data_readiness(session, user.user_id, anchor_date=anchor_str)
+    except Exception:
+        report["readiness"] = None
 
     return report

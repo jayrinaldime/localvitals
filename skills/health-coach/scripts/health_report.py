@@ -1,4 +1,4 @@
-"""Health intelligence report helper for the `watch-health` skill.
+"""Health intelligence report helper for the `health-coach` skill.
 
 Fetches `GET <WATCH_API_URL>/api/v1/health-report` using Python stdlib only
 (storage-agnostic, zero `core` or database driver imports).
@@ -63,11 +63,36 @@ def build_remote_report(
     return report
 
 
+def build_readiness_report(
+    api_url: str,
+    *,
+    api_token: str | None = None,
+    user: str | None = None,
+    target_date: str | None = None,
+    timeout: float = 30.0,
+) -> dict[str, Any]:
+    params: dict[str, Any] = {}
+    if target_date:
+        params["date"] = target_date
+    if user:
+        params["user"] = user
+    report = api_request(
+        api_url,
+        "/api/v1/analytics/readiness",
+        token=api_token,
+        params=params,
+        timeout=timeout,
+    )
+    report["source"] = {"mode": "remote_api", "api_url": api_url}
+    return report
+
+
 def build_report(
     range_preset: str = "30d",
     target_date: str | None = None,
     step_goal: int = 8000,
     include_incomplete: bool = False,
+    readiness_only: bool = False,
     api_url: str | None = None,
     api_token: str | None = None,
     user: str | None = None,
@@ -78,6 +103,13 @@ def build_report(
         raise WatchApiError(
             "WATCH_API_URL is not configured. Set WATCH_API_URL in your environment, "
             f"pass --api-url, or add WATCH_API_URL=http://<host>:8765 to {DEFAULT_SKILL_ENV_FILE}."
+        )
+    if readiness_only:
+        return build_readiness_report(
+            resolved_url,
+            api_token=resolved_token,
+            user=resolved_user,
+            target_date=target_date,
         )
     return build_remote_report(
         resolved_url,
@@ -92,7 +124,7 @@ def build_report(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Generate a JSON health report via the remote Watch Health HTTP API."
+        description="Generate a JSON health report via the remote LocalVitals Health Coach API."
     )
     parser.add_argument(
         "--range",
@@ -107,6 +139,11 @@ def main(argv: list[str] | None = None) -> int:
         "--include-incomplete",
         action="store_true",
         help="Include days with <50%% wear coverage in trend calculations",
+    )
+    parser.add_argument(
+        "--readiness",
+        action="store_true",
+        help="Return only per-domain data-readiness gating status",
     )
     parser.add_argument("--api-url", default=None, help="Remote backend URL (or set WATCH_API_URL)")
     parser.add_argument(
@@ -123,6 +160,7 @@ def main(argv: list[str] | None = None) -> int:
             target_date=args.date,
             step_goal=args.step_goal,
             include_incomplete=args.include_incomplete,
+            readiness_only=args.readiness,
             api_url=args.api_url,
             api_token=args.api_token,
             user=args.user,

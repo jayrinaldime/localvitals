@@ -216,6 +216,14 @@ def get_sync_version_token(session: Session, user_id: int | None = None) -> str:
             ),
             {"uid": user_id},
         ).first()
+        intervention_row = session.execute(
+            text(
+                "SELECT SUM(CASE WHEN deleted_utc IS NULL THEN 1 ELSE 0 END), "
+                "COALESCE(MAX(updated_utc), 0), COALESCE(MAX(deleted_utc), 0) "
+                "FROM coach_interventions WHERE user_id = :uid"
+            ),
+            {"uid": user_id},
+        ).first()
     else:
         energy_row = session.execute(
             text("SELECT COALESCE(MAX(computed_utc), 0) FROM energy_scores_5m")
@@ -268,6 +276,13 @@ def get_sync_version_token(session: Session, user_id: int | None = None) -> str:
                 "(SELECT COALESCE(MAX(updated_utc), 0) FROM body_tape_presets)"
             )
         ).first()
+        intervention_row = session.execute(
+            text(
+                "SELECT SUM(CASE WHEN deleted_utc IS NULL THEN 1 ELSE 0 END), "
+                "COALESCE(MAX(updated_utc), 0), COALESCE(MAX(deleted_utc), 0) "
+                "FROM coach_interventions"
+            )
+        ).first()
 
     cfg_row = session.execute(
         text("SELECT COUNT(*), COALESCE(MAX(updated_utc), 0) FROM device_configs")
@@ -317,6 +332,7 @@ def get_sync_version_token(session: Session, user_id: int | None = None) -> str:
         *(int(v or 0) for v in (diet_row or (0, 0, 0, 0, 0))),
         *(int(v or 0) for v in (workout_row or (0, 0, 0, 0, 0))),
         *(int(v or 0) for v in (tape_row or (0, 0, 0, 0))),
+        *(int(v or 0) for v in (intervention_row or (0, 0, 0))),
     ]
     return ":".join(str(p) for p in parts)
 

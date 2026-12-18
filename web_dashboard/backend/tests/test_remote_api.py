@@ -133,7 +133,7 @@ def test_watch_api_diet_cli_commands(monkeypatch: object, capsys: object) -> Non
     import importlib.util
 
     script_path = (
-        Path(__file__).resolve().parents[3] / "skills" / "watch-health" / "scripts" / "watch_api.py"
+        Path(__file__).resolve().parents[3] / "skills" / "health-coach" / "scripts" / "watch_api.py"
     )
     spec = importlib.util.spec_from_file_location("watch_api_mod", script_path)
     assert spec is not None and spec.loader is not None

@@ -9,7 +9,7 @@ re_toolkit/ghidra_projects/
 *.db-wal
 *.sqlite*
 sqlite:/
-data/
+/data/
 
 # Secrets, local environment & personal host inventory
 .env

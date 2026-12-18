@@ -30,7 +30,9 @@ import com.watchcompanion.app.data.sync.SyncProgress
 import com.watchcompanion.app.ui.theme.ThemeMode
 import java.io.File
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeParseException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -295,12 +297,16 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
         sex: String? = null,
         weightUnit: String? = null,
         heightUnit: String? = null,
-        tapeUnit: String? = null
+        tapeUnit: String? = null,
+        birthDate: String? = null
     ) {
         val current = _uiState.value.activeProfile ?: return
         val trimmedName = displayName.trim()
         if (trimmedName.isEmpty()) return
-        if (birthYear != null && birthYear !in MIN_BIRTH_YEAR..MAX_BIRTH_YEAR) return
+        val normalizedBirthDate = birthDate?.trim()?.takeIf { it.isNotEmpty() }
+        if (normalizedBirthDate != null && !isValidBirthDate(normalizedBirthDate)) return
+        val resolvedBirthYear = normalizedBirthDate?.take(4)?.toIntOrNull() ?: birthYear
+        if (resolvedBirthYear != null && resolvedBirthYear !in MIN_BIRTH_YEAR..MAX_BIRTH_YEAR) return
         val normalizedSex = sex?.takeIf { it in ALLOWED_SEX_VALUES }
         viewModelScope.launch {
             val updated = current.copy(
@@ -310,7 +316,8 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
                 heightUnit = heightUnit ?: current.heightUnit,
                 tapeUnit = tapeUnit ?: current.tapeUnit,
                 timezone = timezone.trim().ifEmpty { current.timezone },
-                birthYear = birthYear,
+                birthYear = resolvedBirthYear,
+                birthDate = normalizedBirthDate,
                 sex = normalizedSex,
                 updatedUtc = deps.clock.nowEpochSeconds(),
                 profileSyncState = SyncState.PENDING_PUSH
@@ -392,11 +399,15 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
         weightUnit: String? = null,
         heightUnit: String? = null,
         tapeUnit: String? = null,
+        birthDate: String? = null,
         onSuccess: () -> Unit = {}
     ) {
         val trimmedName = displayName.trim()
         if (trimmedName.isEmpty()) return
-        if (birthYear != null && birthYear !in MIN_BIRTH_YEAR..MAX_BIRTH_YEAR) return
+        val normalizedBirthDate = birthDate?.trim()?.takeIf { it.isNotEmpty() }
+        if (normalizedBirthDate != null && !isValidBirthDate(normalizedBirthDate)) return
+        val resolvedBirthYear = normalizedBirthDate?.take(4)?.toIntOrNull() ?: birthYear
+        if (resolvedBirthYear != null && resolvedBirthYear !in MIN_BIRTH_YEAR..MAX_BIRTH_YEAR) return
         val normalizedSex = sex?.takeIf { it in ALLOWED_SEX_VALUES }
         viewModelScope.launch {
             _uiState.update { it.copy(isCreatingProfile = true, profileActionError = null) }
@@ -404,7 +415,8 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
                 displayName = trimmedName,
                 unitSystem = unitSystem,
                 timezone = timezone,
-                birthYear = birthYear,
+                birthYear = resolvedBirthYear,
+                birthDate = normalizedBirthDate,
                 sex = normalizedSex,
                 weightUnit = weightUnit,
                 heightUnit = heightUnit,
@@ -556,5 +568,15 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
         const val MAX_BIRTH_YEAR = 2100
         const val DEFAULT_CURRENT_YEAR = 2026
         val ALLOWED_SEX_VALUES = setOf("male", "female", "other")
+
+        fun isValidBirthDate(raw: String): Boolean {
+            if (!Regex("""^\d{4}-\d{2}-\d{2}$""").matches(raw)) return false
+            return try {
+                val parsed = LocalDate.parse(raw)
+                parsed.year in MIN_BIRTH_YEAR..MAX_BIRTH_YEAR
+            } catch (_: DateTimeParseException) {
+                false
+            }
+        }
     }
 }

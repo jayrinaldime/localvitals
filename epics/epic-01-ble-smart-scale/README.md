@@ -1,6 +1,6 @@
 # Epic 1: Bluetooth Smart Scale Integration (Omron `KRD-703T` / `HBF-702T`)
 
-**Status:** `Ongoing` *(Stories 1.1–1.5 completed; Story 1.6 software scaffolding ready, awaiting live `KRD-703T` hardware verification gate)*
+**Status:** `Ongoing` *(Stories 1.1–1.5 completed; Story 1.6 software implementation complete including bonded `0x181C` UDS `push_profile` & `ScaleSyncScheduler` auto-push, awaiting live `KRD-703T` hardware verification gate)*
 
 ## Goal
 Integrate the Omron `KRD-703T` / `HBF-702T` 8-electrode smart body composition scale into LocalVitals end-to-end — using an extensible `BleScaleDriver` registry in `core/`, strictly read-only WLP sync after unlock (matching `openScale`), standard BLE Battery (`0x180F`/`0x2A19`) readout, strictly sequential shared-adapter scheduling in `sync_server` with configurable battery-saving rate limits (`30 min` check / `4 h`–`24 h` post-new-data cooldown / daily cap), source-aware database storage (`manual` = Weight + BMI only; `ble_scale` = 14 hardware + 9 derived metrics), range-aware statistics (`1D`, `30D`, `90D`, `1Y` deltas + Min/Max/Mean/Median), **Settings → Smart Scales** Web UI, Android mobile-pull viewer, `watchctl scale` / `watch-health` troubleshooting & pairing support, and gated Phase 6 profile write-back.

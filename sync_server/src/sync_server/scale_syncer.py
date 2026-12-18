@@ -17,12 +17,13 @@ from core.ble.discovery import resolve_ble_adapter
 from core.ble.scales import (
     BleScaleDriver,
     ScaleSecretStore,
+    ScaleSlotProfile,
     ScaleSyncResult,
     get_scale_driver,
 )
 from core.ble.scales.omron_wlp import BleakScaleTransport
 from core.db.models import ScaleSyncSetting
-from core.db.repository import WatchRepository
+from core.db.repository import WatchRepository, compute_profile_sync_hash
 
 LOGGER = logging.getLogger(__name__)
 
@@ -37,6 +38,7 @@ class ScaleSyncOutcome:
     new_records: int = 0
     skipped_duplicate: int = 0
     battery_pct: int | None = None
+    profiles_pushed: int = 0
     error: str | None = None
 
 
@@ -44,6 +46,7 @@ ConnectAndSyncFn = Callable[
     [BleScaleDriver, ScaleSecretStore, str, list[int] | None, str],
     Awaitable[ScaleSyncResult],
 ]
+PushProfileFn = Callable[[BleScaleDriver, str, ScaleSlotProfile], Awaitable[None]]
 ScaleMqttPublisherFn = Callable[[str, int | None, dict[str, dict[str, Any]]], None]
 
 
@@ -56,6 +59,8 @@ async def _default_connect_and_sync(
     *,
     adapter: str | None = None,
     timeout_sec: float = 20.0,
+    pending_profiles: list[tuple[int, str, str | None, str | None, float | None]] | None = None,
+    pushed_slots: list[tuple[int, str]] | None = None,
 ) -> ScaleSyncResult:
     resolved_adapter = await resolve_ble_adapter(adapter)
     kwargs: dict[str, Any] = {"timeout": timeout_sec}
@@ -63,13 +68,32 @@ async def _default_connect_and_sync(
         kwargs["adapter"] = resolved_adapter
     async with BleakClient(device_mac, **kwargs) as client:
         transport = BleakScaleTransport(client)
-        return await driver.sync(
+        result = await driver.sync(
             transport,
             secret_store,
             device_mac,
             slots=slots,
             timezone_name=timezone_name,
         )
+        for slot_idx, desired_hash, birth_date, sex, height_cm in pending_profiles or ():
+            try:
+                await driver.push_profile(
+                    transport,
+                    slot_idx,
+                    birth_date=birth_date,
+                    sex=sex,
+                    height_cm=height_cm,
+                )
+                if pushed_slots is not None:
+                    pushed_slots.append((slot_idx, desired_hash))
+            except Exception as exc:
+                LOGGER.warning(
+                    "Scale UDS profile push failed for %s slot %d: %s",
+                    device_mac,
+                    slot_idx,
+                    exc,
+                )
+        return result
 
 
 class ScaleSyncScheduler:
@@ -84,6 +108,7 @@ class ScaleSyncScheduler:
         secrets_dir: Path | None = None,
         adapter: str | None = None,
         connect_and_sync_fn: ConnectAndSyncFn | None = None,
+        push_profile_fn: PushProfileFn | None = None,
         mqtt_publisher: ScaleMqttPublisherFn | None = None,
     ) -> None:
         self._repo = repo
@@ -91,6 +116,7 @@ class ScaleSyncScheduler:
         self._secret_store = secret_store or ScaleSecretStore(secrets_dir or Path("data/secrets"))
         self._adapter = adapter
         self._connect_and_sync_fn = connect_and_sync_fn
+        self._push_profile_fn = push_profile_fn
         self._mqtt_publisher = mqtt_publisher
 
     @staticmethod
@@ -124,14 +150,44 @@ class ScaleSyncScheduler:
         device_mac: str,
         slots: list[int] | None,
         timezone_name: str,
+        *,
+        pending_profiles: list[tuple[int, str, str | None, str | None, float | None]] | None = None,
+        pushed_slots: list[tuple[int, str]] | None = None,
     ) -> ScaleSyncResult:
         last_exc: Exception | None = None
         for attempt in range(2):
             try:
                 if self._connect_and_sync_fn is not None:
-                    return await self._connect_and_sync_fn(
+                    result = await self._connect_and_sync_fn(
                         driver, self._secret_store, device_mac, slots, timezone_name
                     )
+                    if self._push_profile_fn is not None:
+                        for slot_idx, desired_hash, birth_date, sex, height_cm in (
+                            pending_profiles or ()
+                        ):
+                            try:
+                                await self._push_profile_fn(
+                                    driver,
+                                    device_mac,
+                                    ScaleSlotProfile(
+                                        slot_index=slot_idx,
+                                        birth_date=birth_date,
+                                        sex=sex,
+                                        height_cm=height_cm,
+                                    ),
+                                )
+                                if pushed_slots is not None:
+                                    pushed_slots.append((slot_idx, desired_hash))
+                            except Exception as exc:
+                                LOGGER.warning(
+                                    "Scale UDS profile push failed for %s slot %d: %s",
+                                    device_mac,
+                                    slot_idx,
+                                    exc,
+                                )
+                    return result
+                if pushed_slots is not None:
+                    pushed_slots.clear()
                 return await _default_connect_and_sync(
                     driver,
                     self._secret_store,
@@ -139,6 +195,8 @@ class ScaleSyncScheduler:
                     slots,
                     timezone_name,
                     adapter=self._adapter,
+                    pending_profiles=pending_profiles,
+                    pushed_slots=pushed_slots,
                 )
             except Exception as exc:
                 last_exc = exc
@@ -195,6 +253,22 @@ class ScaleSyncScheduler:
         default_user = self._repo.get_default_user()
         tz_name = default_user.timezone if default_user else "UTC"
 
+        pending_profiles: list[tuple[int, str, str | None, str | None, float | None]] = []
+        for m in mappings:
+            if m.user_id is None:
+                continue
+            user = self._repo.get_user(m.user_id)
+            if user is None:
+                continue
+            desired_hash = compute_profile_sync_hash(user.birth_date, user.sex, user.height_cm)
+            if m.profile_synced_hash != desired_hash and (
+                user.birth_date is not None or user.sex is not None or user.height_cm is not None
+            ):
+                pending_profiles.append(
+                    (m.slot_index, desired_hash, user.birth_date, user.sex, user.height_cm)
+                )
+
+        pushed_slots: list[tuple[int, str]] = []
         async with self._ble_lock:
             new_count = (
                 (settings.attempts_today_count + 1)
@@ -210,7 +284,12 @@ class ScaleSyncScheduler:
             )
             try:
                 result = await self._run_driver_sync_with_retry(
-                    driver, device_mac, mapped_slots, tz_name
+                    driver,
+                    device_mac,
+                    mapped_slots,
+                    tz_name,
+                    pending_profiles=pending_profiles,
+                    pushed_slots=pushed_slots,
                 )
             except Exception as exc:
                 LOGGER.warning("Scale sync failed for %s: %s", device_mac, exc)
@@ -221,6 +300,10 @@ class ScaleSyncScheduler:
                 )
 
         ingest_stats = self._repo.ingest_scale_sync_result(result, now_utc=ts)
+        for slot_idx, desired_hash in pushed_slots:
+            self._repo.mark_scale_slot_profile_synced(
+                device_mac, slot_idx, desired_hash, synced_utc=ts
+            )
         inserted = ingest_stats["inserted"]
         if inserted > 0:
             cooldown_until = ts + settings.post_data_cooldown_minutes * 60
@@ -244,6 +327,7 @@ class ScaleSyncScheduler:
             new_records=inserted,
             skipped_duplicate=ingest_stats["skipped_duplicate"],
             battery_pct=result.battery_pct,
+            profiles_pushed=len(pushed_slots),
         )
 
     def _build_profile_snapshots(

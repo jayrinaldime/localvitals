@@ -165,6 +165,17 @@ class BleScaleDriver(Protocol):
         timezone_name: str = "UTC",
     ) -> ScaleInspectResult: ...
 
+    async def push_profile(
+        self,
+        transport: ScaleTransportProtocol,
+        slot_index: int,
+        *,
+        birth_date: str | None = None,
+        sex: str | None = None,
+        height_cm: float | None = None,
+        consent_code: int = 0,
+    ) -> None: ...
+
 
 _DRIVER_REGISTRY: dict[str, BleScaleDriver] = {}
 

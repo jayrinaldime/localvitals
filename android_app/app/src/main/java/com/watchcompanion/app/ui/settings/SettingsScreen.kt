@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Refresh
@@ -43,6 +44,8 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -59,6 +62,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -105,7 +109,11 @@ import com.watchcompanion.app.ui.watch.WatchUiState
 import com.watchcompanion.app.ui.watch.rememberBlePermissionGate
 import com.watchcompanion.app.ui.watch.watchSettingsSectionItems
 import java.io.File
+import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeParseException
 import java.util.Locale
 
 @Composable
@@ -131,10 +139,10 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     onToggleOpenFoodFacts: (Boolean) -> Unit = {},
     onUpdateProfileDetailsWithUnits: (
-        (String, String, String, Int?, String?, String, String, String) -> Unit
+        (String, String, String, Int?, String?, String?, String?, String?, String?) -> Unit
     )? = null,
     onCreateProfileWithUnits: (
-        (String, String, String, Int?, String?, String, String, String, () -> Unit) -> Unit
+        (String, String, String, Int?, String?, String?, String?, String?, String?, () -> Unit) -> Unit
     )? = null,
     onRefreshScales: () -> Unit = {},
     onSyncScaleNow: (String) -> Unit = {},
@@ -344,9 +352,19 @@ fun SettingsScreen(
                 showProfileSheet = false
                 showAddProfileSheet = true
             },
-            onSaveDetails = { name, units, tz, birthYear, sex, wUnit, hUnit, tUnit ->
+            onSaveDetails = { name, units, tz, birthYear, birthDate, sex, wUnit, hUnit, tUnit ->
                 if (onUpdateProfileDetailsWithUnits != null) {
-                    onUpdateProfileDetailsWithUnits(name, units, tz, birthYear, sex, wUnit, hUnit, tUnit)
+                    onUpdateProfileDetailsWithUnits(
+                        name,
+                        units,
+                        tz,
+                        birthYear,
+                        sex,
+                        wUnit,
+                        hUnit,
+                        tUnit,
+                        birthDate
+                    )
                 } else {
                     onUpdateProfileDetails(name, units, tz, birthYear, sex)
                 }
@@ -366,9 +384,19 @@ fun SettingsScreen(
                 onClearProfileActionError()
                 showAddProfileSheet = false
             },
-            onCreate = { name, units, tz, birthYear, sex, wUnit, hUnit, tUnit ->
+            onCreate = { name, units, tz, birthYear, birthDate, sex, wUnit, hUnit, tUnit ->
                 if (onCreateProfileWithUnits != null) {
-                    onCreateProfileWithUnits(name, units, tz, birthYear, sex, wUnit, hUnit, tUnit) {
+                    onCreateProfileWithUnits(
+                        name,
+                        units,
+                        tz,
+                        birthYear,
+                        sex,
+                        wUnit,
+                        hUnit,
+                        tUnit,
+                        birthDate
+                    ) {
                         showAddProfileSheet = false
                     }
                 } else {
@@ -802,7 +830,7 @@ private fun ProfileEditorSheet(
     onLinkOfflineProfile: (UserProfileEntity) -> Unit,
     onRefreshProfiles: () -> Unit,
     onOpenAddProfile: () -> Unit,
-    onSaveDetails: (String, String, String, Int?, String?, String, String, String) -> Unit,
+    onSaveDetails: (String, String, String, Int?, String?, String?, String, String, String) -> Unit,
     onPickAvatar: (android.content.ContentResolver, android.net.Uri) -> Unit,
     onRemoveAvatar: () -> Unit
 ) {
@@ -822,11 +850,11 @@ private fun ProfileEditorSheet(
     var tapeUnit by remember(activeProfile?.userId) { mutableStateOf(resolvedUnits.tapeUnit.dbValue) }
     val unitSystem = if (weightUnit == "lb" && heightUnit == "ft_in") "imperial" else "metric"
     var timezone by remember(activeProfile?.userId) { mutableStateOf(activeProfile?.timezone ?: "UTC") }
-    var birthYearInput by remember(activeProfile?.userId) {
-        mutableStateOf(activeProfile?.birthYear?.toString().orEmpty())
+    var birthDateInput by remember(activeProfile?.userId) {
+        mutableStateOf(activeProfile?.birthDate ?: activeProfile?.birthYear?.toString().orEmpty())
     }
     var sex by remember(activeProfile?.userId) { mutableStateOf(activeProfile?.sex) }
-    val (parsedBirthYear, isBirthYearValid) = parseBirthYearInput(birthYearInput)
+    val (parsedBirthDate, parsedBirthYear, isBirthDateValid) = parseBirthDateInput(birthDateInput)
     val isOfflineActive = activeProfile?.userId == OFFLINE_USER_ID
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -890,11 +918,12 @@ private fun ProfileEditorSheet(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            BirthYearTextField(
-                value = birthYearInput,
-                onValueChange = { birthYearInput = it },
+            BirthDateField(
+                value = birthDateInput,
+                onValueChange = { birthDateInput = it },
+                parsedDate = parsedBirthDate,
                 parsedYear = parsedBirthYear,
-                isValid = isBirthYearValid,
+                isValid = isBirthDateValid,
                 currentYear = currentYear
             )
             SexSelector(selectedSex = sex, onSelect = { sex = it })
@@ -906,13 +935,14 @@ private fun ProfileEditorSheet(
                         unitSystem,
                         timezone,
                         parsedBirthYear,
+                        parsedBirthDate,
                         sex,
                         weightUnit,
                         heightUnit,
                         tapeUnit
                     )
                 },
-                enabled = displayName.isNotBlank() && isBirthYearValid && activeProfile != null,
+                enabled = displayName.isNotBlank() && isBirthDateValid && activeProfile != null,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("profile_save_btn"),
@@ -1114,7 +1144,7 @@ private fun AddProfileSheet(
     isCreating: Boolean,
     errorMessage: String?,
     onDismiss: () -> Unit,
-    onCreate: (String, String, String, Int?, String?, String, String, String) -> Unit
+    onCreate: (String, String, String, Int?, String?, String?, String, String, String) -> Unit
 ) {
     val colors = WatchTheme.colors
     var displayName by remember { mutableStateOf("") }
@@ -1123,9 +1153,9 @@ private fun AddProfileSheet(
     var tapeUnit by remember { mutableStateOf("cm") }
     val unitSystem = if (weightUnit == "lb" && heightUnit == "ft_in") "imperial" else "metric"
     var timezone by remember { mutableStateOf(ZoneId.systemDefault().id) }
-    var birthYearInput by remember { mutableStateOf("") }
+    var birthDateInput by remember { mutableStateOf("") }
     var sex by remember { mutableStateOf<String?>(null) }
-    val (parsedBirthYear, isBirthYearValid) = parseBirthYearInput(birthYearInput)
+    val (parsedBirthDate, parsedBirthYear, isBirthDateValid) = parseBirthDateInput(birthDateInput)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1170,11 +1200,12 @@ private fun AddProfileSheet(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            BirthYearTextField(
-                value = birthYearInput,
-                onValueChange = { birthYearInput = it },
+            BirthDateField(
+                value = birthDateInput,
+                onValueChange = { birthDateInput = it },
+                parsedDate = parsedBirthDate,
                 parsedYear = parsedBirthYear,
-                isValid = isBirthYearValid,
+                isValid = isBirthDateValid,
                 currentYear = currentYear
             )
             SexSelector(selectedSex = sex, onSelect = { sex = it })
@@ -1194,13 +1225,14 @@ private fun AddProfileSheet(
                         unitSystem,
                         timezone,
                         parsedBirthYear,
+                        parsedBirthDate,
                         sex,
                         weightUnit,
                         heightUnit,
                         tapeUnit
                     )
                 },
-                enabled = displayName.isNotBlank() && isBirthYearValid && !isCreating,
+                enabled = displayName.isNotBlank() && isBirthDateValid && !isCreating,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("add_profile_create_btn"),
@@ -1222,38 +1254,61 @@ private fun AddProfileSheet(
     }
 }
 
-private fun parseBirthYearInput(raw: String): Pair<Int?, Boolean> {
+private fun parseBirthDateInput(raw: String): Triple<String?, Int?, Boolean> {
     val trimmed = raw.trim()
-    if (trimmed.isEmpty()) return null to true
-    val parsed = trimmed.toIntOrNull()
-    val valid = parsed != null && parsed in SettingsViewModel.MIN_BIRTH_YEAR..SettingsViewModel.MAX_BIRTH_YEAR
-    return (if (valid) parsed else null) to valid
+    if (trimmed.isEmpty()) return Triple(null, null, true)
+    if (trimmed.length == 4 && trimmed.all { it.isDigit() }) {
+        val year = trimmed.toIntOrNull()
+        val valid = year != null && year in SettingsViewModel.MIN_BIRTH_YEAR..SettingsViewModel.MAX_BIRTH_YEAR
+        return Triple(null, if (valid) year else null, valid)
+    }
+    if (!Regex("""^\d{4}-\d{2}-\d{2}$""").matches(trimmed)) {
+        return Triple(null, null, false)
+    }
+    return try {
+        val parsed = LocalDate.parse(trimmed)
+        val valid = parsed.year in SettingsViewModel.MIN_BIRTH_YEAR..SettingsViewModel.MAX_BIRTH_YEAR
+        Triple(if (valid) parsed.toString() else null, if (valid) parsed.year else null, valid)
+    } catch (_: DateTimeParseException) {
+        Triple(null, null, false)
+    }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BirthYearTextField(
+private fun BirthDateField(
     value: String,
     onValueChange: (String) -> Unit,
+    parsedDate: String?,
     parsedYear: Int?,
     isValid: Boolean,
     currentYear: Int
 ) {
+    var showDatePicker by remember { mutableStateOf(false) }
     val labelText = if (parsedYear != null && parsedYear <= currentYear) {
-        stringResource(R.string.profile_birth_year_age_format, currentYear - parsedYear)
+        stringResource(R.string.profile_birth_date_age_format, currentYear - parsedYear)
     } else {
-        stringResource(R.string.profile_birth_year_label)
+        stringResource(R.string.profile_birth_date_label)
     }
     OutlinedTextField(
         value = value,
         onValueChange = { next ->
-            if (next.length <= 4 && next.all { it.isDigit() }) {
+            if (next.length <= 10 && next.all { it.isDigit() || it == '-' }) {
                 onValueChange(next)
             }
         },
         label = { Text(labelText) },
+        trailingIcon = {
+            IconButton(onClick = { showDatePicker = true }) {
+                Icon(
+                    imageVector = Icons.Rounded.CalendarToday,
+                    contentDescription = stringResource(R.string.profile_birth_date_pick_cd)
+                )
+            }
+        },
         isError = !isValid,
         supportingText = if (!isValid) {
-            { Text(stringResource(R.string.profile_birth_year_error)) }
+            { Text(stringResource(R.string.profile_birth_date_error)) }
         } else {
             null
         },
@@ -1263,6 +1318,43 @@ private fun BirthYearTextField(
             .fillMaxWidth()
             .testTag("profile_birth_year_input")
     )
+
+    if (showDatePicker) {
+        val initialMillis = remember(parsedDate, parsedYear) {
+            val seedDate = when {
+                parsedDate != null -> runCatching { LocalDate.parse(parsedDate) }.getOrNull()
+                parsedYear != null -> LocalDate.of(parsedYear, 1, 1)
+                else -> LocalDate.of((currentYear - 30).coerceAtLeast(1900), 1, 1)
+            }
+            seedDate?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
+        }
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            val picked = Instant.ofEpochMilli(millis)
+                                .atZone(ZoneOffset.UTC)
+                                .toLocalDate()
+                            onValueChange(picked.toString())
+                        }
+                        showDatePicker = false
+                    }
+                ) {
+                    Text(stringResource(R.string.action_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
 }
 
 @Composable

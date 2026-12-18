@@ -17,6 +17,9 @@ from core.ble.scales import (
     ScaleSecretStore,
     WlpUnlockError,
     decode_record_703t,
+    encode_uds_dob,
+    encode_uds_gender,
+    encode_uds_height,
     get_scale_driver,
     match_scale_driver,
     parse_index_block,
@@ -30,6 +33,11 @@ from core.ble.scales.omron_wlp import (
     ADDR_INDEX_BLOCK,
     CHR_BATTERY_LEVEL_UUID,
     CHR_DIS_MODEL_UUID,
+    CHR_UDS_DB_CHANGE_INC_UUID,
+    CHR_UDS_DOB_UUID,
+    CHR_UDS_GENDER_UUID,
+    CHR_UDS_HEIGHT_UUID,
+    CHR_UDS_UCP_UUID,
     CHR_UNLOCK_UUID,
     SVC_WEIGHT_SCALE_UUID,
     WLP_RX_CHARS,
@@ -141,6 +149,9 @@ class MockOmronWlpTransport:
         self.unlocked = False
         self.end_transmission_count = 0
         self.paired = False
+        self.uds_consent_status = 0x01
+        self.uds_db_inc = 4
+        self.uds_writes: dict[str, bytes] = {}
 
     async def start_notify(self, char_uuid: str, callback: Callable[[bytes], None]) -> None:
         self._callbacks[char_uuid.lower()] = callback
@@ -160,6 +171,8 @@ class MockOmronWlpTransport:
             return bytes([self.battery_pct])
         if cu == CHR_DIS_MODEL_UUID:
             return b"KRD-703T"
+        if cu == CHR_UDS_DB_CHANGE_INC_UUID:
+            return self.uds_db_inc.to_bytes(4, "little")
         return b""
 
     async def write_gatt_char(self, char_uuid: str, data: bytes, response: bool = True) -> None:
@@ -181,6 +194,21 @@ class MockOmronWlpTransport:
                     cb(bytes([0x81, 0x00]))
                 else:
                     cb(bytes([0x81, 0xFF]))
+            return
+
+        if cu == CHR_UDS_UCP_UUID:
+            self.uds_writes[cu] = data
+            cb = self._callbacks[CHR_UDS_UCP_UUID]
+            cb(bytes([0x20, data[0], self.uds_consent_status]))
+            return
+
+        if cu in (
+            CHR_UDS_DOB_UUID,
+            CHR_UDS_GENDER_UUID,
+            CHR_UDS_HEIGHT_UUID,
+            CHR_UDS_DB_CHANGE_INC_UUID,
+        ):
+            self.uds_writes[cu] = data
             return
 
         if cu in WLP_TX_CHARS:
@@ -386,5 +414,36 @@ def test_omron_driver_closes_session_on_read_error_and_rejects_bad_key(tmp_path:
         with pytest.raises(OmronWlpError):
             await driver.sync(err_transport, store, DUMMY_SCALE_MAC, slots=[1])
         assert err_transport.end_transmission_count == 1
+
+    asyncio.run(_run())
+
+
+def test_uds_profile_encoders_and_push_profile() -> None:
+    assert encode_uds_dob("1988-05-06") == bytes([0xC4, 0x07, 5, 6])
+    assert encode_uds_gender("M") == b"\x00"
+    assert encode_uds_gender("F") == b"\x01"
+    assert encode_uds_height(167.5) == (168).to_bytes(2, "little")
+
+    async def _run() -> None:
+        driver = OmronWlpDriver(timeout_sec=2.0)
+        transport = MockOmronWlpTransport()
+        await driver.push_profile(
+            transport,
+            1,
+            birth_date="1988-05-06",
+            sex="M",
+            height_cm=167.5,
+        )
+        assert transport.paired is True
+        assert transport.uds_writes[CHR_UDS_UCP_UUID] == bytes([0x02, 0x01, 0x00, 0x00])
+        assert transport.uds_writes[CHR_UDS_DOB_UUID] == bytes([0xC4, 0x07, 5, 6])
+        assert transport.uds_writes[CHR_UDS_GENDER_UUID] == b"\x00"
+        assert transport.uds_writes[CHR_UDS_HEIGHT_UUID] == (168).to_bytes(2, "little")
+        assert transport.uds_writes[CHR_UDS_DB_CHANGE_INC_UUID] == (5).to_bytes(4, "little")
+
+        rejected_transport = MockOmronWlpTransport()
+        rejected_transport.uds_consent_status = 0x05
+        with pytest.raises(OmronWlpError, match="Consent rejected"):
+            await driver.push_profile(rejected_transport, 1, sex="F")
 
     asyncio.run(_run())

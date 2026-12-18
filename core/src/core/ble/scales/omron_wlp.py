@@ -7,6 +7,7 @@ import contextlib
 import datetime
 import logging
 import os
+import struct
 from collections.abc import Callable
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -32,6 +33,13 @@ OMRON_COMPANY_ID = 0x020E
 OMRON_NAME_HINTS = ("blesmart", "omron", "hbf", "krd", "703t", "702t")
 
 SVC_WEIGHT_SCALE_UUID = "0000181d-0000-1000-8000-00805f9b34fb"
+SVC_UDS_UUID = "0000181c-0000-1000-8000-00805f9b34fb"
+CHR_UDS_DOB_UUID = "00002a85-0000-1000-8000-00805f9b34fb"
+CHR_UDS_GENDER_UUID = "00002a8c-0000-1000-8000-00805f9b34fb"
+CHR_UDS_HEIGHT_UUID = "00002a8e-0000-1000-8000-00805f9b34fb"
+CHR_UDS_DB_CHANGE_INC_UUID = "00002a99-0000-1000-8000-00805f9b34fb"
+CHR_UDS_USER_INDEX_UUID = "00002a9a-0000-1000-8000-00805f9b34fb"
+CHR_UDS_UCP_UUID = "00002a9f-0000-1000-8000-00805f9b34fb"
 SVC_BATTERY_UUID = "0000180f-0000-1000-8000-00805f9b34fb"
 CHR_BATTERY_LEVEL_UUID = "00002a19-0000-1000-8000-00805f9b34fb"
 
@@ -698,6 +706,99 @@ class OmronWlpDriver:
             if started:
                 await session.end_transmission()
             await session.close_notifications()
+
+    async def push_profile(
+        self,
+        transport: ScaleTransportProtocol,
+        slot_index: int,
+        *,
+        birth_date: str | None = None,
+        sex: str | None = None,
+        height_cm: float | None = None,
+        consent_code: int = 0,
+    ) -> None:
+        """Push user profile metadata to a scale slot via bonded 0x181C User Data Service."""
+        if not (1 <= slot_index <= 4):
+            raise ValueError(f"Slot index must be 1..4, got {slot_index}")
+        if birth_date is None and sex is None and height_cm is None:
+            return
+
+        dob_payload = encode_uds_dob(birth_date) if birth_date is not None else None
+        gender_payload = encode_uds_gender(sex) if sex is not None else None
+        height_payload = encode_uds_height(height_cm) if height_cm is not None else None
+
+        try:
+            await transport.pair()
+        except Exception as exc:
+            LOGGER.debug("transport.pair() skipped or already bonded: %s", exc)
+
+        ucp_queue: asyncio.Queue[bytes] = asyncio.Queue()
+
+        def _on_ucp(data: bytes) -> None:
+            ucp_queue.put_nowait(data)
+
+        await transport.start_notify(CHR_UDS_UCP_UUID, _on_ucp)
+        try:
+            consent_cmd = bytes([0x02, slot_index & 0xFF]) + consent_code.to_bytes(2, "little")
+            await transport.write_gatt_char(CHR_UDS_UCP_UUID, consent_cmd, response=True)
+            resp = await asyncio.wait_for(ucp_queue.get(), timeout=self._timeout_sec)
+            if len(resp) < 3 or resp[0] != 0x20 or resp[1] != 0x02:
+                raise OmronWlpError(f"Unexpected UDS UCP response: {resp.hex()}")
+            if resp[2] != 0x01:
+                raise OmronWlpError(
+                    f"UDS Consent rejected for slot {slot_index} (status=0x{resp[2]:02X})"
+                )
+
+            if dob_payload is not None:
+                await transport.write_gatt_char(CHR_UDS_DOB_UUID, dob_payload, response=True)
+            if gender_payload is not None:
+                await transport.write_gatt_char(CHR_UDS_GENDER_UUID, gender_payload, response=True)
+            if height_payload is not None:
+                await transport.write_gatt_char(CHR_UDS_HEIGHT_UUID, height_payload, response=True)
+
+            cur_inc = 0
+            with contextlib.suppress(Exception):
+                raw_inc = await transport.read_gatt_char(CHR_UDS_DB_CHANGE_INC_UUID)
+                if len(raw_inc) >= 4:
+                    cur_inc = int.from_bytes(raw_inc[:4], "little")
+            next_inc = (cur_inc + 1) & 0xFFFFFFFF
+            await transport.write_gatt_char(
+                CHR_UDS_DB_CHANGE_INC_UUID, next_inc.to_bytes(4, "little"), response=True
+            )
+        finally:
+            with contextlib.suppress(Exception):
+                await transport.stop_notify(CHR_UDS_UCP_UUID)
+
+
+def encode_uds_dob(birth_date: str) -> bytes:
+    """Encode YYYY-MM-DD into Bluetooth SIG 0x2A85 Date of Birth (uint16 LE year, uint8 m, d)."""
+    parts = birth_date.strip().split("-")
+    if len(parts) != 3:
+        raise ValueError(f"Invalid birth_date '{birth_date}'; expected YYYY-MM-DD")
+    year, month, day = int(parts[0]), int(parts[1]), int(parts[2])
+    if not (1900 <= year <= 2100 and 1 <= month <= 12 and 1 <= day <= 31):
+        raise ValueError(f"Out-of-range birth_date '{birth_date}'")
+    return struct.pack("<HBB", year, month, day)
+
+
+def encode_uds_gender(sex: str) -> bytes:
+    """Encode sex ('M'/'F'/'U') into Bluetooth SIG 0x2A8C Gender (0=M, 1=F, 2=Unspecified)."""
+    norm = sex.strip().upper()
+    if norm in ("M", "MALE"):
+        return b"\x00"
+    if norm in ("F", "FEMALE"):
+        return b"\x01"
+    if norm in ("U", "UNSPECIFIED", "OTHER"):
+        return b"\x02"
+    raise ValueError(f"Invalid sex '{sex}'; expected M, F, or U")
+
+
+def encode_uds_height(height_cm: float) -> bytes:
+    """Encode height_cm into Bluetooth SIG 0x2A8E Height (uint16 LE in 0.01 m / 1 cm)."""
+    val = round(float(height_cm))
+    if not (50 <= val <= 250):
+        raise ValueError(f"Out-of-range height_cm {height_cm}; expected 50..250 cm")
+    return struct.pack("<H", val)
 
 
 DEFAULT_OMRON_WLP_DRIVER: Any = register_scale_driver(OmronWlpDriver())

@@ -12,8 +12,8 @@ Safely verify how the Omron `KRD-703T` accepts on-device slot profile updates (`
   - Tested `0x181C` UDS (unbonded: `2a85`/`2a8c`/`2a8e` → GATT `0x80`, `2a9f` UCP → timeout) and WLP `0x01C0` EEPROM writes on empty Slot 4 (`0x0218` 24B, 16B+8B, 8B → all returned `rtype=0x81C0, res=0xE3`, EEPROM unchanged).
   - Verified live `0x01D0..0x022F` slot layout (`+3` sex: `0x01=Male, 0x00=Female` — fixed `parse_slot_profiles` inversion in `core/src/core/ble/scales/omron_wlp.py`; `+22..+23` checksum: `sum(0..21) & 0xFF` and `^ 0xFF`).
   - Documented findings in `docs/omron_krd703t_spec.md` and saved evidence in [`epics/epic-01-ble-smart-scale/artifacts/story-1.6-writeback-verification.txt`](./artifacts/story-1.6-writeback-verification.txt).
-- [ ] Implement `push_profile(slot_index, birth_date, sex, height_cm)` via OS-level BLE SMP bonding + `0x181C` UDS (blocked on WLP `0x01C0` returning `res=0xE3`).
-- [ ] Update `ScaleSyncScheduler` in `sync_server/` to push profile updates automatically once `0x181C` bonded write-back is implemented.
+- [x] Implement `push_profile(slot_index, birth_date, sex, height_cm)` via OS-level BLE SMP bonding + `0x181C` UDS (`OmronWlpDriver.push_profile` + `encode_uds_dob`/`encode_uds_gender`/`encode_uds_height` in `core/src/core/ble/scales/omron_wlp.py`).
+- [x] Update `ScaleSyncScheduler` in `sync_server/` to push profile updates automatically via `0x181C` UDS when `profile_synced_hash` is dirty, and wire `watchctl scale push-profile` in `cli/src/cli/scale.py`.
 - [x] Expose profile sync status (`Synced` vs. `Pending scale push`) in Web **Settings → Smart Scales** and add `watchctl scale push-profile` + `watch-health` skill support.
 
 ## Acceptance Criteria

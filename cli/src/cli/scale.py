@@ -130,10 +130,15 @@ def register_scale_subparser(sub: argparse._SubParsersAction[argparse.ArgumentPa
     p_set.add_argument("--max-attempts", type=int, default=None, help="Max daily attempts")
 
     p_push = scale_sub.add_parser(
-        "push-profile", help="Mark or push mapped user profile metadata to scale slot"
+        "push-profile", help="Push mapped user profile metadata to scale slot via 0x181C UDS"
     )
     p_push.add_argument("slot", type=int, choices=[1, 2, 3, 4], help="Scale user slot (1..4)")
     p_push.add_argument("--mac", default=None, help="Scale MAC (defaults to first registered)")
+    p_push.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Check profile sync status without connecting over BLE",
+    )
 
 
 def _resolve_scale_mac(repo: WatchRepository, mac_arg: str | None) -> str:
@@ -283,11 +288,30 @@ async def handle_scale_command(args: argparse.Namespace) -> int:
         if user is None:
             raise ValueError(f"Mapped user_id {m.user_id} not found.")
         desired_hash = compute_profile_sync_hash(user.birth_date, user.sex, user.height_cm)
-        status = "synced" if m.profile_synced_hash == desired_hash else "pending_hardware_gate"
+        if getattr(args, "dry_run", False):
+            status = "synced" if m.profile_synced_hash == desired_hash else "pending_scale_push"
+            print(
+                f"Slot {args.slot} ({user.slug}): status={status} | "
+                f"birth_date={user.birth_date} sex={user.sex} height_cm={user.height_cm}"
+            )
+            return 0
+        dev = repo.get_device(mac)
+        driver = get_scale_driver((dev.driver_id if dev else None) or "omron_krd703t_wlp")
+        if driver is None:
+            raise ValueError("Scale driver not registered.")
+        async with await _connect_scale(mac, adapter=adapter) as client:
+            transport = BleakScaleTransport(client)
+            await driver.push_profile(
+                transport,
+                args.slot,
+                birth_date=user.birth_date,
+                sex=user.sex,
+                height_cm=user.height_cm,
+            )
+        repo.mark_scale_slot_profile_synced(mac, args.slot, desired_hash)
         print(
-            f"Slot {args.slot} ({user.slug}): status={status} | "
-            f"birth_date={user.birth_date} sex={user.sex} height_cm={user.height_cm} | "
-            "note=live KRD-703T write-back protocol awaits Phase 6 hardware verification."
+            f"Slot {args.slot} ({user.slug}): status=synced | "
+            f"birth_date={user.birth_date} sex={user.sex} height_cm={user.height_cm}"
         )
         return 0
 

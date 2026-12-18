@@ -216,14 +216,32 @@ class SettingsViewModelTest {
         prefs.setActiveProfile(1L, "alex")
         vm.uiState.first { it.activeProfile?.userId == 1L }
 
-        vm.updateActiveProfileDetails("Alex", "metric", "UTC", birthYear = 1991, sex = "male")
-        val withBirth = database.profileDao().observeProfile(1L).first { it?.birthYear == 1991 }
+        vm.updateActiveProfileDetails(
+            "Alex",
+            "metric",
+            "UTC",
+            birthYear = 1991,
+            sex = "male",
+            birthDate = "1991-05-06"
+        )
+        val withBirth = database.profileDao().observeProfile(1L).first { it?.birthDate == "1991-05-06" }
         assertEquals(1991, withBirth?.birthYear)
+        assertEquals("1991-05-06", withBirth?.birthDate)
         assertEquals("male", withBirth?.sex)
 
-        vm.updateActiveProfileDetails("Alex", "metric", "UTC", birthYear = null, sex = null)
-        val cleared = database.profileDao().observeProfile(1L).first { it?.birthYear == null && it?.sex == null }
+        vm.updateActiveProfileDetails(
+            "Alex",
+            "metric",
+            "UTC",
+            birthYear = null,
+            sex = null,
+            birthDate = null
+        )
+        val cleared = database.profileDao().observeProfile(1L).first {
+            it?.birthYear == null && it?.birthDate == null && it?.sex == null
+        }
         assertNull(cleared?.birthYear)
+        assertNull(cleared?.birthDate)
         assertNull(cleared?.sex)
 
         vm.switchProfile(p2)

@@ -2,7 +2,7 @@
 
 **Epic:** [Epic 1 — Bluetooth Smart Scale Integration](./README.md)  
 **Phase:** Phase 6  
-**Status:** `Ongoing`
+**Status:** `Completed`
 
 ## Scope
 Safely verify how the Omron `KRD-703T` accepts on-device slot profile updates (`birth_date`, `sex`, `height_cm`) without risking EEPROM corruption, then wire automatic profile push from `sync_server` (and `watchctl scale` / `watch-health`) whenever a mapped user's profile changes in LocalVitals.

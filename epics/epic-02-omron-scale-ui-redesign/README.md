@@ -5,7 +5,7 @@
 ## Goal
 Overhaul the Omron `KRD-703T` / `HBF-702T` user experience across **Core/Backend**, **Android (`android_app/`)**, and **Web (`web_dashboard/`)** so every one of the **14 decoded hardware metrics** (`D-029`), **9 derived metrics**, and **4-bit hardware rating badges** (`Low / Normal / High / Very High`) is surfaced cleanly, each user profile can independently choose **Weight (`kg | lb`)**, **Height (`cm | ft/in`)**, and **Body Tape (`cm | in`)** units, mixed `Scale + Manual` weigh-ins behave seamlessly, and Web `/body` + `/device` achieve first-class **Dark & Light Mode** semantic theme parity.
 
-> **Finalized Specs:** [`roadmap/ble_body_weight_scale.md`](../../roadmap/ble_body_weight_scale.md) (Phase 5B) · [`docs/omron_krd703t_spec.md`](../../docs/omron_krd703t_spec.md)
+> **Finalized Specs:** [`roadmap/done/ble_body_weight_scale.md`](../../roadmap/done/ble_body_weight_scale.md) (Phase 5B) · [`docs/omron_krd703t_spec.md`](../../docs/omron_krd703t_spec.md)
 
 ## Story Dependency Flow
 

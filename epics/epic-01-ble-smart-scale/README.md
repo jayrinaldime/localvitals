@@ -1,6 +1,6 @@
 # Epic 1: Bluetooth Smart Scale Integration (Omron `KRD-703T` / `HBF-702T`)
 
-**Status:** `Ongoing` *(Stories 1.1–1.5 completed; Story 1.6 software implementation complete including bonded `0x181C` UDS `push_profile` & `ScaleSyncScheduler` auto-push, awaiting live `KRD-703T` hardware verification gate)*
+**Status:** `Completed` *(Stories 1.1–1.6 completed)*
 
 ## Goal
 Integrate the Omron `KRD-703T` / `HBF-702T` 8-electrode smart body composition scale into LocalVitals end-to-end — using an extensible `BleScaleDriver` registry in `core/`, strictly read-only WLP sync after unlock (matching `openScale`), standard BLE Battery (`0x180F`/`0x2A19`) readout, strictly sequential shared-adapter scheduling in `sync_server` with configurable battery-saving rate limits (`30 min` check / `4 h`–`24 h` post-new-data cooldown / daily cap), source-aware database storage (`manual` = Weight + BMI only; `ble_scale` = 14 hardware + 9 derived metrics), range-aware statistics (`1D`, `30D`, `90D`, `1Y` deltas + Min/Max/Mean/Median), **Settings → Smart Scales** Web UI, Android mobile-pull viewer, `watchctl scale` / `watch-health` troubleshooting & pairing support, and gated Phase 6 profile write-back.
@@ -26,7 +26,7 @@ flowchart LR
 | [Story 1.3](./story-1.3-sync-server-sequential-scheduler-and-mqtt.md) | Phase 3 | Sequential Shared-Adapter `ScaleSyncScheduler`, Rate Limiting &amp; Home Assistant MQTT | `[x]` Completed |
 | [Story 1.4](./story-1.4-cli-onboarding-troubleshooting-and-spec.md) | Phase 4 | `watchctl scale` Onboarding, Re-pair/Troubleshooting CLI &amp; Protocol Spec | `[x]` Completed |
 | [Story 1.5](./story-1.5-web-settings-body-ui-android-pull-and-skill.md) | Phase 5 | Web Settings → Smart Scales, `/body` Range Stats, Android Viewer &amp; `watch-health` Skill | `[x]` Completed |
-| [Story 1.6](./story-1.6-scale-profile-writeback.md) | Phase 6 | Scale Profile Write-Back Verification &amp; Sync (`birth_date`, `sex`, `height_cm`) | `[~]` Ongoing |
+| [Story 1.6](./story-1.6-scale-profile-writeback.md) | Phase 6 | Scale Profile Write-Back Verification &amp; Sync (`birth_date`, `sex`, `height_cm`) | `[x]` Completed |
 
 ## Automated Verification Gate (CI)
 - `uv run pytest` passes across `core/`, `sync_server/`, `cli/`, and `web_dashboard/` with anonymized golden 48-byte WLP fixtures and mock BLE transports.

@@ -1,8 +1,8 @@
 # Feature: Bluetooth Smart Scale (Omron KRD-703T / HBF-702T WLP Integration)
 
-> **Status:** Phases 1–5 & `D-029` 14-Metric Decoding Implemented; **Phase 5B UI Redesign Spec Finalized**; Phase 6 Profile Write-Back Gated (`epics/epic-01-ble-smart-scale/`)  
-> **Target Components:** `core/` (WLP BLE driver + body composition schema + analytics) + `sync_server/` (sequential shared-adapter scale syncer + Home Assistant MQTT) + `cli/` (`watchctl`) + `web_dashboard/` (`/body` UI & API) + `watch-health` skill *(BLE capture is server-only for MVP; `android_app/` receives synced readings via existing mobile pull)*  
-> **Related Roadmap:** [`device_digital_twin_architecture.md`](./device_digital_twin_architecture.md) · [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md) · [`body_measurement_3d_visualization.md`](./body_measurement_3d_visualization.md) · [`done/user_profiles_and_device_ownership.md`](./done/user_profiles_and_device_ownership.md) · [`satellite_ble_scanners.md`](./satellite_ble_scanners.md)
+> **Status:** Completed (`D-027`–`D-029`, Epics 1 & 2)  
+> **Target Components:** `core/` (WLP BLE driver + body composition schema + analytics) + `sync_server/` (sequential shared-adapter scale syncer + Home Assistant MQTT) + `cli/` (`watchctl`) + `web_dashboard/` (`/body` & `/device` UI & API) + `android_app/` (Body Scale sheets & mobile pull) + `watch-health` skill  
+> **Related Roadmap:** [`device_digital_twin_architecture.md`](../device_digital_twin_architecture.md) · [`body_metrics_and_blood_pressure.md`](../body_metrics_and_blood_pressure.md) · [`body_measurement_3d_visualization.md`](../body_measurement_3d_visualization.md) · [`user_profiles_and_device_ownership.md`](./user_profiles_and_device_ownership.md) · [`satellite_ble_scanners.md`](../satellite_ble_scanners.md)
 
 ---
 
@@ -14,7 +14,7 @@ Weighing yourself daily is a foundational health habit, and the **Omron KRD-703T
 
 ## Verified Hardware Protocol (`KRD-703T` / `HBF-702T`)
 
-Verified via clean-room testing with [`scripts/omron_scale_proto.py`](../scripts/omron_scale_proto.py) (referencing open-source `openScale` WLC/WLP framing):
+Verified via clean-room testing with [`scripts/omron_scale_proto.py`](../../scripts/omron_scale_proto.py) (referencing open-source `openScale` WLC/WLP framing):
 
 - **Advertisement Signature & Standby Behavior:** Local name `BLESmart_<group><model><mac>`, Omron SIG Company ID `0x020E`, advertised `0x181D` Weight Scale UUID. Live testing confirmed the `KRD-703T` continues low-power standby advertisements even when `unread == 0x00` and accepts bonded WLP connections while its display is off.
 - **Read-Only After Unlock (Matching `openScale`):** Like `oliexdev/openScale` (`OmronWlcHandler.kt` / `OmronLib.kt`), `core/` performs **no EEPROM writes after unlock** (no unread-flag clearing at `0x0230`) so a misread can never corrupt stored measurements. New records are identified server-side via natural-key deduplication.

@@ -2,7 +2,7 @@
 
 > **Status:** Planned (hardware selection in progress — evaluating BLE-capable blood glucose monitors)  
 > **Target Components:** `core/` (BLE driver + shared DB) + `sync_server/` + `cli/` (`watchctl`) + `web_dashboard/` + `android_app/` + `watch-health` skill  
-> **Related Roadmap:** [`blood_glucose_and_cgm.md`](./blood_glucose_and_cgm.md) · [`done/diet_and_calorie_tracking.md`](./done/diet_and_calorie_tracking.md) · [`ble_spo2_sensor.md`](./ble_spo2_sensor.md) · [`ble_blood_pressure_monitor.md`](./ble_blood_pressure_monitor.md) · [`ble_body_weight_scale.md`](./ble_body_weight_scale.md) · [`measurement_reminders.md`](./measurement_reminders.md)
+> **Related Roadmap:** [`blood_glucose_and_cgm.md`](./blood_glucose_and_cgm.md) · [`done/diet_and_calorie_tracking.md`](./done/diet_and_calorie_tracking.md) · [`ble_spo2_sensor.md`](./ble_spo2_sensor.md) · [`ble_blood_pressure_monitor.md`](./ble_blood_pressure_monitor.md) · [`ble_body_weight_scale.md`](./done/ble_body_weight_scale.md) · [`measurement_reminders.md`](./measurement_reminders.md)
 
 ---
 

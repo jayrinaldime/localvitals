@@ -37,7 +37,10 @@ data class AppPreferences(
     val lowBatteryNotifiedCycle: Boolean = false,
     val lowBatteryNotifiedAtUtc: Long? = null,
     val dietAutoTagAlcohol: Boolean = true,
-    val openFoodFactsDisabledUserIds: Set<Long> = emptySet()
+    val openFoodFactsDisabledUserIds: Set<Long> = emptySet(),
+    val tapeHapticChimeEnabled: Boolean = true,
+    val tapeOfflinePolicy: String = TAPE_OFFLINE_POLICY_ASK,
+    val tapeLastSeenEpochSec: Long? = null
 ) {
     fun isOpenFoodFactsEnabled(userId: Long): Boolean = userId !in openFoodFactsDisabledUserIds
 
@@ -47,6 +50,8 @@ data class AppPreferences(
         const val DEFAULT_LOW_BATTERY_THRESHOLD_PCT = 15
         const val MIN_LOW_BATTERY_THRESHOLD_PCT = 5
         const val MAX_LOW_BATTERY_THRESHOLD_PCT = 50
+        const val TAPE_OFFLINE_POLICY_ASK = "ask"
+        const val TAPE_OFFLINE_POLICY_IGNORE = "ignore"
         val ALLOWED_RETENTION_DAYS: Set<Int> = setOf(30, 90, 180, 365, 730, 1095)
     }
 }
@@ -88,7 +93,15 @@ class PreferencesRepository(
             openFoodFactsDisabledUserIds = prefs[Keys.OPEN_FOOD_FACTS_DISABLED_USER_IDS]
                 .orEmpty()
                 .mapNotNull { it.toLongOrNull() }
-                .toSet()
+                .toSet(),
+            tapeHapticChimeEnabled = prefs[Keys.TAPE_HAPTIC_CHIME_ENABLED] ?: true,
+            tapeOfflinePolicy = prefs[Keys.TAPE_OFFLINE_POLICY]
+                ?.takeIf {
+                    it == AppPreferences.TAPE_OFFLINE_POLICY_ASK ||
+                        it == AppPreferences.TAPE_OFFLINE_POLICY_IGNORE
+                }
+                ?: AppPreferences.TAPE_OFFLINE_POLICY_ASK,
+            tapeLastSeenEpochSec = prefs[Keys.TAPE_LAST_SEEN_EPOCH_SEC]
         )
     }
 
@@ -260,6 +273,24 @@ class PreferencesRepository(
         }
     }
 
+    suspend fun setTapeHapticChimeEnabled(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[Keys.TAPE_HAPTIC_CHIME_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setTapeOfflinePolicy(policy: String) {
+        dataStore.edit { prefs ->
+            prefs[Keys.TAPE_OFFLINE_POLICY] = policy
+        }
+    }
+
+    suspend fun setTapeLastSeenEpochSec(epochSec: Long) {
+        dataStore.edit { prefs ->
+            prefs[Keys.TAPE_LAST_SEEN_EPOCH_SEC] = epochSec
+        }
+    }
+
     private object Keys {
         val LOCAL_SERVER_URL = stringPreferencesKey("local_server_url")
         val REMOTE_SERVER_URL = stringPreferencesKey("remote_server_url")
@@ -278,5 +309,8 @@ class PreferencesRepository(
         val LOW_BATTERY_NOTIFIED_AT_UTC = longPreferencesKey("low_battery_notified_at_utc")
         val DIET_AUTO_TAG_ALCOHOL = booleanPreferencesKey("diet_auto_tag_alcohol")
         val OPEN_FOOD_FACTS_DISABLED_USER_IDS = stringSetPreferencesKey("open_food_facts_disabled_user_ids")
+        val TAPE_HAPTIC_CHIME_ENABLED = booleanPreferencesKey("tape_haptic_chime_enabled")
+        val TAPE_OFFLINE_POLICY = stringPreferencesKey("tape_offline_policy")
+        val TAPE_LAST_SEEN_EPOCH_SEC = longPreferencesKey("tape_last_seen_epoch_sec")
     }
 }

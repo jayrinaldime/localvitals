@@ -649,6 +649,145 @@ export function useBodySummary(
   });
 }
 
+export function useBodyMeasurementsSummary(
+  range: BodyRangePreset = "30d",
+  fromDate?: string,
+  toDate?: string,
+  limit = 500,
+) {
+  const { activeUserId } = useProfile();
+  return useQuery({
+    queryKey: ["body-tape-summary", activeUserId, range, fromDate ?? "", toDate ?? "", limit],
+    queryFn: () => {
+      const params = new URLSearchParams({ limit: String(limit), range });
+      if (fromDate) params.set("from", fromDate);
+      if (toDate) params.set("to", toDate);
+      appendUserParam(params, activeUserId);
+      return fetchJson<import("./types").BodyMeasurementsSummaryResponse>(
+        `/api/v1/body/measurements/summary?${params.toString()}`,
+      );
+    },
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+}
+
+export function useCreateTapeSession() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (payload: import("./types").BodyMeasurementSessionCreateRequest) => {
+      const params = new URLSearchParams();
+      appendUserParam(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<import("./types").BodyMeasurementSessionEntry>(
+        `/api/v1/body/measurements${qs ? `?${qs}` : ""}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      );
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["body-tape-summary"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useUpdateTapeSession() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({
+      sessionId,
+      payload,
+    }: {
+      sessionId: number;
+      payload: import("./types").BodyMeasurementSessionUpdateRequest;
+    }) => {
+      const params = new URLSearchParams();
+      appendUserParam(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<import("./types").BodyMeasurementSessionEntry>(
+        `/api/v1/body/measurements/${sessionId}${qs ? `?${qs}` : ""}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      );
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["body-tape-summary"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useDeleteTapeSession() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (sessionId: number) => {
+      const params = new URLSearchParams();
+      appendUserParam(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<{ session_id: number; deleted: boolean }>(
+        `/api/v1/body/measurements/${sessionId}${qs ? `?${qs}` : ""}`,
+        { method: "DELETE" },
+      );
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["body-tape-summary"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+    },
+  });
+}
+
+export function useUpsertTapeCustomPart() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: ({ slotKey, label }: { slotKey: string; label: string }) => {
+      const params = new URLSearchParams();
+      appendUserParam(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<import("./types").TapeCustomPartEntry>(
+        `/api/v1/body/measurements/custom-parts/${slotKey}${qs ? `?${qs}` : ""}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ label }),
+        },
+      );
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["body-tape-summary"] });
+    },
+  });
+}
+
+export function useDeleteTapeCustomPart() {
+  const qc = useQueryClient();
+  const { activeUserId } = useProfile();
+  return useMutation({
+    mutationFn: (slotKey: string) => {
+      const params = new URLSearchParams();
+      appendUserParam(params, activeUserId);
+      const qs = params.toString();
+      return fetchJson<{ slot_key: string; deleted: boolean }>(
+        `/api/v1/body/measurements/custom-parts/${slotKey}${qs ? `?${qs}` : ""}`,
+        { method: "DELETE" },
+      );
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["body-tape-summary"] });
+    },
+  });
+}
+
 export function useCreateWeightLog() {
   const qc = useQueryClient();
   const { activeUserId } = useProfile();

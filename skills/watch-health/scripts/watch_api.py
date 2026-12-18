@@ -448,6 +448,63 @@ def _cmd_body_weight_add(args: argparse.Namespace) -> dict[str, Any]:
     )
 
 
+def _cmd_body_measurements_summary(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    return api_request(
+        url,
+        "/api/v1/body/measurements/summary",
+        token=token,
+        params=_user_params(user, {"range": args.range, "limit": args.limit}),
+    )
+
+
+def _cmd_body_measurements_list(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    return api_request(
+        url,
+        "/api/v1/body/measurements",
+        token=token,
+        params=_user_params(user, {"limit": args.limit}),
+    )
+
+
+def _cmd_body_measurements_add(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    import datetime as dt
+
+    parts: dict[str, float] = {}
+    for spec in args.parts:
+        if "=" not in spec:
+            raise RuntimeError(f"Invalid --part '{spec}'. Use key=value.")
+        k, v = spec.split("=", 1)
+        val = float(v)
+        parts[k.strip()] = round(val * 2.54 if args.unit == "in" else val, 2)
+    payload = {
+        "local_date": args.date or dt.date.today().isoformat(),
+        "parts": parts,
+        "notes": args.notes or "",
+    }
+    return api_request(
+        url,
+        "/api/v1/body/measurements",
+        method="POST",
+        token=token,
+        params=_user_params(user),
+        body=payload,
+    )
+
+
+def _cmd_body_measurements_delete(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    return api_request(
+        url,
+        f"/api/v1/body/measurements/{args.session_id}",
+        method="DELETE",
+        token=token,
+        params=_user_params(user),
+    )
+
+
 def _cmd_profile_update(args: argparse.Namespace) -> dict[str, Any]:
     url, token, user = _require_url(args)
     users = api_request(url, "/api/v1/users", token=token)
@@ -1253,6 +1310,27 @@ def build_parser() -> argparse.ArgumentParser:
     p_bhd = bh_sub.add_parser("delete", help="Delete a height log by ID")
     p_bhd.add_argument("log_id", type=int)
     p_bhd.set_defaults(handler=_cmd_body_height_delete)
+
+    p_bm = body_sub.add_parser("measurements", help="Read, log, or delete body tape measurements")
+    bm_sub = p_bm.add_subparsers(dest="measurements_action", required=True)
+    p_bms = bm_sub.add_parser(
+        "summary", help="Fetch tape circumference summary, ratios, and Biggest Impact"
+    )
+    p_bms.add_argument("--range", choices=["1d", "30d", "90d", "1y", "all"], default="30d")
+    p_bms.add_argument("--limit", type=int, default=100)
+    p_bms.set_defaults(handler=_cmd_body_measurements_summary)
+    p_bml = bm_sub.add_parser("list", help="List tape measurement sessions")
+    p_bml.add_argument("--limit", type=int, default=30)
+    p_bml.set_defaults(handler=_cmd_body_measurements_list)
+    p_bma = bm_sub.add_parser("add", help="Log a tape measurement session")
+    p_bma.add_argument("--part", dest="parts", action="append", required=True, help="key=value")
+    p_bma.add_argument("--unit", choices=["cm", "in"], default="cm")
+    p_bma.add_argument("--date", default=None, help="YYYY-MM-DD (default: today)")
+    p_bma.add_argument("--notes", default="")
+    p_bma.set_defaults(handler=_cmd_body_measurements_add)
+    p_bmd = bm_sub.add_parser("delete", help="Delete a tape session by ID")
+    p_bmd.add_argument("session_id", type=int)
+    p_bmd.set_defaults(handler=_cmd_body_measurements_delete)
 
     p_diet = sub.add_parser("diet", help="Read or log diet summaries, meals, and nutrition goals")
     diet_sub = p_diet.add_subparsers(dest="diet_action", required=True)

@@ -10,6 +10,8 @@ import com.watchcompanion.app.ble.WifiSsidProvider
 import com.watchcompanion.app.ble.WorkoutBleForegroundService
 import com.watchcompanion.app.ble.WorkoutBleSessionController
 import com.watchcompanion.app.ble.WorkoutBleSessionDependencies
+import com.watchcompanion.app.ble.tape.RenphoTapeBleClient
+import com.watchcompanion.app.ble.tape.RenphoTapeClient
 import com.watchcompanion.app.ble.transport.AndroidGattTransport
 import com.watchcompanion.app.ble.transport.BleScanner
 import com.watchcompanion.app.ble.transport.GattTransportFactory
@@ -40,6 +42,7 @@ import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
 /**
  * Manual dependency injection container owned by [com.watchcompanion.app.WatchCompanionApp].
@@ -67,6 +70,7 @@ interface AppContainer {
     val watchScanner: WatchScanner
     val watchBleManager: WatchBleManager
     val workoutBleSessionController: WorkoutBleSessionController
+    val renphoTapeClient: RenphoTapeClient
     val batteryAlertNotifier: BatteryAlertNotifier
     val openFoodFactsClient: OpenFoodFactsClient
     val barcodeLookupRepository: BarcodeLookupRepository
@@ -217,6 +221,19 @@ class DefaultAppContainer(
 
     override val watchScanner: WatchScanner by lazy {
         BleScanner(appContext)
+    }
+
+    override val renphoTapeClient: RenphoTapeClient by lazy {
+        RenphoTapeBleClient(
+            context = appContext,
+            clock = clock,
+            dispatchers = dispatchers,
+            onSeenTimestamp = { ts ->
+                applicationScope.launch {
+                    preferencesRepository.setTapeLastSeenEpochSec(ts)
+                }
+            }
+        )
     }
 
     override val watchBleManager: WatchBleManager by lazy {

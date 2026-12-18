@@ -6,11 +6,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.watchcompanion.app.ble.BleHandoffController
 import com.watchcompanion.app.ble.BleHandoffState
+import com.watchcompanion.app.ble.tape.RenphoTapeClient
+import com.watchcompanion.app.ble.tape.TapeConnectionState
 import com.watchcompanion.app.core.AppContainer
 import com.watchcompanion.app.core.Clock
 import com.watchcompanion.app.data.local.AvatarStorage
 import com.watchcompanion.app.data.local.WatchDatabase
 import com.watchcompanion.app.data.local.entity.AvatarSyncState
+import com.watchcompanion.app.data.local.entity.BodyTapeCustomPartEntity
 import com.watchcompanion.app.data.local.entity.OFFLINE_USER_ID
 import com.watchcompanion.app.data.local.entity.SyncState
 import com.watchcompanion.app.data.local.entity.UserProfileEntity
@@ -46,7 +49,8 @@ data class SettingsDependencies(
     val retentionPruner: RetentionPruner,
     val syncCoordinator: SyncCoordinator,
     val bleHandoffController: BleHandoffController,
-    val clock: Clock
+    val clock: Clock,
+    val renphoTapeClient: RenphoTapeClient? = null
 ) {
     constructor(container: AppContainer) : this(
         database = container.database,
@@ -58,7 +62,8 @@ data class SettingsDependencies(
         retentionPruner = container.retentionPruner,
         syncCoordinator = container.syncCoordinator,
         bleHandoffController = container.bleHandoffController,
-        clock = container.clock
+        clock = container.clock,
+        renphoTapeClient = container.renphoTapeClient
     )
 }
 
@@ -91,7 +96,12 @@ data class SettingsUiState(
     val isLoadingScales: Boolean = false,
     val isSyncingScale: Boolean = false,
     val scaleSyncMessage: String? = null,
-    val scaleError: String? = null
+    val scaleError: String? = null,
+    val tapeHapticChimeEnabled: Boolean = true,
+    val tapeOfflinePolicy: String = AppPreferences.TAPE_OFFLINE_POLICY_ASK,
+    val tapeLastSeenEpochSec: Long? = null,
+    val tapeNearby: Boolean = false,
+    val tapeCustomParts: Map<String, String> = emptyMap()
 )
 
 @Suppress("TooManyFunctions")
@@ -106,6 +116,7 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
         refreshDiagnostics()
     }
 
+    @Suppress("LongMethod")
     private fun observeState() {
         viewModelScope.launch {
             combine(
@@ -132,6 +143,9 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
                     retentionDays = prefs.retentionDays,
                     themeMode = prefs.themeMode,
                     openFoodFactsEnabled = active?.let { prefs.isOpenFoodFactsEnabled(it.userId) } ?: true,
+                    tapeHapticChimeEnabled = prefs.tapeHapticChimeEnabled,
+                    tapeOfflinePolicy = prefs.tapeOfflinePolicy,
+                    tapeLastSeenEpochSec = prefs.tapeLastSeenEpochSec,
                     lastWatchSyncUtc = prefs.lastWatchSyncUtc,
                     nowEpochSeconds = deps.clock.nowEpochSeconds(),
                     currentYear = Instant.ofEpochSecond(deps.clock.nowEpochSeconds())
@@ -145,6 +159,32 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
         viewModelScope.launch {
             deps.bleHandoffController.currentWifiSsid.collect { ssid ->
                 _uiState.update { it.copy(currentWifiSsid = ssid) }
+            }
+        }
+        deps.renphoTapeClient?.let { client ->
+            viewModelScope.launch {
+                client.connectionState.collect { state ->
+                    val nearby = state is TapeConnectionState.Nearby || state is TapeConnectionState.Connected
+                    _uiState.update { it.copy(tapeNearby = nearby) }
+                }
+            }
+        }
+        viewModelScope.launch {
+            var observedUserId: Long? = null
+            var customPartsJob: kotlinx.coroutines.Job? = null
+            _uiState.collect { st ->
+                val uid = st.activeProfile?.userId
+                if (uid != null && uid != observedUserId) {
+                    observedUserId = uid
+                    customPartsJob?.cancel()
+                    customPartsJob = viewModelScope.launch {
+                        deps.database.tapeDao().observeCustomParts(uid).collect { rows ->
+                            _uiState.update { cur ->
+                                cur.copy(tapeCustomParts = rows.associate { it.slotKey to it.label })
+                            }
+                        }
+                    }
+                }
             }
         }
         viewModelScope.launch {
@@ -181,6 +221,50 @@ class SettingsViewModel(private val deps: SettingsDependencies) : ViewModel() {
         val userId = _uiState.value.activeProfile?.userId ?: return
         viewModelScope.launch {
             deps.preferencesRepository.setOpenFoodFactsEnabled(userId, enabled)
+        }
+    }
+
+    fun setTapeHapticChimeEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            deps.preferencesRepository.setTapeHapticChimeEnabled(enabled)
+        }
+    }
+
+    fun setTapeOfflinePolicy(policy: String) {
+        viewModelScope.launch {
+            deps.preferencesRepository.setTapeOfflinePolicy(policy)
+        }
+    }
+
+    fun saveCustomTapeParts(labelsBySlot: Map<String, String>) {
+        val userId = _uiState.value.activeProfile?.userId ?: return
+        viewModelScope.launch {
+            val now = deps.clock.nowEpochSeconds()
+            val dao = deps.database.tapeDao()
+            for (i in 1..6) {
+                val slotKey = "custom_$i"
+                val clean = labelsBySlot[slotKey]?.trim().orEmpty()
+                val existing = dao.findCustomPartBySlot(userId, slotKey)
+                if (clean.isEmpty()) {
+                    if (existing != null && existing.deletedUtc == null) {
+                        dao.softDeleteCustomPart(userId, slotKey, now)
+                    }
+                } else {
+                    dao.upsertCustomPart(
+                        BodyTapeCustomPartEntity(
+                            userId = userId,
+                            clientUuid = existing?.clientUuid ?: java.util.UUID.randomUUID().toString(),
+                            slotKey = slotKey,
+                            label = clean,
+                            createdUtc = existing?.createdUtc ?: now,
+                            updatedUtc = now,
+                            deletedUtc = null,
+                            syncState = SyncState.PENDING_PUSH
+                        )
+                    )
+                }
+            }
+            deps.syncCoordinator.triggerForegroundSync()
         }
     }
 

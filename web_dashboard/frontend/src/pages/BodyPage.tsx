@@ -2,21 +2,27 @@ import type { EChartsCoreOption } from "echarts";
 import { ChevronDown, Plus, Ruler, Scale, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
+  useBodyMeasurementsSummary,
   useBodySummary,
   useCreateHeightLog,
+  useCreateTapeSession,
   useCreateWeightLog,
   useDeleteHeightLog,
+  useDeleteTapeSession,
   useDeleteWeightLog,
   useUpdateHeightLog,
+  useUpdateTapeSession,
   useUpdateWeightLog,
 } from "../api/client";
 import type {
   BmiCategory,
   BodyHeightLogEntry,
+  BodyMeasurementSessionEntry,
   BodyRangePreset,
   BodyWeightLogEntry,
   HeightUnit,
   OmronRating,
+  TapeUnit,
   WeightUnit,
 } from "../api/types";
 import {
@@ -28,10 +34,13 @@ import {
   formatWeightNum,
   formatWeightVal,
 } from "../components/body/BodyScaleModals";
+import { BodyTapeSessionModal } from "../components/body/BodyTapeSessionModal";
+import { BodyTapeTab } from "../components/body/BodyTapeTab";
 import { EChartBox } from "../components/charts/EChartBox";
 import { useProfile } from "../state/profile";
 
 type BodyRange = BodyRangePreset;
+type BodySubTab = "weight_scale" | "tape";
 type CompChartMode = "fat_muscle" | "lean_fat" | "visceral" | "segmental";
 type HistoryTab = "weight" | "height";
 
@@ -75,6 +84,7 @@ function bmiBadgeClass(category: BmiCategory | null): string {
 
 export function BodyPage() {
   const { activeUser } = useProfile();
+  const [subTab, setSubTab] = useState<BodySubTab>("weight_scale");
   const [range, setRange] = useState<BodyRange>("90d");
   const [compMode, setCompMode] = useState<CompChartMode>("fat_muscle");
   const [historyTab, setHistoryTab] = useState<HistoryTab>("weight");
@@ -88,21 +98,34 @@ export function BodyPage() {
     open: boolean;
     editing: BodyHeightLogEntry | null;
   }>({ open: false, editing: null });
+  const [tapeModalState, setTapeModalState] = useState<{
+    open: boolean;
+    editing: BodyMeasurementSessionEntry | null;
+  }>({ open: false, editing: null });
   const [scaleDetailEntry, setScaleDetailEntry] = useState<BodyWeightLogEntry | null>(null);
 
   const { data: summary, isLoading, error } = useBodySummary(undefined, undefined, 500, range);
+  const { data: tapeSummary } = useBodyMeasurementsSummary(range);
   const createWeight = useCreateWeightLog();
   const updateWeight = useUpdateWeightLog();
   const deleteWeight = useDeleteWeightLog();
   const createHeight = useCreateHeightLog();
   const updateHeight = useUpdateHeightLog();
   const deleteHeight = useDeleteHeightLog();
+  const createTapeSession = useCreateTapeSession();
+  const updateTapeSession = useUpdateTapeSession();
+  const deleteTapeSession = useDeleteTapeSession();
 
   const unitSystem = summary?.unit_system ?? activeUser?.unit_system ?? "metric";
   const weightUnit: WeightUnit =
     summary?.weight_unit ?? activeUser?.weight_unit ?? (unitSystem === "imperial" ? "lb" : "kg");
   const heightUnit: HeightUnit =
     summary?.height_unit ?? activeUser?.height_unit ?? (unitSystem === "imperial" ? "ft_in" : "cm");
+  const tapeUnit: TapeUnit =
+    tapeSummary?.tape_unit ??
+    summary?.tape_unit ??
+    activeUser?.tape_unit ??
+    (unitSystem === "imperial" ? "in" : "cm");
 
   const latestWeight = summary?.latest_weight ?? null;
   const latestScale =
@@ -299,9 +322,28 @@ export function BodyPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="viz-pill inline-flex rounded-xl p-1 text-xs font-medium">
-            <span className="rounded-lg bg-sky-500/20 px-3 py-1 text-sky-400">
+            <button
+              type="button"
+              onClick={() => setSubTab("weight_scale")}
+              className={`rounded-lg px-3 py-1 transition ${
+                subTab === "weight_scale"
+                  ? "bg-sky-500/20 font-semibold text-sky-400"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
               Weight &amp; Scale
-            </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab("tape")}
+              className={`rounded-lg px-3 py-1 transition ${
+                subTab === "tape"
+                  ? "bg-sky-500/20 font-semibold text-sky-400"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              Tape Measurements
+            </button>
           </div>
           <div className="viz-pill inline-flex rounded-xl p-1 text-xs">
             {(["1d", "30d", "90d", "1y", "all"] as BodyRange[]).map((r) => (
@@ -333,6 +375,17 @@ export function BodyPage() {
           </button>
           {logMenuOpen && (
             <div className="viz-card absolute right-0 z-30 mt-2 w-48 p-1.5 shadow-xl text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setLogMenuOpen(false);
+                  setTapeModalState({ open: true, editing: null });
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[var(--text-primary)] hover:bg-sky-500/10"
+              >
+                <Ruler className="h-3.5 w-3.5 text-sky-400" />
+                Log Tape Session
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -371,7 +424,20 @@ export function BodyPage() {
         </div>
       )}
 
-      {!isLoading && !error && (
+      {!isLoading && !error && subTab === "tape" && (
+        <BodyTapeTab
+          tapeSummary={tapeSummary}
+          bodySummary={summary}
+          tapeUnit={tapeUnit}
+          weightUnit={weightUnit}
+          onEditSession={(session) => setTapeModalState({ open: true, editing: session })}
+          onDeleteSession={(sid) => {
+            void deleteTapeSession.mutateAsync(sid);
+          }}
+        />
+      )}
+
+      {!isLoading && !error && subTab === "weight_scale" && (
         <>
           {/* 4-Card KPI Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -835,6 +901,34 @@ export function BodyPage() {
       )}
 
       {/* Modals */}
+      <BodyTapeSessionModal
+        open={tapeModalState.open}
+        editing={tapeModalState.editing}
+        tapeUnit={tapeUnit}
+        customParts={tapeSummary?.custom_parts ?? []}
+        isSaving={
+          createTapeSession.isPending || updateTapeSession.isPending || deleteTapeSession.isPending
+        }
+        onSave={async (payload) => {
+          if (tapeModalState.editing) {
+            await updateTapeSession.mutateAsync({
+              sessionId: tapeModalState.editing.session_id,
+              payload,
+            });
+          } else {
+            await createTapeSession.mutateAsync(payload);
+          }
+        }}
+        onDelete={
+          tapeModalState.editing
+            ? async (sid) => {
+                await deleteTapeSession.mutateAsync(sid);
+              }
+            : undefined
+        }
+        onClose={() => setTapeModalState({ open: false, editing: null })}
+      />
+
       {weightModalState.open && (
         <ManualWeightModal
           editing={weightModalState.editing}

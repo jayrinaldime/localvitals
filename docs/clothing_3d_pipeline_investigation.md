@@ -1,7 +1,7 @@
 # Clothing Size Parsing & Blender 3D Garment Pipeline Investigation
 
 > **Date:** 2026-12-06  
-> **Related Roadmap:** [`roadmap/clothing_size_and_3d_tryon.md`](../roadmap/clothing_size_and_3d_tryon.md) · [`roadmap/body_measurement_3d_visualization.md`](../roadmap/body_measurement_3d_visualization.md) · [`roadmap/ble_body_tape_measure.md`](../roadmap/ble_body_tape_measure.md)  
+> **Related Roadmap:** [`roadmap/clothing_size_and_3d_tryon.md`](../roadmap/clothing_size_and_3d_tryon.md) · [`roadmap/body_measurement_3d_visualization.md`](../roadmap/body_measurement_3d_visualization.md) · [`roadmap/ble_body_tape_measure.md`](../roadmap/done/ble_body_tape_measure.md)  
 > **POC Script:** [`scripts/blender_garment_poc/build_garment_glb.py`](../scripts/blender_garment_poc/build_garment_glb.py) · [`scripts/blender_garment_poc/README.md`](../scripts/blender_garment_poc/README.md)  
 > **Ingestion Skill:** [`.agents/skills/clothing-product-inspector/SKILL.md`](../.agents/skills/clothing-product-inspector/SKILL.md)  
 > **3D Prototype Integration:** Branch `prototype/body-3d-visualization` (`body_3d_prototype/src/body/garmentFit.ts`, `BodyViewport.tsx`, `App.tsx`)

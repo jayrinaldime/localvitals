@@ -12,4 +12,4 @@
 | --- | --- | --- | --- |
 | [Epic 1](./epic-01-ble-smart-scale/README.md) | Bluetooth Smart Scale Integration (Omron `KRD-703T` / `HBF-702T`) | 6 | `[~]` Ongoing |
 | [Epic 2](./epic-02-omron-scale-ui-redesign/README.md) | Omron Smart Scale UI Redesign, Independent Profile Units &amp; Rating Badges | 3 | `[x]` Completed |
-| [Epic 3](./epic-03-ble-body-tape-measure/README.md) | Bluetooth Smart Body Tape Measure (Renpho `R-Y002`) | 4 | `[ ]` Todo |
+| [Epic 3](./epic-03-ble-body-tape-measure/README.md) | Bluetooth Smart Body Tape Measure (Renpho `R-Y002`) | 4 | `[x]` Completed |

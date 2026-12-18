@@ -289,6 +289,7 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
             .filter { it.deviceMac in assignedMacs }
         val dietBatch = DietSyncHandler.collectPending(database, userId)
         val workoutBatch = WorkoutSyncHandler.collectPending(database, userId)
+        val tapeBatch = BodyMeasurementSyncHandler.collectPending(database, userId)
         val telemetryByMac = collectPendingTelemetryByMac(userId, assignedMacs)
 
         val hasEditable = pendingNotes.isNotEmpty() ||
@@ -296,7 +297,8 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
             pendingHeights.isNotEmpty() ||
             pendingDesired.isNotEmpty() ||
             dietBatch.isNotEmpty ||
-            workoutBatch.isNotEmpty
+            workoutBatch.isNotEmpty ||
+            tapeBatch.isNotEmpty
 
         if (!hasEditable && telemetryByMac.isEmpty()) {
             return
@@ -321,6 +323,7 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
                 desired = pendingDesired,
                 dietBatch = dietBatch,
                 workoutBatch = workoutBatch,
+                tapeBatch = tapeBatch,
                 telemetryBatch = telemetryBatch
             )
             service.mobilePush(userSlug = userSlug, request = request)
@@ -329,6 +332,7 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
                 markEditableSynced(userId, pendingNotes, pendingWeights, pendingHeights, pendingDesired)
                 DietSyncHandler.markSynced(database, userId, dietBatch)
                 WorkoutSyncHandler.markSynced(database, userId, workoutBatch)
+                BodyMeasurementSyncHandler.markSynced(database, userId, tapeBatch)
             }
             if (telemetryBatch != null) {
                 database.telemetrySyncDao().markAllTelemetrySynced(userId, telemetryBatch.sourceDeviceMac)
@@ -541,6 +545,7 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
         }
         DietSyncHandler.mergePulledPage(database, userId, page, deps.mealPhotoStorage)
         WorkoutSyncHandler.mergePulledPage(database, userId, page)
+        BodyMeasurementSyncHandler.mergePulledPage(database, userId, page)
     }
 
     private suspend fun mergeTelemetryPage(userId: Long, page: MobileSyncPullResponseDto) {

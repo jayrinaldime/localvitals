@@ -1458,3 +1458,155 @@ export interface WorkoutSessionDetailDto extends WorkoutSessionSummaryDto {
   items: WorkoutSessionItemDto[];
   hr_samples: Array<{ measured_ts_utc: number; bpm: number; hr_zone: number | null }>;
 }
+
+// ---------------------------------------------------------------------------
+// Body Tape Measurements (Renpho R-Y002 / Manual)
+// ---------------------------------------------------------------------------
+
+export type TapePartKey =
+  | "neck"
+  | "shoulder"
+  | "right_arm"
+  | "left_arm"
+  | "chest"
+  | "waist"
+  | "abdomen"
+  | "hip"
+  | "right_thigh"
+  | "left_thigh"
+  | "right_calf"
+  | "left_calf"
+  | "custom_1"
+  | "custom_2"
+  | "custom_3"
+  | "custom_4"
+  | "custom_5"
+  | "custom_6";
+
+export type TapeCustomSlotKey =
+  | "custom_1"
+  | "custom_2"
+  | "custom_3"
+  | "custom_4"
+  | "custom_5"
+  | "custom_6";
+
+export interface BodyMeasurementPartDto {
+  measurement_id: number;
+  client_uuid: string;
+  part_key: string;
+  value_cm: number;
+  source: "ble_tape_measure" | "manual";
+  updated_utc: number;
+}
+
+export interface BodyMeasurementSessionEntry {
+  session_id: number;
+  client_uuid: string;
+  user_id: number;
+  local_date: string;
+  measured_ts_utc: number;
+  source: "ble_tape_measure" | "manual";
+  source_device_mac: string | null;
+  notes: string;
+  parts: Record<string, number>;
+  items: BodyMeasurementPartDto[];
+  created_utc: number;
+  updated_utc: number;
+}
+
+export interface BodyMeasurementSessionCreateRequest {
+  local_date: string;
+  measured_ts_utc?: number | null;
+  source?: "ble_tape_measure" | "manual";
+  notes?: string;
+  parts: Record<string, number>;
+}
+
+export interface BodyMeasurementSessionUpdateRequest {
+  local_date?: string;
+  measured_ts_utc?: number;
+  notes?: string;
+  parts?: Record<string, number | null>;
+}
+
+export interface TapeCustomPartEntry {
+  custom_part_id: number;
+  client_uuid: string;
+  slot_key: TapeCustomSlotKey;
+  label: string;
+  updated_utc: number;
+}
+
+export interface TapePresetEntry {
+  preset_id: number;
+  client_uuid: string;
+  name: string;
+  part_keys: string[];
+  sort_order: number;
+  updated_utc: number;
+}
+
+export interface TapePartLatestDto {
+  part_key: string;
+  label: string;
+  latest_cm: number;
+  latest_date: string;
+  previous_cm: number | null;
+  delta_cm: number | null;
+  delta_pct: number | null;
+  min_cm: number | null;
+  max_cm: number | null;
+  start_cm: number | null;
+}
+
+export interface TapeLimbSymmetryDto {
+  limb: string;
+  label: string;
+  left_part_key: string;
+  right_part_key: string;
+  left_cm: number | null;
+  right_cm: number | null;
+  diff_cm: number | null;
+  abs_diff_cm: number | null;
+  pct_diff: number | null;
+}
+
+export interface TapeRatiosDto {
+  whtr: number | null;
+  whtr_status: string | null;
+  whr: number | null;
+  chest_to_waist: number | null;
+  shoulder_to_waist: number | null;
+  navy_body_fat_pct: number | null;
+}
+
+export interface TapeBiggestImpactItem {
+  part_key: string;
+  label: string;
+  start_cm: number;
+  latest_cm: number;
+  delta_cm: number;
+  delta_pct: number;
+}
+
+export interface TapeTrendPoint {
+  local_date: string;
+  parts: Record<string, number>;
+}
+
+export interface BodyMeasurementsSummaryResponse {
+  user_id: number;
+  tape_unit: TapeUnit;
+  range_key: string;
+  session_count: number;
+  latest_session: BodyMeasurementSessionEntry | null;
+  latest_parts: Record<string, TapePartLatestDto>;
+  ratios: TapeRatiosDto;
+  limb_symmetry: TapeLimbSymmetryDto[];
+  biggest_impact: TapeBiggestImpactItem[];
+  trend: TapeTrendPoint[];
+  sessions: BodyMeasurementSessionEntry[];
+  custom_parts: TapeCustomPartEntry[];
+  presets: TapePresetEntry[];
+}

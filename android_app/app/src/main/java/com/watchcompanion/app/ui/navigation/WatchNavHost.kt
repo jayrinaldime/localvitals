@@ -56,6 +56,8 @@ import com.watchcompanion.app.ui.logs.DailyNotesViewModel
 import com.watchcompanion.app.ui.logs.DietScreen
 import com.watchcompanion.app.ui.logs.DietTodayActions
 import com.watchcompanion.app.ui.logs.NotesScreen
+import com.watchcompanion.app.ui.logs.TapeCaptureScreen
+import com.watchcompanion.app.ui.logs.TapeCaptureViewModel
 import com.watchcompanion.app.ui.onboarding.InitialSyncOverlay
 import com.watchcompanion.app.ui.onboarding.LocalProfileSetupScreen
 import com.watchcompanion.app.ui.onboarding.OnboardingViewModel
@@ -238,7 +240,18 @@ fun WatchAppShell(
                 composable<WatchRoute.Body> {
                     BodyTabDestination(
                         container = container,
-                        bodyLogsViewModel = viewModels.bodyLogs
+                        bodyLogsViewModel = viewModels.bodyLogs,
+                        onOpenTapeCapture = { sessionUuid ->
+                            navController.navigate(WatchRoute.TapeCapture(sessionUuid))
+                        }
+                    )
+                }
+                composable<WatchRoute.TapeCapture> { backStackEntry ->
+                    val route = backStackEntry.toRoute<WatchRoute.TapeCapture>()
+                    TapeCaptureDestination(
+                        container = container,
+                        route = route,
+                        onBackClick = { navController.popBackStack() }
                     )
                 }
                 composable<WatchRoute.Settings> {
@@ -610,6 +623,9 @@ private fun SettingsTabDestination(
         onToggleOpenFoodFacts = settingsViewModel::setOpenFoodFactsEnabled,
         onRefreshScales = settingsViewModel::refreshScales,
         onSyncScaleNow = settingsViewModel::syncScaleNow,
+        onToggleTapeHapticChime = settingsViewModel::setTapeHapticChimeEnabled,
+        onSelectTapeOfflinePolicy = settingsViewModel::setTapeOfflinePolicy,
+        onSaveCustomTapeParts = settingsViewModel::saveCustomTapeParts,
         onBackClick = onBackClick,
         watchUiState = watchState,
         watchCallbacks = watchCallbacks
@@ -714,7 +730,11 @@ private fun NotesTabDestination(container: AppContainer?, dailyNotesViewModel: D
 }
 
 @Composable
-private fun BodyTabDestination(container: AppContainer?, bodyLogsViewModel: BodyLogsViewModel?) {
+private fun BodyTabDestination(
+    container: AppContainer?,
+    bodyLogsViewModel: BodyLogsViewModel?,
+    onOpenTapeCapture: (String?) -> Unit = {}
+) {
     if (container == null || bodyLogsViewModel == null) {
         BodyPlaceholderScreen()
         return
@@ -731,7 +751,45 @@ private fun BodyTabDestination(container: AppContainer?, bodyLogsViewModel: Body
         onSaveHeightMetric = bodyLogsViewModel::saveHeightMetric,
         onSaveHeightImperial = bodyLogsViewModel::saveHeightImperial,
         onDeleteHeight = bodyLogsViewModel::deleteHeight,
-        onUpdateScaleNotes = bodyLogsViewModel::updateScaleNotes
+        onUpdateScaleNotes = bodyLogsViewModel::updateScaleNotes,
+        onOpenTapeCapture = onOpenTapeCapture,
+        onDeleteTapeSession = bodyLogsViewModel::deleteTapeSession
+    )
+}
+
+@Composable
+private fun TapeCaptureDestination(
+    container: AppContainer?,
+    route: WatchRoute.TapeCapture,
+    onBackClick: () -> Unit,
+    vm: TapeCaptureViewModel? = container?.let {
+        viewModel(
+            key = "tape_capture_${route.sessionClientUuid ?: "new"}"
+        ) {
+            TapeCaptureViewModel(it, route.sessionClientUuid)
+        }
+    }
+) {
+    if (vm == null) {
+        onBackClick()
+        return
+    }
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    TapeCaptureScreen(
+        uiState = state,
+        effects = vm.effects,
+        onStartBle = vm::startBleCapture,
+        onStopBle = vm::stopBleCapture,
+        onSelectPart = vm::selectPart,
+        onUpdateManualDialCm = vm::updateManualDialCm,
+        onLockReading = vm::lockCurrentReading,
+        onSaveSession = vm::saveSession,
+        onSelectPreset = vm::selectPreset,
+        onSavePreset = vm::savePreset,
+        onDeletePreset = vm::deletePreset,
+        onBackClick = onBackClick,
+        onImportOffline = vm::importOfflineRecords,
+        onDiscardOffline = vm::discardOfflineRecords
     )
 }
 

@@ -597,6 +597,14 @@ data class MobileSyncPushRequestDto(
     val bodyWeightLogs: List<MobileBodyWeightDto> = emptyList(),
     @SerialName("body_height_logs")
     val bodyHeightLogs: List<MobileBodyHeightDto> = emptyList(),
+    @SerialName("body_measurement_sessions")
+    val bodyMeasurementSessions: List<MobileBodyMeasurementSessionDto> = emptyList(),
+    @SerialName("body_measurements")
+    val bodyMeasurements: List<MobileBodyMeasurementDto> = emptyList(),
+    @SerialName("body_tape_custom_parts")
+    val bodyTapeCustomParts: List<MobileTapeCustomPartDto> = emptyList(),
+    @SerialName("body_tape_presets")
+    val bodyTapePresets: List<MobileTapePresetDto> = emptyList(),
     @SerialName("desired_device_configs")
     val desiredDeviceConfigs: List<MobileDesiredConfigDto> = emptyList(),
     @SerialName("food_items")
@@ -953,6 +961,14 @@ data class MobileSyncPullResponseDto(
     val bodyWeightLogs: List<MobileBodyWeightDto> = emptyList(),
     @SerialName("body_height_logs")
     val bodyHeightLogs: List<MobileBodyHeightDto> = emptyList(),
+    @SerialName("body_measurement_sessions")
+    val bodyMeasurementSessions: List<MobileBodyMeasurementSessionDto> = emptyList(),
+    @SerialName("body_measurements")
+    val bodyMeasurements: List<MobileBodyMeasurementDto> = emptyList(),
+    @SerialName("body_tape_custom_parts")
+    val bodyTapeCustomParts: List<MobileTapeCustomPartDto> = emptyList(),
+    @SerialName("body_tape_presets")
+    val bodyTapePresets: List<MobileTapePresetDto> = emptyList(),
     @SerialName("desired_device_configs")
     val desiredDeviceConfigs: List<MobileDesiredConfigDto> = emptyList(),
     @SerialName("device_configs")

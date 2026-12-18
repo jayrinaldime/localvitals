@@ -38,6 +38,7 @@ A chronological record of all project decisions and **why** we made each choice.
 | D-027 | 2026-12-16 | Omron `KRD-703T` read-only WLP sync, sequential shared-adapter scheduling, battery-conscious rate limiting, and Phase 6 write-back gate | Accepted |
 | D-028 | 2026-12-16 | Story 1.6 hardware gate: WLP `0x01C0` profile writes rejected (`res=0xE3`), `0x181C` UDS requires BLE bonding, and `KRD-703T` sex bit `0x01=Male` / `0x00=Female` | Accepted |
 | D-029 | 2026-12-18 | Decode remaining 7 Omron `KRD-703T` / `HBF-702T` subcutaneous fat & segmental skeletal muscle bitfields (bytes `28..41`) and add idempotent `raw_payload_hex` backfill | Accepted |
+| D-030 | 2026-12-18 | Integrate Renpho `R-Y002` (V2 / FW `5.0`) zero-pairing smart body tape measure across `core/`, `web_dashboard/`, `android_app/` (Room `v7`), `cli/`, and `watch-health` skill | Accepted |
 
 ---
 
@@ -197,3 +198,8 @@ A chronological record of all project decisions and **why** we made each choice.
 - **Date:** 2026-12-18
 - **Decision:** Complete `decode_record_703t` in `core/src/core/ble/scales/omron_wlp.py` with the remaining 7 big-endian 10-bit (`start_bit=6, bit_size=10, × 0.1%`, `0` = absent) fields at byte offsets `28..41` (`skeletal_muscle_arms_pct`, `skeletal_muscle_trunk_pct`, `skeletal_muscle_legs_pct`, `subcutaneous_fat_pct`, `subcutaneous_fat_arms_pct`, `subcutaneous_fat_trunk_pct`, `subcutaneous_fat_legs_pct`), document them in `docs/omron_krd703t_spec.md`, backfill null segmental columns on duplicate re-sync in `ingest_scale_sync_result`, and add `WatchRepository.backfill_omron_segmental_details()` to populate historical rows from saved `body_composition_details.raw_payload_hex` (bumping `body_weight_logs.updated_utc` for mobile sync).
 - **Rationale:** Verified against the Omron Connect `HBF-702T-JTBK` memory map (`VitalDataIndexes.json` codes `0113`/`0115`/`0117`/`0119`/`011B`/`011D`/`011F`) and cross-checked against live saved 48-byte packets. All downstream DB columns, API DTOs, derived metrics (`subcutaneous_fat_mass_kg`, `visceral_plus_other_fat_*`), Web UI, and Android Room/sync mappers were already wired for these 7 metrics.
+
+### D-030: Renpho `R-Y002` Zero-Pairing Smart Body Tape Measure Integration
+- **Date:** 2026-12-18
+- **Decision:** Add `body_measurement_sessions`, `body_measurements` (12 standard parts + `custom_1..6` in canonical `cm`), `body_tape_custom_parts`, and `body_tape_presets` in `core/src/core/db/models.py` (`EXPORTABLE_TABLES` + `get_sync_version_token` + LWW/tombstone mobile sync), circumference & physique analytics (`WHtR`, `WHR`, `Chest/Shoulder-to-Waist`, `R - L` limb symmetry, U.S. Navy BF %, Biggest Impact) in `core/src/core/queries/tape.py` + `report.py`, `/api/v1/body/measurements/*` CRUD endpoints, Web `/body` `Tape Measurements` sub-tab (`echarts.connect("body-tape-sync")` Weight/Lean Mass × Circumference Trends, Dark/Light parity), `watchctl body tape` CLI, `watch-health` `body measurements` commands, and Android `RenphoTapeCodecs` + `RenphoTapeBleClient` + Room `v7` (`MIGRATION_6_7`) + `WatchRoute.TapeCapture` (`AD-029`).
+- **Rationale:** Zero-pairing passive `0x1A10` / `R-Y002` capture with single-bit `0x93` LED jumping and shared Live/Manual `TapeRulerDial` makes circumference logging fast and hardware-honest across both `cm` and `in` profiles.

@@ -26,6 +26,7 @@ from core.db.models import (
     WorkoutSession,
 )
 from core.queries.body import query_body_metrics_summary
+from core.queries.tape import query_body_measurements_summary
 from core.queries.device import (
     query_device_status,
     query_meta,
@@ -366,6 +367,7 @@ def build_health_report(
         body_summary = query_body_metrics_summary(session, user.user_id, limit=14)
         report["body_metrics"] = {
             "unit_system": body_summary.unit_system,
+            "tape_unit": body_summary.tape_unit,
             "latest_weight_kg": (
                 body_summary.latest_weight.weight_kg if body_summary.latest_weight else None
             ),
@@ -415,6 +417,41 @@ def build_health_report(
                 for e in body_summary.height_logs[:7]
             ],
         }
+        try:
+            tape_30d = query_body_measurements_summary(
+                session, user.user_id, range_key="30d", limit=10
+            )
+            tape_90d = query_body_measurements_summary(
+                session, user.user_id, range_key="90d", limit=10
+            )
+            if tape_30d.session_count > 0:
+                report["body_metrics"]["tape_measurements"] = {
+                    "session_count": tape_30d.session_count,
+                    "latest_date": (
+                        tape_30d.latest_session.local_date if tape_30d.latest_session else None
+                    ),
+                    "latest_parts": {
+                        k: {
+                            "label": v.label,
+                            "latest_cm": v.latest_cm,
+                            "delta_30d_cm": v.delta_cm,
+                            "delta_30d_pct": v.delta_pct,
+                            "delta_90d_cm": (
+                                tape_90d.latest_parts[k].delta_cm
+                                if k in tape_90d.latest_parts
+                                else None
+                            ),
+                        }
+                        for k, v in tape_30d.latest_parts.items()
+                    },
+                    "ratios": tape_30d.ratios.model_dump(),
+                    "limb_symmetry": [s.model_dump() for s in tape_30d.limb_symmetry],
+                    "biggest_impact_30d": [b.model_dump() for b in tape_30d.biggest_impact[:5]],
+                }
+            else:
+                report["body_metrics"]["tape_measurements"] = None
+        except Exception:
+            report["body_metrics"]["tape_measurements"] = None
     except Exception:
         report["body_metrics"] = None
 

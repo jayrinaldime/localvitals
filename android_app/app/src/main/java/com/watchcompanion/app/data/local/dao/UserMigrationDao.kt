@@ -111,6 +111,18 @@ interface UserMigrationDao {
     @Query("UPDATE workout_hr_samples SET user_id = :toUserId WHERE user_id = :fromUserId")
     suspend fun remapWorkoutHrSamples(fromUserId: Long, toUserId: Long)
 
+    @Query("UPDATE body_measurement_sessions SET user_id = :toUserId WHERE user_id = :fromUserId")
+    suspend fun remapBodyMeasurementSessions(fromUserId: Long, toUserId: Long)
+
+    @Query("UPDATE body_measurements SET user_id = :toUserId WHERE user_id = :fromUserId")
+    suspend fun remapBodyMeasurements(fromUserId: Long, toUserId: Long)
+
+    @Query("UPDATE body_tape_custom_parts SET user_id = :toUserId WHERE user_id = :fromUserId")
+    suspend fun remapBodyTapeCustomParts(fromUserId: Long, toUserId: Long)
+
+    @Query("UPDATE body_tape_presets SET user_id = :toUserId WHERE user_id = :fromUserId")
+    suspend fun remapBodyTapePresets(fromUserId: Long, toUserId: Long)
+
     @Transaction
     suspend fun remapLocalUserId(fromUserId: Long, toUserId: Long) {
         if (fromUserId == toUserId) return
@@ -145,5 +157,9 @@ interface UserMigrationDao {
         remapWorkoutSessionItems(fromUserId, toUserId)
         remapWorkoutSets(fromUserId, toUserId)
         remapWorkoutHrSamples(fromUserId, toUserId)
+        remapBodyMeasurementSessions(fromUserId, toUserId)
+        remapBodyMeasurements(fromUserId, toUserId)
+        remapBodyTapeCustomParts(fromUserId, toUserId)
+        remapBodyTapePresets(fromUserId, toUserId)
     }
 }

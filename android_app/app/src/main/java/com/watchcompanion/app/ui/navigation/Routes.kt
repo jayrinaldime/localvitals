@@ -74,6 +74,10 @@ sealed interface WatchRoute {
 
     @Serializable
     data class CardioExecution(val sessionClientUuid: String, val sessionItemClientUuid: String) : WatchRoute
+
+    // Smart Body Tape Capture (Epic 3, Story 3.3)
+    @Serializable
+    data class TapeCapture(val sessionClientUuid: String? = null) : WatchRoute
 }
 
 enum class TopLevelTab(val route: WatchRoute, @StringRes val labelRes: Int) {

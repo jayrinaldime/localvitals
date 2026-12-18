@@ -36,6 +36,7 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 | AD-026 | 2026-12-09 | Room `v4` (`MIGRATION_3_4`) `pending_meal_photos`, unified `Snap / Scan` smart cascade (Barcode → OCR → Pending Meal), `ACTION_SEND`/`SEND_MULTIPLE` Share Sheet, and in-slot photo gallery | Accepted |
 | AD-027 | 2026-12-09 | Per-profile `open_food_facts_disabled_user_ids` opt-out DataStore persistence (`-1L` migration) and standalone `HttpOpenFoodFactsClient` for Open Food Facts v2 | Accepted |
 | AD-028 | 2026-12-09 | LAN/VPN-gated parallel `1 > 2 > 3` `BarcodeLookupRepository` arbitration (`SyncState.PENDING_PUSH` on Tier 3 hits) and per-profile Settings toggle | Accepted |
+| AD-029 | 2026-12-18 | Renpho `R-Y002` pure-Kotlin codecs (`RenphoTapeCodecs`), zero-pairing `RenphoTapeBleClient`, Room `v7` (`MIGRATION_6_7`), `BodyMeasurementSyncHandler`, `TapeRulerDial`, `WatchRoute.TapeCapture`, and `Settings → Smart Tape Measure` | Accepted |
 
 ---
 
@@ -255,3 +256,11 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
   2. On LAN or VPN, execute Tier 2 and Tier 3 (`OpenFoodFactsClient.lookupProduct`) concurrently via `coroutineScope`, cancelling Tier 3 on a Tier 2 hit (`SyncState.SYNCED`) and falling back to Tier 3 (`source = "open_food_facts"`, `SyncState.PENDING_PUSH`) on Tier 2 miss/503/error.
   3. Expose the per-profile **Open Food Facts Lookup** `Switch` in `SettingsScreen` (`SettingsViewModel.setOpenFoodFactsEnabled`) and update `diet_scanner_barcode_off_disabled` for per-profile opt-out feedback with 1-tap Label OCR handoff.
 - **Rationale:** Eliminates home-server probe latency when away without VPN while preserving server-cache priority (`1 > 2 > 3`) at home and seamless `PENDING_PUSH` syncback of mobile lookups.
+
+---
+
+### AD-029: Renpho `R-Y002` Zero-Pairing Smart Tape Measure (`WatchDatabase` v7, `TapeRulerDial` & `WatchRoute.TapeCapture`)
+- **Date:** 2026-12-18
+- **Status:** Accepted
+- **Decision:** Implement `RenphoTapeCodecs.kt` in pure Kotlin (`55 AA` framing, `0x14` burst edge-trigger `TapeLiveDebouncer`, `0x10` part switch, `0x17`/`0x96` offline records, single-bit `0x93` LED jump for standard parts `1..12` only), zero-pairing `RenphoTapeBleClient`, Room `v7` (`MIGRATION_6_7` + `7.json`) with `BodyMeasurementSessionEntity` / `BodyMeasurementEntity` / `BodyTapeCustomPartEntity` / `BodyTapePresetEntity` and `BodyMeasurementSyncHandler`, `Settings → Smart Tape Measure`, circular Sky `+` FAB Speed Dial + 2-column `BodyMeasurementsCard` + `TapeDetailModalSheet` + `TapeSessionDetailSheet` in `BodyLogsContent.kt`, and `WatchRoute.TapeCapture` with shared `TapeRulerDial`.
+- **Rationale:** Upgrades cleanly on top of Epic 2's Room `v6` while keeping all BLE protocol logic 100% JVM-testable via `FakeTapeSimulator` and preserving offline-first LWW + tombstone sync.

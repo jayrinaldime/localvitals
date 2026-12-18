@@ -2,7 +2,7 @@
 
 > **Status:** Planned (Foundational Prerequisite for all multi-device & multi-wearable roadmap features)  
 > **Target Components:** `core/` (Domain, Ports, BLE Drivers, DB) + `sync_server/` + `web_dashboard/` + `android_app/` + `cli/` (`watchctl`) + `watch-health` skill  
-> **Related Roadmap:** [`ble_blood_pressure_monitor.md`](./ble_blood_pressure_monitor.md) · [`ble_body_weight_scale.md`](./ble_body_weight_scale.md) · [`ble_body_tape_measure.md`](./ble_body_tape_measure.md) · [`ble_spo2_sensor.md`](./ble_spo2_sensor.md) · [`ble_blood_glucose_monitor.md`](./ble_blood_glucose_monitor.md) · [`ble_body_temperature_monitor.md`](./ble_body_temperature_monitor.md) · [`satellite_ble_scanners.md`](./satellite_ble_scanners.md) · [`done/user_profiles_and_device_ownership.md`](./done/user_profiles_and_device_ownership.md)
+> **Related Roadmap:** [`ble_blood_pressure_monitor.md`](./ble_blood_pressure_monitor.md) · [`ble_body_weight_scale.md`](./ble_body_weight_scale.md) · [`ble_body_tape_measure.md`](./done/ble_body_tape_measure.md) · [`ble_spo2_sensor.md`](./ble_spo2_sensor.md) · [`ble_blood_glucose_monitor.md`](./ble_blood_glucose_monitor.md) · [`ble_body_temperature_monitor.md`](./ble_body_temperature_monitor.md) · [`satellite_ble_scanners.md`](./satellite_ble_scanners.md) · [`done/user_profiles_and_device_ownership.md`](./done/user_profiles_and_device_ownership.md)
 
 ---
 

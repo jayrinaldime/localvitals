@@ -18,6 +18,7 @@ import com.watchcompanion.app.data.remote.WatchApiService
 import com.watchcompanion.app.data.remote.dto.MobileSyncPullResponseDto
 import com.watchcompanion.app.data.remote.dto.MobileSyncPushRequestDto
 import com.watchcompanion.app.data.remote.dto.MobileTelemetryPushDto
+import com.watchcompanion.app.data.sync.BodyMeasurementSyncHandler.toPushDto
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -55,6 +56,7 @@ internal object DietSyncHandler {
         desired: List<DesiredDeviceConfigEntity>,
         dietBatch: PendingDietBatch,
         workoutBatch: PendingWorkoutBatch = PendingWorkoutBatch(),
+        tapeBatch: PendingTapeBatch = PendingTapeBatch(),
         telemetryBatch: MobileTelemetryPushDto?
     ): MobileSyncPushRequestDto = if (!includeEditable) {
         MobileSyncPushRequestDto(
@@ -71,6 +73,10 @@ internal object DietSyncHandler {
             dailyNotes = notes.map { it.toPushDto() },
             bodyWeightLogs = weights.map { it.toPushDto() },
             bodyHeightLogs = heights.map { it.toPushDto() },
+            bodyMeasurementSessions = tapeBatch.sessions.map { it.toPushDto() },
+            bodyMeasurements = tapeBatch.measurements.map { it.toPushDto() },
+            bodyTapeCustomParts = tapeBatch.customParts.map { it.toPushDto() },
+            bodyTapePresets = tapeBatch.presets.map { it.toPushDto() },
             desiredDeviceConfigs = desired.map { it.toPushDto() },
             foodItems = dietBatch.foods.map { it.toPushDto() },
             mealCombos = dietBatch.combos.map { it.toPushDto() },

@@ -44,6 +44,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -88,6 +89,7 @@ import com.watchcompanion.app.ble.BleHandoffState
 import com.watchcompanion.app.data.local.entity.AvatarSyncState
 import com.watchcompanion.app.data.local.entity.OFFLINE_USER_ID
 import com.watchcompanion.app.data.local.entity.UserProfileEntity
+import com.watchcompanion.app.data.prefs.AppPreferences
 import com.watchcompanion.app.data.remote.dto.ScaleInfoDto
 import com.watchcompanion.app.domain.ProfileUnits
 import com.watchcompanion.app.ui.components.SectionHeader
@@ -136,6 +138,9 @@ fun SettingsScreen(
     )? = null,
     onRefreshScales: () -> Unit = {},
     onSyncScaleNow: (String) -> Unit = {},
+    onToggleTapeHapticChime: (Boolean) -> Unit = {},
+    onSelectTapeOfflinePolicy: (String) -> Unit = {},
+    onSaveCustomTapeParts: (Map<String, String>) -> Unit = {},
     onBackClick: (() -> Unit)? = null,
     watchUiState: WatchUiState = WatchUiState(),
     watchCallbacks: WatchSectionCallbacks = WatchSectionCallbacks(),
@@ -150,6 +155,7 @@ fun SettingsScreen(
     var showAddProfileSheet by remember { mutableStateOf(false) }
     var showServerSheet by remember { mutableStateOf(false) }
     var showWifiSheet by remember { mutableStateOf(false) }
+    var showCustomTapePartsSheet by remember { mutableStateOf(false) }
     val hasServerConfigured = uiState.localServerUrl.isNotBlank() || uiState.remoteServerUrl.isNotBlank()
 
     val latestRefreshScales by rememberUpdatedState(onRefreshScales)
@@ -238,6 +244,25 @@ fun SettingsScreen(
                     nowEpochSeconds = uiState.nowEpochSeconds,
                     onRefresh = onRefreshScales,
                     onSyncNow = onSyncScaleNow
+                )
+            }
+            item {
+                SectionHeader(
+                    title = stringResource(R.string.settings_section_smart_tape),
+                    modifier = Modifier.testTag("settings_section_smart_tape")
+                )
+            }
+            item {
+                SmartTapeSectionCard(
+                    nearby = uiState.tapeNearby,
+                    lastSeenEpochSec = uiState.tapeLastSeenEpochSec,
+                    nowEpochSeconds = uiState.nowEpochSeconds,
+                    customParts = uiState.tapeCustomParts,
+                    hapticChimeEnabled = uiState.tapeHapticChimeEnabled,
+                    offlinePolicy = uiState.tapeOfflinePolicy,
+                    onEditCustomParts = { showCustomTapePartsSheet = true },
+                    onToggleHapticChime = onToggleTapeHapticChime,
+                    onSelectOfflinePolicy = onSelectTapeOfflinePolicy
                 )
             }
             item {
@@ -387,6 +412,17 @@ fun SettingsScreen(
         callbacks = watchCallbacks,
         hasBlePermissionsOverride = hasBlePermissionsOverride
     )
+
+    if (showCustomTapePartsSheet) {
+        CustomBodyPartsSheet(
+            initialLabels = uiState.tapeCustomParts,
+            onSave = { updated ->
+                onSaveCustomTapeParts(updated)
+                showCustomTapePartsSheet = false
+            },
+            onDismiss = { showCustomTapePartsSheet = false }
+        )
+    }
 }
 
 @Composable
@@ -1881,6 +1917,222 @@ private fun SmartScaleSectionCard(
                         ),
                         fontWeight = FontWeight.SemiBold
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmartTapeSectionCard(
+    nearby: Boolean,
+    lastSeenEpochSec: Long?,
+    nowEpochSeconds: Long,
+    customParts: Map<String, String>,
+    hapticChimeEnabled: Boolean,
+    offlinePolicy: String,
+    onEditCustomParts: () -> Unit,
+    onToggleHapticChime: (Boolean) -> Unit,
+    onSelectOfflinePolicy: (String) -> Unit
+) {
+    val colors = WatchTheme.colors
+    val statusText = when {
+        nearby -> stringResource(R.string.settings_tape_status_nearby)
+        lastSeenEpochSec != null && lastSeenEpochSec > 0L -> {
+            val dateLabel = formatSettingsRelativeTime(
+                nowEpochSeconds = nowEpochSeconds,
+                targetEpochSeconds = lastSeenEpochSec
+            )
+            stringResource(R.string.settings_tape_status_last_seen, dateLabel)
+        }
+        else -> stringResource(R.string.settings_tape_status_never_seen)
+    }
+    WatchCard(modifier = Modifier.testTag("settings_smart_tape_card")) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.settings_tape_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.textPrimary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_tape_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textMuted
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = statusText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (nearby) colors.metricHrv else colors.textSecondary,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            HorizontalDivider(color = colors.borderSubtle)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onEditCustomParts)
+                    .padding(vertical = 4.dp)
+                    .testTag("settings_tape_custom_parts_row"),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(
+                            R.string.settings_tape_custom_parts_format,
+                            customParts.size
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textPrimary,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_tape_custom_parts_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textMuted
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.action_edit),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.metricEnergy,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            HorizontalDivider(color = colors.borderSubtle)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_tape_haptic_chime),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textPrimary
+                )
+                Switch(
+                    checked = hapticChimeEnabled,
+                    onCheckedChange = onToggleHapticChime
+                )
+            }
+
+            HorizontalDivider(color = colors.borderSubtle)
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(R.string.settings_tape_offline_policy_title),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textPrimary
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = offlinePolicy == AppPreferences.TAPE_OFFLINE_POLICY_ASK,
+                        onClick = { onSelectOfflinePolicy(AppPreferences.TAPE_OFFLINE_POLICY_ASK) },
+                        label = { Text(stringResource(R.string.settings_tape_offline_ask)) }
+                    )
+                    FilterChip(
+                        selected = offlinePolicy == AppPreferences.TAPE_OFFLINE_POLICY_IGNORE,
+                        onClick = { onSelectOfflinePolicy(AppPreferences.TAPE_OFFLINE_POLICY_IGNORE) },
+                        label = { Text(stringResource(R.string.settings_tape_offline_ignore)) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CustomBodyPartsSheet(
+    initialLabels: Map<String, String>,
+    onSave: (Map<String, String>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = WatchTheme.colors
+    var slot1 by remember(initialLabels) { mutableStateOf(initialLabels["custom_1"].orEmpty()) }
+    var slot2 by remember(initialLabels) { mutableStateOf(initialLabels["custom_2"].orEmpty()) }
+    var slot3 by remember(initialLabels) { mutableStateOf(initialLabels["custom_3"].orEmpty()) }
+    var slot4 by remember(initialLabels) { mutableStateOf(initialLabels["custom_4"].orEmpty()) }
+    var slot5 by remember(initialLabels) { mutableStateOf(initialLabels["custom_5"].orEmpty()) }
+    var slot6 by remember(initialLabels) { mutableStateOf(initialLabels["custom_6"].orEmpty()) }
+    val fields = listOf(
+        1 to (slot1 to { v: String -> slot1 = v }),
+        2 to (slot2 to { v: String -> slot2 = v }),
+        3 to (slot3 to { v: String -> slot3 = v }),
+        4 to (slot4 to { v: String -> slot4 = v }),
+        5 to (slot5 to { v: String -> slot5 = v }),
+        6 to (slot6 to { v: String -> slot6 = v })
+    )
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = colors.bgSurface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = stringResource(
+                    R.string.settings_tape_custom_parts_format,
+                    fields.count { it.second.first.isNotBlank() }
+                ),
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.textPrimary,
+                fontWeight = FontWeight.SemiBold
+            )
+            fields.forEach { (idx, state) ->
+                OutlinedTextField(
+                    value = state.first,
+                    onValueChange = { if (it.length <= 40) state.second(it) },
+                    label = { Text(stringResource(R.string.settings_tape_custom_slot_format, idx)) },
+                    placeholder = { Text(stringResource(R.string.settings_tape_custom_slot_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp, bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+                Button(
+                    onClick = {
+                        onSave(
+                            mapOf(
+                                "custom_1" to slot1,
+                                "custom_2" to slot2,
+                                "custom_3" to slot3,
+                                "custom_4" to slot4,
+                                "custom_5" to slot5,
+                                "custom_6" to slot6
+                            )
+                        )
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.metricEnergy),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(stringResource(R.string.action_save))
                 }
             }
         }

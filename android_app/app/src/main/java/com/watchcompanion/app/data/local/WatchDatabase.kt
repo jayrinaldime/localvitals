@@ -14,6 +14,7 @@ import com.watchcompanion.app.data.local.dao.DeviceConfigDao
 import com.watchcompanion.app.data.local.dao.DietDao
 import com.watchcompanion.app.data.local.dao.ProfileDao
 import com.watchcompanion.app.data.local.dao.RetentionDao
+import com.watchcompanion.app.data.local.dao.TapeDao
 import com.watchcompanion.app.data.local.dao.TelemetryDao
 import com.watchcompanion.app.data.local.dao.TelemetrySyncDao
 import com.watchcompanion.app.data.local.dao.UserMigrationDao
@@ -21,6 +22,10 @@ import com.watchcompanion.app.data.local.dao.WorkoutDao
 import com.watchcompanion.app.data.local.entity.Activity15mEntity
 import com.watchcompanion.app.data.local.entity.BatteryReadingEntity
 import com.watchcompanion.app.data.local.entity.BodyHeightEntity
+import com.watchcompanion.app.data.local.entity.BodyMeasurementEntity
+import com.watchcompanion.app.data.local.entity.BodyMeasurementSessionEntity
+import com.watchcompanion.app.data.local.entity.BodyTapeCustomPartEntity
+import com.watchcompanion.app.data.local.entity.BodyTapePresetEntity
 import com.watchcompanion.app.data.local.entity.BodyWeightEntity
 import com.watchcompanion.app.data.local.entity.DailyActivitySummaryEntity
 import com.watchcompanion.app.data.local.entity.DailyNoteEntity
@@ -92,9 +97,13 @@ import com.watchcompanion.app.data.local.entity.WorkoutSetEntity
         WorkoutSessionEntity::class,
         WorkoutSessionItemEntity::class,
         WorkoutSetEntity::class,
-        WorkoutHrSampleEntity::class
+        WorkoutHrSampleEntity::class,
+        BodyMeasurementSessionEntity::class,
+        BodyMeasurementEntity::class,
+        BodyTapeCustomPartEntity::class,
+        BodyTapePresetEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 abstract class WatchDatabase : RoomDatabase() {
@@ -110,6 +119,7 @@ abstract class WatchDatabase : RoomDatabase() {
     abstract fun retentionDao(): RetentionDao
     abstract fun dietDao(): DietDao
     abstract fun workoutDao(): WorkoutDao
+    abstract fun tapeDao(): TapeDao
 
     companion object {
         const val DATABASE_NAME = "watch_companion.db"
@@ -715,12 +725,115 @@ abstract class WatchDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_6_7: Migration = object : Migration(6, 7) {
+            @Suppress("LongMethod")
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `body_measurement_sessions` (
+                        `user_id` INTEGER NOT NULL,
+                        `client_uuid` TEXT NOT NULL,
+                        `local_date` TEXT NOT NULL,
+                        `measured_ts_utc` INTEGER NOT NULL,
+                        `source` TEXT NOT NULL,
+                        `source_device_mac` TEXT,
+                        `notes` TEXT NOT NULL,
+                        `created_utc` INTEGER NOT NULL,
+                        `updated_utc` INTEGER NOT NULL,
+                        `deleted_utc` INTEGER,
+                        `sync_state` TEXT NOT NULL,
+                        PRIMARY KEY(`user_id`, `client_uuid`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_body_measurement_sessions_user_id_local_date_measured_ts_utc` " +
+                        "ON `body_measurement_sessions` (`user_id`, `local_date`, `measured_ts_utc`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_body_measurement_sessions_sync_state` " +
+                        "ON `body_measurement_sessions` (`sync_state`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `body_measurements` (
+                        `user_id` INTEGER NOT NULL,
+                        `client_uuid` TEXT NOT NULL,
+                        `session_client_uuid` TEXT NOT NULL,
+                        `part_key` TEXT NOT NULL,
+                        `value_cm` REAL NOT NULL,
+                        `source` TEXT NOT NULL,
+                        `created_utc` INTEGER NOT NULL,
+                        `updated_utc` INTEGER NOT NULL,
+                        `deleted_utc` INTEGER,
+                        `sync_state` TEXT NOT NULL,
+                        PRIMARY KEY(`user_id`, `client_uuid`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_body_measurements_user_id_session_client_uuid_part_key` " +
+                        "ON `body_measurements` (`user_id`, `session_client_uuid`, `part_key`)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_body_measurements_sync_state` " +
+                        "ON `body_measurements` (`sync_state`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `body_tape_custom_parts` (
+                        `user_id` INTEGER NOT NULL,
+                        `client_uuid` TEXT NOT NULL,
+                        `slot_key` TEXT NOT NULL,
+                        `label` TEXT NOT NULL,
+                        `created_utc` INTEGER NOT NULL,
+                        `updated_utc` INTEGER NOT NULL,
+                        `deleted_utc` INTEGER,
+                        `sync_state` TEXT NOT NULL,
+                        PRIMARY KEY(`user_id`, `slot_key`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_body_tape_custom_parts_sync_state` " +
+                        "ON `body_tape_custom_parts` (`sync_state`)"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `body_tape_presets` (
+                        `user_id` INTEGER NOT NULL,
+                        `client_uuid` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `part_keys_json` TEXT NOT NULL,
+                        `sort_order` INTEGER NOT NULL,
+                        `created_utc` INTEGER NOT NULL,
+                        `updated_utc` INTEGER NOT NULL,
+                        `deleted_utc` INTEGER,
+                        `sync_state` TEXT NOT NULL,
+                        PRIMARY KEY(`user_id`, `client_uuid`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_body_tape_presets_sync_state` " +
+                        "ON `body_tape_presets` (`sync_state`)"
+                )
+            }
+        }
+
         fun create(context: Context): WatchDatabase = Room.databaseBuilder(
             context.applicationContext,
             WatchDatabase::class.java,
             DATABASE_NAME
         )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+            .addMigrations(
+                MIGRATION_1_2,
+                MIGRATION_2_3,
+                MIGRATION_3_4,
+                MIGRATION_4_5,
+                MIGRATION_5_6,
+                MIGRATION_6_7
+            )
             .build()
     }
 }

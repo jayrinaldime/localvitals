@@ -1,15 +1,15 @@
 # Feature: Clothing Size Fit Advisor & 3D Garment Try-On
 
-> **Status:** Planned (depends on [`ble_body_tape_measure.md`](./ble_body_tape_measure.md) / `body_measurements` & [`body_measurement_3d_visualization.md`](./body_measurement_3d_visualization.md))  
+> **Status:** Planned (depends on [`ble_body_tape_measure.md`](./done/ble_body_tape_measure.md) / `body_measurements` & [`body_measurement_3d_visualization.md`](./body_measurement_3d_visualization.md))  
 > **Target Components:** `core/` (fit engine + size-chart schemas) + `web_dashboard/` (Three.js garment overlay, fit heatmap & URL/screenshot ingestion) + optional `android_app/` + offline Blender (`bpy`) asset pipeline + optional Google Colab GPU workbench  
-> **Related Roadmap:** [`ble_body_tape_measure.md`](./ble_body_tape_measure.md) · [`body_measurement_3d_visualization.md`](./body_measurement_3d_visualization.md) · [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md)  
+> **Related Roadmap:** [`ble_body_tape_measure.md`](./done/ble_body_tape_measure.md) · [`body_measurement_3d_visualization.md`](./body_measurement_3d_visualization.md) · [`body_metrics_and_blood_pressure.md`](./body_metrics_and_blood_pressure.md)  
 > **Investigation:** [`docs/clothing_3d_pipeline_investigation.md`](../docs/clothing_3d_pipeline_investigation.md)
 
 ---
 
 ## Problem Statement
 
-Online clothing stores (e.g., Amazon, Zara, and other retailers) use inconsistent sizing (`S` / `M` / `L` / `XL` / `3XL`), frequently mix **body measurements** with **garment measurements**, and often lock size charts inside JavaScript modals or product images. Even when you already have exact full-body circumferences logged via [`ble_body_tape_measure.md`](./ble_body_tape_measure.md) and a metrically accurate 3D avatar in [`body_measurement_3d_visualization.md`](./body_measurement_3d_visualization.md), manually converting units, checking ease/stretch, and picturing how a garment will fit is tedious and error-prone.
+Online clothing stores (e.g., Amazon, Zara, and other retailers) use inconsistent sizing (`S` / `M` / `L` / `XL` / `3XL`), frequently mix **body measurements** with **garment measurements**, and often lock size charts inside JavaScript modals or product images. Even when you already have exact full-body circumferences logged via [`ble_body_tape_measure.md`](./done/ble_body_tape_measure.md) and a metrically accurate 3D avatar in [`body_measurement_3d_visualization.md`](./body_measurement_3d_visualization.md), manually converting units, checking ease/stretch, and picturing how a garment will fit is tedious and error-prone.
 
 ---
 
@@ -59,7 +59,7 @@ Turn a product URL, pasted size chart, or screenshot into:
      - **Garment Spec:** Category (`tshirt`, `button_shirt`, `hoodie`, `jacket`, `trousers`, `shorts`, `dress`), cut (`slim`, `regular`, `oversized`, `cropped`), neckline/collar, sleeve/hem length, fabric stretch class (`rigid`, `low_stretch`, `medium_stretch`, `high_stretch`), dominant color(s), and optional cropped front graphic/fabric swatch.
 
 3. **Local Metric Size & Fit Recommendation Engine (`core/`):**
-   - Compare the user's latest `body_measurements` (from [`ble_body_tape_measure.md`](./ble_body_tape_measure.md)) against every size in the parsed chart, factoring in body-vs-garment conversion, fabric stretch allowance, and user fit preference (`slim` / `regular` / `relaxed`).
+   - Compare the user's latest `body_measurements` (from [`ble_body_tape_measure.md`](./done/ble_body_tape_measure.md)) against every size in the parsed chart, factoring in body-vs-garment conversion, fabric stretch allowance, and user fit preference (`slim` / `regular` / `relaxed`).
    - Output:
      - Best overall size (e.g., **M**), plus split-fit warnings when torso and waist/hips diverge (e.g., *"M fits chest; waist will be loose"* or *"L needed for shoulders; M fits waist"*).
      - Per-zone ease deltas in `cm` / `in`.

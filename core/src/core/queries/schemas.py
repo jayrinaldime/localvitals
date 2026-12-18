@@ -940,3 +940,204 @@ class BodyMetricsSummaryResponse(BaseModel):
     composition_trend: list[CompositionTrendPoint] = Field(default_factory=list)
     weight_logs: list[BodyWeightLogEntry] = Field(default_factory=list)
     height_logs: list[BodyHeightLogEntry] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# Body Tape Measurements (Renpho R-Y002 / Manual)
+# ---------------------------------------------------------------------------
+
+TAPE_STANDARD_PARTS: tuple[str, ...] = (
+    "neck",
+    "shoulder",
+    "right_arm",
+    "left_arm",
+    "chest",
+    "waist",
+    "abdomen",
+    "hip",
+    "right_thigh",
+    "left_thigh",
+    "right_calf",
+    "left_calf",
+)
+TAPE_CUSTOM_SLOTS: tuple[str, ...] = (
+    "custom_1",
+    "custom_2",
+    "custom_3",
+    "custom_4",
+    "custom_5",
+    "custom_6",
+)
+TAPE_ALL_PART_KEYS: tuple[str, ...] = TAPE_STANDARD_PARTS + TAPE_CUSTOM_SLOTS
+
+TapePartKey = Literal[
+    "neck",
+    "shoulder",
+    "right_arm",
+    "left_arm",
+    "chest",
+    "waist",
+    "abdomen",
+    "hip",
+    "right_thigh",
+    "left_thigh",
+    "right_calf",
+    "left_calf",
+    "custom_1",
+    "custom_2",
+    "custom_3",
+    "custom_4",
+    "custom_5",
+    "custom_6",
+]
+TapeCustomSlotKey = Literal[
+    "custom_1",
+    "custom_2",
+    "custom_3",
+    "custom_4",
+    "custom_5",
+    "custom_6",
+]
+TapeSource = Literal["ble_tape_measure", "manual"]
+
+
+class BodyMeasurementPartDto(BaseModel):
+    measurement_id: int
+    client_uuid: str
+    part_key: str
+    value_cm: float
+    source: TapeSource = "manual"
+    updated_utc: int
+
+
+class BodyMeasurementSessionEntry(BaseModel):
+    session_id: int
+    client_uuid: str
+    user_id: int
+    local_date: str
+    measured_ts_utc: int
+    source: TapeSource = "manual"
+    source_device_mac: str | None = None
+    notes: str = ""
+    parts: dict[str, float] = Field(default_factory=dict)
+    items: list[BodyMeasurementPartDto] = Field(default_factory=list)
+    created_utc: int
+    updated_utc: int
+
+
+class BodyMeasurementSessionCreateRequest(BaseModel):
+    local_date: str = Field(..., min_length=10, max_length=10)
+    measured_ts_utc: int | None = None
+    source: TapeSource = "manual"
+    source_device_mac: str | None = Field(default=None, max_length=32)
+    notes: str = Field(default="", max_length=2000)
+    parts: dict[TapePartKey, float] = Field(..., min_length=1)
+    client_uuid: str | None = Field(default=None, min_length=36, max_length=36)
+
+
+class BodyMeasurementSessionUpdateRequest(BaseModel):
+    local_date: str | None = Field(default=None, min_length=10, max_length=10)
+    measured_ts_utc: int | None = None
+    notes: str | None = Field(default=None, max_length=2000)
+    parts: dict[TapePartKey, float | None] | None = None
+
+
+class BodyMeasurementSessionListResponse(BaseModel):
+    items: list[BodyMeasurementSessionEntry] = Field(default_factory=list)
+    total: int = 0
+
+
+class BodyMeasurementSessionDeleteResponse(BaseModel):
+    session_id: int
+    deleted: bool
+
+
+class TapeCustomPartEntry(BaseModel):
+    custom_part_id: int
+    client_uuid: str
+    slot_key: TapeCustomSlotKey
+    label: str
+    updated_utc: int
+
+
+class TapeCustomPartUpsertRequest(BaseModel):
+    label: str = Field(..., min_length=1, max_length=64)
+
+
+class TapePresetEntry(BaseModel):
+    preset_id: int
+    client_uuid: str
+    name: str
+    part_keys: list[str] = Field(default_factory=list)
+    sort_order: int = 0
+    updated_utc: int
+
+
+class TapePresetUpsertRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=64)
+    part_keys: list[TapePartKey] = Field(default_factory=list)
+    sort_order: int = 0
+
+
+class TapePartLatestDto(BaseModel):
+    part_key: str
+    label: str
+    latest_cm: float
+    latest_date: str
+    previous_cm: float | None = None
+    delta_cm: float | None = None
+    delta_pct: float | None = None
+    min_cm: float | None = None
+    max_cm: float | None = None
+    start_cm: float | None = None
+
+
+class TapeLimbSymmetryDto(BaseModel):
+    limb: str
+    label: str
+    left_part_key: str
+    right_part_key: str
+    left_cm: float | None = None
+    right_cm: float | None = None
+    diff_cm: float | None = None
+    abs_diff_cm: float | None = None
+    pct_diff: float | None = None
+
+
+class TapeRatiosDto(BaseModel):
+    whtr: float | None = None
+    whtr_status: str | None = None
+    whr: float | None = None
+    chest_to_waist: float | None = None
+    shoulder_to_waist: float | None = None
+    navy_body_fat_pct: float | None = None
+
+
+class TapeBiggestImpactItem(BaseModel):
+    part_key: str
+    label: str
+    start_cm: float
+    latest_cm: float
+    delta_cm: float
+    delta_pct: float
+
+
+class TapeTrendPoint(BaseModel):
+    local_date: str
+    parts: dict[str, float] = Field(default_factory=dict)
+
+
+class BodyMeasurementsSummaryResponse(BaseModel):
+    user_id: int
+    tape_unit: TapeUnit = "cm"
+    range_key: str = "30d"
+    session_count: int = 0
+    latest_session: BodyMeasurementSessionEntry | None = None
+    latest_parts: dict[str, TapePartLatestDto] = Field(default_factory=dict)
+    ratios: TapeRatiosDto = Field(default_factory=TapeRatiosDto)
+    limb_symmetry: list[TapeLimbSymmetryDto] = Field(default_factory=list)
+    biggest_impact: list[TapeBiggestImpactItem] = Field(default_factory=list)
+    trend: list[TapeTrendPoint] = Field(default_factory=list)
+    sessions: list[BodyMeasurementSessionEntry] = Field(default_factory=list)
+    custom_parts: list[TapeCustomPartEntry] = Field(default_factory=list)
+    presets: list[TapePresetEntry] = Field(default_factory=list)

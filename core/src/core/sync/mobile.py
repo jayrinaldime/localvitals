@@ -29,6 +29,10 @@ from core.db.models import (
     BatteryReading,
     BodyCompositionDetail,
     BodyHeightLog,
+    BodyMeasurement,
+    BodyMeasurementSession,
+    BodyTapeCustomPart,
+    BodyTapePreset,
     BodyWeightLog,
     DailyNote,
     DesiredDeviceConfig,
@@ -131,6 +135,48 @@ class MobileBodyHeightItem(_SyncModel):
     height_cm: float = Field(gt=0.0, le=300.0)
     source: Literal["manual", "import"] = "manual"
     notes: str = ""
+    created_utc: int
+    updated_utc: int
+    deleted_utc: int | None = None
+
+
+class MobileBodyMeasurementSessionItem(_SyncModel):
+    client_uuid: str = Field(min_length=8, max_length=36)
+    local_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    measured_ts_utc: int
+    source: Literal["ble_tape_measure", "manual"] = "manual"
+    source_device_mac: str | None = None
+    notes: str = ""
+    created_utc: int
+    updated_utc: int
+    deleted_utc: int | None = None
+
+
+class MobileBodyMeasurementItem(_SyncModel):
+    client_uuid: str = Field(min_length=8, max_length=36)
+    session_client_uuid: str = Field(min_length=8, max_length=36)
+    part_key: str = Field(min_length=1, max_length=32)
+    value_cm: float = Field(gt=0.0, le=500.0)
+    source: Literal["ble_tape_measure", "manual"] = "manual"
+    created_utc: int
+    updated_utc: int
+    deleted_utc: int | None = None
+
+
+class MobileTapeCustomPartItem(_SyncModel):
+    client_uuid: str = Field(min_length=8, max_length=36)
+    slot_key: Literal["custom_1", "custom_2", "custom_3", "custom_4", "custom_5", "custom_6"]
+    label: str = Field(min_length=1, max_length=64)
+    created_utc: int
+    updated_utc: int
+    deleted_utc: int | None = None
+
+
+class MobileTapePresetItem(_SyncModel):
+    client_uuid: str = Field(min_length=8, max_length=36)
+    name: str = Field(min_length=1, max_length=64)
+    part_keys: list[str] = Field(default_factory=list)
+    sort_order: int = 0
     created_utc: int
     updated_utc: int
     deleted_utc: int | None = None
@@ -296,6 +342,10 @@ class MobileSyncPushRequest(_SyncModel):
     daily_notes: list[MobileDailyNoteItem] = Field(default_factory=list)
     body_weight_logs: list[MobileBodyWeightItem] = Field(default_factory=list)
     body_height_logs: list[MobileBodyHeightItem] = Field(default_factory=list)
+    body_measurement_sessions: list[MobileBodyMeasurementSessionItem] = Field(default_factory=list)
+    body_measurements: list[MobileBodyMeasurementItem] = Field(default_factory=list)
+    body_tape_custom_parts: list[MobileTapeCustomPartItem] = Field(default_factory=list)
+    body_tape_presets: list[MobileTapePresetItem] = Field(default_factory=list)
     desired_device_configs: list[MobileDesiredConfigItem] = Field(default_factory=list)
     food_items: list[MobileFoodItem] = Field(default_factory=list)
     meal_combos: list[MobileMealComboItem] = Field(default_factory=list)
@@ -451,6 +501,10 @@ class MobileSyncPullResponse(_SyncModel):
     daily_notes: list[MobileDailyNoteItem] = Field(default_factory=list)
     body_weight_logs: list[MobileBodyWeightItem] = Field(default_factory=list)
     body_height_logs: list[MobileBodyHeightItem] = Field(default_factory=list)
+    body_measurement_sessions: list[MobileBodyMeasurementSessionItem] = Field(default_factory=list)
+    body_measurements: list[MobileBodyMeasurementItem] = Field(default_factory=list)
+    body_tape_custom_parts: list[MobileTapeCustomPartItem] = Field(default_factory=list)
+    body_tape_presets: list[MobileTapePresetItem] = Field(default_factory=list)
     desired_device_configs: list[MobileDesiredConfigItem] = Field(default_factory=list)
     device_configs: list[MobileDeviceConfigItem] = Field(default_factory=list)
     food_items: list[MobileFoodItem] = Field(default_factory=list)
@@ -649,6 +703,10 @@ def apply_mobile_push(
         "daily_notes": 0,
         "body_weight_logs": 0,
         "body_height_logs": 0,
+        "body_measurement_sessions": 0,
+        "body_measurements": 0,
+        "body_tape_custom_parts": 0,
+        "body_tape_presets": 0,
         "desired_device_configs": 0,
         "food_items": 0,
         "meal_combos": 0,
@@ -782,6 +840,138 @@ def apply_mobile_push(
         if height_changed:
             sess.flush()
             repo._sync_user_latest_height(sess, user_id, server_utc)
+
+        # 3b. Body Measurement Sessions (keyed by user_id + client_uuid, LWW + tombstones)
+        for s_item in payload.body_measurement_sessions:
+            existing_s = sess.execute(
+                select(BodyMeasurementSession).where(
+                    BodyMeasurementSession.user_id == user_id,
+                    BodyMeasurementSession.client_uuid == s_item.client_uuid,
+                )
+            ).scalar_one_or_none()
+            if existing_s is None:
+                sess.add(
+                    BodyMeasurementSession(
+                        user_id=user_id,
+                        client_uuid=s_item.client_uuid,
+                        local_date=s_item.local_date,
+                        measured_ts_utc=s_item.measured_ts_utc,
+                        source=s_item.source,
+                        source_device_mac=s_item.source_device_mac,
+                        notes=s_item.notes.strip(),
+                        created_utc=s_item.created_utc,
+                        updated_utc=s_item.updated_utc,
+                        deleted_utc=s_item.deleted_utc,
+                    )
+                )
+                accepted["body_measurement_sessions"] += 1
+            elif s_item.updated_utc >= existing_s.updated_utc:
+                existing_s.local_date = s_item.local_date
+                existing_s.measured_ts_utc = s_item.measured_ts_utc
+                existing_s.source = s_item.source
+                existing_s.source_device_mac = s_item.source_device_mac
+                existing_s.notes = s_item.notes.strip()
+                existing_s.updated_utc = s_item.updated_utc
+                existing_s.deleted_utc = s_item.deleted_utc
+                accepted["body_measurement_sessions"] += 1
+            else:
+                conflicts += 1
+
+        # 3c. Body Measurements (keyed by user_id + client_uuid, LWW + tombstones)
+        for bm_item in payload.body_measurements:
+            existing_bm = sess.execute(
+                select(BodyMeasurement).where(
+                    BodyMeasurement.user_id == user_id,
+                    BodyMeasurement.client_uuid == bm_item.client_uuid,
+                )
+            ).scalar_one_or_none()
+            if existing_bm is None:
+                sess.add(
+                    BodyMeasurement(
+                        user_id=user_id,
+                        client_uuid=bm_item.client_uuid,
+                        session_client_uuid=bm_item.session_client_uuid,
+                        part_key=bm_item.part_key,
+                        value_cm=round(float(bm_item.value_cm), 2),
+                        source=bm_item.source,
+                        created_utc=bm_item.created_utc,
+                        updated_utc=bm_item.updated_utc,
+                        deleted_utc=bm_item.deleted_utc,
+                    )
+                )
+                accepted["body_measurements"] += 1
+            elif bm_item.updated_utc >= existing_bm.updated_utc:
+                existing_bm.session_client_uuid = bm_item.session_client_uuid
+                existing_bm.part_key = bm_item.part_key
+                existing_bm.value_cm = round(float(bm_item.value_cm), 2)
+                existing_bm.source = bm_item.source
+                existing_bm.updated_utc = bm_item.updated_utc
+                existing_bm.deleted_utc = bm_item.deleted_utc
+                accepted["body_measurements"] += 1
+            else:
+                conflicts += 1
+
+        # 3d. Body Tape Custom Parts (keyed by user_id + slot_key / client_uuid, LWW + tombstones)
+        for cp_item in payload.body_tape_custom_parts:
+            existing_cp = sess.execute(
+                select(BodyTapeCustomPart).where(
+                    BodyTapeCustomPart.user_id == user_id,
+                    BodyTapeCustomPart.slot_key == cp_item.slot_key,
+                )
+            ).scalar_one_or_none()
+            if existing_cp is None:
+                sess.add(
+                    BodyTapeCustomPart(
+                        user_id=user_id,
+                        client_uuid=cp_item.client_uuid,
+                        slot_key=cp_item.slot_key,
+                        label=cp_item.label.strip(),
+                        created_utc=cp_item.created_utc,
+                        updated_utc=cp_item.updated_utc,
+                        deleted_utc=cp_item.deleted_utc,
+                    )
+                )
+                accepted["body_tape_custom_parts"] += 1
+            elif cp_item.updated_utc >= existing_cp.updated_utc:
+                existing_cp.client_uuid = cp_item.client_uuid
+                existing_cp.label = cp_item.label.strip()
+                existing_cp.updated_utc = cp_item.updated_utc
+                existing_cp.deleted_utc = cp_item.deleted_utc
+                accepted["body_tape_custom_parts"] += 1
+            else:
+                conflicts += 1
+
+        # 3e. Body Tape Presets (keyed by user_id + client_uuid, LWW + tombstones)
+        for pr_item in payload.body_tape_presets:
+            existing_pr = sess.execute(
+                select(BodyTapePreset).where(
+                    BodyTapePreset.user_id == user_id,
+                    BodyTapePreset.client_uuid == pr_item.client_uuid,
+                )
+            ).scalar_one_or_none()
+            if existing_pr is None:
+                sess.add(
+                    BodyTapePreset(
+                        user_id=user_id,
+                        client_uuid=pr_item.client_uuid,
+                        name=pr_item.name.strip(),
+                        part_keys_json=json.dumps(pr_item.part_keys),
+                        sort_order=pr_item.sort_order,
+                        created_utc=pr_item.created_utc,
+                        updated_utc=pr_item.updated_utc,
+                        deleted_utc=pr_item.deleted_utc,
+                    )
+                )
+                accepted["body_tape_presets"] += 1
+            elif pr_item.updated_utc >= existing_pr.updated_utc:
+                existing_pr.name = pr_item.name.strip()
+                existing_pr.part_keys_json = json.dumps(pr_item.part_keys)
+                existing_pr.sort_order = pr_item.sort_order
+                existing_pr.updated_utc = pr_item.updated_utc
+                existing_pr.deleted_utc = pr_item.deleted_utc
+                accepted["body_tape_presets"] += 1
+            else:
+                conflicts += 1
 
         # 4. Desired Device Configs (only for watches actively assigned to this user)
         active_macs = set(
@@ -1429,6 +1619,10 @@ def build_mobile_pull(
     daily_notes: list[MobileDailyNoteItem] = []
     body_weight_logs: list[MobileBodyWeightItem] = []
     body_height_logs: list[MobileBodyHeightItem] = []
+    body_measurement_sessions: list[MobileBodyMeasurementSessionItem] = []
+    body_measurements: list[MobileBodyMeasurementItem] = []
+    body_tape_custom_parts: list[MobileTapeCustomPartItem] = []
+    body_tape_presets: list[MobileTapePresetItem] = []
     desired_configs: list[MobileDesiredConfigItem] = []
     actual_configs: list[MobileDeviceConfigItem] = []
     food_items_pull: list[MobileFoodItem] = []
@@ -1524,6 +1718,84 @@ def build_mobile_pull(
                 deleted_utc=r.deleted_utc,
             )
             for r in height_rows
+        ]
+
+        tape_sess_rows = session.scalars(
+            select(BodyMeasurementSession).where(
+                BodyMeasurementSession.user_id == user_id,
+                BodyMeasurementSession.updated_utc > since_utc,
+            )
+        ).all()
+        body_measurement_sessions = [
+            MobileBodyMeasurementSessionItem(
+                client_uuid=r.client_uuid,
+                local_date=r.local_date,
+                measured_ts_utc=r.measured_ts_utc,
+                source=r.source,  # type: ignore[arg-type]
+                source_device_mac=r.source_device_mac,
+                notes=r.notes,
+                created_utc=r.created_utc,
+                updated_utc=r.updated_utc,
+                deleted_utc=r.deleted_utc,
+            )
+            for r in tape_sess_rows
+        ]
+
+        tape_meas_rows = session.scalars(
+            select(BodyMeasurement).where(
+                BodyMeasurement.user_id == user_id,
+                BodyMeasurement.updated_utc > since_utc,
+            )
+        ).all()
+        body_measurements = [
+            MobileBodyMeasurementItem(
+                client_uuid=r.client_uuid,
+                session_client_uuid=r.session_client_uuid,
+                part_key=r.part_key,
+                value_cm=r.value_cm,
+                source=r.source,  # type: ignore[arg-type]
+                created_utc=r.created_utc,
+                updated_utc=r.updated_utc,
+                deleted_utc=r.deleted_utc,
+            )
+            for r in tape_meas_rows
+        ]
+
+        tape_cp_rows = session.scalars(
+            select(BodyTapeCustomPart).where(
+                BodyTapeCustomPart.user_id == user_id,
+                BodyTapeCustomPart.updated_utc > since_utc,
+            )
+        ).all()
+        body_tape_custom_parts = [
+            MobileTapeCustomPartItem(
+                client_uuid=r.client_uuid,
+                slot_key=r.slot_key,  # type: ignore[arg-type]
+                label=r.label,
+                created_utc=r.created_utc,
+                updated_utc=r.updated_utc,
+                deleted_utc=r.deleted_utc,
+            )
+            for r in tape_cp_rows
+        ]
+
+        tape_preset_rows = session.scalars(
+            select(BodyTapePreset).where(
+                BodyTapePreset.user_id == user_id,
+                BodyTapePreset.updated_utc > since_utc,
+            )
+        ).all()
+        body_tape_presets = [
+            MobileTapePresetItem(
+                client_uuid=r.client_uuid,
+                name=r.name,
+                part_keys=json.loads(r.part_keys_json) if r.part_keys_json else [],
+                sort_order=r.sort_order,
+                created_utc=r.created_utc,
+                updated_utc=r.updated_utc,
+                deleted_utc=r.deleted_utc,
+            )
+            for r in tape_preset_rows
         ]
 
         if active_macs:
@@ -2017,6 +2289,10 @@ def build_mobile_pull(
         daily_notes=daily_notes,
         body_weight_logs=body_weight_logs,
         body_height_logs=body_height_logs,
+        body_measurement_sessions=body_measurement_sessions,
+        body_measurements=body_measurements,
+        body_tape_custom_parts=body_tape_custom_parts,
+        body_tape_presets=body_tape_presets,
         desired_device_configs=desired_configs,
         device_configs=actual_configs,
         food_items=food_items_pull,

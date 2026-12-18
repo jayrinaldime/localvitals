@@ -2,7 +2,7 @@
 
 > **Status:** In Progress — Manual dated Body Weight & Height tracking implemented (`D-019`); circumference measurements & blood pressure logging remain planned  
 > **Target Components:** `core/` (shared DB) + `web_dashboard/` + `cli/` + `watch-health` skill + future `android_app/`  
-> **Related Roadmap:** [`ble_blood_pressure_monitor.md`](./ble_blood_pressure_monitor.md) · [`ble_body_weight_scale.md`](./ble_body_weight_scale.md) · [`ble_body_tape_measure.md`](./ble_body_tape_measure.md) · [`body_measurement_3d_visualization.md`](./body_measurement_3d_visualization.md) · [`android_mobile_app.md`](./done/android_mobile_app.md) · [`done/gym_workout_tracking.md`](./done/gym_workout_tracking.md) · [`done/watch_health_skill_remote_api.md`](./done/watch_health_skill_remote_api.md)
+> **Related Roadmap:** [`ble_blood_pressure_monitor.md`](./ble_blood_pressure_monitor.md) · [`ble_body_weight_scale.md`](./ble_body_weight_scale.md) · [`ble_body_tape_measure.md`](./done/ble_body_tape_measure.md) · [`body_measurement_3d_visualization.md`](./body_measurement_3d_visualization.md) · [`android_mobile_app.md`](./done/android_mobile_app.md) · [`done/gym_workout_tracking.md`](./done/gym_workout_tracking.md) · [`done/watch_health_skill_remote_api.md`](./done/watch_health_skill_remote_api.md)
 
 ---
 
@@ -35,7 +35,7 @@ Add first-class, local-first tracking for **body weight**, **body measurements**
 2. **Blood Pressure Logging — Real External Readings Only (Planned):**
    - Record timestamped **Systolic (SBP)**, **Diastolic (DBP)**, and **Pulse** readings taken from a dedicated external blood pressure monitor/cuff, with optional metadata (left/right arm, seated/resting posture, medication/context notes).
    - Classify readings against standard clinical BP ranges and plot trends over time alongside resting HR, stress, and sleep in `web_dashboard` and `android_app`.
-   - *(Automatic BLE ingestion from external cuffs, smart scales, and smart body tape measures is tracked in dedicated roadmap specs: [`ble_blood_pressure_monitor.md`](./ble_blood_pressure_monitor.md), [`ble_body_weight_scale.md`](./ble_body_weight_scale.md), and [`ble_body_tape_measure.md`](./ble_body_tape_measure.md).)*
+   - *(Automatic BLE ingestion from external cuffs, smart scales, and smart body tape measures is tracked in dedicated roadmap specs: [`ble_blood_pressure_monitor.md`](./ble_blood_pressure_monitor.md), [`ble_body_weight_scale.md`](./ble_body_weight_scale.md), and [`ble_body_tape_measure.md`](./done/ble_body_tape_measure.md).)*
 3. **Android Mobile Entry & Extended Analytics (Planned):**
    - Add quick weight, body measurement, and blood pressure entry in `android_app`, and overlay weight/BP trends with gym training volume.
 

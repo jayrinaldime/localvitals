@@ -206,6 +206,16 @@ def get_sync_version_token(session: Session, user_id: int | None = None) -> str:
             ),
             {"uid": user_id},
         ).first()
+        tape_row = session.execute(
+            text(
+                "SELECT "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM body_measurement_sessions WHERE user_id = :uid), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM body_measurements WHERE user_id = :uid), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM body_tape_custom_parts WHERE user_id = :uid), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM body_tape_presets WHERE user_id = :uid)"
+            ),
+            {"uid": user_id},
+        ).first()
     else:
         energy_row = session.execute(
             text("SELECT COALESCE(MAX(computed_utc), 0) FROM energy_scores_5m")
@@ -247,6 +257,15 @@ def get_sync_version_token(session: Session, user_id: int | None = None) -> str:
                 "(SELECT COALESCE(MAX(updated_utc), 0) FROM workout_schedule), "
                 "(SELECT COALESCE(MAX(updated_utc), 0) FROM workout_sessions), "
                 "(SELECT COALESCE(MAX(updated_utc), 0) FROM workout_sets)"
+            )
+        ).first()
+        tape_row = session.execute(
+            text(
+                "SELECT "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM body_measurement_sessions), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM body_measurements), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM body_tape_custom_parts), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM body_tape_presets)"
             )
         ).first()
 
@@ -297,6 +316,7 @@ def get_sync_version_token(session: Session, user_id: int | None = None) -> str:
         int(assign_row[2]) if assign_row else 0,
         *(int(v or 0) for v in (diet_row or (0, 0, 0, 0, 0))),
         *(int(v or 0) for v in (workout_row or (0, 0, 0, 0, 0))),
+        *(int(v or 0) for v in (tape_row or (0, 0, 0, 0))),
     ]
     return ":".join(str(p) for p in parts)
 

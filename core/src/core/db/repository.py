@@ -25,6 +25,10 @@ from core.db.models import (
     BatteryReading,
     BodyCompositionDetail,
     BodyHeightLog,
+    BodyMeasurement,
+    BodyMeasurementSession,
+    BodyTapeCustomPart,
+    BodyTapePreset,
     BodyWeightLog,
     DailyActivitySummary,
     DesiredDeviceConfig,
@@ -1628,6 +1632,279 @@ class WatchRepository:
         with self.session() as sess:
             return list(sess.execute(stmt).scalars().all())
 
+    # ------------------------------------------------------------------
+    # Body Tape Measurements, Custom Parts & Presets
+    # ------------------------------------------------------------------
+
+    def create_body_measurement_session(
+        self,
+        *,
+        user_id: int,
+        local_date: str,
+        parts: dict[str, float],
+        measured_ts_utc: int | None = None,
+        source: str = "manual",
+        source_device_mac: str | None = None,
+        notes: str = "",
+        client_uuid: str | None = None,
+        now_utc: int | None = None,
+    ) -> tuple[BodyMeasurementSession, list[BodyMeasurement]]:
+        ts = now_utc if now_utc is not None else int(time.time())
+        measured = (
+            measured_ts_utc
+            if measured_ts_utc is not None
+            else self._default_measured_ts(local_date, ts)
+        )
+        sess_uuid = client_uuid or str(uuid.uuid4())
+        session_row = BodyMeasurementSession(
+            client_uuid=sess_uuid,
+            user_id=user_id,
+            measured_ts_utc=measured,
+            local_date=local_date,
+            source=source,
+            source_device_mac=source_device_mac,
+            notes=notes.strip(),
+            created_utc=ts,
+            updated_utc=ts,
+            deleted_utc=None,
+        )
+        meas_rows = [
+            BodyMeasurement(
+                client_uuid=str(uuid.uuid4()),
+                session_client_uuid=sess_uuid,
+                user_id=user_id,
+                part_key=part_key,
+                value_cm=round(float(val_cm), 2),
+                source=source,
+                created_utc=ts,
+                updated_utc=ts,
+                deleted_utc=None,
+            )
+            for part_key, val_cm in parts.items()
+        ]
+        with self.session() as sess, sess.begin():
+            sess.add(session_row)
+            for m in meas_rows:
+                sess.add(m)
+            sess.flush()
+            sess.refresh(session_row)
+            for m in meas_rows:
+                sess.refresh(m)
+            return session_row, meas_rows
+
+    def update_body_measurement_session(
+        self,
+        session_id: int,
+        *,
+        user_id: int | None = None,
+        local_date: str | object = _UNSET,
+        measured_ts_utc: int | object = _UNSET,
+        notes: str | object = _UNSET,
+        parts: dict[str, float | None] | None = None,
+        now_utc: int | None = None,
+    ) -> tuple[BodyMeasurementSession, list[BodyMeasurement]] | None:
+        ts = now_utc if now_utc is not None else int(time.time())
+        with self.session() as sess, sess.begin():
+            row = sess.get(BodyMeasurementSession, session_id)
+            if row is None or row.deleted_utc is not None:
+                return None
+            if user_id is not None and row.user_id != user_id:
+                return None
+            if local_date is not _UNSET and isinstance(local_date, str):
+                row.local_date = local_date
+                if measured_ts_utc is _UNSET:
+                    row.measured_ts_utc = self._default_measured_ts(local_date, ts)
+            if measured_ts_utc is not _UNSET and isinstance(measured_ts_utc, int):
+                row.measured_ts_utc = measured_ts_utc
+            if notes is not _UNSET and isinstance(notes, str):
+                row.notes = notes.strip()
+            row.updated_utc = ts
+
+            existing_meas = list(
+                sess.execute(
+                    select(BodyMeasurement).where(
+                        BodyMeasurement.user_id == row.user_id,
+                        BodyMeasurement.session_client_uuid == row.client_uuid,
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            by_part = {m.part_key: m for m in existing_meas}
+            if parts is not None:
+                for part_key, val_cm in parts.items():
+                    cur = by_part.get(part_key)
+                    if val_cm is None:
+                        if cur is not None and cur.deleted_utc is None:
+                            cur.deleted_utc = ts
+                            cur.updated_utc = ts
+                    else:
+                        rounded = round(float(val_cm), 2)
+                        if cur is not None:
+                            cur.value_cm = rounded
+                            cur.deleted_utc = None
+                            cur.updated_utc = ts
+                        else:
+                            new_m = BodyMeasurement(
+                                client_uuid=str(uuid.uuid4()),
+                                session_client_uuid=row.client_uuid,
+                                user_id=row.user_id,
+                                part_key=part_key,
+                                value_cm=rounded,
+                                source=row.source,
+                                created_utc=ts,
+                                updated_utc=ts,
+                                deleted_utc=None,
+                            )
+                            sess.add(new_m)
+                            existing_meas.append(new_m)
+            sess.flush()
+            sess.refresh(row)
+            active_meas = [m for m in existing_meas if m.deleted_utc is None]
+            for m in active_meas:
+                sess.refresh(m)
+            return row, active_meas
+
+    def delete_body_measurement_session(
+        self, session_id: int, *, user_id: int | None = None
+    ) -> bool:
+        ts = int(time.time())
+        with self.session() as sess, sess.begin():
+            row = sess.get(BodyMeasurementSession, session_id)
+            if row is None or row.deleted_utc is not None:
+                return False
+            if user_id is not None and row.user_id != user_id:
+                return False
+            row.deleted_utc = ts
+            row.updated_utc = ts
+            sess.execute(
+                update(BodyMeasurement)
+                .where(
+                    BodyMeasurement.user_id == row.user_id,
+                    BodyMeasurement.session_client_uuid == row.client_uuid,
+                    BodyMeasurement.deleted_utc.is_(None),
+                )
+                .values(deleted_utc=ts, updated_utc=ts)
+            )
+            return True
+
+    def upsert_custom_tape_part(
+        self,
+        *,
+        user_id: int,
+        slot_key: str,
+        label: str,
+        client_uuid: str | None = None,
+        now_utc: int | None = None,
+    ) -> BodyTapeCustomPart:
+        ts = now_utc if now_utc is not None else int(time.time())
+        clean_label = label.strip()
+        with self.session() as sess, sess.begin():
+            row = sess.execute(
+                select(BodyTapeCustomPart).where(
+                    BodyTapeCustomPart.user_id == user_id,
+                    BodyTapeCustomPart.slot_key == slot_key,
+                )
+            ).scalar_one_or_none()
+            if row is None:
+                row = BodyTapeCustomPart(
+                    client_uuid=client_uuid or str(uuid.uuid4()),
+                    user_id=user_id,
+                    slot_key=slot_key,
+                    label=clean_label,
+                    created_utc=ts,
+                    updated_utc=ts,
+                    deleted_utc=None,
+                )
+                sess.add(row)
+            else:
+                row.label = clean_label
+                row.deleted_utc = None
+                row.updated_utc = ts
+            sess.flush()
+            sess.refresh(row)
+            return row
+
+    def delete_custom_tape_part(
+        self, *, user_id: int, slot_key: str, now_utc: int | None = None
+    ) -> bool:
+        ts = now_utc if now_utc is not None else int(time.time())
+        with self.session() as sess, sess.begin():
+            row = sess.execute(
+                select(BodyTapeCustomPart).where(
+                    BodyTapeCustomPart.user_id == user_id,
+                    BodyTapeCustomPart.slot_key == slot_key,
+                    BodyTapeCustomPart.deleted_utc.is_(None),
+                )
+            ).scalar_one_or_none()
+            if row is None:
+                return False
+            row.deleted_utc = ts
+            row.updated_utc = ts
+            return True
+
+    def upsert_tape_preset(
+        self,
+        *,
+        user_id: int,
+        name: str,
+        part_keys: list[str],
+        sort_order: int = 0,
+        preset_id: int | None = None,
+        client_uuid: str | None = None,
+        now_utc: int | None = None,
+    ) -> BodyTapePreset:
+        ts = now_utc if now_utc is not None else int(time.time())
+        encoded = json.dumps(part_keys)
+        with self.session() as sess, sess.begin():
+            row: BodyTapePreset | None = None
+            if preset_id is not None:
+                row = sess.get(BodyTapePreset, preset_id)
+                if row is not None and row.user_id != user_id:
+                    row = None
+            elif client_uuid is not None:
+                row = sess.execute(
+                    select(BodyTapePreset).where(
+                        BodyTapePreset.user_id == user_id,
+                        BodyTapePreset.client_uuid == client_uuid,
+                    )
+                ).scalar_one_or_none()
+            if row is None:
+                row = BodyTapePreset(
+                    client_uuid=client_uuid or str(uuid.uuid4()),
+                    user_id=user_id,
+                    name=name.strip(),
+                    part_keys_json=encoded,
+                    sort_order=sort_order,
+                    created_utc=ts,
+                    updated_utc=ts,
+                    deleted_utc=None,
+                )
+                sess.add(row)
+            else:
+                row.name = name.strip()
+                row.part_keys_json = encoded
+                row.sort_order = sort_order
+                row.deleted_utc = None
+                row.updated_utc = ts
+            sess.flush()
+            sess.refresh(row)
+            return row
+
+    def delete_tape_preset(
+        self, preset_id: int, *, user_id: int | None = None, now_utc: int | None = None
+    ) -> bool:
+        ts = now_utc if now_utc is not None else int(time.time())
+        with self.session() as sess, sess.begin():
+            row = sess.get(BodyTapePreset, preset_id)
+            if row is None or row.deleted_utc is not None:
+                return False
+            if user_id is not None and row.user_id != user_id:
+                return False
+            row.deleted_utc = ts
+            row.updated_utc = ts
+            return True
+
     def create_body_height_log(
         self,
         *,
@@ -1736,6 +2013,279 @@ class WatchRepository:
         ).limit(limit)
         with self.session() as sess:
             return list(sess.execute(stmt).scalars().all())
+
+    # ------------------------------------------------------------------
+    # Body Tape Measurements, Custom Parts & Presets
+    # ------------------------------------------------------------------
+
+    def create_body_measurement_session(
+        self,
+        *,
+        user_id: int,
+        local_date: str,
+        parts: dict[str, float],
+        measured_ts_utc: int | None = None,
+        source: str = "manual",
+        source_device_mac: str | None = None,
+        notes: str = "",
+        client_uuid: str | None = None,
+        now_utc: int | None = None,
+    ) -> tuple[BodyMeasurementSession, list[BodyMeasurement]]:
+        ts = now_utc if now_utc is not None else int(time.time())
+        measured = (
+            measured_ts_utc
+            if measured_ts_utc is not None
+            else self._default_measured_ts(local_date, ts)
+        )
+        sess_uuid = client_uuid or str(uuid.uuid4())
+        session_row = BodyMeasurementSession(
+            client_uuid=sess_uuid,
+            user_id=user_id,
+            measured_ts_utc=measured,
+            local_date=local_date,
+            source=source,
+            source_device_mac=source_device_mac,
+            notes=notes.strip(),
+            created_utc=ts,
+            updated_utc=ts,
+            deleted_utc=None,
+        )
+        meas_rows = [
+            BodyMeasurement(
+                client_uuid=str(uuid.uuid4()),
+                session_client_uuid=sess_uuid,
+                user_id=user_id,
+                part_key=part_key,
+                value_cm=round(float(val_cm), 2),
+                source=source,
+                created_utc=ts,
+                updated_utc=ts,
+                deleted_utc=None,
+            )
+            for part_key, val_cm in parts.items()
+        ]
+        with self.session() as sess, sess.begin():
+            sess.add(session_row)
+            for m in meas_rows:
+                sess.add(m)
+            sess.flush()
+            sess.refresh(session_row)
+            for m in meas_rows:
+                sess.refresh(m)
+            return session_row, meas_rows
+
+    def update_body_measurement_session(
+        self,
+        session_id: int,
+        *,
+        user_id: int | None = None,
+        local_date: str | object = _UNSET,
+        measured_ts_utc: int | object = _UNSET,
+        notes: str | object = _UNSET,
+        parts: dict[str, float | None] | None = None,
+        now_utc: int | None = None,
+    ) -> tuple[BodyMeasurementSession, list[BodyMeasurement]] | None:
+        ts = now_utc if now_utc is not None else int(time.time())
+        with self.session() as sess, sess.begin():
+            row = sess.get(BodyMeasurementSession, session_id)
+            if row is None or row.deleted_utc is not None:
+                return None
+            if user_id is not None and row.user_id != user_id:
+                return None
+            if local_date is not _UNSET and isinstance(local_date, str):
+                row.local_date = local_date
+                if measured_ts_utc is _UNSET:
+                    row.measured_ts_utc = self._default_measured_ts(local_date, ts)
+            if measured_ts_utc is not _UNSET and isinstance(measured_ts_utc, int):
+                row.measured_ts_utc = measured_ts_utc
+            if notes is not _UNSET and isinstance(notes, str):
+                row.notes = notes.strip()
+            row.updated_utc = ts
+
+            existing_meas = list(
+                sess.execute(
+                    select(BodyMeasurement).where(
+                        BodyMeasurement.user_id == row.user_id,
+                        BodyMeasurement.session_client_uuid == row.client_uuid,
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            by_part = {m.part_key: m for m in existing_meas}
+            if parts is not None:
+                for part_key, val_cm in parts.items():
+                    cur = by_part.get(part_key)
+                    if val_cm is None:
+                        if cur is not None and cur.deleted_utc is None:
+                            cur.deleted_utc = ts
+                            cur.updated_utc = ts
+                    else:
+                        rounded = round(float(val_cm), 2)
+                        if cur is not None:
+                            cur.value_cm = rounded
+                            cur.deleted_utc = None
+                            cur.updated_utc = ts
+                        else:
+                            new_m = BodyMeasurement(
+                                client_uuid=str(uuid.uuid4()),
+                                session_client_uuid=row.client_uuid,
+                                user_id=row.user_id,
+                                part_key=part_key,
+                                value_cm=rounded,
+                                source=row.source,
+                                created_utc=ts,
+                                updated_utc=ts,
+                                deleted_utc=None,
+                            )
+                            sess.add(new_m)
+                            existing_meas.append(new_m)
+            sess.flush()
+            sess.refresh(row)
+            active_meas = [m for m in existing_meas if m.deleted_utc is None]
+            for m in active_meas:
+                sess.refresh(m)
+            return row, active_meas
+
+    def delete_body_measurement_session(
+        self, session_id: int, *, user_id: int | None = None
+    ) -> bool:
+        ts = int(time.time())
+        with self.session() as sess, sess.begin():
+            row = sess.get(BodyMeasurementSession, session_id)
+            if row is None or row.deleted_utc is not None:
+                return False
+            if user_id is not None and row.user_id != user_id:
+                return False
+            row.deleted_utc = ts
+            row.updated_utc = ts
+            sess.execute(
+                update(BodyMeasurement)
+                .where(
+                    BodyMeasurement.user_id == row.user_id,
+                    BodyMeasurement.session_client_uuid == row.client_uuid,
+                    BodyMeasurement.deleted_utc.is_(None),
+                )
+                .values(deleted_utc=ts, updated_utc=ts)
+            )
+            return True
+
+    def upsert_custom_tape_part(
+        self,
+        *,
+        user_id: int,
+        slot_key: str,
+        label: str,
+        client_uuid: str | None = None,
+        now_utc: int | None = None,
+    ) -> BodyTapeCustomPart:
+        ts = now_utc if now_utc is not None else int(time.time())
+        clean_label = label.strip()
+        with self.session() as sess, sess.begin():
+            row = sess.execute(
+                select(BodyTapeCustomPart).where(
+                    BodyTapeCustomPart.user_id == user_id,
+                    BodyTapeCustomPart.slot_key == slot_key,
+                )
+            ).scalar_one_or_none()
+            if row is None:
+                row = BodyTapeCustomPart(
+                    client_uuid=client_uuid or str(uuid.uuid4()),
+                    user_id=user_id,
+                    slot_key=slot_key,
+                    label=clean_label,
+                    created_utc=ts,
+                    updated_utc=ts,
+                    deleted_utc=None,
+                )
+                sess.add(row)
+            else:
+                row.label = clean_label
+                row.deleted_utc = None
+                row.updated_utc = ts
+            sess.flush()
+            sess.refresh(row)
+            return row
+
+    def delete_custom_tape_part(
+        self, *, user_id: int, slot_key: str, now_utc: int | None = None
+    ) -> bool:
+        ts = now_utc if now_utc is not None else int(time.time())
+        with self.session() as sess, sess.begin():
+            row = sess.execute(
+                select(BodyTapeCustomPart).where(
+                    BodyTapeCustomPart.user_id == user_id,
+                    BodyTapeCustomPart.slot_key == slot_key,
+                    BodyTapeCustomPart.deleted_utc.is_(None),
+                )
+            ).scalar_one_or_none()
+            if row is None:
+                return False
+            row.deleted_utc = ts
+            row.updated_utc = ts
+            return True
+
+    def upsert_tape_preset(
+        self,
+        *,
+        user_id: int,
+        name: str,
+        part_keys: list[str],
+        sort_order: int = 0,
+        preset_id: int | None = None,
+        client_uuid: str | None = None,
+        now_utc: int | None = None,
+    ) -> BodyTapePreset:
+        ts = now_utc if now_utc is not None else int(time.time())
+        encoded = json.dumps(part_keys)
+        with self.session() as sess, sess.begin():
+            row: BodyTapePreset | None = None
+            if preset_id is not None:
+                row = sess.get(BodyTapePreset, preset_id)
+                if row is not None and row.user_id != user_id:
+                    row = None
+            elif client_uuid is not None:
+                row = sess.execute(
+                    select(BodyTapePreset).where(
+                        BodyTapePreset.user_id == user_id,
+                        BodyTapePreset.client_uuid == client_uuid,
+                    )
+                ).scalar_one_or_none()
+            if row is None:
+                row = BodyTapePreset(
+                    client_uuid=client_uuid or str(uuid.uuid4()),
+                    user_id=user_id,
+                    name=name.strip(),
+                    part_keys_json=encoded,
+                    sort_order=sort_order,
+                    created_utc=ts,
+                    updated_utc=ts,
+                    deleted_utc=None,
+                )
+                sess.add(row)
+            else:
+                row.name = name.strip()
+                row.part_keys_json = encoded
+                row.sort_order = sort_order
+                row.deleted_utc = None
+                row.updated_utc = ts
+            sess.flush()
+            sess.refresh(row)
+            return row
+
+    def delete_tape_preset(
+        self, preset_id: int, *, user_id: int | None = None, now_utc: int | None = None
+    ) -> bool:
+        ts = now_utc if now_utc is not None else int(time.time())
+        with self.session() as sess, sess.begin():
+            row = sess.get(BodyTapePreset, preset_id)
+            if row is None or row.deleted_utc is not None:
+                return False
+            if user_id is not None and row.user_id != user_id:
+                return False
+            row.deleted_utc = ts
+            row.updated_utc = ts
+            return True
 
     # ------------------------------------------------------------------
     # Pandas Query & Export Helpers

@@ -23,13 +23,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -114,7 +111,9 @@ fun BodyLogsContent(
     ) -> BodyValidationError?,
     onDeleteHeight: (String) -> Unit,
     modifier: Modifier = Modifier,
-    onUpdateScaleNotes: (String, String) -> Unit = { _, _ -> }
+    onUpdateScaleNotes: (String, String) -> Unit = { _, _ -> },
+    onOpenTapeCapture: (String?) -> Unit = {},
+    onDeleteTapeSession: (String) -> Unit = {}
 ) {
     var showWeightSheet by remember { mutableStateOf(false) }
     var editingWeight by remember { mutableStateOf<BodyWeightEntity?>(null) }
@@ -123,6 +122,10 @@ fun BodyLogsContent(
     var editingHeight by remember { mutableStateOf<BodyHeightEntity?>(null) }
     var selectedRange by remember { mutableStateOf(BodyRangeOption.THIRTY_DAYS) }
     var showScaleDetailSheet by remember { mutableStateOf<BodyWeightEntity?>(null) }
+    var showTapeDetailSheet by remember { mutableStateOf(false) }
+    var inspectingTapeSession by remember {
+        mutableStateOf<com.watchcompanion.app.data.local.entity.BodyMeasurementSessionEntity?>(null)
+    }
 
     val anchorDate = remember(uiState.latestWeight?.localDate, uiState.todayDate) {
         uiState.latestWeight?.localDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
@@ -155,62 +158,86 @@ fun BodyLogsContent(
     val latestScale = uiState.latestScaleEntry
         ?: remember(uiState.weightLogs) { uiState.weightLogs.firstOrNull { it.source == "ble_scale" } }
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("body_content"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = BodyNavClearance),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            BodyRangeSelectorBar(
-                selectedRange = selectedRange,
-                onSelectRange = { selectedRange = it }
-            )
-        }
-
-        item {
-            WeightSummaryCard(
-                uiState = uiState,
-                selectedRange = selectedRange,
-                rangeWeightsDesc = rangeWeightsDesc,
-                onAddWeightClick = {
-                    editingWeight = null
-                    showWeightSheet = true
-                },
-                onAddHeightClick = {
-                    editingHeight = null
-                    showHeightSheet = true
-                }
-            )
-        }
-
-        if (latestScale != null) {
+    Box(modifier = modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("body_content"),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = BodyNavClearance),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             item {
-                val baselineScale = rangeScaleDesc.lastOrNull()?.takeIf { it.clientUuid != latestScale.clientUuid }
-                ScaleCompositionCard(
-                    entry = latestScale,
-                    baselineEntry = baselineScale,
-                    isMixedMode = uiState.latestWeight != null && uiState.latestWeight.source != "ble_scale",
-                    weightUnit = uiState.weightUnit,
-                    onClickDetails = { showScaleDetailSheet = latestScale }
+                BodyRangeSelectorBar(
+                    selectedRange = selectedRange,
+                    onSelectRange = { selectedRange = it }
+                )
+            }
+
+            item {
+                WeightSummaryCard(
+                    uiState = uiState,
+                    selectedRange = selectedRange,
+                    rangeWeightsDesc = rangeWeightsDesc
+                )
+            }
+
+            if (latestScale != null) {
+                item {
+                    val baselineScale = rangeScaleDesc.lastOrNull()?.takeIf { it.clientUuid != latestScale.clientUuid }
+                    ScaleCompositionCard(
+                        entry = latestScale,
+                        baselineEntry = baselineScale,
+                        isMixedMode = uiState.latestWeight != null && uiState.latestWeight.source != "ble_scale",
+                        weightUnit = uiState.weightUnit,
+                        onClickDetails = { showScaleDetailSheet = latestScale }
+                    )
+                }
+            }
+
+            item {
+                BodyMeasurementsCard(
+                    sessionsDesc = uiState.tapeSessions,
+                    measurementsBySession = uiState.tapeMeasurementsBySession,
+                    customParts = uiState.tapeCustomParts,
+                    effectiveHeightCm = uiState.effectiveHeightCm,
+                    tapeUnit = uiState.tapeUnit,
+                    rangeKey = selectedRange.key,
+                    onClickDetails = { showTapeDetailSheet = true }
+                )
+            }
+
+            item {
+                BodyRecentEntriesSection(
+                    uiState = uiState,
+                    onSelectFilter = onSelectFilter,
+                    onInspectScaleWeight = { entry -> inspectingScaleWeight = entry },
+                    onEditManualWeight = { entry ->
+                        editingWeight = entry
+                        showWeightSheet = true
+                    },
+                    onEditHeight = { entry ->
+                        editingHeight = entry
+                        showHeightSheet = true
+                    },
+                    onInspectTapeSession = { session -> inspectingTapeSession = session }
                 )
             }
         }
 
-        item {
-            BodyRecentEntriesSection(
-                uiState = uiState,
-                onSelectFilter = onSelectFilter,
-                onInspectScaleWeight = { entry -> inspectingScaleWeight = entry },
-                onEditManualWeight = { entry ->
-                    editingWeight = entry
+        if (uiState.activeUserId != null) {
+            BodyFabSpeedDial(
+                onBodyMeasurementClick = { onOpenTapeCapture(null) },
+                onWeightClick = {
+                    editingWeight = null
                     showWeightSheet = true
                 },
-                onEditHeight = { entry ->
-                    editingHeight = entry
+                onHeightClick = {
+                    editingHeight = null
                     showHeightSheet = true
-                }
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = BodyNavClearance)
             )
         }
     }
@@ -262,6 +289,31 @@ fun BodyLogsContent(
             }
         )
     }
+
+    if (showTapeDetailSheet) {
+        TapeDetailModalSheet(
+            sessionsDesc = uiState.tapeSessions,
+            measurementsBySession = uiState.tapeMeasurementsBySession,
+            customParts = uiState.tapeCustomParts,
+            effectiveHeightCm = uiState.effectiveHeightCm,
+            sex = uiState.sex,
+            tapeUnit = uiState.tapeUnit,
+            rangeKey = selectedRange.key,
+            onDismiss = { showTapeDetailSheet = false }
+        )
+    }
+
+    inspectingTapeSession?.let { session ->
+        TapeSessionDetailSheet(
+            session = session,
+            partsCm = uiState.tapeMeasurementsBySession[session.clientUuid].orEmpty(),
+            customParts = uiState.tapeCustomParts,
+            tapeUnit = uiState.tapeUnit,
+            onEditSession = { uuid -> onOpenTapeCapture(uuid) },
+            onDeleteSession = onDeleteTapeSession,
+            onDismiss = { inspectingTapeSession = null }
+        )
+    }
 }
 
 @Composable
@@ -292,9 +344,7 @@ private fun BodyRangeSelectorBar(selectedRange: BodyRangeOption, onSelectRange: 
 private fun WeightSummaryCard(
     uiState: BodyLogsUiState,
     selectedRange: BodyRangeOption,
-    rangeWeightsDesc: List<BodyWeightEntity>,
-    onAddWeightClick: () -> Unit,
-    onAddHeightClick: () -> Unit
+    rangeWeightsDesc: List<BodyWeightEntity>
 ) {
     val colors = WatchTheme.colors
     val trendPoints = remember(rangeWeightsDesc) { BodyMetricsCalculator.buildWeightTrend(rangeWeightsDesc) }
@@ -397,34 +447,6 @@ private fun WeightSummaryCard(
                 rangeWeightsDesc = rangeWeightsDesc,
                 weightUnit = uiState.weightUnit
             )
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Button(
-                onClick = onAddWeightClick,
-                enabled = uiState.activeUserId != null,
-                colors = ButtonDefaults.buttonColors(containerColor = colors.metricEnergy),
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("body_add_weight_btn")
-            ) {
-                Text(
-                    text = stringResource(R.string.body_log_weight_cta),
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-            OutlinedButton(
-                onClick = onAddHeightClick,
-                enabled = uiState.activeUserId != null,
-                modifier = Modifier.testTag("body_add_height_btn")
-            ) {
-                Text(text = stringResource(R.string.body_log_height_cta))
-            }
         }
     }
 }
@@ -840,74 +862,136 @@ private fun BodyRecentEntriesSection(
     onSelectFilter: (BodyHistoryFilter) -> Unit,
     onInspectScaleWeight: (BodyWeightEntity) -> Unit,
     onEditManualWeight: (BodyWeightEntity) -> Unit,
-    onEditHeight: (BodyHeightEntity) -> Unit
+    onEditHeight: (BodyHeightEntity) -> Unit,
+    onInspectTapeSession: (com.watchcompanion.app.data.local.entity.BodyMeasurementSessionEntity) -> Unit = {}
 ) {
     val colors = WatchTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader(
-            title = stringResource(R.string.body_section_recent),
-            trailing = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = uiState.selectedFilter == BodyHistoryFilter.WEIGHT,
-                        onClick = { onSelectFilter(BodyHistoryFilter.WEIGHT) },
-                        label = { Text(text = stringResource(R.string.body_filter_weight)) },
-                        modifier = Modifier.testTag("body_filter_weight")
-                    )
-                    FilterChip(
-                        selected = uiState.selectedFilter == BodyHistoryFilter.HEIGHT,
-                        onClick = { onSelectFilter(BodyHistoryFilter.HEIGHT) },
-                        label = { Text(text = stringResource(R.string.body_filter_height)) },
-                        modifier = Modifier.testTag("body_filter_height")
-                    )
-                }
-            }
-        )
+        SectionHeader(title = stringResource(R.string.body_section_recent))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = uiState.selectedFilter == BodyHistoryFilter.WEIGHT,
+                onClick = { onSelectFilter(BodyHistoryFilter.WEIGHT) },
+                label = { Text(text = stringResource(R.string.body_filter_weight), maxLines = 1) },
+                modifier = Modifier.testTag("body_filter_weight")
+            )
+            FilterChip(
+                selected = uiState.selectedFilter == BodyHistoryFilter.TAPE,
+                onClick = { onSelectFilter(BodyHistoryFilter.TAPE) },
+                label = { Text(text = stringResource(R.string.body_filter_tape), maxLines = 1) },
+                modifier = Modifier.testTag("body_filter_tape")
+            )
+            FilterChip(
+                selected = uiState.selectedFilter == BodyHistoryFilter.HEIGHT,
+                onClick = { onSelectFilter(BodyHistoryFilter.HEIGHT) },
+                label = { Text(text = stringResource(R.string.body_filter_height), maxLines = 1) },
+                modifier = Modifier.testTag("body_filter_height")
+            )
+        }
 
         WatchCard(contentPadding = PaddingValues(0.dp)) {
-            if (uiState.selectedFilter == BodyHistoryFilter.WEIGHT) {
-                if (uiState.weightLogs.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.body_empty_weight_entries),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.textMuted,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                } else {
-                    uiState.weightLogs.forEachIndexed { index, entry ->
-                        WeightLogRow(
-                            entry = entry,
-                            weightUnit = uiState.weightUnit,
-                            onClick = {
-                                if (entry.source == "ble_scale") {
-                                    onInspectScaleWeight(entry)
-                                } else {
-                                    onEditManualWeight(entry)
-                                }
-                            }
+            when (uiState.selectedFilter) {
+                BodyHistoryFilter.WEIGHT -> {
+                    if (uiState.weightLogs.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.body_empty_weight_entries),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textMuted,
+                            modifier = Modifier.padding(16.dp)
                         )
-                        if (index < uiState.weightLogs.lastIndex) {
-                            HorizontalDivider(color = colors.borderSubtle)
+                    } else {
+                        uiState.weightLogs.forEachIndexed { index, entry ->
+                            WeightLogRow(
+                                entry = entry,
+                                weightUnit = uiState.weightUnit,
+                                onClick = {
+                                    if (entry.source == "ble_scale") {
+                                        onInspectScaleWeight(entry)
+                                    } else {
+                                        onEditManualWeight(entry)
+                                    }
+                                }
+                            )
+                            if (index < uiState.weightLogs.lastIndex) {
+                                HorizontalDivider(color = colors.borderSubtle)
+                            }
                         }
                     }
                 }
-            } else {
-                if (uiState.heightLogs.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.body_empty_height_entries),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.textMuted,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                } else {
-                    uiState.heightLogs.forEachIndexed { index, entry ->
-                        HeightLogRow(
-                            entry = entry,
-                            heightUnit = uiState.heightUnit,
-                            onClick = { onEditHeight(entry) }
+                BodyHistoryFilter.TAPE -> {
+                    if (uiState.tapeSessions.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.body_measurements_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textMuted,
+                            modifier = Modifier.padding(16.dp)
                         )
-                        if (index < uiState.heightLogs.lastIndex) {
-                            HorizontalDivider(color = colors.borderSubtle)
+                    } else {
+                        uiState.tapeSessions.forEachIndexed { index, session ->
+                            val parts = uiState.tapeMeasurementsBySession[session.clientUuid].orEmpty()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onInspectTapeSession(session) }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                                    .testTag("body_tape_row_${session.clientUuid}"),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = session.localDate,
+                                        style = MaterialTheme.typography.bodyMedium.tabularNumerals(),
+                                        color = colors.textPrimary,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = "${parts.size} parts · ${session.source}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textMuted
+                                    )
+                                }
+                                Text(
+                                    text = if (session.syncState == SyncState.SYNCED) {
+                                        stringResource(R.string.watch_config_badge_synced)
+                                    } else {
+                                        stringResource(R.string.watch_config_badge_pending)
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (session.syncState == SyncState.SYNCED) {
+                                        colors.metricHrv
+                                    } else {
+                                        colors.metricEnergy
+                                    }
+                                )
+                            }
+                            if (index < uiState.tapeSessions.lastIndex) {
+                                HorizontalDivider(color = colors.borderSubtle)
+                            }
+                        }
+                    }
+                }
+                BodyHistoryFilter.HEIGHT -> {
+                    if (uiState.heightLogs.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.body_empty_height_entries),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textMuted,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    } else {
+                        uiState.heightLogs.forEachIndexed { index, entry ->
+                            HeightLogRow(
+                                entry = entry,
+                                heightUnit = uiState.heightUnit,
+                                onClick = { onEditHeight(entry) }
+                            )
+                            if (index < uiState.heightLogs.lastIndex) {
+                                HorizontalDivider(color = colors.borderSubtle)
+                            }
                         }
                     }
                 }

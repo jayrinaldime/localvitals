@@ -2,11 +2,14 @@ import { AlertTriangle, Camera, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  useBodyMeasurementsSummary,
   useCreateUser,
   useDeleteAvatar,
+  useDeleteTapeCustomPart,
   useDeleteUser,
   useUpdateUser,
   useUploadAvatar,
+  useUpsertTapeCustomPart,
 } from "../../api/client";
 import type {
   HeightUnit,
@@ -48,6 +51,19 @@ export function ProfileModal({
   const deleteUser = useDeleteUser();
   const uploadAvatar = useUploadAvatar();
   const deleteAvatar = useDeleteAvatar();
+  const { data: tapeSummary } = useBodyMeasurementsSummary("30d");
+  const upsertCustomPart = useUpsertTapeCustomPart();
+  const deleteCustomPart = useDeleteTapeCustomPart();
+  const [customSlotLabels, setCustomSlotLabels] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (mode !== "edit" || !tapeSummary?.custom_parts) return;
+    const mapped: Record<string, string> = {};
+    for (const cp of tapeSummary.custom_parts) {
+      mapped[cp.slot_key] = cp.label;
+    }
+    setCustomSlotLabels(mapped);
+  }, [mode, tapeSummary?.custom_parts]);
 
   const [displayName, setDisplayName] = useState(user?.display_name ?? "");
   const [slug, setSlug] = useState(user?.slug ?? "");
@@ -157,6 +173,19 @@ export function ProfileModal({
           await uploadAvatar.mutateAsync({ userId: user.user_id, file: pendingFile });
         } else if (removeExistingAvatar && user.avatar_url) {
           await deleteAvatar.mutateAsync(user.user_id);
+        }
+        const existingMap = new Map(
+          (tapeSummary?.custom_parts ?? []).map((cp) => [cp.slot_key, cp.label]),
+        );
+        for (let i = 1; i <= 6; i++) {
+          const slotKey = `custom_${i}`;
+          const nextLabel = (customSlotLabels[slotKey] ?? "").trim();
+          const prevLabel = existingMap.get(slotKey as never) ?? "";
+          if (nextLabel && nextLabel !== prevLabel) {
+            await upsertCustomPart.mutateAsync({ slotKey, label: nextLabel });
+          } else if (!nextLabel && prevLabel) {
+            await deleteCustomPart.mutateAsync(slotKey);
+          }
         }
         onClose();
       }
@@ -425,6 +454,33 @@ export function ProfileModal({
                 className="accent-sky-400"
               />
             </label>
+
+            {mode === "edit" && (
+              <div className="space-y-2 border-t border-white/10 pt-3">
+                <div className="text-xs font-medium text-[var(--text-secondary)]">
+                  Custom Tape Parts (
+                  {Object.values(customSlotLabels).filter((v) => v.trim()).length}/6)
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {[1, 2, 3, 4, 5, 6].map((idx) => {
+                    const slotKey = `custom_${idx}`;
+                    return (
+                      <input
+                        key={slotKey}
+                        type="text"
+                        maxLength={40}
+                        value={customSlotLabels[slotKey] ?? ""}
+                        onChange={(e) =>
+                          setCustomSlotLabels((prev) => ({ ...prev, [slotKey]: e.target.value }))
+                        }
+                        placeholder={`Custom ${idx} (e.g. Forearm)`}
+                        className="w-full rounded-lg px-2.5 py-1.5 text-xs viz-pill"
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {errorMsg && (
               <div className="rounded-lg p-2.5 text-xs bg-rose-500/10 border border-rose-500/25 text-rose-300">

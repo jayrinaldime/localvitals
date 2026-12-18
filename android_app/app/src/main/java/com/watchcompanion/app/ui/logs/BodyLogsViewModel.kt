@@ -6,7 +6,11 @@ import com.watchcompanion.app.core.AppContainer
 import com.watchcompanion.app.core.Clock
 import com.watchcompanion.app.data.local.dao.BodyLogDao
 import com.watchcompanion.app.data.local.dao.ProfileDao
+import com.watchcompanion.app.data.local.dao.TapeDao
 import com.watchcompanion.app.data.local.entity.BodyHeightEntity
+import com.watchcompanion.app.data.local.entity.BodyMeasurementEntity
+import com.watchcompanion.app.data.local.entity.BodyMeasurementSessionEntity
+import com.watchcompanion.app.data.local.entity.BodyTapeCustomPartEntity
 import com.watchcompanion.app.data.local.entity.BodyWeightEntity
 import com.watchcompanion.app.data.local.entity.SyncState
 import com.watchcompanion.app.data.local.entity.UserProfileEntity
@@ -43,19 +47,22 @@ data class BodyLogsDependencies(
     val onTriggerForegroundSync: () -> Unit,
     val clock: Clock,
     val zoneId: ZoneId = ZoneId.systemDefault(),
-    val uuidGenerator: () -> String = { UUID.randomUUID().toString() }
+    val uuidGenerator: () -> String = { UUID.randomUUID().toString() },
+    val tapeDao: TapeDao? = null
 ) {
     constructor(container: AppContainer) : this(
         bodyLogDao = container.database.bodyLogDao(),
         profileDao = container.database.profileDao(),
         preferencesRepository = container.preferencesRepository,
         onTriggerForegroundSync = { container.syncCoordinator.triggerForegroundSync() },
-        clock = container.clock
+        clock = container.clock,
+        tapeDao = container.database.tapeDao()
     )
 }
 
 enum class BodyHistoryFilter {
     WEIGHT,
+    TAPE,
     HEIGHT
 }
 
@@ -72,6 +79,7 @@ data class BodyLogsUiState(
     val weightUnit: WeightUnit = WeightUnit.KG,
     val heightUnit: HeightUnit = HeightUnit.CM,
     val tapeUnit: TapeUnit = TapeUnit.CM,
+    val sex: String? = null,
     val latestWeight: BodyWeightEntity? = null,
     val latestScaleEntry: BodyWeightEntity? = null,
     val latestHeight: BodyHeightEntity? = null,
@@ -82,6 +90,9 @@ data class BodyLogsUiState(
     val sparklinePoints: List<WeightTrendPoint> = emptyList(),
     val weightLogs: List<BodyWeightEntity> = emptyList(),
     val heightLogs: List<BodyHeightEntity> = emptyList(),
+    val tapeSessions: List<BodyMeasurementSessionEntity> = emptyList(),
+    val tapeMeasurementsBySession: Map<String, Map<String, Double>> = emptyMap(),
+    val tapeCustomParts: Map<String, String> = emptyMap(),
     val selectedFilter: BodyHistoryFilter = BodyHistoryFilter.WEIGHT,
     val todayDate: LocalDate = LocalDate.now()
 )
@@ -116,11 +127,27 @@ class BodyLogsViewModel(private val deps: BodyLogsDependencies) : ViewModel() {
                 if (profile == null) {
                     flowOf(BodySnapshot(null, emptyList(), emptyList()))
                 } else {
+                    val tapeSessionsFlow = deps.tapeDao?.observeSessions(profile.userId)
+                        ?: flowOf(emptyList())
+                    val tapeMeasFlow = deps.tapeDao?.observeMeasurements(profile.userId)
+                        ?: flowOf(emptyList())
+                    val tapeCustomFlow = deps.tapeDao?.observeCustomParts(profile.userId)
+                        ?: flowOf(emptyList())
                     combine(
                         deps.bodyLogDao.observeWeightLogs(profile.userId),
-                        deps.bodyLogDao.observeHeightLogs(profile.userId)
-                    ) { weights, heights ->
-                        BodySnapshot(profile = profile, weights = weights, heights = heights)
+                        deps.bodyLogDao.observeHeightLogs(profile.userId),
+                        tapeSessionsFlow,
+                        tapeMeasFlow,
+                        tapeCustomFlow
+                    ) { weights, heights, tapeSessions, tapeMeas, tapeCustom ->
+                        BodySnapshot(
+                            profile = profile,
+                            weights = weights,
+                            heights = heights,
+                            tapeSessions = tapeSessions,
+                            tapeMeasurements = tapeMeas,
+                            tapeCustomParts = tapeCustom
+                        )
                     }
                 }
             }.combine(selectedFilterFlow) { snapshot, filter ->
@@ -155,6 +182,7 @@ class BodyLogsViewModel(private val deps: BodyLogsDependencies) : ViewModel() {
             weightUnit = units.weightUnit,
             heightUnit = units.heightUnit,
             tapeUnit = units.tapeUnit,
+            sex = profile?.sex,
             latestWeight = latestWeight,
             latestScaleEntry = weights.firstOrNull { it.source == "ble_scale" },
             latestHeight = latestHeight,
@@ -165,6 +193,11 @@ class BodyLogsViewModel(private val deps: BodyLogsDependencies) : ViewModel() {
             sparklinePoints = sparkline,
             weightLogs = weights,
             heightLogs = heights,
+            tapeSessions = snapshot.tapeSessions,
+            tapeMeasurementsBySession = snapshot.tapeMeasurements
+                .groupBy { it.sessionClientUuid }
+                .mapValues { (_, list) -> list.associate { it.partKey to it.valueCm } },
+            tapeCustomParts = snapshot.tapeCustomParts.associate { it.slotKey to it.label },
             selectedFilter = filter,
             todayDate = currentTodayDate()
         )
@@ -389,10 +422,22 @@ class BodyLogsViewModel(private val deps: BodyLogsDependencies) : ViewModel() {
         }
     }
 
+    fun deleteTapeSession(sessionClientUuid: String) {
+        val dao = deps.tapeDao ?: return
+        viewModelScope.launch {
+            val userId = _uiState.value.activeUserId ?: return@launch
+            dao.softDeleteSessionCascade(userId, sessionClientUuid, deps.clock.nowEpochSeconds())
+            deps.onTriggerForegroundSync()
+        }
+    }
+
     private data class BodySnapshot(
         val profile: UserProfileEntity?,
         val weights: List<BodyWeightEntity>,
-        val heights: List<BodyHeightEntity>
+        val heights: List<BodyHeightEntity>,
+        val tapeSessions: List<BodyMeasurementSessionEntity> = emptyList(),
+        val tapeMeasurements: List<BodyMeasurementEntity> = emptyList(),
+        val tapeCustomParts: List<BodyTapeCustomPartEntity> = emptyList()
     )
 
     private companion object {

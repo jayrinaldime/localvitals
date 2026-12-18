@@ -689,6 +689,120 @@ class BodyHeightLog(Base):
     deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
+class BodyMeasurementSession(Base):
+    """Dated body circumference check-in session (Renpho R-Y002 or manual)."""
+
+    __tablename__ = "body_measurement_sessions"
+    __table_args__ = (
+        CheckConstraint(
+            "source IN ('ble_tape_measure', 'manual')",
+            name="ck_body_measurement_sessions_source",
+        ),
+        UniqueConstraint("user_id", "client_uuid", name="uq_body_measurement_sessions_user_uuid"),
+        Index("ix_body_measurement_sessions_user_date", "user_id", "local_date"),
+    )
+
+    session_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_uuid: Mapped[str] = mapped_column(String(36), nullable=False)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    measured_ts_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    local_date: Mapped[str] = mapped_column(String(10), nullable=False)
+    source: Mapped[str] = mapped_column(String(24), nullable=False, default="manual")
+    source_device_mac: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class BodyMeasurement(Base):
+    """Normalized body part circumference measurement (canonical cm) within a session."""
+
+    __tablename__ = "body_measurements"
+    __table_args__ = (
+        CheckConstraint("value_cm > 0 AND value_cm <= 500", name="ck_body_measurements_value_cm"),
+        CheckConstraint(
+            "source IN ('ble_tape_measure', 'manual')",
+            name="ck_body_measurements_source",
+        ),
+        CheckConstraint(
+            "part_key IN ('neck', 'shoulder', 'right_arm', 'left_arm', 'chest', "
+            "'waist', 'abdomen', 'hip', 'right_thigh', 'left_thigh', "
+            "'right_calf', 'left_calf', 'custom_1', 'custom_2', 'custom_3', "
+            "'custom_4', 'custom_5', 'custom_6')",
+            name="ck_body_measurements_part_key",
+        ),
+        UniqueConstraint("user_id", "client_uuid", name="uq_body_measurements_user_uuid"),
+        Index(
+            "ix_body_measurements_user_session_part",
+            "user_id",
+            "session_client_uuid",
+            "part_key",
+        ),
+    )
+
+    measurement_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_uuid: Mapped[str] = mapped_column(String(36), nullable=False)
+    session_client_uuid: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    part_key: Mapped[str] = mapped_column(String(32), nullable=False)
+    value_cm: Mapped[float] = mapped_column(Float, nullable=False)
+    source: Mapped[str] = mapped_column(String(24), nullable=False, default="manual")
+    created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class BodyTapeCustomPart(Base):
+    """Per-profile custom body part labels for slots custom_1..custom_6."""
+
+    __tablename__ = "body_tape_custom_parts"
+    __table_args__ = (
+        CheckConstraint(
+            "slot_key IN ('custom_1', 'custom_2', 'custom_3', 'custom_4', 'custom_5', 'custom_6')",
+            name="ck_body_tape_custom_parts_slot_key",
+        ),
+        UniqueConstraint("user_id", "client_uuid", name="uq_body_tape_custom_parts_user_uuid"),
+        UniqueConstraint("user_id", "slot_key", name="uq_body_tape_custom_parts_user_slot"),
+    )
+
+    custom_part_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_uuid: Mapped[str] = mapped_column(String(36), nullable=False)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    slot_key: Mapped[str] = mapped_column(String(16), nullable=False)
+    label: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class BodyTapePreset(Base):
+    """Per-profile measurement filter presets (e.g. Arm Day, Core)."""
+
+    __tablename__ = "body_tape_presets"
+    __table_args__ = (
+        UniqueConstraint("user_id", "client_uuid", name="uq_body_tape_presets_user_uuid"),
+    )
+
+    preset_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    client_uuid: Mapped[str] = mapped_column(String(36), nullable=False)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    part_keys_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
 class MobileSyncClient(Base):
     """Registered mobile companion clients and their latest push/pull watermarks."""
 
@@ -1474,6 +1588,10 @@ EXPORTABLE_TABLES: dict[str, type[Base]] = {
     "body_weight_logs": BodyWeightLog,
     "body_composition_details": BodyCompositionDetail,
     "body_height_logs": BodyHeightLog,
+    "body_measurement_sessions": BodyMeasurementSession,
+    "body_measurements": BodyMeasurement,
+    "body_tape_custom_parts": BodyTapeCustomPart,
+    "body_tape_presets": BodyTapePreset,
     "scale_slot_mappings": ScaleSlotMapping,
     "scale_sync_settings": ScaleSyncSetting,
     "food_items": FoodItem,

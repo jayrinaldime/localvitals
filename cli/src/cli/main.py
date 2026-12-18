@@ -826,6 +826,74 @@ def _cmd_body(args: argparse.Namespace) -> int:
             print(f"Deleted height log #{args.log_id}.")
             return 0
 
+    if args.body_metric == "tape":
+        from core.queries.schemas import TAPE_ALL_PART_KEYS, resolve_profile_units
+        from core.queries.tape import query_body_measurement_sessions
+
+        with repo.session() as sess:
+            user = repo.get_user(uid)
+            _, _, tape_unit = resolve_profile_units(
+                user.unit_system if user else "metric",
+                user.weight_unit if user else None,
+                user.height_unit if user else None,
+                user.tape_unit if user else None,
+            )
+
+        if args.body_action == "add":
+            eff_unit = args.unit or tape_unit
+            parts_cm: dict[str, float] = {}
+            for spec in args.parts:
+                if "=" not in spec:
+                    print(f"Invalid --part '{spec}'. Use key=value.", file=sys.stderr)
+                    return 2
+                pkey, raw_val = spec.split("=", 1)
+                pkey = pkey.strip()
+                if pkey not in TAPE_ALL_PART_KEYS:
+                    print(
+                        f"Unknown part '{pkey}'. Valid: {', '.join(TAPE_ALL_PART_KEYS)}",
+                        file=sys.stderr,
+                    )
+                    return 2
+                val = float(raw_val)
+                parts_cm[pkey] = round(val * 2.54 if eff_unit == "in" else val, 2)
+            local_date = datetime.date.fromisoformat(args.date or today_iso).isoformat()
+            sess_row, meas_rows = repo.create_body_measurement_session(
+                user_id=uid,
+                local_date=local_date,
+                parts=parts_cm,
+                notes=args.notes or "",
+            )
+            print(
+                f"Logged tape session #{sess_row.session_id}: "
+                f"{sess_row.local_date} ({len(meas_rows)} parts)"
+            )
+            return 0
+        if args.body_action == "list":
+            with repo.session() as sess:
+                sessions, _ = query_body_measurement_sessions(
+                    sess, uid, from_date=args.date_from, to_date=args.date_to, limit=args.limit
+                )
+            if not sessions:
+                print("No tape measurement sessions found.")
+                return 0
+            for s in sessions:
+                parts_s = ", ".join(
+                    f"{k}={v / 2.54:.1f}in" if tape_unit == "in" else f"{k}={v:.1f}cm"
+                    for k, v in s.parts.items()
+                )
+                print(f"#{s.session_id:<4d} {s.local_date}  [{s.source}]  {parts_s}")
+            return 0
+        if args.body_action == "delete":
+            ok = repo.delete_body_measurement_session(args.session_id, user_id=uid)
+            if not ok:
+                print(
+                    f"Tape session #{args.session_id} not found for this profile.",
+                    file=sys.stderr,
+                )
+                return 1
+            print(f"Deleted tape session #{args.session_id}.")
+            return 0
+
     return 2
 
 
@@ -1231,6 +1299,26 @@ def build_parser() -> argparse.ArgumentParser:
     p_bh_list.add_argument("--limit", type=int, default=30)
     p_bh_del = bh_sub.add_parser("delete", help="Delete a height log by ID")
     p_bh_del.add_argument("log_id", type=int)
+
+    p_bt = body_sub.add_parser("tape", help="Log, list, or delete body tape measurement sessions")
+    bt_sub = p_bt.add_subparsers(dest="body_action", required=True)
+    p_bt_add = bt_sub.add_parser("add", help="Add a dated tape measurement session")
+    p_bt_add.add_argument(
+        "--part",
+        dest="parts",
+        action="append",
+        required=True,
+        help="Part key=value (e.g. --part waist=82.5 --part hip=96.0)",
+    )
+    p_bt_add.add_argument("--unit", choices=["cm", "in"], default=None)
+    p_bt_add.add_argument("--date", default=None, help="Date YYYY-MM-DD (default: today)")
+    p_bt_add.add_argument("--notes", default="", help="Optional notes")
+    p_bt_list = bt_sub.add_parser("list", help="List tape measurement sessions")
+    p_bt_list.add_argument("--from", dest="date_from", default=None)
+    p_bt_list.add_argument("--to", dest="date_to", default=None)
+    p_bt_list.add_argument("--limit", type=int, default=30)
+    p_bt_del = bt_sub.add_parser("delete", help="Delete a tape session by ID")
+    p_bt_del.add_argument("session_id", type=int)
 
     p_diet = sub.add_parser("diet", help="Inspect or log diet, nutrition goals, and food library")
     diet_sub = p_diet.add_subparsers(dest="diet_action", required=True)

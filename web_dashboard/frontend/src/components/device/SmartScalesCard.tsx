@@ -168,7 +168,14 @@ export function SmartScalesCard() {
                     setStatusMsg(
                       `Synced ${scale.name}: ${res.stats.inserted ?? 0} inserted, ${res.stats.skipped_duplicate ?? 0} duplicate.`,
                     ),
-                  onError: (err) => setStatusMsg(err.message),
+                  onError: (err) => {
+                    const msg = err.message;
+                    setStatusMsg(
+                      msg.toLowerCase().includes("was not found")
+                        ? "Smart scale could not be found nearby. Step on the scale to wake it and ensure it is within Bluetooth range of the home server."
+                        : msg,
+                    );
+                  },
                 });
               }}
               onRepair={() => void handlePair(scale.device_mac, scale.name)}

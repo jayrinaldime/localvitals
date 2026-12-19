@@ -1,4 +1,4 @@
-# Reverse Engineering Toolkit (`re_toolkit/`)
+# Reverse Engineering Toolkit (`scripts/re_toolkit/`)
 
 Self-contained, headless Docker environment for clean-room Android APK and native `.so` (ARM64 / ARM32 / x86 / x86_64) reverse engineering and deobfuscation.
 
@@ -38,10 +38,10 @@ This toolkit exists to support LocalVitals' **100% direct local BLE** architectu
 
 ## Quick Start
 
-Run from `re_toolkit/` on any Docker host (local workstation or self-hosted Linux server):
+Run from `scripts/re_toolkit/` on any Docker host (local workstation or self-hosted Linux server):
 
 ```bash
-cd re_toolkit
+cd scripts/re_toolkit
 
 # Build the image and start the idle background container
 docker compose up -d --build
@@ -67,7 +67,7 @@ Directories mounted into the container (gitignored):
 When onboarding a new Bluetooth health device into LocalVitals, follow this 5-step workflow:
 
 ### 1. Unpack & Deobfuscate the Companion APK
-Place the vendor APK in `re_toolkit/workspace/` and unpack it:
+Place the vendor APK in `scripts/re_toolkit/workspace/` and unpack it:
 
 ```bash
 docker compose exec re-toolkit re-unpack /workspace/vendor_app.apk
@@ -113,7 +113,7 @@ For deeper analysis (cross-references, dynamic `RegisterNatives` tables, or obfu
 - Use **`unicorn`** + **`lief`** in Python to emulate isolated encoding/checksum functions on sample inputs and verify output vectors.
 
 ### 4. Cross-Check Against Live Android HCI Captures
-Capture real device traffic via Android Developer Options (*Enable Bluetooth HCI snoop log*), place `btsnoop_hci.log` in `re_toolkit/workspace/`, and inspect ATT writes/notifications with `tshark`:
+Capture real device traffic via Android Developer Options (*Enable Bluetooth HCI snoop log*), place `btsnoop_hci.log` in `scripts/re_toolkit/workspace/`, and inspect ATT writes/notifications with `tshark`:
 
 ```bash
 docker compose exec re-toolkit tshark -r /workspace/btsnoop_hci.log -Y "btatt" -T fields -e frame.number -e btatt.opcode -e btatt.handle -e btatt.value
@@ -124,4 +124,4 @@ Validate decrypted/decoded payloads against the protocol logic recovered in Step
 ### 5. Write Clean-Room Spec & Implement LocalVitals Driver
 1. Document the verified GATT UUIDs, packet framing, opcodes, scaling units, and anonymized test vectors in `docs/` (following the pattern of [`docs/bluetooth_spec.md`](../docs/bluetooth_spec.md)).
 2. Implement the clean-room device driver (`DeviceDriverPort` per [`roadmap/device_digital_twin_architecture.md`](../roadmap/device_digital_twin_architecture.md)) with Virtual Digital Twin golden replay tests.
-3. Keep all proprietary APKs, `.so` files, and Ghidra outputs strictly inside `re_toolkit/workspace/` and `re_toolkit/ghidra_projects/` (never committed).
+3. Keep all proprietary APKs, `.so` files, and Ghidra outputs strictly inside `scripts/re_toolkit/workspace/` and `scripts/re_toolkit/ghidra_projects/` (never committed).

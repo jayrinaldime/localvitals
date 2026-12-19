@@ -58,3 +58,4 @@ python3 skills/health-coach/scripts/watch_api.py notes set 2026-12-03 \
 - [`scripts/watch_api.py`](./scripts/watch_api.py) — Stdlib-only REST API client CLI for analytics, interventions, reports, sync, find, config, notes, body, scale, diet, and workouts.
 - [`references/health_reference.md`](./references/health_reference.md) — Hardware capabilities, metric thresholds, and data-readiness durations.
 - [`.env.template`](./.env.template) — Template for remote API skill configuration.
+- [`assets/workspace-template/`](./assets/workspace-template/README.md) — Starter template for initializing a private `health-coach` memory workspace.

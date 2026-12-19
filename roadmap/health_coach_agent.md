@@ -71,7 +71,7 @@ To keep the public LocalVitals repository 100% free of personal health data whil
      - `experiments/` — one page per N-of-1 vitamin/supplement/drink trial (ON/OFF windows, metrics, keep/drop verdict).
      - `labs/` — structured summaries of periodic blood work (with optional raw PDFs kept locally).
    - **Workflow:** On each biweekly review or check-in, the coach queries the LocalVitals API as the raw telemetry source of truth, updates the relevant Markdown memory pages in the private repo, evaluates past interventions, and commits the updated memory.
-3. **Public Starter Template (`templates/health-coach-workspace/` or GitHub Template Repo):**
+3. **Public Starter Template (`skills/health-coach/assets/workspace-template/` or GitHub Template Repo):**
    - Provide a clean, zero-personal-data starter template containing the folder skeleton (`index.md`, `log.md`, `goals.md`, `profile.md`, `triggers/`, `training/`, `experiments/`, `labs/`), `AGENTS.md` coaching/wiki maintenance rules, `.gitignore`, and `.env.template` (for LocalVitals API URL/token).
    - Anyone can clone it or click **"Use this template"** to spin up their own **private** Health Coach repo in minutes.
 4. **Model-Agnostic & Local-LLM Ready:**

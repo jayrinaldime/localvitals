@@ -75,7 +75,8 @@ Use consistent 1-tap tags when logging notes so longitudinal analytics can contr
 `alcohol`, `late_caffeine`, `sick`, `travel`, `high_work_stress`, `sore`.
 
 ### Private Coach Memory (Optional Workspace)
-If working inside a private `health-coach` memory repository (`index.md`, `log.md`, `goals.md`, `triggers/`, `training/`), update the relevant Markdown memory pages after biweekly reviews or approved interventions. Never commit personal health data to the public LocalVitals repository.
+- **Initializing a Workspace:** A zero-personal-data starter template is bundled at [`assets/workspace-template/`](./assets/workspace-template/). When the user asks to set up or initialize a private health-coach workspace, copy `assets/workspace-template/` to their chosen private directory (outside this public repo) and copy `.env.template` → `.env` for their API URL/token.
+- **Updating Memory:** If working inside a private `health-coach` memory repository (`index.md`, `log.md`, `goals.md`, `triggers/`, `training/`), update the relevant Markdown memory pages after biweekly reviews or approved interventions. Never commit personal health data to the public LocalVitals repository.
 
 ### Guardrails
 - **Hardware limits:** Only real HR, Sleep/Naps, Steps/Calories/Distance, SpO2, Stress, HRV, Battery, computed Energy Score, BLE Smart Scale BIA, and BLE Tape circumferences. Never claim Blood Pressure, Blood Sugar/CGM, ECG, Body Temperature, GPS routes, or auto-detected workouts unless logged/supported.

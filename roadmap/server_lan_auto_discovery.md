@@ -2,7 +2,7 @@
 
 > **Status:** Planned  
 > **Target Component:** `sync_server/` (mDNS / LAN announcer) + `android_app/` (`NsdManager` onboarding & settings picker) + `ble_satellite/` (Pi Zero auto-discovery for HTTP ingest & MQTT) + optional `web_dashboard/` (QR pairing)  
-> **Related Specs:** [`android_app/docs/prd.md`](../android_app/docs/prd.md) · [`sync_server/architectural_design.md`](../sync_server/architectural_design.md) · [`satellite_ble_scanners.md`](./satellite_ble_scanners.md) · [`ble_satellite/architectural_design.md`](../ble_satellite/architectural_design.md)
+> **Related Specs:** [`android_app/docs/prd.md`](../android_app/docs/prd.md) · [`sync_server/architectural_design.md`](../sync_server/architectural_design.md) · [`satellite_ble_scanners.md`](./satellite_ble_scanners.md) · [`docs/ble_satellite/architectural_design.md`](../docs/ble_satellite/architectural_design.md)
 
 ---
 

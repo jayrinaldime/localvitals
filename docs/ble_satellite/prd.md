@@ -4,7 +4,7 @@
 > **Date:** 2026-12-09  
 > **Parent Project:** [`LocalVitals`](../prd.md) (`sync_server` + `core`)  
 > **Target Hardware:** 0 to N **Raspberry Pi Zero** nodes (Pi Zero W / Pi Zero 2 W, 512 MB RAM, BlueZ) — **native `systemd`, no Docker**  
-> **Related Specs:** [`ble_satellite/architectural_design.md`](./architectural_design.md) · [`sync_server/prd.md`](../sync_server/prd.md) · [`roadmap/satellite_ble_scanners.md`](../roadmap/satellite_ble_scanners.md)
+> **Related Specs:** [`architectural_design.md`](./architectural_design.md) · [`sync_server/prd.md`](../../sync_server/prd.md) · [`roadmap/satellite_ble_scanners.md`](../../roadmap/satellite_ble_scanners.md)
 
 ---
 

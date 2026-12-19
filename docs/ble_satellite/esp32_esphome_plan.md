@@ -3,7 +3,7 @@
 > **Status:** Planned (Primary Path — Phase 1)  
 > **Date:** 2026-12-09  
 > **Target Components:** `core/src/core/ble/transport.py` · `sync_server/` · `scripts/` · ESP32 running stock ESPHome  
-> **Related Docs:** [`roadmap/satellite_ble_scanners.md`](../roadmap/satellite_ble_scanners.md) · [`ble_satellite/prd.md`](./prd.md) · [`ble_satellite/architectural_design.md`](./architectural_design.md)
+> **Related Docs:** [`roadmap/satellite_ble_scanners.md`](../../roadmap/satellite_ble_scanners.md) · [`prd.md`](./prd.md) · [`architectural_design.md`](./architectural_design.md)
 
 ---
 

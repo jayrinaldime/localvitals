@@ -101,7 +101,7 @@ Global optional flags (before subcommand): `--user SLUG`, `--api-url URL`, `--ap
 | **Find / vibrate** | `python3 scripts/watch_api.py find` | Vibrates the watch. |
 | **Read / update sensors** | `python3 scripts/watch_api.py config get` | `config set --hr on\|off --hr-interval 5\|10\|15\|20\|30\|60 --spo2 on\|off --stress on\|off --hrv on\|off`, or `config clear`. |
 | **Read / log notes** | `python3 scripts/watch_api.py notes list --limit 14` | `notes get YYYY-MM-DD`, `notes set YYYY-MM-DD --sleep-start HH:MM --sleep-end HH:MM --sleep-quality 1..5 --tags a,b --notes "..."`, `notes delete YYYY-MM-DD`. |
-| **Body metrics & tape** | `python3 scripts/watch_api.py body summary --range 30d` | `body weight add\|delete`, `body height add\|delete`, `body measurements summary\|list\|add\|delete`. |
+| **Body metrics & tape** | `python3 scripts/watch_api.py body summary --range 30d` | `body weight add\|delete`, `body height add\|delete`, `body measurements summary\|list\|add\|delete`, `body measurements presets list\|add\|update\|delete`. |
 | **Smart scales** | `python3 scripts/watch_api.py scale list` | `scale scan`, `scale pair MAC`, `scale sync MAC`, `scale inspect MAC`, `scale map-slot MAC 1 --user-slug SLUG`, `scale settings MAC`. |
 | **Update profile** | `python3 scripts/watch_api.py profile-update --birth-date YYYY-MM-DD` | Optional `--sex male\|female\|other`, `--height-cm N`. |
 | **Diet & meal photos** | `python3 scripts/watch_api.py diet summary --days 7` | `diet log`, `diet goals`, `diet pending list\|get-image\|resolve\|dismiss\|delete`. |

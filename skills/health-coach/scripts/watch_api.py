@@ -505,6 +505,68 @@ def _cmd_body_measurements_delete(args: argparse.Namespace) -> dict[str, Any]:
     )
 
 
+def _parse_preset_parts(raw: str) -> list[str]:
+    parts = [tok.strip() for tok in raw.split(",") if tok.strip()]
+    if not parts:
+        raise RuntimeError("--parts must contain at least one body part key.")
+    return parts
+
+
+def _cmd_body_measurements_presets_list(args: argparse.Namespace) -> Any:
+    url, token, user = _require_url(args)
+    return api_request(
+        url,
+        "/api/v1/body/measurements/presets",
+        token=token,
+        params=_user_params(user),
+    )
+
+
+def _cmd_body_measurements_presets_add(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    payload = {
+        "name": args.name.strip(),
+        "part_keys": _parse_preset_parts(args.parts),
+        "sort_order": args.sort_order,
+    }
+    return api_request(
+        url,
+        "/api/v1/body/measurements/presets",
+        method="POST",
+        token=token,
+        params=_user_params(user),
+        body=payload,
+    )
+
+
+def _cmd_body_measurements_presets_update(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    payload = {
+        "name": args.name.strip(),
+        "part_keys": _parse_preset_parts(args.parts),
+        "sort_order": args.sort_order,
+    }
+    return api_request(
+        url,
+        f"/api/v1/body/measurements/presets/{args.preset_id}",
+        method="PUT",
+        token=token,
+        params=_user_params(user),
+        body=payload,
+    )
+
+
+def _cmd_body_measurements_presets_delete(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    return api_request(
+        url,
+        f"/api/v1/body/measurements/presets/{args.preset_id}",
+        method="DELETE",
+        token=token,
+        params=_user_params(user),
+    )
+
+
 def _cmd_profile_update(args: argparse.Namespace) -> dict[str, Any]:
     url, token, user = _require_url(args)
     users = api_request(url, "/api/v1/users", token=token)
@@ -1410,6 +1472,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_bmd = bm_sub.add_parser("delete", help="Delete a tape session by ID")
     p_bmd.add_argument("session_id", type=int)
     p_bmd.set_defaults(handler=_cmd_body_measurements_delete)
+
+    p_bmp = bm_sub.add_parser("presets", help="List, add, update, or delete tape capture presets")
+    bmp_sub = p_bmp.add_subparsers(dest="presets_action", required=True)
+    p_bmpl = bmp_sub.add_parser("list", help="List saved tape presets")
+    p_bmpl.set_defaults(handler=_cmd_body_measurements_presets_list)
+    p_bmpa = bmp_sub.add_parser("add", help="Create a tape capture preset")
+    p_bmpa.add_argument("--name", required=True)
+    p_bmpa.add_argument("--parts", required=True, help="Ordered comma-separated part keys")
+    p_bmpa.add_argument("--sort-order", type=int, default=0)
+    p_bmpa.set_defaults(handler=_cmd_body_measurements_presets_add)
+    p_bmpu = bmp_sub.add_parser("update", help="Update an existing tape capture preset")
+    p_bmpu.add_argument("preset_id", type=int)
+    p_bmpu.add_argument("--name", required=True)
+    p_bmpu.add_argument("--parts", required=True, help="Ordered comma-separated part keys")
+    p_bmpu.add_argument("--sort-order", type=int, default=0)
+    p_bmpu.set_defaults(handler=_cmd_body_measurements_presets_update)
+    p_bmpd = bmp_sub.add_parser("delete", help="Delete a tape capture preset by ID")
+    p_bmpd.add_argument("preset_id", type=int)
+    p_bmpd.set_defaults(handler=_cmd_body_measurements_presets_delete)
 
     p_diet = sub.add_parser("diet", help="Read or log diet summaries, meals, and nutrition goals")
     diet_sub = p_diet.add_subparsers(dest="diet_action", required=True)

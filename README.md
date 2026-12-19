@@ -78,7 +78,7 @@ Always-on Dockerized Linux BlueZ daemon (`uv run sync-server` or `docker compose
 
 ### 6. AI Health Coach Skill (`skills/health-coach/`)
 - Backend-only Antigravity skill talking exclusively to the `web_dashboard` REST API (`WATCH_API_URL`, optional `WATCH_API_TOKEN`, optional `WATCH_PROFILE_SLUG` / `--user`) using Python stdlib only.
-- Provides grounded health insights (biometrics, sleep, body weight/BMI, diet, workout volume/PRs), remote watch/body/diet/notes logging, and AI-assisted workout plan authoring.
+- Provides grounded health insights (biometrics, sleep, body weight/BMI, diet, workout volume/PRs), deterministic cross-domain analytics & readiness gating, closed-loop intervention memory (`coach_interventions`), remote watch/body/diet/notes logging, and AI-assisted workout plan authoring.
 
 ---
 
@@ -170,7 +170,7 @@ Download the latest signed APK from **GitHub Releases** (or track this repositor
 Planned enhancements are tracked in [`roadmap/README.md`](./roadmap/README.md), including:
 - **Device Digital Twin & Hexagonal Multi-Device BLE Architecture** — pluggable local BLE drivers and virtual digital twins to onboard additional hardware with zero regressions ([`roadmap/device_digital_twin_architecture.md`](./roadmap/device_digital_twin_architecture.md)).
 - **Additional Direct-BLE Home Health Devices** — Blood Pressure Monitor, Pulse Oximeter, Blood Glucose Monitor (BGM/CGM), and Real-Time Body Temperature Monitor (plus gated Phase 6 `0x181C` scale profile write-back).
-- **Satellite Bluetooth Scanners** — distributed Raspberry Pi / Linux BLE proxies for whole-home coverage.
+- **Satellite Bluetooth Scanners** — distributed ESP32 + ESPHome active Bluetooth proxies (Phase 1) and Raspberry Pi / Linux BLE scanners for whole-home coverage ([`docs/ble_satellite/prd.md`](./docs/ble_satellite/prd.md) · [`docs/ble_satellite/esp32_esphome_plan.md`](./docs/ble_satellite/esp32_esphome_plan.md)).
 - **3D Body Measurement Visualization & Fit Advisor** — metrically accurate 3D body view (prototype on branch `prototype/body-3d-visualization`).
 - **Recurring Measurement & Medication/Supplement Reminders** and deeper Home Assistant MQTT entities/blueprints.
 
@@ -178,6 +178,7 @@ Planned enhancements are tracked in [`roadmap/README.md`](./roadmap/README.md), 
 
 ## Documentation & Tests
 
+- **Documentation Index:** [`docs/README.md`](./docs/README.md) (sequential reading order & complete directory of `docs/`)
 - **Roadmap & Future Scope:** [`roadmap/README.md`](./roadmap/README.md)
 - **Unified Architectural Design:** [`docs/architectural_design.md`](./docs/architectural_design.md)
 - **PRDs:** [`docs/prd.md`](./docs/prd.md) · [`web_dashboard/prd.md`](./web_dashboard/prd.md) · [`sync_server/prd.md`](./sync_server/prd.md) · [`android_app/docs/prd.md`](./android_app/docs/prd.md)

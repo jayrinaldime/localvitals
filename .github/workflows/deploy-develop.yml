@@ -46,14 +46,14 @@ jobs:
             # Runs via the pulled develop image so root-owned prod DB files are readable without sudo.
             docker run --rm \
               --entrypoint python \
-              -v "${PROD_DIR}/data:/prod:ro" \
-              -v "${DEV_DIR}/data:/dev" \
+              -v "${PROD_DIR}/data:/prod_data:ro" \
+              -v "${DEV_DIR}/data:/dev_data" \
               ghcr.io/jayrinaldime/localvitals-web-dashboard:develop \
               -c '
           import pathlib, shutil, sqlite3
 
-          prod_dir = pathlib.Path("/prod")
-          dev_dir = pathlib.Path("/dev")
+          prod_dir = pathlib.Path("/prod_data")
+          dev_dir = pathlib.Path("/dev_data")
           src_db = prod_dir / "watch_health.db"
           dst_db = dev_dir / "watch_health.db"
 

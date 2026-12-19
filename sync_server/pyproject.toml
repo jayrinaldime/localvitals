@@ -6,6 +6,7 @@ requires-python = ">=3.11"
 dependencies = [
     "core",
     "paho-mqtt==2.1.0",
+    "zeroconf>=0.132.0",
 ]
 
 [project.scripts]

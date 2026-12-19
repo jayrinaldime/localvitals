@@ -13,7 +13,7 @@
 
 | Epic | Title | Stories | Status |
 | --- | --- | --- | --- |
-| *(None active — all completed epics are archived in [`done/README.md`](./done/README.md))* | — | — | — |
+| [Epic 22](./epic-22-server-lan-auto-discovery/README.md) | Server LAN Auto-Discovery (mDNS / DNS-SD &amp; UDP Fallback) | 3 | `[~]` Ongoing |
 
 ---
 

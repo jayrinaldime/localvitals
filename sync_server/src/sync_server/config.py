@@ -40,6 +40,13 @@ def _env_str(name: str, default: str | None = None) -> str | None:
     return stripped if stripped else default
 
 
+def _env_csv(name: str) -> list[str]:
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return []
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
 class SyncServerSettings(BaseModel):
     """Runtime settings for the HK13_XXXX home sync server."""
 
@@ -80,6 +87,14 @@ class SyncServerSettings(BaseModel):
     mqtt_base_topic: str = Field(default="watch/hk13_xxxx")
     ha_discovery_enabled: bool = Field(default=True)
     ha_discovery_prefix: str = Field(default="homeassistant")
+
+    # LAN auto-discovery (mDNS / DNS-SD & optional UDP broadcast fallback)
+    mdns_enabled: bool = Field(default=True)
+    mdns_service_name: str = Field(default="LocalVitals")
+    mdns_bind_ips: list[str] = Field(default_factory=list)
+    lan_discovery_udp_port: int = Field(default=8766, ge=0, le=65535)
+    web_dashboard_port: int = Field(default=8765, ge=1, le=65535)
+    auth_required: bool = Field(default=False)
 
     # Logging
     log_level: str = Field(default="INFO")
@@ -139,5 +154,11 @@ class SyncServerSettings(BaseModel):
             )
             .strip("/")
             .strip(),
+            mdns_enabled=_env_bool("MDNS_ENABLED", True),
+            mdns_service_name=_env_str("MDNS_SERVICE_NAME", "LocalVitals") or "LocalVitals",
+            mdns_bind_ips=_env_csv("MDNS_BIND_IPS"),
+            lan_discovery_udp_port=_env_int("LAN_DISCOVERY_UDP_PORT", 8766),
+            web_dashboard_port=_env_int("WATCH_VIZ_PORT", 8765),
+            auth_required=bool(_env_str("WATCH_API_TOKEN")),
             log_level=(_env_str("LOG_LEVEL", "INFO") or "INFO").upper(),
         )

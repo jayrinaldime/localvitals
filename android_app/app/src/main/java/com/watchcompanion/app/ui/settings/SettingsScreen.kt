@@ -94,8 +94,10 @@ import com.watchcompanion.app.data.local.entity.AvatarSyncState
 import com.watchcompanion.app.data.local.entity.OFFLINE_USER_ID
 import com.watchcompanion.app.data.local.entity.UserProfileEntity
 import com.watchcompanion.app.data.prefs.AppPreferences
+import com.watchcompanion.app.data.remote.discovery.LanServerDiscovery
 import com.watchcompanion.app.data.remote.dto.ScaleInfoDto
 import com.watchcompanion.app.domain.ProfileUnits
+import com.watchcompanion.app.ui.components.DiscoveredServersSection
 import com.watchcompanion.app.ui.components.SectionHeader
 import com.watchcompanion.app.ui.components.WatchCard
 import com.watchcompanion.app.ui.onboarding.ConnectionTestResultCard
@@ -152,6 +154,7 @@ fun SettingsScreen(
     onBackClick: (() -> Unit)? = null,
     watchUiState: WatchUiState = WatchUiState(),
     watchCallbacks: WatchSectionCallbacks = WatchSectionCallbacks(),
+    lanServerDiscovery: LanServerDiscovery? = null,
     hasBlePermissionsOverride: Boolean? = null
 ) {
     val colors = WatchTheme.colors
@@ -420,7 +423,8 @@ fun SettingsScreen(
                 onSaveServerConfig(local, remote, token, clear)
                 showServerSheet = false
             },
-            onDismiss = { showServerSheet = false }
+            onDismiss = { showServerSheet = false },
+            lanServerDiscovery = lanServerDiscovery
         )
     }
 
@@ -1401,7 +1405,8 @@ private fun ServerConfigSheet(
     testResult: com.watchcompanion.app.data.remote.ConnectionTestResult?,
     onTest: (String, String, String) -> Unit,
     onSave: (String, String, String, Boolean) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    lanServerDiscovery: LanServerDiscovery? = null
 ) {
     val colors = WatchTheme.colors
     val context = LocalContext.current
@@ -1445,6 +1450,15 @@ private fun ServerConfigSheet(
                 text = stringResource(R.string.settings_edit_server),
                 style = MaterialTheme.typography.titleLarge,
                 color = colors.textPrimary
+            )
+            DiscoveredServersSection(
+                onSelectServer = { server ->
+                    localUrl = server.baseUrl
+                    if (!server.authRequired || hasExistingToken || tokenInput.isNotBlank()) {
+                        requestLocalNetworkAndTest()
+                    }
+                },
+                discovery = lanServerDiscovery
             )
             OutlinedTextField(
                 value = localUrl,

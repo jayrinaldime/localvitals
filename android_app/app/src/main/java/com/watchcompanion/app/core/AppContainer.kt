@@ -30,6 +30,8 @@ import com.watchcompanion.app.data.remote.BearerTokenProvider
 import com.watchcompanion.app.data.remote.SecureTokenProvider
 import com.watchcompanion.app.data.remote.ServerEndpointResolver
 import com.watchcompanion.app.data.remote.WatchApiClientFactory
+import com.watchcompanion.app.data.remote.discovery.AndroidLanServerDiscovery
+import com.watchcompanion.app.data.remote.discovery.LanServerDiscovery
 import com.watchcompanion.app.data.sync.RetentionPruner
 import com.watchcompanion.app.data.sync.SyncCoordinator
 import com.watchcompanion.app.data.sync.SyncCoordinatorDependencies
@@ -64,6 +66,7 @@ interface AppContainer {
     val retentionPruner: RetentionPruner
     val apiClientFactory: WatchApiClientFactory
     val endpointResolver: ServerEndpointResolver
+    val lanServerDiscovery: LanServerDiscovery
     val wifiSsidProvider: WifiSsidProvider
     val bleHandoffController: BleHandoffController
     val syncCoordinator: SyncCoordinator
@@ -181,6 +184,13 @@ class DefaultAppContainer(
             preferencesRepository = preferencesRepository,
             openFoodFactsClient = openFoodFactsClient,
             bleHandoffController = bleHandoffController
+        )
+    }
+
+    override val lanServerDiscovery: LanServerDiscovery by lazy {
+        AndroidLanServerDiscovery(
+            context = appContext,
+            dispatchers = dispatchers
         )
     }
 

@@ -1,0 +1,38 @@
+name: Deploy Develop to Self-Hosted Server
+
+on:
+  workflow_run:
+    workflows: ["Publish Docker Images (GHCR)"]
+    types: [completed]
+    branches: [develop]
+  push:
+    branches:
+      - develop
+    paths:
+      - "docker-compose.develop.yml"
+      - ".github/workflows/deploy-develop.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-self-hosted-develop
+  cancel-in-progress: false
+
+jobs:
+  deploy-develop:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: [self-hosted, linux, x64]
+    steps:
+      - name: Pull latest develop and GHCR develop images
+        env:
+          SECRET_DEVELOP_DEPLOY_DIR: ${{ secrets.DEVELOP_DEPLOY_DIR }}
+        run: |
+          export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin:$PATH"
+          TARGET_DIR="${SECRET_DEVELOP_DEPLOY_DIR:-${DEVELOP_DEPLOY_DIR:-}}"
+          cd "${TARGET_DIR:?DEVELOP_DEPLOY_DIR must be set in GitHub Secrets or runner .env}"
+          git fetch origin develop
+          git checkout -q develop
+          git reset --hard origin/develop
+          docker compose -f docker-compose.develop.yml pull
+          docker compose -f docker-compose.develop.yml up -d
+          docker image prune -f || true
+          docker compose -f docker-compose.develop.yml ps

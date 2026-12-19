@@ -1,0 +1,48 @@
+name: localvitals-develop
+
+services:
+  sync-server:
+    image: ghcr.io/jayrinaldime/localvitals-sync-server:develop
+    container_name: localvitals-sync-server-dev
+    restart: unless-stopped
+    # Required on Linux so mDNS/UDP discovery and optional BlueZ D-Bus work on the host LAN
+    network_mode: host
+    security_opt:
+      - apparmor:unconfined
+    env_file:
+      - .env
+    environment:
+      TZ: ${TZ:-Asia/Tokyo}
+      WATCH_DB_PATH: /app/data/watch_health.db
+      WATCH_BACKUP_DIR: /app/data/backups
+      WATCH_VIZ_PORT: ${WATCH_VIZ_PORT:-8767}
+      MDNS_ENABLED: ${MDNS_ENABLED:-true}
+      MDNS_SERVICE_NAME: ${MDNS_SERVICE_NAME:-LocalVitals (Develop)}
+      LAN_DISCOVERY_UDP_PORT: ${LAN_DISCOVERY_UDP_PORT:-8768}
+      HA_DISCOVERY_ENABLED: ${HA_DISCOVERY_ENABLED:-false}
+    volumes:
+      # Host BlueZ D-Bus socket for BLE scanning & GATT connections
+      - /var/run/dbus:/var/run/dbus:ro
+      # Isolated develop SQLite database & backups
+      - ./data:/app/data
+
+  web-dashboard:
+    image: ghcr.io/jayrinaldime/localvitals-web-dashboard:develop
+    container_name: localvitals-web-dashboard-dev
+    restart: unless-stopped
+    security_opt:
+      - apparmor:unconfined
+    env_file:
+      - .env
+    ports:
+      - "${WATCH_VIZ_PORT:-8767}:${WATCH_VIZ_PORT:-8767}"
+    environment:
+      TZ: ${TZ:-Asia/Tokyo}
+      WATCH_DB_URL: ${WATCH_DB_URL:-sqlite:////app/data/watch_health.db}
+      WATCH_VIZ_HOST: 0.0.0.0
+      WATCH_VIZ_PORT: ${WATCH_VIZ_PORT:-8767}
+    volumes:
+      - /var/run/dbus:/var/run/dbus:ro
+      - ./data:/app/data
+    depends_on:
+      - sync-server

@@ -11,6 +11,13 @@ import time
 from pathlib import Path
 
 from cli.scale import handle_scale_command, register_scale_subparser
+from cli.tape import (
+    cmd_tape_capture,
+    cmd_tape_listen,
+    cmd_tape_preset,
+    cmd_tape_scan,
+    register_tape_ble_subparsers,
+)
 from core.analytics.alerts import evaluate_low_battery, evaluate_push_alert
 from core.analytics.energy_score import (
     build_daily_summary,
@@ -788,6 +795,14 @@ def _cmd_body(args: argparse.Namespace) -> int:
                 note_s = f"  ({r.notes})" if r.notes else ""
                 print(f"#{r.log_id:<4d} {r.local_date}  {r.weight_kg:6.2f} kg{fat_s}{note_s}")
             return 0
+        if args.body_action == "scan":
+            return asyncio.run(cmd_tape_scan(args))
+        if args.body_action == "listen":
+            return asyncio.run(cmd_tape_listen(args))
+        if args.body_action == "capture":
+            return asyncio.run(cmd_tape_capture(args))
+        if args.body_action == "preset":
+            return asyncio.run(cmd_tape_preset(args))
         if args.body_action == "delete":
             ok = repo.delete_body_weight_log(args.log_id, user_id=uid)
             if not ok:
@@ -818,6 +833,14 @@ def _cmd_body(args: argparse.Namespace) -> int:
                 note_s = f"  ({hr.notes})" if hr.notes else ""
                 print(f"#{hr.log_id:<4d} {hr.local_date}  {hr.height_cm:6.1f} cm{note_s}")
             return 0
+        if args.body_action == "scan":
+            return asyncio.run(cmd_tape_scan(args))
+        if args.body_action == "listen":
+            return asyncio.run(cmd_tape_listen(args))
+        if args.body_action == "capture":
+            return asyncio.run(cmd_tape_capture(args))
+        if args.body_action == "preset":
+            return asyncio.run(cmd_tape_preset(args))
         if args.body_action == "delete":
             ok = repo.delete_body_height_log(args.log_id, user_id=uid)
             if not ok:
@@ -883,6 +906,14 @@ def _cmd_body(args: argparse.Namespace) -> int:
                 )
                 print(f"#{s.session_id:<4d} {s.local_date}  [{s.source}]  {parts_s}")
             return 0
+        if args.body_action == "scan":
+            return asyncio.run(cmd_tape_scan(args))
+        if args.body_action == "listen":
+            return asyncio.run(cmd_tape_listen(args))
+        if args.body_action == "capture":
+            return asyncio.run(cmd_tape_capture(args))
+        if args.body_action == "preset":
+            return asyncio.run(cmd_tape_preset(args))
         if args.body_action == "delete":
             ok = repo.delete_body_measurement_session(args.session_id, user_id=uid)
             if not ok:
@@ -1319,6 +1350,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_bt_list.add_argument("--limit", type=int, default=30)
     p_bt_del = bt_sub.add_parser("delete", help="Delete a tape session by ID")
     p_bt_del.add_argument("session_id", type=int)
+    register_tape_ble_subparsers(bt_sub)
 
     p_diet = sub.add_parser("diet", help="Inspect or log diet, nutrition goals, and food library")
     diet_sub = p_diet.add_subparsers(dest="diet_action", required=True)

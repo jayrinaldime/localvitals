@@ -1,6 +1,6 @@
 # CLI: Direct BLE Smart Tape Capture (`Renpho R-Y002`)
 
-**Status:** Planned  
+**Status:** Completed (`D-032`)  
 **Scope:** `core/`, `cli/`, `scripts/renpho_tape_proto.py`
 
 ---

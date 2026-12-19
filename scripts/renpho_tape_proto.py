@@ -35,12 +35,22 @@ from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
 
-RENPHO_TAPE_COMPANY_ID = 0x1A10
-RENPHO_TAPE_NAME_HINTS = ("r-y002", "es-tape", "r-y001", "renpho")
-
-SVC_TAPE_UUID = "00001a10-0000-1000-8000-00805f9b34fb"
-CHR_TAPE_WRITE_UUID = "00001a11-0000-1000-8000-00805f9b34fb"
-CHR_TAPE_NOTIFY_UUID = "00001a12-0000-1000-8000-00805f9b34fb"
+from core.ble.tape import (
+    BODY_PART_NAME_TO_CODE,
+    CHR_TAPE_NOTIFY_UUID,
+    CHR_TAPE_WRITE_UUID,
+    build_frame,
+    build_mode_command,
+    build_offline_ack_command,
+    build_online_init_command,
+    build_parts_mask_command,
+    build_unit_command,
+    is_renpho_tape_adv,
+    parse_mfg_mac,
+)
+from core.ble.tape import (
+    format_notification as decode_notification,
+)
 
 KNOWN_UUIDS: dict[str, str] = {
     "00001a10-0000-1000-8000-00805f9b34fb": "Renpho Tape Service (0x1A10)",
@@ -62,62 +72,6 @@ KNOWN_UUIDS: dict[str, str] = {
     "00001534-1212-efde-1523-785feabcd123": "DFU Version (0x1534)",
 }
 
-# Hardware measurePart codes from Renpho BodyParts enum (f34687c)
-BODY_PART_MAP: dict[int, str] = {
-    0: "none/whr",
-    1: "neck",
-    2: "shoulder",
-    3: "right_arm",
-    4: "left_arm",
-    5: "chest",
-    6: "waist",
-    7: "abdomen",
-    8: "hip",
-    9: "right_thigh",
-    10: "left_thigh",
-    11: "right_calf",
-    12: "left_calf",
-    13: "custom_1",
-    14: "custom_2",
-    15: "custom_3",
-    16: "custom_4",
-    17: "custom_5",
-    18: "custom_6",
-}
-
-
-def build_frame(cmd: int, payload: bytes = b"") -> bytes:
-    """Build a 55 AA framed command with trailing 8-bit sum checksum."""
-    length = len(payload)
-    body = bytes([0x55, 0xAA, cmd & 0xFF, (length >> 8) & 0xFF, length & 0xFF]) + payload
-    checksum = sum(body) & 0xFF
-    return body + bytes([checksum])
-
-
-def verify_frame(data: bytes) -> tuple[bool, int, bytes]:
-    """Validate 55 AA header, length, and 8-bit sum checksum.
-
-    Returns (checksum_ok, cmd, payload).
-    """
-    if len(data) < 6 or data[0] != 0x55 or data[1] != 0xAA:
-        return False, -1, b""
-    cmd = data[2]
-    declared_len = (data[3] << 8) | data[4]
-    payload = data[5:-1]
-    expected_sum = sum(data[:-1]) & 0xFF
-    actual_sum = data[-1]
-    ok = (expected_sum == actual_sum) and (len(payload) == declared_len)
-    return ok, cmd, payload
-
-
-def parse_mfg_mac(mfg_data: dict[int, bytes]) -> str | None:
-    """Extract 6-byte MAC from 0x1A10 manufacturer data if present."""
-    raw = mfg_data.get(RENPHO_TAPE_COMPANY_ID)
-    if raw and len(raw) >= 10:
-        mac_bytes = raw[4:10]
-        return ":".join(f"{b:02X}" for b in mac_bytes)
-    return None
-
 
 @dataclass
 class ScanHit:
@@ -132,13 +86,11 @@ async def scan_devices(timeout: float, show_all: bool) -> list[ScanHit]:
     discovered = await BleakScanner.discover(timeout=timeout, return_adv=True)
     hits: list[ScanHit] = []
     for dev, adv in discovered.values():
-        name = (dev.name or adv.local_name or "").lower()
-        uuids = [u.lower() for u in adv.service_uuids]
         mfg_mac = parse_mfg_mac(adv.manufacturer_data)
-        is_tape = (
-            RENPHO_TAPE_COMPANY_ID in adv.manufacturer_data
-            or SVC_TAPE_UUID in uuids
-            or any(hint in name for hint in RENPHO_TAPE_NAME_HINTS)
+        is_tape = is_renpho_tape_adv(
+            dev.name or adv.local_name,
+            adv.manufacturer_data,
+            adv.service_uuids,
         )
         if show_all or is_tape:
             hits.append(ScanHit(device=dev, adv=adv, is_renpho_tape=is_tape, mfg_mac=mfg_mac))
@@ -165,117 +117,6 @@ async def resolve_target(address: str | None, name: str | None, timeout: float) 
     if target_addr:
         raise RuntimeError(f"Device with address/MAC {target_addr!r} not found within {timeout}s.")
     raise RuntimeError(f"Device with name containing {target_name!r} not found within {timeout}s.")
-
-
-def decode_notification(data: bytes) -> str:
-    """Decode a 55 AA notification frame from R-Y002 into a human-readable string."""
-    ok, cmd, payload = verify_frame(data)
-    if cmd == -1:
-        return f"RAW(non-55AA) hex={data.hex()}"
-
-    status = "OK" if ok else "BAD_CSUM"
-
-    if cmd == 0x14 and len(payload) == 12:
-        raw_val = (payload[0] << 8) | payload[1]
-        val_scaled = raw_val / 100.0
-        byte2 = payload[2]
-        part_code = payload[3]
-        action = payload[4]
-        unit = payload[5]
-        mode = payload[6]
-        collect_bits = int.from_bytes(payload[7:10], "big")
-        battery = payload[10]
-        switch = payload[11]
-        part_name = BODY_PART_MAP.get(part_code, f"unknown({part_code})")
-        return (
-            f"LIVE[0x14 {status}] val={val_scaled:.2f} (raw={raw_val}) "
-            f"b2=0x{byte2:02x} part={part_code}({part_name}) action={action} "
-            f"unit={unit} mode={mode} bat={battery}(0x{battery:02x}) "
-            f"sw={switch} bits=0x{collect_bits:06x} | hex={data.hex()}"
-        )
-
-    if cmd == 0x17 and len(payload) == 2:
-        offline_status = payload[0]
-        offline_count = payload[1]
-        return (
-            f"OFFLINE_STATUS[0x17 {status}] status={offline_status} "
-            f"count={offline_count} | hex={data.hex()}"
-        )
-
-    if cmd == 0x10 and len(payload) >= 1:
-        part_code = payload[0]
-        part_name = BODY_PART_MAP.get(part_code, f"unknown({part_code})")
-        return f"SWITCH_PART[0x10 {status}] part={part_code}({part_name}) | hex={data.hex()}"
-
-    if cmd == 0x96 and len(payload) >= 2:
-        page = payload[0]
-        rec_idx = payload[1]
-        if page == 3 and len(payload) == 14:
-            elapsed_s = int.from_bytes(payload[2:6], "big")
-            parts = {
-                "neck": ((payload[6] << 8) | payload[7]) / 100.0,
-                "shoulder": ((payload[8] << 8) | payload[9]) / 100.0,
-                "right_arm": ((payload[10] << 8) | payload[11]) / 100.0,
-                "left_arm": ((payload[12] << 8) | payload[13]) / 100.0,
-            }
-            return (
-                f"OFFLINE_DATA[0x96 {status}] page=3 rec={rec_idx} "
-                f"elapsed_s={elapsed_s} parts={parts} | hex={data.hex()}"
-            )
-        if page == 2 and len(payload) == 14:
-            parts = {
-                "chest": ((payload[2] << 8) | payload[3]) / 100.0,
-                "waist": ((payload[4] << 8) | payload[5]) / 100.0,
-                "abdomen": ((payload[6] << 8) | payload[7]) / 100.0,
-                "hip": ((payload[8] << 8) | payload[9]) / 100.0,
-                "right_thigh": ((payload[10] << 8) | payload[11]) / 100.0,
-                "left_thigh": ((payload[12] << 8) | payload[13]) / 100.0,
-            }
-            return (
-                f"OFFLINE_DATA[0x96 {status}] page=2 rec={rec_idx} "
-                f"parts={parts} | hex={data.hex()}"
-            )
-        if page == 1 and len(payload) == 14:
-            parts = {
-                "right_calf": ((payload[2] << 8) | payload[3]) / 100.0,
-                "left_calf": ((payload[4] << 8) | payload[5]) / 100.0,
-                "custom_1": ((payload[6] << 8) | payload[7]) / 100.0,
-                "custom_2": ((payload[8] << 8) | payload[9]) / 100.0,
-                "custom_3": ((payload[10] << 8) | payload[11]) / 100.0,
-                "custom_4": ((payload[12] << 8) | payload[13]) / 100.0,
-            }
-            return (
-                f"OFFLINE_DATA[0x96 {status}] page=1 rec={rec_idx} "
-                f"parts={parts} | hex={data.hex()}"
-            )
-        if page == 0 and len(payload) == 6:
-            parts = {
-                "custom_5": ((payload[2] << 8) | payload[3]) / 100.0,
-                "custom_6": ((payload[4] << 8) | payload[5]) / 100.0,
-            }
-            return (
-                f"OFFLINE_DATA[0x96 {status}] page=0 rec={rec_idx} "
-                f"parts={parts} | hex={data.hex()}"
-            )
-        vals = [((payload[i] << 8) | payload[i + 1]) / 100.0 for i in range(2, len(payload) - 1, 2)]
-        return (
-            f"OFFLINE_DATA[0x96 {status}] page={page} rec={rec_idx} "
-            f"vals={vals} | hex={data.hex()}"
-        )
-
-    if cmd == 0x9A and len(payload) == 14:
-        page = payload[0]
-        data_status = payload[1]
-        vals = [((payload[i] << 8) | payload[i + 1]) / 100.0 for i in range(2, 14, 2)]
-        return (
-            f"ONLINE_SYNC[0x9A {status}] page={page} status={data_status} "
-            f"vals={vals} | hex={data.hex()}"
-        )
-
-    return (
-        f"CMD[0x{cmd:02x} {status}] len={len(payload)} "
-        f"payload={payload.hex()} | hex={data.hex()}"
-    )
 
 
 async def cmd_scan(args: argparse.Namespace) -> int:
@@ -404,30 +245,29 @@ async def cmd_listen(args: argparse.Namespace) -> int:
 async def cmd_send(args: argparse.Namespace) -> int:
     packets: list[tuple[str, bytes]] = []
     if args.unit:
-        val = 1 if args.unit == "cm" else 2
-        packets.append((f"set_unit({args.unit})", build_frame(0x91, bytes([val]))))
+        packets.append((f"set_unit({args.unit})", build_unit_command(args.unit)))
     if args.mode:
-        val = 0 if args.mode == "linear" else 1
-        packets.append((f"set_mode({args.mode})", build_frame(0x92, bytes([val]))))
+        packets.append((f"set_mode({args.mode})", build_mode_command(args.mode)))
     if args.init:
-        packets.append(("init(0x9A)", build_frame(0x9A, b"\x01")))
+        packets.append(("init(0x9A)", build_online_init_command()))
     if args.offline_sync:
-        packets.append(("offline_sync(0x95)", build_frame(0x95, b"\x00")))
+        packets.append(("offline_sync(0x95)", build_offline_ack_command()))
     if args.parts:
-        part_name_to_code = {name: code for code, name in BODY_PART_MAP.items() if code >= 1}
         mask = 0
         raw_tokens = [tok.strip().lower() for tok in args.parts.split(",") if tok.strip()]
         if raw_tokens == ["all"]:
             mask = 0x000FFF
         else:
             for tok in raw_tokens:
-                if tok not in part_name_to_code:
-                    valid = ", ".join(sorted(part_name_to_code))
+                if tok not in BODY_PART_NAME_TO_CODE:
+                    valid = ", ".join(sorted(BODY_PART_NAME_TO_CODE))
                     raise ValueError(f"Unknown body part {tok!r}. Valid: all, {valid}")
-                mask |= 1 << (part_name_to_code[tok] - 1)
-        payload = bytes([args.collect_mode]) + mask.to_bytes(3, "big")
+                mask |= 1 << (BODY_PART_NAME_TO_CODE[tok] - 1)
         packets.append(
-            (f"set_parts(mode={args.collect_mode}, mask=0x{mask:06x})", build_frame(0x93, payload))
+            (
+                f"set_parts(mode={args.collect_mode}, mask=0x{mask:06x})",
+                build_parts_mask_command(args.collect_mode, mask),
+            )
         )
     if args.raw:
         raw_bytes = bytes.fromhex(args.raw.replace(" ", ""))

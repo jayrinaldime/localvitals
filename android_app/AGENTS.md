@@ -6,7 +6,7 @@ These rules extend the repository root [`AGENTS.md`](../AGENTS.md) whenever you 
 
 ## 1. Mandatory Pre-Flight Reading (Every New Session)
 Before writing any code or making design choices for an Android epic or story, read:
-1. **Working Context:** [`android_app/docs/notes.md`](./docs/notes.md) and [`android_app/docs/decisions.md`](./docs/decisions.md) (plus root [`notes.md`](../notes.md) and [`decisions.md`](../decisions.md)).
+1. **Working Context:** [`android_app/docs/notes.md`](./docs/notes.md) and [`android_app/docs/decisions.md`](./docs/decisions.md) (plus root [`docs/notes.md`](../docs/notes.md) and [`docs/decisions.md`](../docs/decisions.md)).
 2. **Local Environment (gitignored, if present):** [`android_app/LOCAL_ENV.md`](./LOCAL_ENV.md) (copied from [`LOCAL_ENV.md.template`](./LOCAL_ENV.md.template)) for machine-specific Android Studio, Android SDK, JDK, and wireless `adb` install settings.
 3. **Product & Architecture Specs:** [`android_app/docs/prd.md`](./docs/prd.md), [`android_app/docs/architectural_design.md`](./docs/architectural_design.md), and [`android_app/docs/tech_stack.md`](./docs/tech_stack.md).
 4. **UI & Engineering Standards:** [`android_app/docs/ui_design.md`](./docs/ui_design.md) and [`android_app/docs/coding_and_testing_guidelines.md`](./docs/coding_and_testing_guidelines.md).

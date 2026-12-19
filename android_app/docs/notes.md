@@ -1,6 +1,6 @@
 # Android Companion App Working Notes (`android_app/notes.md`)
 
-> **Parent Context:** [`../notes.md`](../../notes.md) · [`../decisions.md`](../../decisions.md)  
+> **Parent Context:** [`docs/notes.md`](../../docs/notes.md) · [`docs/decisions.md`](../../docs/decisions.md)  
 > **Android Rules & Decisions:** [`./AGENTS.md`](./AGENTS.md) · [`./decisions.md`](./decisions.md)  
 > **Implementation Backlog:** [`../../epics/README.md`](../../epics/README.md)
 

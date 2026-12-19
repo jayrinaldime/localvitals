@@ -3,7 +3,7 @@
 Always follow these rules in this repository:
 
 1. **Read Project Context First:**
-   - Before starting work or making design choices, read [`notes.md`](./notes.md) and [`decisions.md`](./decisions.md) (and [`prd.md`](./prd.md) / the active story file as needed).
+   - Before starting work or making design choices, read [`docs/notes.md`](./docs/notes.md) and [`docs/decisions.md`](./docs/decisions.md) (and [`docs/prd.md`](./docs/prd.md) / the active story file as needed).
    - When working on `android_app/` or Android epics/stories in `epics/`, also read [`android_app/AGENTS.md`](./android_app/AGENTS.md), [`android_app/docs/notes.md`](./android_app/docs/notes.md), and [`android_app/docs/decisions.md`](./android_app/docs/decisions.md) first.
 
 2. **Always Preserve Verifiable Evidence:**
@@ -12,7 +12,7 @@ Always follow these rules in this repository:
    - Never commit proprietary extracted NaturalPoint binaries or firmware to git; store only clean-room notes, hashes, and analysis artifacts.
 
 3. **Keep `decisions.md` Up to Date:**
-   - Whenever a meaningful technical, architectural, or scope decision is made, append a numbered entry (`D-XXX`) to [`decisions.md`](./decisions.md) explaining what was decided and why.
+   - Whenever a meaningful technical, architectural, or scope decision is made, append a numbered entry (`D-XXX`) to [`docs/decisions.md`](./docs/decisions.md) explaining what was decided and why.
 
 4. **Keep Epic & Story Statuses Synchronized:**
    - Use exact status values: `Todo` (`[ ]`), `Ongoing` (`[~]`), `Completed` (`[x]`).
@@ -41,7 +41,7 @@ Always follow these rules in this repository:
 
 9. **Epic Verification & Completion Gate:**
    - Before completing any story or moving on from an epic:
-     1. Update [`notes.md`](./notes.md) and [`decisions.md`](./decisions.md) (plus [`android_app/docs/notes.md`](./android_app/docs/notes.md) and [`android_app/docs/decisions.md`](./android_app/docs/decisions.md) for Android work).
+     1. Update [`docs/notes.md`](./docs/notes.md) and [`docs/decisions.md`](./docs/decisions.md) (plus [`android_app/docs/notes.md`](./android_app/docs/notes.md) and [`android_app/docs/decisions.md`](./android_app/docs/decisions.md) for Android work).
      2. Verify all **Automated Unit Test & Lint Criteria** pass for every touched component (`uv run pytest`, `ruff`, `black`, `mypy`; `bun run build` / `tsc` / Biome; `./gradlew ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug` for Android).
      3. Preserve verifiable evidence in `epics/<epic>/artifacts/` (Rule 2) and synchronize statuses across all 3 places (Rule 4).
      4. Present the epic's **User Acceptance Criteria** checklist (including on-device APK testing for Android epics) so the user can test and give feedback before starting the next epic.

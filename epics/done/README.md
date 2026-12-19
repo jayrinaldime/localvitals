@@ -2,7 +2,7 @@
 
 > **Master Epics Index:** [`../README.md`](../README.md)  
 > **Reference Specs:** [`android_app/docs/prd.md`](../../android_app/docs/prd.md) · [`android_app/docs/architectural_design.md`](../../android_app/docs/architectural_design.md) · [`android_app/docs/tech_stack.md`](../../android_app/docs/tech_stack.md) · [`android_app/docs/ui_design.md`](../../android_app/docs/ui_design.md) · [`android_app/docs/coding_and_testing_guidelines.md`](../../android_app/docs/coding_and_testing_guidelines.md)  
-> **Decisions:** `D-020`, `D-021` ([`decisions.md`](../../decisions.md)) · [`android_app/docs/decisions.md`](../../android_app/docs/decisions.md)
+> **Decisions:** `D-020`, `D-021` ([`docs/decisions.md`](../../docs/decisions.md)) · [`android_app/docs/decisions.md`](../../android_app/docs/decisions.md)
 
 ---
 

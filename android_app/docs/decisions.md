@@ -1,6 +1,6 @@
 # Android Companion App Decisions Log (`android_app/decisions.md`)
 
-A chronological record of Android-specific architectural, library, UI, BLE, and testing decisions (`AD-XXX`) and **why** we made each choice. Cross-repository / platform-wide decisions remain in [`../decisions.md`](../../decisions.md).
+A chronological record of Android-specific architectural, library, UI, BLE, and testing decisions (`AD-XXX`) and **why** we made each choice. Cross-repository / platform-wide decisions remain in [`docs/decisions.md`](../../docs/decisions.md).
 
 ---
 

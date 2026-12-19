@@ -179,9 +179,9 @@ Planned enhancements are tracked in [`roadmap/README.md`](./roadmap/README.md), 
 ## Documentation & Tests
 
 - **Roadmap & Future Scope:** [`roadmap/README.md`](./roadmap/README.md)
-- **Unified Architectural Design:** [`architectural_design.md`](./architectural_design.md)
-- **PRDs:** [`prd.md`](./prd.md) · [`web_dashboard/prd.md`](./web_dashboard/prd.md) · [`sync_server/prd.md`](./sync_server/prd.md) · [`android_app/docs/prd.md`](./android_app/docs/prd.md)
-- **Decisions Log:** [`decisions.md`](./decisions.md)
+- **Unified Architectural Design:** [`docs/architectural_design.md`](./docs/architectural_design.md)
+- **PRDs:** [`docs/prd.md`](./docs/prd.md) · [`web_dashboard/prd.md`](./web_dashboard/prd.md) · [`sync_server/prd.md`](./sync_server/prd.md) · [`android_app/docs/prd.md`](./android_app/docs/prd.md)
+- **Decisions Log:** [`docs/decisions.md`](./docs/decisions.md)
 - **Standalone Feature Scripts:** [`scripts/README.md`](./scripts/README.md)
 - **BLE Protocol & Security Analysis:** [`docs/bluetooth_spec.md`](./docs/bluetooth_spec.md) · [`docs/watch_capability_investigation.md`](./docs/watch_capability_investigation.md) · [`docs/security_analysis.md`](./docs/security_analysis.md)
 

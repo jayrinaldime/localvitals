@@ -1,7 +1,7 @@
 # LocalVitals — Master Epics & Implementation Index
 
 > **Scope:** Unified epic index spanning cross-component platform epics (`core/`, `sync_server/`, `cli/`, `web_dashboard/`, `android_app/`, `skills/health-coach/`) and `android_app/`-specific epics.  
-> **Decisions:** [`decisions.md`](../decisions.md) (`D-020`–`D-022`, `D-027`–`D-031`) · [`android_app/docs/decisions.md`](../android_app/docs/decisions.md)
+> **Decisions:** [`docs/decisions.md`](../docs/decisions.md) (`D-020`–`D-022`, `D-027`–`D-031`) · [`android_app/docs/decisions.md`](../android_app/docs/decisions.md)
 
 ---
 

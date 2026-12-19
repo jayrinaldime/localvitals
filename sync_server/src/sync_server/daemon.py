@@ -308,6 +308,9 @@ class WatchSyncDaemon:
 
     async def handle_mqtt_command(self, command: str, payload: dict[str, Any]) -> None:
         """Handle on-demand Home Assistant commands ('find_device', 'vibrate')."""
+        if not self._settings.ble_enabled:
+            LOGGER.info("Ignoring MQTT command %s because BLE_ENABLED=false", command)
+            return
         profile_slug = payload.get("_profile_slug")
         targets = self._load_active_targets()
         target = next(
@@ -453,10 +456,17 @@ class WatchSyncDaemon:
             LOGGER.exception("Initial snapshot publish failed")
 
         tasks = [
-            asyncio.create_task(self._presence_loop(), name="presence-loop"),
-            asyncio.create_task(self._sync_loop(), name="sync-loop"),
             asyncio.create_task(self._maintenance_loop(), name="maintenance-loop"),
         ]
+        if self._settings.ble_enabled:
+            tasks.extend(
+                [
+                    asyncio.create_task(self._presence_loop(), name="presence-loop"),
+                    asyncio.create_task(self._sync_loop(), name="sync-loop"),
+                ]
+            )
+        else:
+            LOGGER.info("BLE_ENABLED=false: running in discovery/maintenance-only mode (no BLE).")
         try:
             await self._stop_event.wait()
         finally:

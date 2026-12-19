@@ -22,17 +22,84 @@ jobs:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: [self-hosted, linux, x64]
     steps:
-      - name: Pull latest develop and GHCR develop images
+      - name: Pull latest develop, snapshot prod data safely, and restart stack
         env:
+          SECRET_DEPLOY_DIR: ${{ secrets.DEPLOY_DIR }}
           SECRET_DEVELOP_DEPLOY_DIR: ${{ secrets.DEVELOP_DEPLOY_DIR }}
         run: |
+          set -euo pipefail
           export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin:$PATH"
-          TARGET_DIR="${SECRET_DEVELOP_DEPLOY_DIR:-${DEVELOP_DEPLOY_DIR:-}}"
-          cd "${TARGET_DIR:?DEVELOP_DEPLOY_DIR must be set in GitHub Secrets or runner .env}"
+          PROD_DIR="${SECRET_DEPLOY_DIR:-${DEPLOY_DIR:-}}"
+          DEV_DIR="${SECRET_DEVELOP_DEPLOY_DIR:-${DEVELOP_DEPLOY_DIR:-}}"
+          cd "${DEV_DIR:?DEVELOP_DEPLOY_DIR must be set in GitHub Secrets or runner .env}"
           git fetch origin develop
           git checkout -q develop
           git reset --hard origin/develop
           docker compose -f docker-compose.develop.yml pull
+
+          # Stop develop briefly so SQLite WAL/SHM files can be cleanly replaced
+          docker compose -f docker-compose.develop.yml down || true
+
+          if [ -n "${PROD_DIR}" ] && [ -d "${PROD_DIR}/data" ]; then
+            mkdir -p "${DEV_DIR}/data"
+            # Online SQLite backup + copy media dirs (excludes secrets/ and backups/)
+            # Runs via the pulled develop image so root-owned prod DB files are readable without sudo.
+            docker run --rm \
+              --entrypoint python \
+              -v "${PROD_DIR}/data:/prod:ro" \
+              -v "${DEV_DIR}/data:/dev" \
+              ghcr.io/jayrinaldime/localvitals-web-dashboard:develop \
+              -c '
+          import pathlib, shutil, sqlite3
+
+          prod_dir = pathlib.Path("/prod")
+          dev_dir = pathlib.Path("/dev")
+          src_db = prod_dir / "watch_health.db"
+          dst_db = dev_dir / "watch_health.db"
+
+          if src_db.exists():
+              for suffix in ("-wal", "-shm"):
+                  stale = dev_dir / f"watch_health.db{suffix}"
+                  if stale.exists():
+                      stale.unlink()
+              snap_dir = dev_dir / ".prod_snap_tmp"
+              if snap_dir.exists():
+                  shutil.rmtree(snap_dir)
+              snap_dir.mkdir(parents=True, exist_ok=True)
+              try:
+                  shutil.copy2(src_db, snap_dir / "watch_health.db")
+                  for suffix in ("-wal", "-shm"):
+                      wal_file = prod_dir / f"watch_health.db{suffix}"
+                      if wal_file.exists():
+                          shutil.copy2(wal_file, snap_dir / f"watch_health.db{suffix}")
+                  tmp_db = dev_dir / "watch_health.db.tmp"
+                  if tmp_db.exists():
+                      tmp_db.unlink()
+                  src_conn = sqlite3.connect(str(snap_dir / "watch_health.db"))
+                  dst_conn = sqlite3.connect(str(tmp_db))
+                  try:
+                      src_conn.backup(dst_conn)
+                  finally:
+                      dst_conn.close()
+                      src_conn.close()
+                  tmp_db.replace(dst_db)
+                  print(f"Snapshotted {src_db} -> {dst_db} ({dst_db.stat().st_size} bytes)")
+              finally:
+                  shutil.rmtree(snap_dir, ignore_errors=True)
+
+          for sub in ("avatars", "meal_photos"):
+              src_sub = prod_dir / sub
+              dst_sub = dev_dir / sub
+              if src_sub.is_dir():
+                  if dst_sub.exists():
+                      shutil.rmtree(dst_sub)
+                  shutil.copytree(src_sub, dst_sub)
+                  print(f"Copied {src_sub} -> {dst_sub}")
+          '
+          else
+            echo "WARNING: PROD_DIR/data not found; keeping existing develop data."
+          fi
+
           docker compose -f docker-compose.develop.yml up -d
           docker image prune -f || true
           docker compose -f docker-compose.develop.yml ps

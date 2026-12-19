@@ -51,6 +51,7 @@ class SyncServerSettings(BaseModel):
     """Runtime settings for the HK13_XXXX home sync server."""
 
     # Watch & BLE settings
+    ble_enabled: bool = Field(default=True)
     watch_name: str = Field(default=DEFAULT_DEVICE_NAME)
     watch_mac: str = Field(default=DEFAULT_DEVICE_MAC)
     watch_os_address: str | None = Field(default=None)
@@ -116,6 +117,7 @@ class SyncServerSettings(BaseModel):
             watch_name=_env_str("WATCH_NAME", DEFAULT_DEVICE_NAME) or DEFAULT_DEVICE_NAME,
             watch_mac=_env_str("WATCH_MAC", DEFAULT_DEVICE_MAC) or DEFAULT_DEVICE_MAC,
             watch_os_address=_env_str("WATCH_OS_ADDRESS"),
+            ble_enabled=_env_bool("BLE_ENABLED", True),
             ble_adapter=_env_str("BLE_ADAPTER"),
             scan_interval_sec=_env_int("SCAN_INTERVAL_SEC", 600),
             scan_timeout_sec=_env_float("SCAN_TIMEOUT_SEC", 18.0),

@@ -6,7 +6,7 @@
 Integrate the **Renpho `R-Y002` (V2 / FW `5.0`)** zero-pairing Bluetooth smart body tape measure end-to-end across **Core/Backend**, **Android (`android_app/`)**, **Web (`web_dashboard/`)**, **CLI (`cli/`)**, and **`watch-health` skill** — enabling effortless live tap-to-measure BLE capture on Android (with instant single-bit `0x93` 3D LED jumping, lightweight preset filter chips, `64sp+` remote display, and shared live/manual horizontal `TapeRulerDial`), full viewing/editing and synchronized Weight × Circumference progress correlation on Web `/body` (`Tape Measurements` sub-tab, Dark & Light Mode safe), and bidirectional offline-first sync.
 
 > **Finalized Specs:** [`roadmap/ble_body_tape_measure.md`](../../roadmap/done/ble_body_tape_measure.md) · [`docs/renpho_ry002_spec.md`](../../docs/renpho_ry002_spec.md)  
-> **Builds On:** [Epic 2 (Story 2.1)](../epic-02-omron-scale-ui-redesign/story-2.1-profile-units-and-omron-rating-codes.md) for per-profile `users.tape_unit` (`cm` | `in`) and unified `/body` shell.
+> **Builds On:** [Epic 20 (Story 2.1)](../epic-20-omron-scale-ui-redesign/story-2.1-profile-units-and-omron-rating-codes.md) for per-profile `users.tape_unit` (`cm` | `in`) and unified `/body` shell.
 
 ## Story Dependency Flow
 

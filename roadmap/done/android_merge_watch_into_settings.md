@@ -1,6 +1,6 @@
 # Roadmap: Android App — Merge Watch into Settings & Move to Top-Right Profile Header
 
-**Status:** Completed ([Epic 16](../../android_app/epics/done/epic-16-navigation-watch-settings-consolidation/README.md), `AD-024`, `AD-025`)  
+**Status:** Completed ([Epic 16](../../epics/done/epic-16-navigation-watch-settings-consolidation/README.md), `AD-024`, `AD-025`)  
 **Target Area:** `android_app/` (`WatchTopBar`, `FloatingNavPill`, `WatchNavHost`, `SettingsScreen`, `WatchScreen`, `TodayScreen`, `WatchBatteryNotifier`)
 
 ---

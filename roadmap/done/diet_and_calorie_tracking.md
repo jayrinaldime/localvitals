@@ -2,7 +2,7 @@
 
 > **Status:** Completed (Epics 8–11, `AD-017`–`AD-019`)  
 > **UI Design Doc:** [`docs/diet_and_calorie_tracking/ui_design.md`](../../docs/diet_and_calorie_tracking/ui_design.md)  
-> **Implementation Epics:** [`android_app/epics/done/README.md`](../../android_app/epics/done/README.md) (Epics 8–11)  
+> **Implementation Epics:** [`epics/done/README.md`](../../epics/done/README.md) (Epics 8–11)  
 > **Target Components:** `core/` (shared DB) + `android_app/` + `web_dashboard/` + `watch-health` skill  
 > **Related Roadmap:** [`android_mobile_app.md`](./android_mobile_app.md) · [`gym_workout_tracking.md`](./gym_workout_tracking.md) · [`body_metrics_and_blood_pressure.md`](../body_metrics_and_blood_pressure.md) · [`blood_glucose_and_cgm.md`](../blood_glucose_and_cgm.md)
 

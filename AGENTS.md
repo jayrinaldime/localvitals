@@ -4,10 +4,10 @@ Always follow these rules in this repository:
 
 1. **Read Project Context First:**
    - Before starting work or making design choices, read [`notes.md`](./notes.md) and [`decisions.md`](./decisions.md) (and [`prd.md`](./prd.md) / the active story file as needed).
-   - When working on `android_app/` or Android epics/stories in `android_app/epics/`, also read [`android_app/AGENTS.md`](./android_app/AGENTS.md), [`android_app/docs/notes.md`](./android_app/docs/notes.md), and [`android_app/docs/decisions.md`](./android_app/docs/decisions.md) first.
+   - When working on `android_app/` or Android epics/stories in `epics/`, also read [`android_app/AGENTS.md`](./android_app/AGENTS.md), [`android_app/docs/notes.md`](./android_app/docs/notes.md), and [`android_app/docs/decisions.md`](./android_app/docs/decisions.md) first.
 
 2. **Always Preserve Verifiable Evidence:**
-   - For every story you execute, save raw/verifiable evidence files (command outputs, inventories, USB dumps, disassembly notes, logs, benchmarks, screenshots) in `epics/<epic>/artifacts/` (or `android_app/epics/<epic>/artifacts/`) using the naming convention `story-X.Y-<description>.<ext>`.
+   - For every story you execute, save raw/verifiable evidence files (command outputs, inventories, USB dumps, disassembly notes, logs, benchmarks, screenshots) in `epics/<epic>/artifacts/` (or `epics/done/<epic>/artifacts/` for archived epics) using the naming convention `story-X.Y-<description>.<ext>`.
    - Link every evidence file in that story's `## Evidence & Artifacts` section so findings can be double-checked later.
    - Never commit proprietary extracted NaturalPoint binaries or firmware to git; store only clean-room notes, hashes, and analysis artifacts.
 
@@ -17,9 +17,9 @@ Always follow these rules in this repository:
 4. **Keep Epic & Story Statuses Synchronized:**
    - Use exact status values: `Todo` (`[ ]`), `Ongoing` (`[~]`), `Completed` (`[x]`).
    - Whenever starting, updating, or finishing a story, update the status in **all three places**:
-     1. The story file (`android_app/epics/<epic>/story-X.Y-*.md`)
-     2. The epic index (`android_app/epics/<epic>/README.md`) — including the epic's own `**Status:**`
-     3. The master index (`android_app/epics/README.md`)
+     1. The story file (`epics/<epic>/story-X.Y-*.md`)
+     2. The epic index (`epics/<epic>/README.md`) — including the epic's own `**Status:**`
+     3. The master index ([`epics/README.md`](./epics/README.md))
 
 5. **Keep Host macOS Clean (Docker for Extra Tooling):**
    - Never install new host packages/tools (e.g., no `brew install`). Use already-installed host tools or disposable Docker images/containers for extra RE/build tooling (see `D-008`).
@@ -38,3 +38,10 @@ Always follow these rules in this repository:
 
 8. **Archive Completed Roadmap Features (`roadmap/done/`):**
    - Whenever a feature documented in `roadmap/` is implemented, move its spec file into `roadmap/done/`, update [`roadmap/README.md`](./roadmap/README.md) (moving it from **Planned Features** to **Completed (`done/`)** and updating **Current State**), and update any relative links pointing to the moved file.
+
+9. **Epic Verification & Completion Gate:**
+   - Before completing any story or moving on from an epic:
+     1. Update [`notes.md`](./notes.md) and [`decisions.md`](./decisions.md) (plus [`android_app/docs/notes.md`](./android_app/docs/notes.md) and [`android_app/docs/decisions.md`](./android_app/docs/decisions.md) for Android work).
+     2. Verify all **Automated Unit Test & Lint Criteria** pass for every touched component (`uv run pytest`, `ruff`, `black`, `mypy`; `bun run build` / `tsc` / Biome; `./gradlew ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug` for Android).
+     3. Preserve verifiable evidence in `epics/<epic>/artifacts/` (Rule 2) and synchronize statuses across all 3 places (Rule 4).
+     4. Present the epic's **User Acceptance Criteria** checklist (including on-device APK testing for Android epics) so the user can test and give feedback before starting the next epic.

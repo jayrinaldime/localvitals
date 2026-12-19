@@ -1,6 +1,6 @@
 # Android Companion App Rules (`android_app/AGENTS.md`)
 
-These rules extend the repository root [`AGENTS.md`](../AGENTS.md) whenever you are implementing or modifying anything under `android_app/` or executing Android epics/stories in [`epics/`](./epics/README.md).
+These rules extend the repository root [`AGENTS.md`](../AGENTS.md) whenever you are implementing or modifying anything under `android_app/` or executing Android epics/stories in [`epics/`](../epics/README.md).
 
 ---
 
@@ -10,7 +10,7 @@ Before writing any code or making design choices for an Android epic or story, r
 2. **Local Environment (gitignored, if present):** [`android_app/LOCAL_ENV.md`](./LOCAL_ENV.md) (copied from [`LOCAL_ENV.md.template`](./LOCAL_ENV.md.template)) for machine-specific Android Studio, Android SDK, JDK, and wireless `adb` install settings.
 3. **Product & Architecture Specs:** [`android_app/docs/prd.md`](./docs/prd.md), [`android_app/docs/architectural_design.md`](./docs/architectural_design.md), and [`android_app/docs/tech_stack.md`](./docs/tech_stack.md).
 4. **UI & Engineering Standards:** [`android_app/docs/ui_design.md`](./docs/ui_design.md) and [`android_app/docs/coding_and_testing_guidelines.md`](./docs/coding_and_testing_guidelines.md).
-5. **Active Scope:** The active epic [`epics/<epic>/README.md`](./epics/README.md) and story file `android_app/epics/<epic>/story-X.Y-*.md`.
+5. **Active Scope:** The active epic [`epics/README.md`](../epics/README.md) and story file `epics/<epic>/story-X.Y-*.md`.
 6. **Cross-Boundary Contracts (when relevant):**
    - Server sync contract: [`core/src/core/sync/mobile.py`](../core/src/core/sync/mobile.py) and [`web_dashboard/backend/src/web_dashboard/routers/mobile_sync.py`](../web_dashboard/backend/src/web_dashboard/routers/mobile_sync.py).
    - Watch BLE protocol: [`docs/bluetooth_spec.md`](../docs/bluetooth_spec.md) and `core/src/core/protocol/`.
@@ -62,6 +62,6 @@ Before writing any code or making design choices for an Android epic or story, r
 
 ## 4. Story & Epic Completion Checklist
 1. **Keep Docs & Decisions Updated:** Update [`android_app/docs/notes.md`](./docs/notes.md) with new implementation notes and append Android technical/architectural decisions (`AD-XXX`) to [`android_app/docs/decisions.md`](./docs/decisions.md).
-2. **Preserve Evidence:** Save command/test logs in `android_app/epics/<epic>/artifacts/story-X.Y-<desc>.<ext>` and link them in the story's `## Evidence & Artifacts` section (root Rule 2).
-3. **Sync Status in All 3 Places:** Update `Todo` (`[ ]`) / `Ongoing` (`[~]`) / `Completed` (`[x]`) in the story file, epic `README.md`, and [`epics/README.md`](./epics/README.md) (root Rule 4).
+2. **Preserve Evidence:** Save command/test logs in `epics/<epic>/artifacts/story-X.Y-<desc>.<ext>` and link them in the story's `## Evidence & Artifacts` section (root Rule 2).
+3. **Sync Status in All 3 Places:** Update `Todo` (`[ ]`) / `Ongoing` (`[~]`) / `Completed` (`[x]`) in the story file, epic `README.md`, and [`epics/README.md`](../epics/README.md) (root Rule 4).
 4. **Epic On-Device Testing Gate:** At the end of each epic, verify all **Automated Unit Test Criteria** pass, confirm the APK builds cleanly, and present the epic's **User Acceptance Criteria (On-Device APK Testing)** checklist so the user can test on their Android phone and give feedback before starting the next epic.

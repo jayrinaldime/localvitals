@@ -2,7 +2,7 @@
 
 > **Status:** Completed (Epics 12–15, `AD-020`–`AD-023`)  
 > **Design Doc:** [`docs/gym_workout_tracking/design.md`](../../docs/gym_workout_tracking/design.md)  
-> **Implementation Epics:** [`android_app/epics/done/README.md`](../../android_app/epics/done/README.md) (Epics 12–15)  
+> **Implementation Epics:** [`epics/done/README.md`](../../epics/done/README.md) (Epics 12–15)  
 > **Target Components:** `android_app/` + `web_dashboard/` + `core/` (shared DB) + `watch-health` skill  
 > **Related Roadmap:** [`android_mobile_app.md`](./android_mobile_app.md) · [`watch_health_skill_remote_api.md`](./watch_health_skill_remote_api.md) · [`body_metrics_and_blood_pressure.md`](../body_metrics_and_blood_pressure.md)
 

@@ -20,7 +20,7 @@ Build the extensible `BleScaleDriver` protocol and registry in `core/src/core/bl
   - EEPROM header (`0x01D0`–`0x02BF`) per-slot profile parser (DOB, sex, height cm) and index block (`0x01A0`) reader.
   - Standard BLE Battery Service (`0x180F` / `0x2A19`) and Device Information Service (`0x180A`) readout.
 - [x] Add `core/tests/test_omron_wlp.py` with **anonymized** golden 48-byte fixtures verifying whole-body decoding, segmental decoding, blank/erased slots, corrupted XOR BCC rejection, multi-channel reassembly, EEPROM slot profile parsing, `chmod 600` secret store round-trip, and driver registry matching.
-- [x] Save test & lint outputs in `epics/epic-01-ble-smart-scale/artifacts/story-1.1-tests.txt`.
+- [x] Save test & lint outputs in `epics/done/epic-19-ble-smart-scale/artifacts/story-1.1-tests.txt`.
 
 ## Acceptance Criteria
 - `uv run pytest core/tests/test_omron_wlp.py`, `uv run ruff check core/`, `uv run black --check core/`, and `uv run mypy core/` all exit `0`.

@@ -1,8 +1,8 @@
-# Android Companion App — Completed & Archived Epics (Epics 1–18)
+# LocalVitals — Completed & Archived Epics (Epics 1–21)
 
 > **Master Epics Index:** [`../README.md`](../README.md)  
-> **Reference Specs:** [`android_app/prd.md`](../../docs/prd.md) · [`android_app/architectural_design.md`](../../docs/architectural_design.md) · [`android_app/tech_stack.md`](../../docs/tech_stack.md) · [`android_app/ui_design.md`](../../docs/ui_design.md) · [`android_app/coding_and_testing_guidelines.md`](../../docs/coding_and_testing_guidelines.md)  
-> **Decisions:** `D-020`, `D-021` ([`decisions.md`](../../../decisions.md)) · [`android_app/docs/decisions.md`](../../docs/decisions.md)
+> **Reference Specs:** [`android_app/docs/prd.md`](../../android_app/docs/prd.md) · [`android_app/docs/architectural_design.md`](../../android_app/docs/architectural_design.md) · [`android_app/docs/tech_stack.md`](../../android_app/docs/tech_stack.md) · [`android_app/docs/ui_design.md`](../../android_app/docs/ui_design.md) · [`android_app/docs/coding_and_testing_guidelines.md`](../../android_app/docs/coding_and_testing_guidelines.md)  
+> **Decisions:** `D-020`, `D-021` ([`decisions.md`](../../decisions.md)) · [`android_app/docs/decisions.md`](../../android_app/docs/decisions.md)
 
 ---
 
@@ -135,3 +135,12 @@ The following server and CI/CD foundation is **implemented and verified** (`uv r
 - `[x]` **Story 18.1:** [Per-Profile Open Food Facts Preference & Direct Open Food Facts HTTP Client](./epic-18-direct-mobile-open-food-facts/story-18.1-per-profile-off-preference-and-direct-client.md)
 - `[x]` **Story 18.2:** [Priority-Ordered Parallel Barcode Lookup (`1 > 2 > 3`) & LAN/VPN Gate](./epic-18-direct-mobile-open-food-facts/story-18.2-parallel-priority-barcode-lookup-and-lan-vpn-gate.md)
 - `[x]` **Story 18.3:** [Per-Profile Settings Toggle, Scanner Feedback & Verification Gate](./epic-18-direct-mobile-open-food-facts/story-18.3-settings-toggle-scanner-ux-and-verification.md)
+
+### Epic 19 — Bluetooth Smart Scale Integration (Omron `KRD-703T` / `HBF-702T`)
+- `[x]` **Epic 19 Index (6 stories):** [Bluetooth Smart Scale Integration](./epic-19-ble-smart-scale/README.md)
+
+### Epic 20 — Omron Smart Scale UI Redesign, Independent Profile Units & Rating Badges
+- `[x]` **Epic 20 Index (3 stories):** [Omron Smart Scale UI Redesign](./epic-20-omron-scale-ui-redesign/README.md)
+
+### Epic 21 — Bluetooth Smart Body Tape Measure (Renpho `R-Y002`)
+- `[x]` **Epic 21 Index (4 stories):** [Bluetooth Smart Body Tape Measure](./epic-21-ble-body-tape-measure/README.md)

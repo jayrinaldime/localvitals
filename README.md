@@ -76,7 +76,7 @@ Always-on Dockerized Linux BlueZ daemon (`uv run sync-server` or `docker compose
 - Terminal interface for manual BLE sync, live sensor streaming, sensor config, profile/device management, body & diet logging, DB migrations, integrity verification, and CSV/JSON exports.
 - Thin standalone BLE diagnostic scripts in [`scripts/`](./scripts/README.md).
 
-### 6. AI Health Skill (`skills/watch-health/`)
+### 6. AI Health Coach Skill (`skills/health-coach/`)
 - Backend-only Antigravity skill talking exclusively to the `web_dashboard` REST API (`WATCH_API_URL`, optional `WATCH_API_TOKEN`, optional `WATCH_PROFILE_SLUG` / `--user`) using Python stdlib only.
 - Provides grounded health insights (biometrics, sleep, body weight/BMI, diet, workout volume/PRs), remote watch/body/diet/notes logging, and AI-assisted workout plan authoring.
 
@@ -188,8 +188,8 @@ Planned enhancements are tracked in [`roadmap/README.md`](./roadmap/README.md), 
 ```bash
 # Run Python test suite and linters
 uv run pytest -v
-uv run ruff check core cli web_dashboard/backend sync_server scripts/_ble_common.py skills/watch-health/scripts
-uv run black --check core cli web_dashboard/backend sync_server scripts/_ble_common.py skills/watch-health/scripts
+uv run ruff check core cli web_dashboard/backend sync_server scripts/_ble_common.py skills/health-coach/scripts
+uv run black --check core cli web_dashboard/backend sync_server scripts/_ble_common.py skills/health-coach/scripts
 ```
 
 ---

@@ -72,9 +72,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.watchcompanion.app.R
 import com.watchcompanion.app.data.remote.ConnectionTestResult
+import com.watchcompanion.app.data.remote.discovery.LanServerDiscovery
 import com.watchcompanion.app.data.remote.dto.UserProfileDto
 import com.watchcompanion.app.data.sync.SyncProgress
 import com.watchcompanion.app.data.sync.SyncStep
+import com.watchcompanion.app.ui.components.DiscoveredServersSection
 import com.watchcompanion.app.ui.components.WatchCard
 import com.watchcompanion.app.ui.settings.AutoDetectWifiEffect
 import com.watchcompanion.app.ui.settings.hasFineLocationPermission
@@ -221,7 +223,8 @@ fun ServerSetupScreen(
     onTestConnection: () -> Unit,
     onContinueClick: () -> Unit,
     onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    lanServerDiscovery: LanServerDiscovery? = null
 ) {
     val colors = WatchTheme.colors
     val context = LocalContext.current
@@ -265,6 +268,16 @@ fun ServerSetupScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            DiscoveredServersSection(
+                onSelectServer = { server ->
+                    onLocalUrlChange(server.baseUrl)
+                    if (!server.authRequired || uiState.apiToken.isNotBlank()) {
+                        requestLocalNetworkAndTest()
+                    }
+                },
+                discovery = lanServerDiscovery
+            )
+
             OutlinedTextField(
                 value = uiState.localServerUrl,
                 onValueChange = onLocalUrlChange,

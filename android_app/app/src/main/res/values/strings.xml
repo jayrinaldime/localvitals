@@ -84,6 +84,13 @@
     <string name="onboarding_step_2_of_3">2 / 3</string>
     <string name="onboarding_step_3_of_3">3 / 3</string>
     <string name="server_local_url_label">Local Home Server URL</string>
+    <string name="discovery_section_title">Local servers found</string>
+    <string name="discovery_searching">Searching your Wi-Fi…</string>
+    <string name="discovery_empty">No servers found on this Wi-Fi. You can enter the URL manually below.</string>
+    <string name="discovery_token_required">Token required</string>
+    <string name="discovery_scan_again">Scan again</string>
+    <string name="discovery_permission_hint">Allow local network access to discover your home server automatically.</string>
+    <string name="discovery_grant_permission">Allow &amp; Scan</string>
     <string name="server_local_url_placeholder">http://192.0.2.10:8765</string>
     <string name="server_remote_url_label">Remote / VPN URL (Optional)</string>
     <string name="server_remote_url_placeholder">https://watch.vpn.example</string>

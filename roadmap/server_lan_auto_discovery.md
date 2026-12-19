@@ -1,6 +1,6 @@
 # Feature: Home Server Auto-Discovery (mDNS / DNS-SD & LAN Discovery)
 
-> **Status:** Planned  
+> **Status:** Planned (Implementation plan: [`epics/epic-22-server-lan-auto-discovery/README.md`](../epics/epic-22-server-lan-auto-discovery/README.md))  
 > **Target Component:** `sync_server/` (mDNS / LAN announcer) + `android_app/` (`NsdManager` onboarding & settings picker) + `ble_satellite/` (Pi Zero auto-discovery for HTTP ingest & MQTT) + optional `web_dashboard/` (QR pairing)  
 > **Related Specs:** [`android_app/docs/prd.md`](../android_app/docs/prd.md) · [`sync_server/architectural_design.md`](../sync_server/architectural_design.md) · [`satellite_ble_scanners.md`](./satellite_ble_scanners.md) · [`docs/ble_satellite/architectural_design.md`](../docs/ble_satellite/architectural_design.md)
 

@@ -36,6 +36,7 @@ import com.watchcompanion.app.ble.LiveMeasurementState
 import com.watchcompanion.app.ble.protocol.LiveMetricType
 import com.watchcompanion.app.core.AppContainer
 import com.watchcompanion.app.data.diet.StagedMealPhoto
+import com.watchcompanion.app.data.remote.discovery.LanServerDiscovery
 import com.watchcompanion.app.data.sync.SyncProgress
 import com.watchcompanion.app.domain.MealSlot
 import com.watchcompanion.app.ui.components.WatchTopBar
@@ -264,7 +265,8 @@ fun WatchAppShell(
                         onOpenBatteryHistory = {
                             navController.navigate(WatchRoute.MetricDetail(MetricType.BATTERY.name, null))
                         },
-                        onBackClick = { navController.popBackStack() }
+                        onBackClick = { navController.popBackStack() },
+                        lanServerDiscovery = container?.lanServerDiscovery
                     )
                 }
                 composable<WatchRoute.OpenSourceLicenses> {
@@ -276,7 +278,8 @@ fun WatchAppShell(
                     navController = navController,
                     onboardingViewModel = viewModels.onboarding,
                     watchViewModel = viewModels.watch,
-                    onCompleteOnboarding = ::navigateToDashboardClearingOnboarding
+                    onCompleteOnboarding = ::navigateToDashboardClearingOnboarding,
+                    lanServerDiscovery = container?.lanServerDiscovery
                 )
                 composable<WatchRoute.MetricDetail> { entry ->
                     val route = entry.toRoute<WatchRoute.MetricDetail>()
@@ -564,7 +567,8 @@ private fun SettingsTabDestination(
     onThemeModeChange: (ThemeMode) -> Unit,
     onOpenLicensesClick: () -> Unit,
     onOpenBatteryHistory: () -> Unit,
-    onBackClick: () -> Unit
+    onBackClick: () -> Unit,
+    lanServerDiscovery: LanServerDiscovery? = null
 ) {
     if (settingsViewModel == null) {
         SettingsPlaceholderScreen(
@@ -628,7 +632,8 @@ private fun SettingsTabDestination(
         onSaveCustomTapeParts = settingsViewModel::saveCustomTapeParts,
         onBackClick = onBackClick,
         watchUiState = watchState,
-        watchCallbacks = watchCallbacks
+        watchCallbacks = watchCallbacks,
+        lanServerDiscovery = lanServerDiscovery
     )
 }
 
@@ -880,7 +885,8 @@ private fun NavGraphBuilder.onboardingRoutes(
     navController: NavController,
     onboardingViewModel: OnboardingViewModel?,
     watchViewModel: WatchViewModel?,
-    onCompleteOnboarding: () -> Unit
+    onCompleteOnboarding: () -> Unit,
+    lanServerDiscovery: LanServerDiscovery? = null
 ) {
     composable<WatchRoute.Welcome> {
         WelcomeScreen(
@@ -898,7 +904,8 @@ private fun NavGraphBuilder.onboardingRoutes(
                 onApiTokenChange = onboardingViewModel::updateApiToken,
                 onTestConnection = onboardingViewModel::testConnection,
                 onContinueClick = { navController.navigate(WatchRoute.ProfileAndWifi) },
-                onBackClick = { navController.popBackStack() }
+                onBackClick = { navController.popBackStack() },
+                lanServerDiscovery = lanServerDiscovery
             )
         } else {
             Text(text = stringResource(R.string.route_server_setup))

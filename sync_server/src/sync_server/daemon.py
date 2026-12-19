@@ -20,6 +20,7 @@ from core.db.repository import WatchRepository
 from core.db.verifier import verify_database
 from sync_server.ble_ops import BLEOperationsProtocol, LiveBLEOperations, PresenceResult
 from sync_server.config import SyncServerSettings
+from sync_server.discovery import LanDiscoveryProtocol, LanDiscoveryService
 from sync_server.mqtt_bridge import MQTTBridge, MQTTBridgeProtocol
 from sync_server.scale_syncer import ScaleSyncOutcome, ScaleSyncScheduler
 
@@ -70,6 +71,7 @@ class WatchSyncDaemon:
         repo: WatchRepository | None = None,
         ble_ops: BLEOperationsProtocol | None = None,
         mqtt_bridge: MQTTBridgeProtocol | None = None,
+        discovery: LanDiscoveryProtocol | None = None,
     ) -> None:
         self._settings = settings
         self._db_url = resolve_db_url(db_path=settings.db_path, db_url=settings.db_url)
@@ -80,6 +82,7 @@ class WatchSyncDaemon:
             self._repo = repo
         self._ble = ble_ops if ble_ops is not None else LiveBLEOperations(settings)
         self._mqtt = mqtt_bridge if mqtt_bridge is not None else MQTTBridge(settings)
+        self._discovery = discovery if discovery is not None else LanDiscoveryService(settings)
 
         self._ble_lock = asyncio.Lock()
         self._stop_event = asyncio.Event()
@@ -441,6 +444,7 @@ class WatchSyncDaemon:
         """Start MQTT bridge and run scheduler loops until stopped."""
         loop = asyncio.get_running_loop()
         self._mqtt.start(loop, self.handle_mqtt_command)
+        await self._discovery.start()
         self.touch_heartbeat()
 
         try:
@@ -459,5 +463,6 @@ class WatchSyncDaemon:
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
+            await self._discovery.stop()
             self._mqtt.stop()
             LOGGER.info("WatchSyncDaemon stopped cleanly.")

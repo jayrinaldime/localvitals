@@ -30,12 +30,12 @@ services:
     env_file:
       - .env
     ports:
-      - "${WATCH_VIZ_PORT:-8767}:${WATCH_VIZ_PORT:-8767}"
+      - "${WATCH_VIZ_PORT:-8767}:8765"
     environment:
       TZ: ${TZ:-Asia/Tokyo}
       WATCH_DB_URL: ${WATCH_DB_URL:-sqlite:////app/data/watch_health.db}
       WATCH_VIZ_HOST: 0.0.0.0
-      WATCH_VIZ_PORT: ${WATCH_VIZ_PORT:-8767}
+      WATCH_VIZ_PORT: 8765
     volumes:
       # Isolated develop SQLite database (no /var/run/dbus — Bluetooth disabled)
       - ./data:/app/data

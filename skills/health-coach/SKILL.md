@@ -17,6 +17,7 @@ description: >-
 Always use the backend scripts (`health_report.py`, `watch_api.py`) — never connect directly to BLE hardware, as the backend is the source of truth for all historical data and device state.
 
 > Metric definitions, hardware limits & readiness thresholds: [health_reference.md](./references/health_reference.md).
+> Full domain ontology (plain-English aliases, cross-domain relationships & disambiguations for trends, weight, smart scale BIA, tape, diet, workouts & notes): [ontology.md](./references/ontology.md). Always consult it when mapping user phrasing to app concepts or explaining technical terms.
 
 ## 1. Coaching Workflow
 

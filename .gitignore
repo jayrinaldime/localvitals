@@ -14,7 +14,7 @@ sqlite:/
 # Secrets, local environment & personal host inventory
 .env
 sync_server/.env
-skills/watch-health/.env
+skills/health-coach/.env
 docs/remote_server_ble_setup.md
 
 # Python / uv

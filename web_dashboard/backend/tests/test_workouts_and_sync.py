@@ -395,7 +395,7 @@ def test_epic15_weekly_series_today_overlay_health_report_and_skill_cli(
     assert any(p["name"] == "Chest Press Machine" for p in wo_report["exercise_prs"])
 
     # 4. watch_api.py workouts save-plan & schedule via TestClient bridge
-    skill_path = Path(__file__).resolve().parents[3] / "skills/watch-health/scripts/watch_api.py"
+    skill_path = Path(__file__).resolve().parents[3] / "skills/health-coach/scripts/watch_api.py"
     spec = importlib.util.spec_from_file_location("watch_api", skill_path)
     assert spec is not None and spec.loader is not None
     watch_api = importlib.util.module_from_spec(spec)

@@ -1190,6 +1190,85 @@ def _cmd_workouts_schedule(args: argparse.Namespace) -> Any:
     }
 
 
+def _cmd_analytics_readiness(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    params = _user_params(user)
+    if args.date:
+        params["date"] = args.date
+    return api_request(url, "/api/v1/analytics/readiness", token=token, params=params)
+
+
+def _cmd_analytics_coach(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    params: dict[str, Any] = {**_user_params(user), "modules": args.modules, "days": args.days}
+    if args.date:
+        params["date"] = args.date
+    return api_request(url, "/api/v1/analytics/coach", token=token, params=params)
+
+
+def _cmd_interventions_list(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    params: dict[str, Any] = {**_user_params(user), "limit": args.limit}
+    if args.status:
+        params["status"] = args.status
+    if args.domain:
+        params["domain"] = args.domain
+    return api_request(url, "/api/v1/interventions", token=token, params=params)
+
+
+def _cmd_interventions_add(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    body: dict[str, Any] = {
+        "domain": args.domain,
+        "title": args.title,
+        "change_summary": args.change or "",
+        "hypothesis": args.hypothesis or "",
+        "evaluation_days": args.eval_days,
+    }
+    if args.target_metric:
+        body["target_metric"] = args.target_metric
+    if args.baseline is not None:
+        body["baseline_value"] = args.baseline
+    if args.date:
+        body["created_date"] = args.date
+    return api_request(
+        url,
+        "/api/v1/interventions",
+        method="POST",
+        token=token,
+        params=_user_params(user),
+        body=body,
+    )
+
+
+def _cmd_interventions_evaluate(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    body: dict[str, Any] = {"status": args.status}
+    if args.notes is not None:
+        body["outcome_notes"] = args.notes
+    if args.outcome_value is not None:
+        body["outcome_value"] = args.outcome_value
+    return api_request(
+        url,
+        f"/api/v1/interventions/{args.intervention_id}",
+        method="PUT",
+        token=token,
+        params=_user_params(user),
+        body=body,
+    )
+
+
+def _cmd_interventions_delete(args: argparse.Namespace) -> dict[str, Any]:
+    url, token, user = _require_url(args)
+    return api_request(
+        url,
+        f"/api/v1/interventions/{args.intervention_id}",
+        method="DELETE",
+        token=token,
+        params=_user_params(user),
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Remote HTTP API client for the Watch Health backend."
@@ -1507,6 +1586,66 @@ def build_parser() -> argparse.ArgumentParser:
     sc_set.add_argument("--cooldown", type=int, default=None)
     sc_set.add_argument("--max-attempts", type=int, default=None)
     sc_set.set_defaults(handler=_cmd_scale_settings)
+
+    p_an = sub.add_parser("analytics", help="Data readiness and cross-domain coach analytics")
+    an_sub = p_an.add_subparsers(dest="analytics_cmd", required=True)
+    an_r = an_sub.add_parser("readiness", help="Check per-domain data-readiness gating")
+    an_r.add_argument("--date", default=None, help="Anchor date YYYY-MM-DD")
+    an_r.set_defaults(handler=_cmd_analytics_readiness)
+
+    an_c = an_sub.add_parser("coach", help="Run deterministic cross-domain analytics")
+    an_c.add_argument(
+        "--modules",
+        default="all",
+        help="Comma-separated modules or 'all'",
+    )
+    an_c.add_argument("--days", type=int, default=60)
+    an_c.add_argument("--date", default=None, help="Anchor date YYYY-MM-DD")
+    an_c.set_defaults(handler=_cmd_analytics_coach)
+
+    p_iv = sub.add_parser("interventions", help="Manage closed-loop coaching interventions")
+    iv_sub = p_iv.add_subparsers(dest="interventions_cmd", required=True)
+    iv_l = iv_sub.add_parser("list", help="List coaching interventions")
+    iv_l.add_argument("--status", default=None)
+    iv_l.add_argument("--domain", default=None)
+    iv_l.add_argument("--limit", type=int, default=50)
+    iv_l.set_defaults(handler=_cmd_interventions_list)
+
+    iv_a = iv_sub.add_parser("add", help="Record an approved coaching intervention")
+    iv_a.add_argument(
+        "--domain",
+        choices=["diet", "workout", "sleep", "lifestyle", "other"],
+        default="lifestyle",
+    )
+    iv_a.add_argument("--title", required=True)
+    iv_a.add_argument("--change", default="")
+    iv_a.add_argument("--hypothesis", default="")
+    iv_a.add_argument("--target-metric", default=None)
+    iv_a.add_argument("--baseline", type=float, default=None)
+    iv_a.add_argument("--eval-days", type=int, default=14)
+    iv_a.add_argument("--date", default=None, help="YYYY-MM-DD")
+    iv_a.set_defaults(handler=_cmd_interventions_add)
+
+    iv_e = iv_sub.add_parser("evaluate", help="Evaluate an existing coaching intervention")
+    iv_e.add_argument("intervention_id", type=int)
+    iv_e.add_argument(
+        "--status",
+        choices=[
+            "active",
+            "evaluated_worked",
+            "evaluated_neutral",
+            "evaluated_reverted",
+            "cancelled",
+        ],
+        required=True,
+    )
+    iv_e.add_argument("--outcome-value", type=float, default=None)
+    iv_e.add_argument("--notes", default=None)
+    iv_e.set_defaults(handler=_cmd_interventions_evaluate)
+
+    iv_d = iv_sub.add_parser("delete", help="Delete a coaching intervention")
+    iv_d.add_argument("intervention_id", type=int)
+    iv_d.set_defaults(handler=_cmd_interventions_delete)
 
     return parser
 

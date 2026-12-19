@@ -21,6 +21,7 @@ from core.db.repository import WatchRepository
 from web_dashboard.cache import SyncAwareCache
 from web_dashboard.config import VizSettings
 from web_dashboard.routers import (
+    analytics,
     body,
     dashboard,
     device,
@@ -140,6 +141,7 @@ def create_app(
     app.include_router(diet.router)
     app.include_router(workouts.router)
     app.include_router(report.router)
+    app.include_router(analytics.router)
 
     dist_dir = cfg.frontend_dist
     assets_dir = dist_dir / "assets"

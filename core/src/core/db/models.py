@@ -1564,6 +1564,49 @@ class WorkoutHrSample(Base):
     hr_zone: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
+class CoachIntervention(Base):
+    """User-approved coaching intervention tracked for closed-loop outcome evaluation."""
+
+    __tablename__ = "coach_interventions"
+    __table_args__ = (
+        CheckConstraint(
+            "domain IN ('diet', 'workout', 'sleep', 'lifestyle', 'other')",
+            name="ck_coach_interventions_domain",
+        ),
+        CheckConstraint(
+            "status IN ('active', 'evaluated_worked', 'evaluated_neutral', 'evaluated_reverted', 'cancelled')",
+            name="ck_coach_interventions_status",
+        ),
+        CheckConstraint(
+            "evaluation_days >= 1 AND evaluation_days <= 365",
+            name="ck_coach_interventions_eval_days",
+        ),
+        Index("ix_coach_interventions_user_status", "user_id", "status", "evaluate_after_date"),
+    )
+
+    intervention_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    client_uuid: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    created_date: Mapped[str] = mapped_column(String(10), nullable=False)
+    domain: Mapped[str] = mapped_column(String(32), nullable=False, default="lifestyle")
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    change_summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    hypothesis: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    target_metric: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    baseline_value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    evaluation_days: Mapped[int] = mapped_column(Integer, nullable=False, default=14)
+    evaluate_after_date: Mapped[str] = mapped_column(String(10), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="active")
+    outcome_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    outcome_value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    evaluated_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
 EXPORTABLE_TABLES: dict[str, type[Base]] = {
     "users": User,
     "devices": Device,
@@ -1609,5 +1652,6 @@ EXPORTABLE_TABLES: dict[str, type[Base]] = {
     "workout_session_items": WorkoutSessionItem,
     "workout_sets": WorkoutSet,
     "workout_hr_samples": WorkoutHrSample,
+    "coach_interventions": CoachIntervention,
     "mobile_sync_clients": MobileSyncClient,
 }

@@ -32,6 +32,8 @@ LocalVitals connects each device over local BLE using the path that fits how you
 > `Smartwatch` ⇄ *(Linux BlueZ `sync_server` or Android BLE)* ⇄ `Shared DB / Web Dashboard` ⇄ *(LAN/VPN Bidirectional Sync)* ⇄ `Android App` ⇄ *(Direct Zero-Pairing BLE)* ⇄ `Body Tape Measure`  
 > `Smart Scale` → *(Linux BlueZ `sync_server` WLP)* → `Shared DB / Web Dashboard` → *(LAN/VPN Bidirectional Sync)* → `Android App`
 
+---
+
 ## Current State & What It Can Do
 
 LocalVitals is actively used and implemented as a monorepo with six integrated components:
@@ -80,52 +82,10 @@ Always-on Dockerized Linux BlueZ daemon (`uv run sync-server` or `docker compose
 
 ---
 
-## Supported Devices & How They Connect
-
-LocalVitals connects each device over local BLE using the path that fits how you actually use it—either through the **Home Sync Server** (which feeds the Web Dashboard and syncs to your phone) or directly from the **Android Mobile App** (which pushes to the Home Server and Web Dashboard):
-
-| Device | Metrics & Capabilities | Connection to Web Dashboard (`web_dashboard/`) | Connection to Mobile App (`android_app/`) |
-| --- | --- | --- | --- |
-| **VWAR Air Ultra Smart Band** (`HK13_XXXX`, QCWireless / Oudmon BLE) | Continuous HR (`5m`), Sleep & Naps, 15m Steps/Calories/Distance, SpO2, Stress, HRV, Battery, Live On-Demand (`0x69`/`0x6A`), Live Workout HR (`0x77`/`0x78`), Sensor Configs, Find Device (`0x50`) | **Via Home Sync Server (`sync_server`):** Linux BlueZ daemon runs passive presence scans and 30-min incremental syncs into the shared DB; Web reads it live (plus Home Assistant MQTT) | **Direct Phone BLE + Server Sync:** Syncs directly over Android `BluetoothGatt` when away from home, and syncs bi-directionally with the Home Server on LAN/VPN (`BleHandoffController`) |
-| **Omron Smart Scale** (`KRD-703T` / `HBF-702T`, Omron WLP BLE) | **14 hardware + 9 derived** body composition metrics (weight, BMI, body fat %, skeletal muscle %, visceral fat, whole-body & segmental subcutaneous fat/muscle, BMR, metabolic age, FFMI, FMI, 4-bit rating badges) + Battery (`0x2A19`), mapped across up to 4 user slots | **Via Home Sync Server (`sync_server`):** Paired once via `watchctl scale pair` or Web `/device` → **Smart Scales** (16-byte WLP key); `ScaleSyncScheduler` polls sequentially on the shared Linux BlueZ adapter and writes to `/body` | **Via Server Sync (No direct phone BLE):** Weigh-ins synced by the Home Server flow automatically to the Android `Body` tab over LAN/VPN bidirectional sync |
-| **Renpho Smart Body Tape Measure** (`R-Y002` V2 / FW `5.0`, Zero-Pairing BLE) | Real-time circumference measurements (`cm` / `in`) across 11 body parts (neck, shoulders, chest, waist, hips, left/right bicep, forearm, thigh, calf) + derived `WHtR`, `WHR`, Navy body fat %, and limb symmetry | **Via Mobile Sync or Manual Web Entry:** Measurements captured on the phone sync to the Home Server via `/api/v1/sync/mobile/push` and appear on `/body` → **Tape Measurements** (also supports manual web entry) | **Direct Phone BLE (`TapeCaptureScreen`):** Zero-pairing BLE connection directly from the phone—streams live tape pulls and `0x93` LED mode jumps into an interactive ruler dial |
-
-> **Connection Flow Summary:**  
-> `Smartwatch` ⇄ *(Linux BlueZ `sync_server` or Android BLE)* ⇄ `Shared DB / Web Dashboard` ⇄ *(LAN/VPN Bidirectional Sync)* ⇄ `Android App` ⇄ *(Direct Zero-Pairing BLE)* ⇄ `Body Tape Measure`  
-> `Smart Scale` → *(Linux BlueZ `sync_server` WLP)* → `Shared DB / Web Dashboard` → *(LAN/VPN Bidirectional Sync)* → `Android App`
-
 ## Tech Stack
 
 | Layer | Technologies |
-| ---
-
-## Supported Devices & How They Connect
-
-LocalVitals connects each device over local BLE using the path that fits how you actually use it—either through the **Home Sync Server** (which feeds the Web Dashboard and syncs to your phone) or directly from the **Android Mobile App** (which pushes to the Home Server and Web Dashboard):
-
-| Device | Metrics & Capabilities | Connection to Web Dashboard (`web_dashboard/`) | Connection to Mobile App (`android_app/`) |
-| --- | --- | --- | --- |
-| **VWAR Air Ultra Smart Band** (`HK13_XXXX`, QCWireless / Oudmon BLE) | Continuous HR (`5m`), Sleep & Naps, 15m Steps/Calories/Distance, SpO2, Stress, HRV, Battery, Live On-Demand (`0x69`/`0x6A`), Live Workout HR (`0x77`/`0x78`), Sensor Configs, Find Device (`0x50`) | **Via Home Sync Server (`sync_server`):** Linux BlueZ daemon runs passive presence scans and 30-min incremental syncs into the shared DB; Web reads it live (plus Home Assistant MQTT) | **Direct Phone BLE + Server Sync:** Syncs directly over Android `BluetoothGatt` when away from home, and syncs bi-directionally with the Home Server on LAN/VPN (`BleHandoffController`) |
-| **Omron Smart Scale** (`KRD-703T` / `HBF-702T`, Omron WLP BLE) | **14 hardware + 9 derived** body composition metrics (weight, BMI, body fat %, skeletal muscle %, visceral fat, whole-body & segmental subcutaneous fat/muscle, BMR, metabolic age, FFMI, FMI, 4-bit rating badges) + Battery (`0x2A19`), mapped across up to 4 user slots | **Via Home Sync Server (`sync_server`):** Paired once via `watchctl scale pair` or Web `/device` → **Smart Scales** (16-byte WLP key); `ScaleSyncScheduler` polls sequentially on the shared Linux BlueZ adapter and writes to `/body` | **Via Server Sync (No direct phone BLE):** Weigh-ins synced by the Home Server flow automatically to the Android `Body` tab over LAN/VPN bidirectional sync |
-| **Renpho Smart Body Tape Measure** (`R-Y002` V2 / FW `5.0`, Zero-Pairing BLE) | Real-time circumference measurements (`cm` / `in`) across 11 body parts (neck, shoulders, chest, waist, hips, left/right bicep, forearm, thigh, calf) + derived `WHtR`, `WHR`, Navy body fat %, and limb symmetry | **Via Mobile Sync or Manual Web Entry:** Measurements captured on the phone sync to the Home Server via `/api/v1/sync/mobile/push` and appear on `/body` → **Tape Measurements** (also supports manual web entry) | **Direct Phone BLE (`TapeCaptureScreen`):** Zero-pairing BLE connection directly from the phone—streams live tape pulls and `0x93` LED mode jumps into an interactive ruler dial |
-
-> **Connection Flow Summary:**  
-> `Smartwatch` ⇄ *(Linux BlueZ `sync_server` or Android BLE)* ⇄ `Shared DB / Web Dashboard` ⇄ *(LAN/VPN Bidirectional Sync)* ⇄ `Android App` ⇄ *(Direct Zero-Pairing BLE)* ⇄ `Body Tape Measure`  
-> `Smart Scale` → *(Linux BlueZ `sync_server` WLP)* → `Shared DB / Web Dashboard` → *(LAN/VPN Bidirectional Sync)* → `Android App` | ---
-
-## Supported Devices & How They Connect
-
-LocalVitals connects each device over local BLE using the path that fits how you actually use it—either through the **Home Sync Server** (which feeds the Web Dashboard and syncs to your phone) or directly from the **Android Mobile App** (which pushes to the Home Server and Web Dashboard):
-
-| Device | Metrics & Capabilities | Connection to Web Dashboard (`web_dashboard/`) | Connection to Mobile App (`android_app/`) |
-| --- | --- | --- | --- |
-| **VWAR Air Ultra Smart Band** (`HK13_XXXX`, QCWireless / Oudmon BLE) | Continuous HR (`5m`), Sleep & Naps, 15m Steps/Calories/Distance, SpO2, Stress, HRV, Battery, Live On-Demand (`0x69`/`0x6A`), Live Workout HR (`0x77`/`0x78`), Sensor Configs, Find Device (`0x50`) | **Via Home Sync Server (`sync_server`):** Linux BlueZ daemon runs passive presence scans and 30-min incremental syncs into the shared DB; Web reads it live (plus Home Assistant MQTT) | **Direct Phone BLE + Server Sync:** Syncs directly over Android `BluetoothGatt` when away from home, and syncs bi-directionally with the Home Server on LAN/VPN (`BleHandoffController`) |
-| **Omron Smart Scale** (`KRD-703T` / `HBF-702T`, Omron WLP BLE) | **14 hardware + 9 derived** body composition metrics (weight, BMI, body fat %, skeletal muscle %, visceral fat, whole-body & segmental subcutaneous fat/muscle, BMR, metabolic age, FFMI, FMI, 4-bit rating badges) + Battery (`0x2A19`), mapped across up to 4 user slots | **Via Home Sync Server (`sync_server`):** Paired once via `watchctl scale pair` or Web `/device` → **Smart Scales** (16-byte WLP key); `ScaleSyncScheduler` polls sequentially on the shared Linux BlueZ adapter and writes to `/body` | **Via Server Sync (No direct phone BLE):** Weigh-ins synced by the Home Server flow automatically to the Android `Body` tab over LAN/VPN bidirectional sync |
-| **Renpho Smart Body Tape Measure** (`R-Y002` V2 / FW `5.0`, Zero-Pairing BLE) | Real-time circumference measurements (`cm` / `in`) across 11 body parts (neck, shoulders, chest, waist, hips, left/right bicep, forearm, thigh, calf) + derived `WHtR`, `WHR`, Navy body fat %, and limb symmetry | **Via Mobile Sync or Manual Web Entry:** Measurements captured on the phone sync to the Home Server via `/api/v1/sync/mobile/push` and appear on `/body` → **Tape Measurements** (also supports manual web entry) | **Direct Phone BLE (`TapeCaptureScreen`):** Zero-pairing BLE connection directly from the phone—streams live tape pulls and `0x93` LED mode jumps into an interactive ruler dial |
-
-> **Connection Flow Summary:**  
-> `Smartwatch` ⇄ *(Linux BlueZ `sync_server` or Android BLE)* ⇄ `Shared DB / Web Dashboard` ⇄ *(LAN/VPN Bidirectional Sync)* ⇄ `Android App` ⇄ *(Direct Zero-Pairing BLE)* ⇄ `Body Tape Measure`  
-> `Smart Scale` → *(Linux BlueZ `sync_server` WLP)* → `Shared DB / Web Dashboard` → *(LAN/VPN Bidirectional Sync)* → `Android App` |
+| --- | --- |
 | **Core & CLI (Python)** | Python 3.11+, `uv`, `bleak`, `SQLAlchemy 2.x`, `Pydantic v2`, `Pandas`, `paho-mqtt` |
 | **Web Dashboard** | FastAPI + Uvicorn (backend), React + TypeScript + Vite + Tailwind CSS + Apache ECharts + TanStack Query (frontend) |
 | **Android App** | Native Kotlin, Jetpack Compose, Room (SQLite), Native `BluetoothGatt`, Retrofit/OkHttp, CameraX, Vico |
@@ -133,20 +93,6 @@ LocalVitals connects each device over local BLE using the path that fits how you
 | **Quality** | `pytest`, `ruff`, `black`, `mypy`, Biome, `tsc`, JUnit 5, `ktlint` |
 
 ---
-
-## Supported Devices & How They Connect
-
-LocalVitals connects each device over local BLE using the path that fits how you actually use it—either through the **Home Sync Server** (which feeds the Web Dashboard and syncs to your phone) or directly from the **Android Mobile App** (which pushes to the Home Server and Web Dashboard):
-
-| Device | Metrics & Capabilities | Connection to Web Dashboard (`web_dashboard/`) | Connection to Mobile App (`android_app/`) |
-| --- | --- | --- | --- |
-| **VWAR Air Ultra Smart Band** (`HK13_XXXX`, QCWireless / Oudmon BLE) | Continuous HR (`5m`), Sleep & Naps, 15m Steps/Calories/Distance, SpO2, Stress, HRV, Battery, Live On-Demand (`0x69`/`0x6A`), Live Workout HR (`0x77`/`0x78`), Sensor Configs, Find Device (`0x50`) | **Via Home Sync Server (`sync_server`):** Linux BlueZ daemon runs passive presence scans and 30-min incremental syncs into the shared DB; Web reads it live (plus Home Assistant MQTT) | **Direct Phone BLE + Server Sync:** Syncs directly over Android `BluetoothGatt` when away from home, and syncs bi-directionally with the Home Server on LAN/VPN (`BleHandoffController`) |
-| **Omron Smart Scale** (`KRD-703T` / `HBF-702T`, Omron WLP BLE) | **14 hardware + 9 derived** body composition metrics (weight, BMI, body fat %, skeletal muscle %, visceral fat, whole-body & segmental subcutaneous fat/muscle, BMR, metabolic age, FFMI, FMI, 4-bit rating badges) + Battery (`0x2A19`), mapped across up to 4 user slots | **Via Home Sync Server (`sync_server`):** Paired once via `watchctl scale pair` or Web `/device` → **Smart Scales** (16-byte WLP key); `ScaleSyncScheduler` polls sequentially on the shared Linux BlueZ adapter and writes to `/body` | **Via Server Sync (No direct phone BLE):** Weigh-ins synced by the Home Server flow automatically to the Android `Body` tab over LAN/VPN bidirectional sync |
-| **Renpho Smart Body Tape Measure** (`R-Y002` V2 / FW `5.0`, Zero-Pairing BLE) | Real-time circumference measurements (`cm` / `in`) across 11 body parts (neck, shoulders, chest, waist, hips, left/right bicep, forearm, thigh, calf) + derived `WHtR`, `WHR`, Navy body fat %, and limb symmetry | **Via Mobile Sync or Manual Web Entry:** Measurements captured on the phone sync to the Home Server via `/api/v1/sync/mobile/push` and appear on `/body` → **Tape Measurements** (also supports manual web entry) | **Direct Phone BLE (`TapeCaptureScreen`):** Zero-pairing BLE connection directly from the phone—streams live tape pulls and `0x93` LED mode jumps into an interactive ruler dial |
-
-> **Connection Flow Summary:**  
-> `Smartwatch` ⇄ *(Linux BlueZ `sync_server` or Android BLE)* ⇄ `Shared DB / Web Dashboard` ⇄ *(LAN/VPN Bidirectional Sync)* ⇄ `Android App` ⇄ *(Direct Zero-Pairing BLE)* ⇄ `Body Tape Measure`  
-> `Smart Scale` → *(Linux BlueZ `sync_server` WLP)* → `Shared DB / Web Dashboard` → *(LAN/VPN Bidirectional Sync)* → `Android App`
 
 ## Quick Start
 
@@ -191,52 +137,10 @@ Download the latest signed APK from **GitHub Releases** (or track this repositor
 
 ---
 
-## Supported Devices & How They Connect
-
-LocalVitals connects each device over local BLE using the path that fits how you actually use it—either through the **Home Sync Server** (which feeds the Web Dashboard and syncs to your phone) or directly from the **Android Mobile App** (which pushes to the Home Server and Web Dashboard):
-
-| Device | Metrics & Capabilities | Connection to Web Dashboard (`web_dashboard/`) | Connection to Mobile App (`android_app/`) |
-| --- | --- | --- | --- |
-| **VWAR Air Ultra Smart Band** (`HK13_XXXX`, QCWireless / Oudmon BLE) | Continuous HR (`5m`), Sleep & Naps, 15m Steps/Calories/Distance, SpO2, Stress, HRV, Battery, Live On-Demand (`0x69`/`0x6A`), Live Workout HR (`0x77`/`0x78`), Sensor Configs, Find Device (`0x50`) | **Via Home Sync Server (`sync_server`):** Linux BlueZ daemon runs passive presence scans and 30-min incremental syncs into the shared DB; Web reads it live (plus Home Assistant MQTT) | **Direct Phone BLE + Server Sync:** Syncs directly over Android `BluetoothGatt` when away from home, and syncs bi-directionally with the Home Server on LAN/VPN (`BleHandoffController`) |
-| **Omron Smart Scale** (`KRD-703T` / `HBF-702T`, Omron WLP BLE) | **14 hardware + 9 derived** body composition metrics (weight, BMI, body fat %, skeletal muscle %, visceral fat, whole-body & segmental subcutaneous fat/muscle, BMR, metabolic age, FFMI, FMI, 4-bit rating badges) + Battery (`0x2A19`), mapped across up to 4 user slots | **Via Home Sync Server (`sync_server`):** Paired once via `watchctl scale pair` or Web `/device` → **Smart Scales** (16-byte WLP key); `ScaleSyncScheduler` polls sequentially on the shared Linux BlueZ adapter and writes to `/body` | **Via Server Sync (No direct phone BLE):** Weigh-ins synced by the Home Server flow automatically to the Android `Body` tab over LAN/VPN bidirectional sync |
-| **Renpho Smart Body Tape Measure** (`R-Y002` V2 / FW `5.0`, Zero-Pairing BLE) | Real-time circumference measurements (`cm` / `in`) across 11 body parts (neck, shoulders, chest, waist, hips, left/right bicep, forearm, thigh, calf) + derived `WHtR`, `WHR`, Navy body fat %, and limb symmetry | **Via Mobile Sync or Manual Web Entry:** Measurements captured on the phone sync to the Home Server via `/api/v1/sync/mobile/push` and appear on `/body` → **Tape Measurements** (also supports manual web entry) | **Direct Phone BLE (`TapeCaptureScreen`):** Zero-pairing BLE connection directly from the phone—streams live tape pulls and `0x93` LED mode jumps into an interactive ruler dial |
-
-> **Connection Flow Summary:**  
-> `Smartwatch` ⇄ *(Linux BlueZ `sync_server` or Android BLE)* ⇄ `Shared DB / Web Dashboard` ⇄ *(LAN/VPN Bidirectional Sync)* ⇄ `Android App` ⇄ *(Direct Zero-Pairing BLE)* ⇄ `Body Tape Measure`  
-> `Smart Scale` → *(Linux BlueZ `sync_server` WLP)* → `Shared DB / Web Dashboard` → *(LAN/VPN Bidirectional Sync)* → `Android App`
-
 ## `watchctl` CLI Reference
 
 | Command | Description |
-| ---
-
-## Supported Devices & How They Connect
-
-LocalVitals connects each device over local BLE using the path that fits how you actually use it—either through the **Home Sync Server** (which feeds the Web Dashboard and syncs to your phone) or directly from the **Android Mobile App** (which pushes to the Home Server and Web Dashboard):
-
-| Device | Metrics & Capabilities | Connection to Web Dashboard (`web_dashboard/`) | Connection to Mobile App (`android_app/`) |
-| --- | --- | --- | --- |
-| **VWAR Air Ultra Smart Band** (`HK13_XXXX`, QCWireless / Oudmon BLE) | Continuous HR (`5m`), Sleep & Naps, 15m Steps/Calories/Distance, SpO2, Stress, HRV, Battery, Live On-Demand (`0x69`/`0x6A`), Live Workout HR (`0x77`/`0x78`), Sensor Configs, Find Device (`0x50`) | **Via Home Sync Server (`sync_server`):** Linux BlueZ daemon runs passive presence scans and 30-min incremental syncs into the shared DB; Web reads it live (plus Home Assistant MQTT) | **Direct Phone BLE + Server Sync:** Syncs directly over Android `BluetoothGatt` when away from home, and syncs bi-directionally with the Home Server on LAN/VPN (`BleHandoffController`) |
-| **Omron Smart Scale** (`KRD-703T` / `HBF-702T`, Omron WLP BLE) | **14 hardware + 9 derived** body composition metrics (weight, BMI, body fat %, skeletal muscle %, visceral fat, whole-body & segmental subcutaneous fat/muscle, BMR, metabolic age, FFMI, FMI, 4-bit rating badges) + Battery (`0x2A19`), mapped across up to 4 user slots | **Via Home Sync Server (`sync_server`):** Paired once via `watchctl scale pair` or Web `/device` → **Smart Scales** (16-byte WLP key); `ScaleSyncScheduler` polls sequentially on the shared Linux BlueZ adapter and writes to `/body` | **Via Server Sync (No direct phone BLE):** Weigh-ins synced by the Home Server flow automatically to the Android `Body` tab over LAN/VPN bidirectional sync |
-| **Renpho Smart Body Tape Measure** (`R-Y002` V2 / FW `5.0`, Zero-Pairing BLE) | Real-time circumference measurements (`cm` / `in`) across 11 body parts (neck, shoulders, chest, waist, hips, left/right bicep, forearm, thigh, calf) + derived `WHtR`, `WHR`, Navy body fat %, and limb symmetry | **Via Mobile Sync or Manual Web Entry:** Measurements captured on the phone sync to the Home Server via `/api/v1/sync/mobile/push` and appear on `/body` → **Tape Measurements** (also supports manual web entry) | **Direct Phone BLE (`TapeCaptureScreen`):** Zero-pairing BLE connection directly from the phone—streams live tape pulls and `0x93` LED mode jumps into an interactive ruler dial |
-
-> **Connection Flow Summary:**  
-> `Smartwatch` ⇄ *(Linux BlueZ `sync_server` or Android BLE)* ⇄ `Shared DB / Web Dashboard` ⇄ *(LAN/VPN Bidirectional Sync)* ⇄ `Android App` ⇄ *(Direct Zero-Pairing BLE)* ⇄ `Body Tape Measure`  
-> `Smart Scale` → *(Linux BlueZ `sync_server` WLP)* → `Shared DB / Web Dashboard` → *(LAN/VPN Bidirectional Sync)* → `Android App` | ---
-
-## Supported Devices & How They Connect
-
-LocalVitals connects each device over local BLE using the path that fits how you actually use it—either through the **Home Sync Server** (which feeds the Web Dashboard and syncs to your phone) or directly from the **Android Mobile App** (which pushes to the Home Server and Web Dashboard):
-
-| Device | Metrics & Capabilities | Connection to Web Dashboard (`web_dashboard/`) | Connection to Mobile App (`android_app/`) |
-| --- | --- | --- | --- |
-| **VWAR Air Ultra Smart Band** (`HK13_XXXX`, QCWireless / Oudmon BLE) | Continuous HR (`5m`), Sleep & Naps, 15m Steps/Calories/Distance, SpO2, Stress, HRV, Battery, Live On-Demand (`0x69`/`0x6A`), Live Workout HR (`0x77`/`0x78`), Sensor Configs, Find Device (`0x50`) | **Via Home Sync Server (`sync_server`):** Linux BlueZ daemon runs passive presence scans and 30-min incremental syncs into the shared DB; Web reads it live (plus Home Assistant MQTT) | **Direct Phone BLE + Server Sync:** Syncs directly over Android `BluetoothGatt` when away from home, and syncs bi-directionally with the Home Server on LAN/VPN (`BleHandoffController`) |
-| **Omron Smart Scale** (`KRD-703T` / `HBF-702T`, Omron WLP BLE) | **14 hardware + 9 derived** body composition metrics (weight, BMI, body fat %, skeletal muscle %, visceral fat, whole-body & segmental subcutaneous fat/muscle, BMR, metabolic age, FFMI, FMI, 4-bit rating badges) + Battery (`0x2A19`), mapped across up to 4 user slots | **Via Home Sync Server (`sync_server`):** Paired once via `watchctl scale pair` or Web `/device` → **Smart Scales** (16-byte WLP key); `ScaleSyncScheduler` polls sequentially on the shared Linux BlueZ adapter and writes to `/body` | **Via Server Sync (No direct phone BLE):** Weigh-ins synced by the Home Server flow automatically to the Android `Body` tab over LAN/VPN bidirectional sync |
-| **Renpho Smart Body Tape Measure** (`R-Y002` V2 / FW `5.0`, Zero-Pairing BLE) | Real-time circumference measurements (`cm` / `in`) across 11 body parts (neck, shoulders, chest, waist, hips, left/right bicep, forearm, thigh, calf) + derived `WHtR`, `WHR`, Navy body fat %, and limb symmetry | **Via Mobile Sync or Manual Web Entry:** Measurements captured on the phone sync to the Home Server via `/api/v1/sync/mobile/push` and appear on `/body` → **Tape Measurements** (also supports manual web entry) | **Direct Phone BLE (`TapeCaptureScreen`):** Zero-pairing BLE connection directly from the phone—streams live tape pulls and `0x93` LED mode jumps into an interactive ruler dial |
-
-> **Connection Flow Summary:**  
-> `Smartwatch` ⇄ *(Linux BlueZ `sync_server` or Android BLE)* ⇄ `Shared DB / Web Dashboard` ⇄ *(LAN/VPN Bidirectional Sync)* ⇄ `Android App` ⇄ *(Direct Zero-Pairing BLE)* ⇄ `Body Tape Measure`  
-> `Smart Scale` → *(Linux BlueZ `sync_server` WLP)* → `Shared DB / Web Dashboard` → *(LAN/VPN Bidirectional Sync)* → `Android App` |
+| --- | --- |
 | `watchctl db migrate [--dry-run]` | Upgrade a legacy `v1` database to `v2` multi-user schema (ORM copy/swap + SHA-256 backup) |
 | `watchctl profile <create\|list\|edit\|use\|delete>` | Manage user profiles (display name, slug, timezone, merge strategy, default profile) |
 | `watchctl device <list\|add\|remove>` | Assign/unassign watches per profile (`>1d` history probe on add, BLE `0xFF` reset on remove) |
@@ -252,7 +156,7 @@ LocalVitals connects each device over local BLE using the path that fits how you
 | `watchctl summary [--date YYYY-MM-DD]` | Print offline daily health summary JSON from DB |
 | `watchctl history <hr\|steps\|sleep\|spo2\|stress\|hrv\|energy\|battery>` | Query stored metric history offline |
 | `watchctl [--user SLUG] body <weight\|height\|tape> <add\|list\|delete>` | Log, list, or delete dated body weight, height, and circumference tape measurements |
-| `watchctl scale <scan\|pair\|list\|sync\|inspect\|map-slot\|settings>` | Scan, pair, inspect, map user slots, and sync Omron `KRD-703T` smart scales |
+| `watchctl scale <scan\|pair\|list\|sync\|inspect\|map-slot\|settings\|push>` | Scan, pair, inspect, map user slots, and sync Omron `KRD-703T` smart scales |
 | `watchctl [--user SLUG] diet <summary\|log\|goals\|foods>` | Inspect diet summaries, log meals, update nutrition goals, or search the food library |
 | `watchctl verify` | Run integrity check, foreign-key check, duplicate audit, and sync run coverage report |
 | `watchctl export <table\|all> --format csv\|json --out <path>` | Export tables via Pandas |
@@ -260,20 +164,6 @@ LocalVitals connects each device over local BLE using the path that fits how you
 > **Connection behavior:** `watchctl` automatically tries the cached OS BLE address/UUID first (10s timeout) and falls back to a 60s BLE scan if unreachable. Use `--address <ADDR>` to force a specific address or `--no-cache` to force a fresh scan.
 
 ---
-
-## Supported Devices & How They Connect
-
-LocalVitals connects each device over local BLE using the path that fits how you actually use it—either through the **Home Sync Server** (which feeds the Web Dashboard and syncs to your phone) or directly from the **Android Mobile App** (which pushes to the Home Server and Web Dashboard):
-
-| Device | Metrics & Capabilities | Connection to Web Dashboard (`web_dashboard/`) | Connection to Mobile App (`android_app/`) |
-| --- | --- | --- | --- |
-| **VWAR Air Ultra Smart Band** (`HK13_XXXX`, QCWireless / Oudmon BLE) | Continuous HR (`5m`), Sleep & Naps, 15m Steps/Calories/Distance, SpO2, Stress, HRV, Battery, Live On-Demand (`0x69`/`0x6A`), Live Workout HR (`0x77`/`0x78`), Sensor Configs, Find Device (`0x50`) | **Via Home Sync Server (`sync_server`):** Linux BlueZ daemon runs passive presence scans and 30-min incremental syncs into the shared DB; Web reads it live (plus Home Assistant MQTT) | **Direct Phone BLE + Server Sync:** Syncs directly over Android `BluetoothGatt` when away from home, and syncs bi-directionally with the Home Server on LAN/VPN (`BleHandoffController`) |
-| **Omron Smart Scale** (`KRD-703T` / `HBF-702T`, Omron WLP BLE) | **14 hardware + 9 derived** body composition metrics (weight, BMI, body fat %, skeletal muscle %, visceral fat, whole-body & segmental subcutaneous fat/muscle, BMR, metabolic age, FFMI, FMI, 4-bit rating badges) + Battery (`0x2A19`), mapped across up to 4 user slots | **Via Home Sync Server (`sync_server`):** Paired once via `watchctl scale pair` or Web `/device` → **Smart Scales** (16-byte WLP key); `ScaleSyncScheduler` polls sequentially on the shared Linux BlueZ adapter and writes to `/body` | **Via Server Sync (No direct phone BLE):** Weigh-ins synced by the Home Server flow automatically to the Android `Body` tab over LAN/VPN bidirectional sync |
-| **Renpho Smart Body Tape Measure** (`R-Y002` V2 / FW `5.0`, Zero-Pairing BLE) | Real-time circumference measurements (`cm` / `in`) across 11 body parts (neck, shoulders, chest, waist, hips, left/right bicep, forearm, thigh, calf) + derived `WHtR`, `WHR`, Navy body fat %, and limb symmetry | **Via Mobile Sync or Manual Web Entry:** Measurements captured on the phone sync to the Home Server via `/api/v1/sync/mobile/push` and appear on `/body` → **Tape Measurements** (also supports manual web entry) | **Direct Phone BLE (`TapeCaptureScreen`):** Zero-pairing BLE connection directly from the phone—streams live tape pulls and `0x93` LED mode jumps into an interactive ruler dial |
-
-> **Connection Flow Summary:**  
-> `Smartwatch` ⇄ *(Linux BlueZ `sync_server` or Android BLE)* ⇄ `Shared DB / Web Dashboard` ⇄ *(LAN/VPN Bidirectional Sync)* ⇄ `Android App` ⇄ *(Direct Zero-Pairing BLE)* ⇄ `Body Tape Measure`  
-> `Smart Scale` → *(Linux BlueZ `sync_server` WLP)* → `Shared DB / Web Dashboard` → *(LAN/VPN Bidirectional Sync)* → `Android App`
 
 ## Roadmap (What's Next)
 
@@ -285,20 +175,6 @@ Planned enhancements are tracked in [`roadmap/README.md`](./roadmap/README.md), 
 - **Recurring Measurement & Medication/Supplement Reminders** and deeper Home Assistant MQTT entities/blueprints.
 
 ---
-
-## Supported Devices & How They Connect
-
-LocalVitals connects each device over local BLE using the path that fits how you actually use it—either through the **Home Sync Server** (which feeds the Web Dashboard and syncs to your phone) or directly from the **Android Mobile App** (which pushes to the Home Server and Web Dashboard):
-
-| Device | Metrics & Capabilities | Connection to Web Dashboard (`web_dashboard/`) | Connection to Mobile App (`android_app/`) |
-| --- | --- | --- | --- |
-| **VWAR Air Ultra Smart Band** (`HK13_XXXX`, QCWireless / Oudmon BLE) | Continuous HR (`5m`), Sleep & Naps, 15m Steps/Calories/Distance, SpO2, Stress, HRV, Battery, Live On-Demand (`0x69`/`0x6A`), Live Workout HR (`0x77`/`0x78`), Sensor Configs, Find Device (`0x50`) | **Via Home Sync Server (`sync_server`):** Linux BlueZ daemon runs passive presence scans and 30-min incremental syncs into the shared DB; Web reads it live (plus Home Assistant MQTT) | **Direct Phone BLE + Server Sync:** Syncs directly over Android `BluetoothGatt` when away from home, and syncs bi-directionally with the Home Server on LAN/VPN (`BleHandoffController`) |
-| **Omron Smart Scale** (`KRD-703T` / `HBF-702T`, Omron WLP BLE) | **14 hardware + 9 derived** body composition metrics (weight, BMI, body fat %, skeletal muscle %, visceral fat, whole-body & segmental subcutaneous fat/muscle, BMR, metabolic age, FFMI, FMI, 4-bit rating badges) + Battery (`0x2A19`), mapped across up to 4 user slots | **Via Home Sync Server (`sync_server`):** Paired once via `watchctl scale pair` or Web `/device` → **Smart Scales** (16-byte WLP key); `ScaleSyncScheduler` polls sequentially on the shared Linux BlueZ adapter and writes to `/body` | **Via Server Sync (No direct phone BLE):** Weigh-ins synced by the Home Server flow automatically to the Android `Body` tab over LAN/VPN bidirectional sync |
-| **Renpho Smart Body Tape Measure** (`R-Y002` V2 / FW `5.0`, Zero-Pairing BLE) | Real-time circumference measurements (`cm` / `in`) across 11 body parts (neck, shoulders, chest, waist, hips, left/right bicep, forearm, thigh, calf) + derived `WHtR`, `WHR`, Navy body fat %, and limb symmetry | **Via Mobile Sync or Manual Web Entry:** Measurements captured on the phone sync to the Home Server via `/api/v1/sync/mobile/push` and appear on `/body` → **Tape Measurements** (also supports manual web entry) | **Direct Phone BLE (`TapeCaptureScreen`):** Zero-pairing BLE connection directly from the phone—streams live tape pulls and `0x93` LED mode jumps into an interactive ruler dial |
-
-> **Connection Flow Summary:**  
-> `Smartwatch` ⇄ *(Linux BlueZ `sync_server` or Android BLE)* ⇄ `Shared DB / Web Dashboard` ⇄ *(LAN/VPN Bidirectional Sync)* ⇄ `Android App` ⇄ *(Direct Zero-Pairing BLE)* ⇄ `Body Tape Measure`  
-> `Smart Scale` → *(Linux BlueZ `sync_server` WLP)* → `Shared DB / Web Dashboard` → *(LAN/VPN Bidirectional Sync)* → `Android App`
 
 ## Documentation & Tests
 
@@ -317,20 +193,6 @@ uv run black --check core cli web_dashboard/backend sync_server scripts/_ble_com
 ```
 
 ---
-
-## Supported Devices & How They Connect
-
-LocalVitals connects each device over local BLE using the path that fits how you actually use it—either through the **Home Sync Server** (which feeds the Web Dashboard and syncs to your phone) or directly from the **Android Mobile App** (which pushes to the Home Server and Web Dashboard):
-
-| Device | Metrics & Capabilities | Connection to Web Dashboard (`web_dashboard/`) | Connection to Mobile App (`android_app/`) |
-| --- | --- | --- | --- |
-| **VWAR Air Ultra Smart Band** (`HK13_XXXX`, QCWireless / Oudmon BLE) | Continuous HR (`5m`), Sleep & Naps, 15m Steps/Calories/Distance, SpO2, Stress, HRV, Battery, Live On-Demand (`0x69`/`0x6A`), Live Workout HR (`0x77`/`0x78`), Sensor Configs, Find Device (`0x50`) | **Via Home Sync Server (`sync_server`):** Linux BlueZ daemon runs passive presence scans and 30-min incremental syncs into the shared DB; Web reads it live (plus Home Assistant MQTT) | **Direct Phone BLE + Server Sync:** Syncs directly over Android `BluetoothGatt` when away from home, and syncs bi-directionally with the Home Server on LAN/VPN (`BleHandoffController`) |
-| **Omron Smart Scale** (`KRD-703T` / `HBF-702T`, Omron WLP BLE) | **14 hardware + 9 derived** body composition metrics (weight, BMI, body fat %, skeletal muscle %, visceral fat, whole-body & segmental subcutaneous fat/muscle, BMR, metabolic age, FFMI, FMI, 4-bit rating badges) + Battery (`0x2A19`), mapped across up to 4 user slots | **Via Home Sync Server (`sync_server`):** Paired once via `watchctl scale pair` or Web `/device` → **Smart Scales** (16-byte WLP key); `ScaleSyncScheduler` polls sequentially on the shared Linux BlueZ adapter and writes to `/body` | **Via Server Sync (No direct phone BLE):** Weigh-ins synced by the Home Server flow automatically to the Android `Body` tab over LAN/VPN bidirectional sync |
-| **Renpho Smart Body Tape Measure** (`R-Y002` V2 / FW `5.0`, Zero-Pairing BLE) | Real-time circumference measurements (`cm` / `in`) across 11 body parts (neck, shoulders, chest, waist, hips, left/right bicep, forearm, thigh, calf) + derived `WHtR`, `WHR`, Navy body fat %, and limb symmetry | **Via Mobile Sync or Manual Web Entry:** Measurements captured on the phone sync to the Home Server via `/api/v1/sync/mobile/push` and appear on `/body` → **Tape Measurements** (also supports manual web entry) | **Direct Phone BLE (`TapeCaptureScreen`):** Zero-pairing BLE connection directly from the phone—streams live tape pulls and `0x93` LED mode jumps into an interactive ruler dial |
-
-> **Connection Flow Summary:**  
-> `Smartwatch` ⇄ *(Linux BlueZ `sync_server` or Android BLE)* ⇄ `Shared DB / Web Dashboard` ⇄ *(LAN/VPN Bidirectional Sync)* ⇄ `Android App` ⇄ *(Direct Zero-Pairing BLE)* ⇄ `Body Tape Measure`  
-> `Smart Scale` → *(Linux BlueZ `sync_server` WLP)* → `Shared DB / Web Dashboard` → *(LAN/VPN Bidirectional Sync)* → `Android App`
 
 ## License
 

@@ -235,7 +235,7 @@ class FoodPickerViewModelTest {
 
         val logged = db.dietDao().observeMealEntriesForDate(1L, "2026-12-07").first { it.size == 2 }
         assertEquals(2, logged.size)
-        assertEquals("combo", logged.first().source)
+        assertEquals("manual", logged.first().source)
     }
 
     @Test

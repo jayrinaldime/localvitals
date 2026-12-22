@@ -73,6 +73,65 @@ class SyncCoordinatorDietTest {
     }
 
     @Test
+    fun `syncNow normalizes legacy smart_picker and combo sources on push`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val now = 1_765_000_000L
+        val coordinator = buildCoordinator(dispatcher, now)
+        database.profileDao().upsertProfile(
+            UserProfileEntity(
+                userId = 1L,
+                slug = "alice",
+                displayName = "Alice",
+                createdUtc = now,
+                updatedUtc = now
+            )
+        )
+        database.dietDao().upsertMealEntries(
+            listOf(
+                MealEntryEntity(
+                    userId = 1L,
+                    clientUuid = "m-legacy-smart",
+                    localDate = "2026-12-22",
+                    loggedTsUtc = now,
+                    mealType = "lunch",
+                    name = "Chicken Bowl",
+                    kcal = 500.0,
+                    source = "smart_picker",
+                    createdUtc = now,
+                    updatedUtc = now,
+                    syncState = SyncState.PENDING_PUSH
+                ),
+                MealEntryEntity(
+                    userId = 1L,
+                    clientUuid = "m-legacy-combo",
+                    localDate = "2026-12-22",
+                    loggedTsUtc = now,
+                    mealType = "breakfast",
+                    name = "Oats & Banana",
+                    kcal = 350.0,
+                    source = "combo",
+                    createdUtc = now,
+                    updatedUtc = now,
+                    syncState = SyncState.PENDING_PUSH
+                )
+            )
+        )
+        enqueueSyncResponses()
+
+        val outcome = coordinator.syncNow()
+        assertTrue("Expected Success but got $outcome", outcome is SyncOutcome.Success)
+
+        server.takeRequest()
+        server.takeRequest()
+        val pushBody = server.takeRequest().body.readUtf8()
+        assertTrue(pushBody.contains("m-legacy-smart"))
+        assertTrue(pushBody.contains("m-legacy-combo"))
+        assertTrue(!pushBody.contains("\"smart_picker\""))
+        assertTrue(!pushBody.contains("\"combo\""))
+        assertEquals(0, database.dietDao().getPendingMealPush(1L).size)
+    }
+
+    @Test
     fun `syncNow pushes dirty diet records and pulls server diet plus alcohol tag`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val now = 1_765_000_000L

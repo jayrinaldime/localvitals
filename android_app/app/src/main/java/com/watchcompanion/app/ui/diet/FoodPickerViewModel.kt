@@ -19,6 +19,7 @@ import com.watchcompanion.app.data.remote.ServerEndpointResolver
 import com.watchcompanion.app.data.remote.WatchApiClientFactory
 import com.watchcompanion.app.data.remote.dto.EstimateTextRequestDto
 import com.watchcompanion.app.data.remote.dto.EstimatedNutritionResponseDto
+import com.watchcompanion.app.data.sync.normalizeDietSource
 import com.watchcompanion.app.domain.DietAnalyticsCalculator
 import com.watchcompanion.app.domain.MealSlot
 import com.watchcompanion.app.domain.NutritionGoalCalculator
@@ -337,7 +338,7 @@ class FoodPickerViewModel(
                     sugarG = scaled.sugarG,
                     sodiumMg = scaled.sodiumMg,
                     alcoholKcal = scaled.alcoholKcal,
-                    source = "smart_picker",
+                    source = normalizeDietSource(item.source),
                     createdUtc = now,
                     updatedUtc = now,
                     syncState = SyncState.PENDING_PUSH
@@ -379,7 +380,7 @@ class FoodPickerViewModel(
                     sugarG = scaled.sugarG,
                     sodiumMg = scaled.sodiumMg,
                     alcoholKcal = scaled.alcoholKcal,
-                    source = "combo",
+                    source = normalizeDietSource(resolved.food.source),
                     createdUtc = now,
                     updatedUtc = now,
                     syncState = SyncState.PENDING_PUSH

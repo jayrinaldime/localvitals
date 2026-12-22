@@ -16,6 +16,14 @@ import com.watchcompanion.app.data.remote.dto.MobileNutritionGoalDto
 import com.watchcompanion.app.data.remote.dto.MobilePendingMealPhotoDto
 import com.watchcompanion.app.data.remote.dto.MobileWaterLogDto
 
+private val VALID_DIET_SOURCES = setOf("manual", "open_food_facts", "ocr", "vision_ai")
+
+internal fun normalizeDietSource(raw: String?): String = if (raw in VALID_DIET_SOURCES) {
+    raw!!
+} else {
+    "manual"
+}
+
 internal fun MobileFoodItemDto.toSyncedEntity(userId: Long): FoodItemEntity = FoodItemEntity(
     userId = userId,
     clientUuid = clientUuid,
@@ -33,7 +41,7 @@ internal fun MobileFoodItemDto.toSyncedEntity(userId: Long): FoodItemEntity = Fo
     sodiumMg = sodiumMg,
     alcoholKcal = alcoholKcal,
     isFavorite = isFavorite,
-    source = source,
+    source = normalizeDietSource(source),
     createdUtc = createdUtc,
     updatedUtc = updatedUtc,
     deletedUtc = deletedUtc,
@@ -56,7 +64,7 @@ internal fun FoodItemEntity.toPushDto(): MobileFoodItemDto = MobileFoodItemDto(
     sodiumMg = sodiumMg,
     alcoholKcal = alcoholKcal,
     isFavorite = isFavorite,
-    source = source,
+    source = normalizeDietSource(source),
     createdUtc = createdUtc,
     updatedUtc = updatedUtc,
     deletedUtc = deletedUtc
@@ -187,7 +195,7 @@ internal fun MealEntryEntity.toPushDto(): MobileMealEntryDto = MobileMealEntryDt
     sugarG = sugarG,
     sodiumMg = sodiumMg,
     alcoholKcal = alcoholKcal,
-    source = source,
+    source = normalizeDietSource(source),
     notes = notes,
     createdUtc = createdUtc,
     updatedUtc = updatedUtc,

@@ -23,6 +23,13 @@ interface DailyNoteDao {
 
     @Query(
         "SELECT * FROM daily_notes " +
+            "WHERE user_id = :userId AND local_date BETWEEN :startDate AND :endDate " +
+            "AND deleted_utc IS NULL ORDER BY local_date ASC"
+    )
+    fun observeNotesRange(userId: Long, startDate: String, endDate: String): Flow<List<DailyNoteEntity>>
+
+    @Query(
+        "SELECT * FROM daily_notes " +
             "WHERE user_id = :userId AND local_date = :localDate LIMIT 1"
     )
     suspend fun getNoteIncludingDeleted(userId: Long, localDate: String): DailyNoteEntity?

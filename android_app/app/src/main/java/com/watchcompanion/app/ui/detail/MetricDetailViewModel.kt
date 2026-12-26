@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.watchcompanion.app.core.AppContainer
 import com.watchcompanion.app.core.Clock
 import com.watchcompanion.app.data.local.dao.BodyLogDao
+import com.watchcompanion.app.data.local.dao.DailyNoteDao
 import com.watchcompanion.app.data.local.dao.DashboardDao
 import com.watchcompanion.app.data.local.dao.ProfileDao
 import com.watchcompanion.app.data.prefs.PreferencesRepository
@@ -39,14 +40,16 @@ data class MetricDetailDependencies(
     val profileDao: ProfileDao,
     val preferencesRepository: PreferencesRepository,
     val clock: Clock,
-    val zoneId: ZoneId = ZoneId.systemDefault()
+    val zoneId: ZoneId = ZoneId.systemDefault(),
+    val dailyNoteDao: DailyNoteDao? = null
 ) {
     constructor(container: AppContainer) : this(
         dashboardDao = container.database.dashboardDao(),
         bodyLogDao = container.database.bodyLogDao(),
         profileDao = container.database.profileDao(),
         preferencesRepository = container.preferencesRepository,
-        clock = container.clock
+        clock = container.clock,
+        dailyNoteDao = container.database.dailyNoteDao()
     )
 }
 
@@ -162,8 +165,12 @@ class MetricDetailViewModel(
             MetricType.SPO2 -> combine(rollups, dao.observeSpo2HourlyRange(q.userId, start, end)) { r, s ->
                 DetailInputs(rollups = r, spo2 = s)
             }
-            MetricType.SLEEP -> combine(rollups, dao.observeSleepSessionsRange(q.userId, start, end)) { r, s ->
-                DetailInputs(rollups = r, sleep = s)
+            MetricType.SLEEP -> combine(
+                rollups,
+                dao.observeSleepSessionsRange(q.userId, start, end),
+                deps.dailyNoteDao?.observeNotesRange(q.userId, start, end) ?: flowOf(emptyList())
+            ) { r, s, n ->
+                DetailInputs(rollups = r, sleep = s, notes = n)
             }
             MetricType.BODY_WEIGHT -> deps.bodyLogDao.observeWeightLogs(q.userId).let { w ->
                 combine(w, flowOf(Unit)) { weights, _ -> DetailInputs(weightsDesc = weights) }

@@ -5,8 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.watchcompanion.app.core.AppContainer
 import com.watchcompanion.app.core.Clock
 import com.watchcompanion.app.data.local.dao.DailyNoteDao
+import com.watchcompanion.app.data.local.dao.DashboardDao
 import com.watchcompanion.app.data.local.dao.ProfileDao
+import com.watchcompanion.app.data.local.dao.SleepSessionWithSegments
 import com.watchcompanion.app.data.local.entity.DailyNoteEntity
+import com.watchcompanion.app.data.local.entity.DailyRollupEntity
 import com.watchcompanion.app.data.local.entity.SyncState
 import com.watchcompanion.app.data.prefs.PreferencesRepository
 import com.watchcompanion.app.domain.DailyNoteCodec
@@ -14,6 +17,8 @@ import com.watchcompanion.app.domain.NapWindow
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
+import kotlin.math.roundToInt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,7 +27,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -33,7 +37,8 @@ data class DailyNotesDependencies(
     val onTriggerForegroundSync: () -> Unit,
     val clock: Clock,
     val zoneId: ZoneId = ZoneId.systemDefault(),
-    val selectedDateFlow: MutableStateFlow<LocalDate>? = null
+    val selectedDateFlow: MutableStateFlow<LocalDate>? = null,
+    val dashboardDao: DashboardDao? = null
 ) {
     constructor(container: AppContainer) : this(
         dailyNoteDao = container.database.dailyNoteDao(),
@@ -41,7 +46,8 @@ data class DailyNotesDependencies(
         preferencesRepository = container.preferencesRepository,
         onTriggerForegroundSync = { container.syncCoordinator.triggerForegroundSync() },
         clock = container.clock,
-        selectedDateFlow = container.sharedSelectedDate
+        selectedDateFlow = container.sharedSelectedDate,
+        dashboardDao = container.database.dashboardDao()
     )
 }
 
@@ -63,6 +69,9 @@ data class DailyNotesUiState(
     val todayDate: LocalDate = LocalDate.now(),
     val actualSleepStart: String? = null,
     val actualSleepEnd: String? = null,
+    val watchSleepStart: String? = null,
+    val watchSleepEnd: String? = null,
+    val watchSleepTotalMin: Int? = null,
     val sleepQuality: Int? = null,
     val hadNap: Boolean = false,
     val napWindows: List<NapWindow> = emptyList(),
@@ -74,6 +83,21 @@ data class DailyNotesUiState(
     val hasPendingRemoteUpdate: Boolean = false,
     val validationError: NoteValidationError? = null
 ) {
+    val effectiveSleepDurationMin: Int?
+        get() = DailyNoteCodec.resolveEffectiveSleep(
+            noteStart = actualSleepStart,
+            noteEnd = actualSleepEnd,
+            watchStart = watchSleepStart,
+            watchEnd = watchSleepEnd
+        )?.durationMin
+
+    val watchSleepDiffMin: Int?
+        get() {
+            val dur = effectiveSleepDurationMin ?: return null
+            val watchTotal = watchSleepTotalMin ?: return null
+            return dur - watchTotal
+        }
+
     val syncIndicator: NoteSyncIndicator
         get() = when {
             hasUnsavedChanges -> NoteSyncIndicator.UNSAVED
@@ -97,9 +121,19 @@ class DailyNotesViewModel(private val deps: DailyNotesDependencies) : ViewModel(
     )
     val uiState: StateFlow<DailyNotesUiState> = _uiState.asStateFlow()
 
+    private data class WatchSleepRef(val start: String?, val end: String?, val totalMin: Int?)
+
+    private data class NoteObservation(
+        val uid: Long?,
+        val date: LocalDate,
+        val entity: DailyNoteEntity?,
+        val watchSleep: WatchSleepRef
+    )
+
     private var loadedKey: Pair<Long, String>? = null
     private var baselineEntity: DailyNoteEntity? = null
     private var latestPersistedNote: DailyNoteEntity? = null
+    private var latestWatchSleep: WatchSleepRef = WatchSleepRef(null, null, null)
 
     init {
         observeSelectedNote()
@@ -123,23 +157,66 @@ class DailyNotesViewModel(private val deps: DailyNotesDependencies) : ViewModel(
             combine(activeUserIdFlow, selectedDateFlow) { uid, date -> uid to date }
                 .flatMapLatest { (uid, date) ->
                     if (uid == null) {
-                        flowOf(Triple(null, date, null))
+                        flowOf(NoteObservation(null, date, null, WatchSleepRef(null, null, null)))
                     } else {
-                        deps.dailyNoteDao.observeNote(uid, date.toString()).map { note ->
-                            Triple(uid, date, note)
+                        val dateStr = date.toString()
+                        val sleepFlow = deps.dashboardDao?.observeSleepSessionsRange(uid, dateStr, dateStr)
+                            ?: flowOf(emptyList())
+                        val rollupFlow = deps.dashboardDao?.observeDailyRollup(uid, dateStr)
+                            ?: flowOf(null)
+                        combine(
+                            deps.dailyNoteDao.observeNote(uid, dateStr),
+                            sleepFlow,
+                            rollupFlow
+                        ) { note, sessions, rollup ->
+                            NoteObservation(uid, date, note, resolveWatchSleepRef(sessions, rollup))
                         }
                     }
                 }
-                .collect { (uid, date, entity) ->
-                    handleNoteEmission(uid, date, entity)
+                .collect { obs ->
+                    handleNoteEmission(obs.uid, obs.date, obs.entity, obs.watchSleep)
                 }
         }
     }
 
-    private fun handleNoteEmission(uid: Long?, date: LocalDate, entity: DailyNoteEntity?) {
+    private fun resolveWatchSleepRef(
+        sessions: List<SleepSessionWithSegments>,
+        rollup: DailyRollupEntity?
+    ): WatchSleepRef {
+        val main = sessions.map { it.session }.filter { !it.isNap }.sortedBy { it.startTsUtc }
+        if (main.isNotEmpty()) {
+            return WatchSleepRef(
+                start = formatLocalHhmm(main.first().startTsUtc, main.first().tzOffsetMin),
+                end = formatLocalHhmm(main.last().endTsUtc, main.last().tzOffsetMin),
+                totalMin = main.sumOf { it.totalMin }
+            )
+        }
+        if (rollup?.sleepTotalMin != null) {
+            return WatchSleepRef(
+                start = rollup.bedtimeHour?.let(::formatDecimalHour),
+                end = rollup.waketimeHour?.let(::formatDecimalHour),
+                totalMin = rollup.sleepTotalMin
+            )
+        }
+        return WatchSleepRef(null, null, null)
+    }
+
+    private fun formatLocalHhmm(tsUtc: Long, tzOffsetMin: Int): String {
+        val time = Instant.ofEpochSecond(tsUtc).atOffset(ZoneOffset.ofTotalSeconds(tzOffsetMin * 60)).toLocalTime()
+        return DailyNoteCodec.formatHhmm(time.hour, time.minute)
+    }
+
+    private fun formatDecimalHour(hour: Double): String {
+        val minutesPerDay = 24 * 60
+        val totalMin = ((hour * 60).roundToInt() % minutesPerDay + minutesPerDay) % minutesPerDay
+        return DailyNoteCodec.formatHhmm(totalMin / 60, totalMin % 60)
+    }
+
+    private fun handleNoteEmission(uid: Long?, date: LocalDate, entity: DailyNoteEntity?, watchSleep: WatchSleepRef) {
         val key = uid?.let { it to date.toString() }
         val keyChanged = key != loadedKey
         latestPersistedNote = entity
+        latestWatchSleep = watchSleep
         val today = currentTodayDate()
 
         if (keyChanged || !_uiState.value.hasUnsavedChanges) {
@@ -149,7 +226,8 @@ class DailyNotesViewModel(private val deps: DailyNotesDependencies) : ViewModel(
                 uid = uid,
                 date = date,
                 today = today,
-                entity = entity
+                entity = entity,
+                watchSleep = watchSleep
             )
         } else {
             val remoteChanged = entity != baselineEntity
@@ -158,6 +236,9 @@ class DailyNotesViewModel(private val deps: DailyNotesDependencies) : ViewModel(
                     activeUserId = uid,
                     selectedDate = date,
                     todayDate = today,
+                    watchSleepStart = watchSleep.start,
+                    watchSleepEnd = watchSleep.end,
+                    watchSleepTotalMin = watchSleep.totalMin,
                     hasPersistedNote = entity != null,
                     persistedSyncState = entity?.syncState,
                     hasPendingRemoteUpdate = current.hasPendingRemoteUpdate || remoteChanged
@@ -170,7 +251,8 @@ class DailyNotesViewModel(private val deps: DailyNotesDependencies) : ViewModel(
         uid: Long?,
         date: LocalDate,
         today: LocalDate,
-        entity: DailyNoteEntity?
+        entity: DailyNoteEntity?,
+        watchSleep: WatchSleepRef = latestWatchSleep
     ): DailyNotesUiState {
         val naps = DailyNoteCodec.parseNapWindows(entity?.napWindowsJson)
         return DailyNotesUiState(
@@ -179,6 +261,9 @@ class DailyNotesViewModel(private val deps: DailyNotesDependencies) : ViewModel(
             todayDate = today,
             actualSleepStart = entity?.actualSleepStart,
             actualSleepEnd = entity?.actualSleepEnd,
+            watchSleepStart = watchSleep.start,
+            watchSleepEnd = watchSleep.end,
+            watchSleepTotalMin = watchSleep.totalMin,
             sleepQuality = entity?.actualSleepQuality,
             hadNap = naps.isNotEmpty(),
             napWindows = naps,

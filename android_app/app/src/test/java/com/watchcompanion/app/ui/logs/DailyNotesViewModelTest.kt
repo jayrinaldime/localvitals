@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.watchcompanion.app.data.local.WatchDatabase
 import com.watchcompanion.app.data.local.entity.DailyNoteEntity
+import com.watchcompanion.app.data.local.entity.SleepSessionEntity
 import com.watchcompanion.app.data.local.entity.SyncState
 import com.watchcompanion.app.data.local.entity.UserProfileEntity
 import com.watchcompanion.app.data.prefs.PreferencesRepository
@@ -216,6 +217,55 @@ class DailyNotesViewModelTest {
         assertEquals(NoteSyncIndicator.SYNCED, vm.uiState.value.syncIndicator)
     }
 
+    @Test
+    fun manualSleepTimes_updateLiveDurationAndWatchDiffImmediately() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val scope = CoroutineScope(SupervisorJob() + dispatcher)
+        val clock = FakeClock(epochSeconds = 1_796_443_200L) // 2026-12-05T04:00:00Z
+
+        // Watch session: 23:00 -> 06:00 UTC (420m)
+        val watchStartUtc = 1_796_425_200L
+        database.telemetryDao().upsertSleepSession(
+            SleepSessionEntity(
+                sessionKey = "watch-1",
+                userId = 1L,
+                sourceDeviceMac = "AA:BB:CC:DD:EE:FF",
+                localDate = "2026-12-05",
+                isNap = false,
+                startTsUtc = watchStartUtc,
+                endTsUtc = watchStartUtc + 420 * 60L,
+                tzOffsetMin = 0,
+                totalMin = 420,
+                deepMin = 90,
+                lightMin = 210,
+                remMin = 90,
+                awakeMin = 30
+            )
+        )
+
+        val (vm, _) = createViewModel(scope, clock) {}
+        vm.uiState.first { it.activeUserId == 1L && it.watchSleepTotalMin == 420 }
+        assertEquals("23:00", vm.uiState.value.watchSleepStart)
+        assertEquals("06:00", vm.uiState.value.watchSleepEnd)
+        assertNull(vm.uiState.value.effectiveSleepDurationMin)
+
+        // Partial override: set wake time only -> pairs with watch 23:00 => 510m (+90m vs watch)
+        vm.setWakeTime("07:30")
+        assertEquals(510, vm.uiState.value.effectiveSleepDurationMin)
+        assertEquals(90, vm.uiState.value.watchSleepDiffMin)
+
+        // Full override: 22:30 -> 07:30 => 540m (+120m vs watch)
+        vm.setBedtime("22:30")
+        assertEquals(540, vm.uiState.value.effectiveSleepDurationMin)
+        assertEquals(120, vm.uiState.value.watchSleepDiffMin)
+
+        // Clearing resets live duration counter
+        vm.clearSleepTimes()
+        assertNull(vm.uiState.value.effectiveSleepDurationMin)
+        assertNull(vm.uiState.value.watchSleepDiffMin)
+    }
+
     private suspend fun createViewModel(
         scope: CoroutineScope,
         clock: FakeClock,
@@ -246,7 +296,8 @@ class DailyNotesViewModelTest {
                 preferencesRepository = prefs,
                 onTriggerForegroundSync = onSync,
                 clock = clock,
-                zoneId = ZoneOffset.UTC
+                zoneId = ZoneOffset.UTC,
+                dashboardDao = database.dashboardDao()
             )
         )
         return vm to prefs

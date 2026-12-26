@@ -165,6 +165,10 @@
     <string name="notes_bedtime_label">Bedtime</string>
     <string name="notes_wake_time_label">Wake Time</string>
     <string name="notes_clear_sleep_times">Clear</string>
+    <string name="notes_watch_sleep_range">Watch: %1$s → %2$s (%3$s)</string>
+    <string name="notes_watch_sleep_total">Watch: %1$s</string>
+    <string name="notes_watch_sleep_none">Watch recorded no sleep for this day</string>
+    <string name="notes_watch_sleep_diff">%1$s vs watch</string>
     <string name="notes_sleep_quality_label">Sleep Quality</string>
     <string name="notes_had_nap_label">Had a Nap?</string>
     <string name="notes_nap_start">Start</string>

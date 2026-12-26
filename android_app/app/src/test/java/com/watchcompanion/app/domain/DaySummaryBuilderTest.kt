@@ -134,6 +134,62 @@ class DaySummaryBuilderTest {
     }
 
     @Test
+    fun partialDailyNoteSleepOverride_combinesWithWatchBoundary() {
+        // Watch session: 2026-12-04T23:00:00Z -> 2026-12-05T06:00:00Z (420m)
+        val watchStartUtc = 1_796_425_200L // 2026-12-04 23:00:00 UTC
+        val watchSession = SleepSessionWithSegments(
+            SleepSessionEntity(
+                sessionKey = "k-partial",
+                userId = 1L,
+                sourceDeviceMac = MAC,
+                localDate = date,
+                isNap = false,
+                startTsUtc = watchStartUtc,
+                endTsUtc = watchStartUtc + 420 * 60L,
+                tzOffsetMin = 0,
+                totalMin = 420,
+                deepMin = 80,
+                lightMin = 220,
+                remMin = 90,
+                awakeMin = 30
+            ),
+            emptyList()
+        )
+        // Only wake time overridden to 07:30 -> 23:00..07:30 = 510m
+        val wakeOnlyNote = DailyNoteEntity(
+            userId = 1L,
+            localDate = date,
+            actualSleepEnd = "07:30",
+            createdUtc = 0L,
+            updatedUtc = 0L
+        )
+        val wakeResolved = DaySummaryBuilder.build(
+            DayInputs(date, sleep = listOf(watchSession), note = wakeOnlyNote)
+        ).sleep!!
+        assertEquals(510, wakeResolved.totalMin)
+        assertEquals("23:00", wakeResolved.bedtime)
+        assertEquals("07:30", wakeResolved.wakeTime)
+        assertEquals(80, wakeResolved.deepMin)
+        assertTrue(wakeResolved.isGroundTruth)
+
+        // Only bedtime overridden to 22:15 -> 22:15..06:00 = 465m
+        val bedOnlyNote = DailyNoteEntity(
+            userId = 1L,
+            localDate = date,
+            actualSleepStart = "22:15",
+            createdUtc = 0L,
+            updatedUtc = 0L
+        )
+        val bedResolved = DaySummaryBuilder.build(
+            DayInputs(date, sleep = listOf(watchSession), note = bedOnlyNote)
+        ).sleep!!
+        assertEquals(465, bedResolved.totalMin)
+        assertEquals("22:15", bedResolved.bedtime)
+        assertEquals("06:00", bedResolved.wakeTime)
+        assertTrue(bedResolved.isGroundTruth)
+    }
+
+    @Test
     fun watchSleepWithoutNote_isNotGroundTruth() {
         val s = DaySummaryBuilder.build(DayInputs(date, sleep = listOf(session(400, 80, 90, 200, 30)))).sleep!!
         assertEquals(400, s.totalMin)

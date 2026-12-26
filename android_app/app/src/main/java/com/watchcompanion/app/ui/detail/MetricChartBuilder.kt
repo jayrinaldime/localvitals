@@ -5,6 +5,7 @@ import com.watchcompanion.app.data.local.entity.Activity15mEntity
 import com.watchcompanion.app.data.local.entity.BatteryReadingEntity
 import com.watchcompanion.app.data.local.entity.BodyWeightEntity
 import com.watchcompanion.app.data.local.entity.DailyActivitySummaryEntity
+import com.watchcompanion.app.data.local.entity.DailyNoteEntity
 import com.watchcompanion.app.data.local.entity.DailyRollupEntity
 import com.watchcompanion.app.data.local.entity.EnergyScore5mEntity
 import com.watchcompanion.app.data.local.entity.HeartRate5mEntity
@@ -12,11 +13,14 @@ import com.watchcompanion.app.data.local.entity.Hrv30mEntity
 import com.watchcompanion.app.data.local.entity.Spo2HourlyEntity
 import com.watchcompanion.app.data.local.entity.Stress30mEntity
 import com.watchcompanion.app.domain.BodyMetricsCalculator
+import com.watchcompanion.app.domain.DailyNoteCodec
 import com.watchcompanion.app.domain.StressZone
 import com.watchcompanion.app.domain.UnitFormatter
 import com.watchcompanion.app.domain.UnitSystem
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -172,6 +176,7 @@ data class DetailInputs(
     val stress: List<Stress30mEntity> = emptyList(),
     val hrv: List<Hrv30mEntity> = emptyList(),
     val sleep: List<SleepSessionWithSegments> = emptyList(),
+    val notes: List<DailyNoteEntity> = emptyList(),
     val weightsDesc: List<BodyWeightEntity> = emptyList(),
     val heightCm: Double? = null,
     val unitSystem: UnitSystem = UnitSystem.METRIC,
@@ -641,25 +646,26 @@ object MetricChartBuilder {
     private fun sleep(range: DetailRange, dates: List<String>, i: DetailInputs): MetricDetailContent {
         if (range == DetailRange.D1) return sleepDay(dates.first(), i)
         val perDay = dates.map { d ->
-            val sessions = i.sleep.map { it.session }.filter { it.localDate == d && !it.isNap }
+            val sessions = i.sleep.map { it.session }
+                .filter { it.localDate == d && !it.isNap }
+                .sortedBy { it.startTsUtc }
             val rollup = i.rollups.firstOrNull { it.localDate == d }
-            if (rollup?.sleepTotalMin != null) {
-                listOf(rollup.sleepDeepMin, rollup.sleepRemMin, rollup.sleepLightMin, rollup.sleepAwakeMin).map {
-                    (
-                        it
-                            ?: 0
-                        ).toDouble()
-                }
-                    .let { it to rollup.sleepTotalMin }
-            } else if (sessions.isNotEmpty()) {
-                listOf(
+            val noteMin = resolveEffectiveNoteSleepMin(sessions, rollup, i.notes.firstOrNull { it.localDate == d })
+            when {
+                rollup?.sleepTotalMin != null -> listOf(
+                    rollup.sleepDeepMin,
+                    rollup.sleepRemMin,
+                    rollup.sleepLightMin,
+                    rollup.sleepAwakeMin
+                ).map { (it ?: 0).toDouble() } to (noteMin ?: rollup.sleepTotalMin)
+                sessions.isNotEmpty() -> listOf(
                     sessions.sumOf { it.deepMin },
                     sessions.sumOf { it.remMin },
                     sessions.sumOf { it.lightMin },
                     sessions.sumOf { it.awakeMin }
-                ).map { it.toDouble() } to sessions.sumOf { it.totalMin }
-            } else {
-                null
+                ).map { it.toDouble() } to (noteMin ?: sessions.sumOf { it.totalMin })
+                noteMin != null -> listOf(0.0, 0.0, noteMin.toDouble(), 0.0) to noteMin
+                else -> null
             }
         }
         val points = dates.mapIndexed { idx, d ->
@@ -704,9 +710,14 @@ object MetricChartBuilder {
         val sessions = i.sleep.filter { it.session.localDate == date }.sortedBy { it.session.startTsUtc }
         val rollup = i.rollups.firstOrNull { it.localDate == date }
         val main = sessions.filter { !it.session.isNap }
+        val noteMin = resolveEffectiveNoteSleepMin(
+            sessions = main.map { it.session },
+            rollup = rollup,
+            note = i.notes.firstOrNull { it.localDate == date }
+        )
         val stats = if (main.isNotEmpty()) {
             sleepStats(
-                main.sumOf { it.session.totalMin },
+                noteMin ?: main.sumOf { it.session.totalMin },
                 main.sumOf { it.session.deepMin },
                 main.sumOf { it.session.remMin },
                 main.sumOf { it.session.lightMin },
@@ -714,7 +725,7 @@ object MetricChartBuilder {
             )
         } else {
             sleepStats(
-                rollup?.sleepTotalMin,
+                noteMin ?: rollup?.sleepTotalMin,
                 rollup?.sleepDeepMin,
                 rollup?.sleepRemMin,
                 rollup?.sleepLightMin,
@@ -798,4 +809,33 @@ object MetricChartBuilder {
             )
         )
     }
+}
+
+private const val MINUTES_PER_DAY = 24 * 60
+
+private fun formatLocalHhmm(tsUtc: Long, tzOffsetMin: Int): String {
+    val time = Instant.ofEpochSecond(tsUtc).atOffset(ZoneOffset.ofTotalSeconds(tzOffsetMin * 60)).toLocalTime()
+    return DailyNoteCodec.formatHhmm(time.hour, time.minute)
+}
+
+private fun formatDecimalHour(hour: Double): String {
+    val totalMin = ((hour * 60).roundToInt() % MINUTES_PER_DAY + MINUTES_PER_DAY) % MINUTES_PER_DAY
+    return DailyNoteCodec.formatHhmm(totalMin / 60, totalMin % 60)
+}
+
+private fun resolveEffectiveNoteSleepMin(
+    sessions: List<com.watchcompanion.app.data.local.entity.SleepSessionEntity>,
+    rollup: DailyRollupEntity?,
+    note: DailyNoteEntity?
+): Int? {
+    val watchStart = sessions.firstOrNull()?.let { formatLocalHhmm(it.startTsUtc, it.tzOffsetMin) }
+        ?: rollup?.bedtimeHour?.let(::formatDecimalHour)
+    val watchEnd = sessions.lastOrNull()?.let { formatLocalHhmm(it.endTsUtc, it.tzOffsetMin) }
+        ?: rollup?.waketimeHour?.let(::formatDecimalHour)
+    return DailyNoteCodec.resolveEffectiveSleep(
+        noteStart = note?.actualSleepStart,
+        noteEnd = note?.actualSleepEnd,
+        watchStart = watchStart,
+        watchEnd = watchEnd
+    )?.durationMin
 }

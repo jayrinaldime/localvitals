@@ -60,11 +60,13 @@ import com.watchcompanion.app.ui.components.WatchCard
 import com.watchcompanion.app.ui.components.formatWatchDateLabel
 import com.watchcompanion.app.ui.theme.WatchTheme
 import com.watchcompanion.app.ui.theme.tabularNumerals
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val BottomNavClearance = 104.dp
 private const val IME_SETTLE_DELAY_MS = 250L
+private const val SIGNIFICANT_WATCH_DIFF_MIN = 45
 
 @Composable
 fun DailyNotesContent(
@@ -252,21 +254,39 @@ private fun SleepGroundTruthCard(
     onRemoveNapWindow: (Int) -> Unit
 ) {
     val colors = WatchTheme.colors
+    val durationMin = uiState.effectiveSleepDurationMin
+    val hasManualTimes = uiState.actualSleepStart != null || uiState.actualSleepEnd != null
     WatchCard {
         SectionHeader(
             title = stringResource(R.string.notes_section_sleep),
-            trailing = if (uiState.actualSleepStart != null || uiState.actualSleepEnd != null) {
+            trailing = if (durationMin != null || hasManualTimes) {
                 {
-                    TextButton(
-                        onClick = onClearSleepTimes,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        modifier = Modifier.testTag("notes_clear_sleep_btn")
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = stringResource(R.string.notes_clear_sleep_times),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.metricEnergy
-                        )
+                        if (durationMin != null) {
+                            Text(
+                                text = DailyNoteCodec.formatDuration(durationMin),
+                                style = MaterialTheme.typography.titleMedium.tabularNumerals(),
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.metricEnergy,
+                                modifier = Modifier.testTag("notes_sleep_duration")
+                            )
+                        }
+                        if (hasManualTimes) {
+                            TextButton(
+                                onClick = onClearSleepTimes,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                modifier = Modifier.testTag("notes_clear_sleep_btn")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.notes_clear_sleep_times),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.textSecondary
+                                )
+                            }
+                        }
                     }
                 }
             } else {
@@ -297,6 +317,10 @@ private fun SleepGroundTruthCard(
                     .testTag("notes_waketime_picker")
             )
         }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        WatchSleepComparisonRow(uiState = uiState)
 
         Spacer(modifier = Modifier.height(14.dp))
 
@@ -377,6 +401,50 @@ private fun SleepGroundTruthCard(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun WatchSleepComparisonRow(uiState: DailyNotesUiState) {
+    val colors = WatchTheme.colors
+    val watchTotal = uiState.watchSleepTotalMin
+    val watchSummary = when {
+        watchTotal != null && uiState.watchSleepStart != null && uiState.watchSleepEnd != null ->
+            stringResource(
+                R.string.notes_watch_sleep_range,
+                uiState.watchSleepStart,
+                uiState.watchSleepEnd,
+                DailyNoteCodec.formatDuration(watchTotal)
+            )
+        watchTotal != null ->
+            stringResource(R.string.notes_watch_sleep_total, DailyNoteCodec.formatDuration(watchTotal))
+        else -> stringResource(R.string.notes_watch_sleep_none)
+    }
+    val diffMin = uiState.watchSleepDiffMin
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = watchSummary,
+            style = MaterialTheme.typography.labelSmall.tabularNumerals(),
+            color = colors.textMuted,
+            modifier = Modifier
+                .weight(1f)
+                .testTag("notes_watch_sleep_summary")
+        )
+        if (diffMin != null && diffMin != 0) {
+            val signed = (if (diffMin > 0) "+" else "-") + DailyNoteCodec.formatDuration(abs(diffMin))
+            Text(
+                text = stringResource(R.string.notes_watch_sleep_diff, signed),
+                style = MaterialTheme.typography.labelSmall.tabularNumerals(),
+                fontWeight = FontWeight.Medium,
+                color = if (abs(diffMin) >= SIGNIFICANT_WATCH_DIFF_MIN) colors.stressMedium else colors.textSecondary,
+                modifier = Modifier.testTag("notes_watch_sleep_diff")
+            )
         }
     }
 }

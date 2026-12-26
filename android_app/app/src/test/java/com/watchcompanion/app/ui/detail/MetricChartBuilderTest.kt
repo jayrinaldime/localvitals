@@ -5,6 +5,7 @@ import com.watchcompanion.app.data.local.entity.Activity15mEntity
 import com.watchcompanion.app.data.local.entity.BatteryReadingEntity
 import com.watchcompanion.app.data.local.entity.BodyWeightEntity
 import com.watchcompanion.app.data.local.entity.DailyActivitySummaryEntity
+import com.watchcompanion.app.data.local.entity.DailyNoteEntity
 import com.watchcompanion.app.data.local.entity.DailyRollupEntity
 import com.watchcompanion.app.data.local.entity.EnergyScore5mEntity
 import com.watchcompanion.app.data.local.entity.HeartRate5mEntity
@@ -264,5 +265,48 @@ class MetricChartBuilderTest {
         assertEquals("20", content.stats.first { it.key == StatKey.LOWEST }.value)
         assertEquals("84", content.stats.first { it.key == StatKey.PEAK }.value)
         assertNotNull(content.stats.first { it.key == StatKey.LAST_CHARGED }.value)
+    }
+
+    @Test
+    fun sleepDetail_appliesManualDailyNoteOverrideFor1dAnd7d() {
+        val watchStartUtc = 1_796_425_200L // 2026-12-04 23:00:00 UTC -> 06:00 UTC (420m)
+        val session = SleepSessionWithSegments(
+            SleepSessionEntity(
+                sessionKey = "s1",
+                userId = 1L,
+                sourceDeviceMac = "AA:BB:CC:DD:EE:FF",
+                localDate = "2026-12-05",
+                isNap = false,
+                startTsUtc = watchStartUtc,
+                endTsUtc = watchStartUtc + 420 * 60L,
+                tzOffsetMin = 0,
+                totalMin = 420,
+                deepMin = 90,
+                lightMin = 210,
+                remMin = 90,
+                awakeMin = 30
+            ),
+            listOf(
+                SleepSegmentEntity("s1", 0, "deep", 1, watchStartUtc, 90),
+                SleepSegmentEntity("s1", 1, "light", 2, watchStartUtc + 90 * 60L, 330)
+            )
+        )
+        // Partial override: wake time 07:30 -> 23:00..07:30 = 510m (8h 30m)
+        val note = DailyNoteEntity(
+            userId = 1L,
+            localDate = "2026-12-05",
+            actualSleepEnd = "07:30",
+            createdUtc = 0L,
+            updatedUtc = 0L
+        )
+        val inputs = DetailInputs(sleep = listOf(session), notes = listOf(note))
+
+        val dayContent = MetricChartBuilder.build(MetricType.SLEEP, DetailRange.D1, end, inputs)
+        assertEquals("8h 30m", dayContent.stats.first { it.key == StatKey.SLEEP_TOTAL }.value)
+        assertEquals("1h 30m", dayContent.stats.first { it.key == StatKey.SLEEP_DEEP }.value)
+
+        val weekContent = MetricChartBuilder.build(MetricType.SLEEP, DetailRange.D7, end, inputs)
+        assertEquals("8h 30m", weekContent.panels.single().points.last().readout)
+        assertEquals("8h 30m", weekContent.stats.first { it.key == StatKey.SLEEP_TOTAL }.value)
     }
 }

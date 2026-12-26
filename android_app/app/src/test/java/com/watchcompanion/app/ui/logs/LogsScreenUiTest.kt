@@ -198,4 +198,48 @@ class LogsScreenUiTest {
         composeRule.onNodeWithTag("body_sheet_save_btn").performScrollTo().performClick()
         composeRule.onNodeWithTag("body_sheet_error").performScrollTo().assertIsDisplayed()
     }
+
+    @Test
+    fun dailyNotesContent_displaysLiveSleepDurationAndWatchDiff() {
+        val today = LocalDate.of(2026, 12, 5)
+        composeRule.setContent {
+            WatchTheme(themeMode = ThemeMode.DARK) {
+                NotesScreen(
+                    notesState = DailyNotesUiState(
+                        activeUserId = 1L,
+                        selectedDate = today,
+                        todayDate = today,
+                        actualSleepStart = "23:00",
+                        actualSleepEnd = "07:30",
+                        watchSleepStart = "23:00",
+                        watchSleepEnd = "06:00",
+                        watchSleepTotalMin = 420
+                    ),
+                    isRefreshing = false,
+                    onRefresh = {},
+                    onStepNoteDate = {},
+                    onSelectNoteDate = {},
+                    onSetBedtime = {},
+                    onSetWakeTime = {},
+                    onClearSleepTimes = {},
+                    onToggleSleepQuality = {},
+                    onSetHadNap = {},
+                    onAddNapWindow = {},
+                    onUpdateNapWindow = { _, _, _ -> },
+                    onRemoveNapWindow = {},
+                    onToggleTag = {},
+                    onAddCustomTag = {},
+                    onNotesTextChange = {},
+                    onReloadRemoteNote = {},
+                    onSaveNote = {},
+                    onDeleteNote = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("notes_sleep_duration").assertIsDisplayed()
+        composeRule.onNodeWithText("8h 30m").assertIsDisplayed()
+        composeRule.onNodeWithTag("notes_watch_sleep_summary").assertIsDisplayed()
+        composeRule.onNodeWithTag("notes_watch_sleep_diff").assertIsDisplayed()
+    }
 }

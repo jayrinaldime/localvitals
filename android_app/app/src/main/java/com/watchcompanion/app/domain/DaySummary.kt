@@ -176,8 +176,6 @@ object DaySummaryBuilder {
         val sessions = inputs.sleep.map { it.session }.filter { !it.isNap }.sortedBy { it.startTsUtc }
         val rollup = inputs.rollup
         val note = inputs.note
-        val noteMinutes = noteDurationMin(note?.actualSleepStart, note?.actualSleepEnd)
-        val groundTruth = noteMinutes != null || note?.actualSleepQuality != null
 
         var total: Int?
         var deep: Int?
@@ -211,10 +209,18 @@ object DaySummaryBuilder {
             bedtime = null
             wake = null
         }
-        if (noteMinutes != null) {
-            total = noteMinutes
-            bedtime = note?.actualSleepStart ?: bedtime
-            wake = note?.actualSleepEnd ?: wake
+
+        val effectiveNote = DailyNoteCodec.resolveEffectiveSleep(
+            noteStart = note?.actualSleepStart,
+            noteEnd = note?.actualSleepEnd,
+            watchStart = bedtime,
+            watchEnd = wake
+        )
+        val groundTruth = effectiveNote != null || note?.actualSleepQuality != null
+        if (effectiveNote != null) {
+            total = effectiveNote.durationMin
+            bedtime = effectiveNote.start
+            wake = effectiveNote.end
         }
         val finalTotal = total ?: return null
         return SleepSummary(
@@ -230,14 +236,7 @@ object DaySummaryBuilder {
         )
     }
 
-    fun noteDurationMin(start: String?, end: String?): Int? {
-        val s = DailyNoteCodec.parseHhmm(start) ?: return null
-        val e = DailyNoteCodec.parseHhmm(end) ?: return null
-        val startMin = s.first * 60 + s.second
-        val endMin = e.first * 60 + e.second
-        val diff = endMin - startMin
-        return if (diff > 0) diff else diff + MINUTES_PER_DAY
-    }
+    fun noteDurationMin(start: String?, end: String?): Int? = DailyNoteCodec.computeSleepDurationMin(start, end)
 
     private fun formatLocal(tsUtc: Long, tzOffsetMin: Int): String {
         val time = Instant.ofEpochSecond(tsUtc).atOffset(ZoneOffset.ofTotalSeconds(tzOffsetMin * 60)).toLocalTime()
@@ -245,7 +244,7 @@ object DaySummaryBuilder {
     }
 
     private fun formatHour(hour: Double): String {
-        val totalMin = (hour * 60).roundToInt() % MINUTES_PER_DAY
+        val totalMin = ((hour * 60).roundToInt() % MINUTES_PER_DAY + MINUTES_PER_DAY) % MINUTES_PER_DAY
         return DailyNoteCodec.formatHhmm(totalMin / 60, totalMin % 60)
     }
 }

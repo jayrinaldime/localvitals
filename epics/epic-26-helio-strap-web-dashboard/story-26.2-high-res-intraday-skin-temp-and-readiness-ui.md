@@ -1,6 +1,6 @@
 # Story 26.2: 1-Min Intraday Zoom, Skin Temp, Readiness &amp; Auto-Workout UI
 
-**Status:** `[ ]` Todo  
+**Status:** `[x]` Completed  
 **Scope:** `web_dashboard/`
 
 ## Goal
@@ -20,4 +20,4 @@ Surface the Helio Strap's higher-resolution telemetry and new biometric domains 
 - Frontend Vitest + `tsc --noEmit` + Biome + `html-validate` + Vite build green.
 
 ## Evidence &amp; Artifacts
-- *(To be populated in `epics/epic-26-helio-strap-web-dashboard/artifacts/`.)*
+- [`story-26.2-verification.md`](./artifacts/story-26.2-verification.md)

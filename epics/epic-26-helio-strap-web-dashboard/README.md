@@ -1,6 +1,6 @@
 # Epic 26: Amazfit Helio Strap — Web Dashboard Dynamic Controls &amp; High-Res Charts (Milestone 2)
 
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Goal
 Upgrade `web_dashboard/` (FastAPI backend + React/TypeScript/ECharts frontend) to support **driver-aware Watch Sensor Settings, per-device sync cadence, and vibration alarms** on `/device`, render **1-minute zoomable intraday charts** (with seamless 5-minute fallback for `HK13_XXXX`), and visualize **Skin Temperature, Overnight Respiratory Rate, PAI/BioCharge, OSA, and Auto-Detected Workouts**.
@@ -22,8 +22,8 @@ flowchart LR
 
 | Story | Scope | Title | Status |
 | --- | --- | --- | --- |
-| [Story 26.1](./story-26.1-driver-aware-device-settings-alarms-and-profile-sync.md) | `web_dashboard/` | Driver-Aware `/device` Sensor Settings (from `config_schema_json`), Per-Device Sync Interval &amp; Vibration Alarms UI | `[ ]` Todo |
-| [Story 26.2](./story-26.2-high-res-intraday-skin-temp-and-readiness-ui.md) | `web_dashboard/` | 1-Min Intraday Zoom, Skin Temp &amp; Respiratory Rate Tracks, PAI/BioCharge Badges &amp; Auto-Workout Detail UI | `[ ]` Todo |
+| [Story 26.1](./story-26.1-driver-aware-device-settings-alarms-and-profile-sync.md) | `web_dashboard/` | Driver-Aware `/device` Sensor Settings (from `config_schema_json`), Per-Device Sync Interval &amp; Vibration Alarms UI | `[x]` Completed |
+| [Story 26.2](./story-26.2-high-res-intraday-skin-temp-and-readiness-ui.md) | `web_dashboard/` | 1-Min Intraday Zoom, Skin Temp &amp; Respiratory Rate Tracks, PAI/BioCharge Badges &amp; Auto-Workout Detail UI | `[x]` Completed |
 
 ---
 

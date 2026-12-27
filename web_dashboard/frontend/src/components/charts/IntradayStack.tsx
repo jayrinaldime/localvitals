@@ -771,6 +771,140 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
     return parts.join(" · ");
   }, [dailyNote, data.date, data.sleep_sessions, mainSleep]);
 
+  const skinTempPoints = data.skin_temperature ?? [];
+  const respRatePoints = data.respiratory_rate ?? [];
+  const hr1mPoints = data.heart_rate_1m ?? [];
+  const hrRes = hr1mPoints.length > 0 ? "1m" : (data.hr_resolution ?? "5m");
+
+  const hr1mOption = useMemo<EChartsCoreOption | null>(() => {
+    if (hr1mPoints.length === 0) return null;
+    const labels = hr1mPoints.map((p) => p.time_label);
+    return {
+      animation: false,
+      grid: BASE_GRID,
+      tooltip: {
+        trigger: "axis",
+        backgroundColor: "#182032",
+        borderColor: "rgba(255,255,255,0.12)",
+        textStyle: { color: "#f1f5f9", fontSize: 12 },
+      },
+      xAxis: {
+        type: "category",
+        data: labels,
+        axisLabel: { color: "#94a3b8", fontSize: 10 },
+      },
+      yAxis: {
+        type: "value",
+        scale: true,
+        splitLine: { lineStyle: { color: "rgba(148,163,184,0.08)" } },
+        axisLabel: { color: "#94a3b8", fontSize: 10 },
+      },
+      series: [
+        {
+          name: "Min BPM",
+          type: "line",
+          data: hr1mPoints.map((p) => p.min_bpm),
+          lineStyle: { opacity: 0 },
+          stack: "hr1m-band",
+          symbol: "none",
+          silent: true,
+        },
+        {
+          name: "Range",
+          type: "line",
+          data: hr1mPoints.map((p) => Math.max(0, p.max_bpm - p.min_bpm)),
+          lineStyle: { opacity: 0 },
+          areaStyle: { color: "rgba(251, 113, 133, 0.16)" },
+          stack: "hr1m-band",
+          symbol: "none",
+          silent: true,
+        },
+        {
+          name: "Avg BPM (1m)",
+          type: "line",
+          data: hr1mPoints.map((p) => p.avg_bpm),
+          showSymbol: false,
+          lineStyle: { color: "#fb7185", width: 1.5 },
+        },
+      ],
+    };
+  }, [hr1mPoints]);
+
+  const skinTempOption = useMemo<EChartsCoreOption | null>(() => {
+    if (skinTempPoints.length === 0) return null;
+    return {
+      animation: false,
+      grid: BASE_GRID,
+      tooltip: {
+        trigger: "axis",
+        backgroundColor: "#182032",
+        borderColor: "rgba(255,255,255,0.12)",
+        textStyle: { color: "#f1f5f9", fontSize: 12 },
+        valueFormatter: (v: unknown) => (typeof v === "number" ? `${v.toFixed(2)} °C` : String(v)),
+      },
+      xAxis: {
+        type: "category",
+        data: skinTempPoints.map((p) => p.time_label),
+        axisLabel: { color: "#94a3b8", fontSize: 10 },
+      },
+      yAxis: {
+        type: "value",
+        scale: true,
+        splitLine: { lineStyle: { color: "rgba(148,163,184,0.08)" } },
+        axisLabel: { color: "#94a3b8", fontSize: 10, formatter: "{value}°C" },
+      },
+      series: [
+        {
+          name: "Skin Temp",
+          type: "line",
+          data: skinTempPoints.map((p) => p.temp_c),
+          showSymbol: false,
+          smooth: 0.25,
+          lineStyle: { color: "#f97316", width: 1.6 },
+          areaStyle: { color: "rgba(249, 115, 22, 0.12)" },
+        },
+      ],
+    };
+  }, [skinTempPoints]);
+
+  const respRateOption = useMemo<EChartsCoreOption | null>(() => {
+    if (respRatePoints.length === 0) return null;
+    return {
+      animation: false,
+      grid: BASE_GRID,
+      tooltip: {
+        trigger: "axis",
+        backgroundColor: "#182032",
+        borderColor: "rgba(255,255,255,0.12)",
+        textStyle: { color: "#f1f5f9", fontSize: 12 },
+        valueFormatter: (v: unknown) =>
+          typeof v === "number" ? `${v.toFixed(1)} brpm` : String(v),
+      },
+      xAxis: {
+        type: "category",
+        data: respRatePoints.map((p) => p.time_label),
+        axisLabel: { color: "#94a3b8", fontSize: 10 },
+      },
+      yAxis: {
+        type: "value",
+        scale: true,
+        splitLine: { lineStyle: { color: "rgba(148,163,184,0.08)" } },
+        axisLabel: { color: "#94a3b8", fontSize: 10 },
+      },
+      series: [
+        {
+          name: "Resp Rate",
+          type: "line",
+          data: respRatePoints.map((p) => p.breaths_per_min),
+          showSymbol: false,
+          smooth: 0.25,
+          lineStyle: { color: "#2dd4bf", width: 1.6 },
+          areaStyle: { color: "rgba(45, 212, 191, 0.12)" },
+        },
+      ],
+    };
+  }, [respRatePoints]);
+
   return (
     <div className="viz-card p-4 sm:p-5 space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-2">
@@ -818,10 +952,23 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
       {/* Heart Rate */}
       <div>
         <div className="flex items-center justify-between mb-1">
-          <span className="text-xs font-semibold text-rose-400">Heart Rate (5-min)</span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-rose-400">
+              Heart Rate ({hrRes === "1m" ? "1-min" : "5-min"})
+            </span>
+            {hrRes === "1m" && (
+              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/25">
+                1m min–max band
+              </span>
+            )}
+          </div>
           <span className="text-xs text-slate-400 tabular-nums">{hrStats}</span>
         </div>
-        <EChartBox option={hrOption} height={155} connectGroup={GROUP_ID} />
+        {hr1mOption ? (
+          <EChartBox option={hr1mOption} height={155} />
+        ) : (
+          <EChartBox option={hrOption} height={155} connectGroup={GROUP_ID} />
+        )}
       </div>
 
       {/* Activity 15m */}
@@ -903,6 +1050,41 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
         </div>
         <EChartBox option={spo2Option} height={120} connectGroup={GROUP_ID} />
       </div>
+
+      {/* Skin Temperature (1-min, conditional) */}
+      {skinTempOption && (
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-xs font-semibold text-orange-400">Skin Temperature (1-min)</span>
+            <span className="text-xs text-slate-400 tabular-nums">
+              {data.daily_readiness?.avg_skin_temp_c !== null &&
+              data.daily_readiness?.avg_skin_temp_c !== undefined
+                ? `Nocturnal avg ${data.daily_readiness.avg_skin_temp_c.toFixed(2)}°C`
+                : `${skinTempPoints.length} readings`}
+              {data.daily_readiness?.skin_temp_delta_c !== null &&
+              data.daily_readiness?.skin_temp_delta_c !== undefined
+                ? ` · Δ ${data.daily_readiness.skin_temp_delta_c > 0 ? "+" : ""}${data.daily_readiness.skin_temp_delta_c.toFixed(2)}°C`
+                : ""}
+            </span>
+          </div>
+          <EChartBox option={skinTempOption} height={120} />
+        </div>
+      )}
+
+      {/* Overnight Respiratory Rate (conditional) */}
+      {respRateOption && (
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-xs font-semibold text-teal-400">
+              Overnight Respiratory Rate (brpm)
+            </span>
+            <span className="text-xs text-slate-400 tabular-nums">
+              {respRatePoints.length} samples
+            </span>
+          </div>
+          <EChartBox option={respRateOption} height={115} />
+        </div>
+      )}
     </div>
   );
 }

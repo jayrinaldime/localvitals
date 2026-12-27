@@ -4,16 +4,20 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 from typing import Any, Literal
 
 from sqlalchemy import desc, func, select, text
 from sqlalchemy.orm import Session, selectinload
 
 from core.ble.discovery import normalize_mac
+from core.ble.wearables.hk13 import DRIVER_ID_QCWIRELESS_HK13, HK13_CONFIG_SCHEMA
+from core.ble.wearables.registry import WearableDriverRegistry
 from core.db.models import (
     BatteryReading,
     DesiredDeviceConfig,
     Device,
+    DeviceAlarm,
     DeviceAlert,
     DeviceAssignment,
     DeviceConfig,
@@ -33,9 +37,11 @@ from core.queries.schemas import (
     AssignedDeviceSummary,
     BatterySnapshot,
     ConfigSyncState,
+    DeviceAlarmItem,
     DeviceConfigItem,
     DeviceStatusResponse,
     DeviceSummary,
+    DynamicConfigFieldEntry,
     HRConfigEntry,
     HRConfigValues,
     MetaResponse,
@@ -47,6 +53,35 @@ from core.queries.schemas import (
     WatchConfigResponse,
     resolve_profile_units,
 )
+
+_LOG = logging.getLogger(__name__)
+_WEARABLE_REGISTRY = WearableDriverRegistry()
+
+
+def resolve_device_driver_id(device: Device | None) -> str:
+    if device is None or not device.driver_id:
+        return DRIVER_ID_QCWIRELESS_HK13
+    return device.driver_id.strip().lower()
+
+
+def resolve_device_config_schema(device: Device | None) -> dict[str, Any]:
+    if device is not None and device.config_schema_json:
+        try:
+            loaded = json.loads(device.config_schema_json)
+            if isinstance(loaded, dict):
+                return loaded
+        except json.JSONDecodeError:
+            pass
+    if device is not None:
+        try:
+            return _WEARABLE_REGISTRY.get(device.driver_id).config_schema()
+        except Exception as exc:
+            _LOG.debug("Falling back to HK13 config schema for %s: %s", device.device_mac, exc)
+    return dict(HK13_CONFIG_SCHEMA)
+
+
+def device_supports_alarms(device: Device | None) -> bool:
+    return resolve_device_driver_id(device) == "zepp_helio_strap"
 
 
 def serialize_user_profile(session: Session, user: User) -> UserProfileSummary:
@@ -145,6 +180,10 @@ def list_user_assigned_devices(session: Session, user_id: int) -> list[AssignedD
                 user_id=a.user_id,
                 name=dev.name if dev else None,
                 label=a.label,
+                driver_id=resolve_device_driver_id(dev),
+                sync_interval_minutes=dev.sync_interval_minutes if dev else None,
+                config_schema=resolve_device_config_schema(dev) if dev else None,
+                supports_alarms=device_supports_alarms(dev),
                 priority=a.priority,
                 preferred_roles=roles,
                 is_active=bool(a.is_active),
@@ -258,6 +297,8 @@ def query_meta(
             DeviceSummary(
                 device_mac=primary_dev.device_mac,
                 name=primary_dev.name,
+                driver_id=resolve_device_driver_id(primary_dev),
+                sync_interval_minutes=primary_dev.sync_interval_minutes,
                 firmware_rev=primary_dev.firmware_rev,
                 hardware_rev=primary_dev.hardware_rev,
                 last_seen_utc=primary_dev.last_seen_utc,
@@ -341,6 +382,8 @@ def query_device_status(
         device=DeviceSummary(
             device_mac=device.device_mac,
             name=device.name,
+            driver_id=resolve_device_driver_id(device),
+            sync_interval_minutes=device.sync_interval_minutes,
             firmware_rev=device.firmware_rev,
             hardware_rev=device.hardware_rev,
             last_seen_utc=device.last_seen_utc,
@@ -531,7 +574,52 @@ def query_watch_config(
     stress_entry = _build_simple(CONFIG_KEY_STRESS)  # type: ignore[arg-type]
     hrv_entry = _build_simple(CONFIG_KEY_HRV)  # type: ignore[arg-type]
 
-    statuses = [hr_entry.status, spo2_entry.status, stress_entry.status, hrv_entry.status]
+    driver_id = resolve_device_driver_id(device)
+    config_schema = resolve_device_config_schema(device)
+    supports_alarms = device_supports_alarms(device)
+
+    dynamic_fields: dict[str, DynamicConfigFieldEntry] = {}
+    schema_fields = config_schema.get("fields", []) if isinstance(config_schema, dict) else []
+    for fdef in schema_fields:
+        if not isinstance(fdef, dict):
+            continue
+        fkey = str(fdef.get("key") or "")
+        if not fkey:
+            continue
+        act_row = actual_rows.get(fkey)
+        des_row = desired_rows.get(fkey)
+        act_dict = _parse_config_dict(act_row.config_json if act_row else None)
+        des_dict = _parse_config_dict(des_row.config_json if des_row else None)
+        act_val = act_dict.get("value", act_dict.get("enabled")) if act_dict is not None else None
+        des_val = des_dict.get("value", des_dict.get("enabled")) if des_dict is not None else None
+        if des_val is None:
+            f_status: ConfigSyncState = "unconfigured"
+        elif act_val is None:
+            f_status = "pending"
+        elif act_val == des_val:
+            f_status = "synced"
+        elif (
+            des_row is not None
+            and des_row.applied_utc is not None
+            and des_row.applied_utc >= des_row.updated_utc
+        ):
+            f_status = "drift"
+        else:
+            f_status = "pending"
+        dynamic_fields[fkey] = DynamicConfigFieldEntry(
+            config_key=fkey,
+            status=f_status,
+            desired=des_val,
+            actual=act_val,
+            desired_updated_utc=des_row.updated_utc if des_row else None,
+            actual_updated_utc=act_row.updated_utc if act_row else None,
+            applied_utc=des_row.applied_utc if des_row else None,
+        )
+
+    if driver_id == "zepp_helio_strap" and dynamic_fields:
+        statuses = [entry.status for entry in dynamic_fields.values()]
+    else:
+        statuses = [hr_entry.status, spo2_entry.status, stress_entry.status, hrv_entry.status]
     pending_count = sum(1 for s in statuses if s == "pending")
     drift_count = sum(1 for s in statuses if s == "drift")
 
@@ -547,6 +635,10 @@ def query_watch_config(
     return WatchConfigResponse(
         device_mac=mac,
         device_name=device.name,
+        driver_id=driver_id,
+        sync_interval_minutes=device.sync_interval_minutes,
+        config_schema=config_schema,
+        supports_alarms=supports_alarms,
         overall_status=overall,
         pending_count=pending_count,
         drift_count=drift_count,
@@ -554,4 +646,60 @@ def query_watch_config(
         spo2_timed=spo2_entry,
         stress_continuous=stress_entry,
         hrv_continuous=hrv_entry,
+        fields=dynamic_fields,
     )
+
+
+def list_device_alarms(session: Session, device_mac: str) -> list[DeviceAlarmItem]:
+    """Return active on-device vibration alarms with desired-vs-actual status."""
+    mac = normalize_mac(device_mac)
+    rows = list(
+        session.scalars(
+            select(DeviceAlarm)
+            .where(DeviceAlarm.device_mac == mac, DeviceAlarm.deleted_utc.is_(None))
+            .order_by(DeviceAlarm.alarm_slot.asc())
+        ).all()
+    )
+    items: list[DeviceAlarmItem] = []
+    for row in rows:
+        desired = _parse_config_dict(row.desired_state_json)
+        if desired is None:
+            status: ConfigSyncState = "synced" if row.applied_utc else "unconfigured"
+            eff_hour = row.hour
+            eff_min = row.minute
+            eff_repeat = row.repeat_mask
+            eff_enabled = bool(row.enabled)
+            eff_snooze = bool(row.snooze)
+            eff_title = row.title
+        else:
+            eff_hour = int(desired.get("hour", row.hour))
+            eff_min = int(desired.get("minute", row.minute))
+            eff_repeat = int(desired.get("repeat_mask", row.repeat_mask))
+            eff_enabled = bool(desired.get("enabled", bool(row.enabled)))
+            eff_snooze = bool(desired.get("snooze", bool(row.snooze)))
+            eff_title = str(desired.get("title", row.title))
+            matches = (
+                eff_hour == row.hour
+                and eff_min == row.minute
+                and eff_repeat == row.repeat_mask
+                and eff_enabled == bool(row.enabled)
+                and eff_snooze == bool(row.snooze)
+                and eff_title == row.title
+            )
+            status = "synced" if matches and row.applied_utc is not None else "pending"
+        items.append(
+            DeviceAlarmItem(
+                device_mac=row.device_mac,
+                alarm_slot=row.alarm_slot,
+                hour=eff_hour,
+                minute=eff_min,
+                repeat_mask=eff_repeat,
+                enabled=eff_enabled,
+                snooze=eff_snooze,
+                title=eff_title,
+                status=status,
+                applied_utc=row.applied_utc,
+                updated_utc=row.updated_utc,
+            )
+        )
+    return items

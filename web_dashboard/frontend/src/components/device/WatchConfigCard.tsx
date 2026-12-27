@@ -12,7 +12,13 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useClearWatchConfig, useUpdateWatchConfig, useWatchConfig } from "../../api/client";
-import type { ConfigSyncState, HrIntervalOption, WatchConfigResponse } from "../../api/types";
+import type {
+  ConfigSchemaField,
+  ConfigSyncState,
+  DynamicConfigFieldEntry,
+  HrIntervalOption,
+  WatchConfigResponse,
+} from "../../api/types";
 import { formatRelativeTime } from "../../utils/format";
 
 const HR_INTERVALS: HrIntervalOption[] = [5, 10, 15, 20, 30, 60];
@@ -110,8 +116,266 @@ function ToggleSwitch({
   );
 }
 
+export function isDynamicSchemaDriver(config: WatchConfigResponse | undefined): boolean {
+  return Boolean(
+    config?.driver_id &&
+      config.driver_id !== "qcwireless_hk13" &&
+      config.config_schema?.fields &&
+      config.config_schema.fields.length > 0,
+  );
+}
+
+function buildDynamicDraft(
+  config: WatchConfigResponse | undefined,
+): Record<string, boolean | number | string> {
+  const out: Record<string, boolean | number | string> = {};
+  const schemaFields = config?.config_schema?.fields ?? [];
+  const entries = config?.fields ?? {};
+  for (const field of schemaFields) {
+    const entry = entries[field.key];
+    const current = entry?.desired ?? entry?.actual;
+    if (current !== null && current !== undefined) {
+      out[field.key] = current;
+    } else if (field.type === "bool") {
+      out[field.key] = false;
+    } else if (field.type === "enum" && field.options && field.options.length > 0) {
+      out[field.key] = field.options[0] ?? 0;
+    }
+  }
+  return out;
+}
+
+function DynamicSchemaConfigCard({
+  config,
+  deviceMac,
+}: {
+  config: WatchConfigResponse;
+  deviceMac?: string | null;
+}) {
+  const updateConfig = useUpdateWatchConfig(deviceMac);
+  const clearConfig = useClearWatchConfig(deviceMac);
+
+  const schemaFields: ConfigSchemaField[] = config.config_schema?.fields ?? [];
+  const entries: Record<string, DynamicConfigFieldEntry> = config.fields ?? {};
+
+  const baseline = useMemo(() => buildDynamicDraft(config), [config]);
+  const [draft, setDraft] = useState<Record<string, boolean | number | string>>(baseline);
+  const [savedBanner, setSavedBanner] = useState<string | null>(null);
+  const hasHydratedRef = useRef(false);
+  const isDirtyRef = useRef(false);
+
+  const isDirty = useMemo(
+    () => JSON.stringify(draft) !== JSON.stringify(baseline),
+    [draft, baseline],
+  );
+  isDirtyRef.current = isDirty;
+
+  useEffect(() => {
+    if (hasHydratedRef.current && isDirtyRef.current) return;
+    hasHydratedRef.current = true;
+    setDraft(baseline);
+  }, [baseline]);
+
+  const hasDevice = Boolean(config.device_mac);
+  const hasAnyDesired = Object.values(entries).some(
+    (e) => e.desired !== null && e.desired !== undefined,
+  );
+
+  const handleSave = () => {
+    if (!hasDevice) return;
+    setSavedBanner(null);
+    updateConfig.mutate(
+      { fields: draft },
+      {
+        onSuccess: (res) => {
+          hasHydratedRef.current = false;
+          setDraft(buildDynamicDraft(res));
+          setSavedBanner(
+            res.overall_status === "synced"
+              ? "Desired settings saved — already matched on strap."
+              : "Desired settings saved — will be applied automatically on the next BLE sync.",
+          );
+        },
+      },
+    );
+  };
+
+  return (
+    <div className="viz-card p-5 space-y-4">
+      <div className="flex items-start justify-between flex-wrap gap-3">
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-2">
+            <Sliders className="w-4 h-4 text-sky-400" />
+            <h2 className="text-sm font-semibold">Watch Sensor Settings</h2>
+            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/25">
+              {config.driver_id}
+            </span>
+            <StatusBadge status={config.overall_status} />
+          </div>
+          <p className="text-xs text-slate-400">
+            Schema-driven onboard recording &amp; alerts.{" "}
+            <span className="text-slate-300">sync_server</span> automatically pushes pending changes
+            and repairs drift on every BLE sync.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {hasAnyDesired && (
+            <button
+              type="button"
+              disabled={clearConfig.isPending || updateConfig.isPending}
+              onClick={() => {
+                setSavedBanner(null);
+                clearConfig.mutate(undefined, {
+                  onSuccess: () => {
+                    hasHydratedRef.current = false;
+                  },
+                });
+              }}
+              className="px-2.5 py-1.5 rounded-lg text-xs text-slate-400 hover:text-slate-200 viz-pill cursor-pointer disabled:opacity-50"
+            >
+              Clear Overrides
+            </button>
+          )}
+          {isDirty && (
+            <button
+              type="button"
+              onClick={() => {
+                setDraft(baseline);
+                setSavedBanner(null);
+              }}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white viz-pill cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Revert
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={!hasDevice || updateConfig.isPending || (!isDirty && hasAnyDesired)}
+            onClick={handleSave}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 hover:bg-sky-500/30 border border-sky-500/30 cursor-pointer disabled:opacity-50"
+          >
+            <Save className="w-3.5 h-3.5" />
+            {updateConfig.isPending ? "Saving…" : "Save Desired Settings"}
+          </button>
+        </div>
+      </div>
+
+      {updateConfig.isError && (
+        <div className="rounded-lg p-3 text-xs bg-rose-500/10 border border-rose-500/25 text-rose-300">
+          {(updateConfig.error as Error).message}
+        </div>
+      )}
+
+      {savedBanner && (
+        <div className="rounded-lg p-3 text-xs bg-sky-500/10 border border-sky-500/25 text-sky-300">
+          {savedBanner}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        {schemaFields.map((field) => {
+          const entry = entries[field.key];
+          const val = draft[field.key];
+          const status = entry?.status ?? "unconfigured";
+          const actualVal = entry?.actual;
+
+          return (
+            <div
+              key={field.key}
+              className={`viz-pill rounded-xl p-4 space-y-2.5 ${
+                field.type === "enum" ? "lg:col-span-2" : ""
+              }`}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold">{field.label}</span>
+                    {field.field_id !== undefined && (
+                      <span className="font-mono text-[10px] text-slate-400">
+                        FID {field.field_id}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                {field.type === "bool" && (
+                  <ToggleSwitch
+                    checked={Boolean(val)}
+                    onChange={(next) => setDraft((d) => ({ ...d, [field.key]: next }))}
+                    label={field.label}
+                    disabled={!hasDevice}
+                  />
+                )}
+              </div>
+
+              {field.type === "enum" && field.options && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {field.options.map((opt) => {
+                    const selected = val === opt;
+                    const lbl = field.option_labels?.[String(opt)] ?? `${opt}${field.unit ?? ""}`;
+                    return (
+                      <button
+                        key={String(opt)}
+                        type="button"
+                        disabled={!hasDevice}
+                        onClick={() => setDraft((d) => ({ ...d, [field.key]: opt }))}
+                        className={`px-2.5 py-1 rounded-md text-xs font-medium tabular-nums transition-colors cursor-pointer disabled:opacity-45 ${
+                          selected
+                            ? "bg-sky-500/25 text-sky-300 border border-sky-500/40"
+                            : "bg-white/5 text-slate-400 hover:text-slate-200 border border-transparent"
+                        }`}
+                      >
+                        {lbl}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-white/5">
+                <span>
+                  Actual:{" "}
+                  <span className="font-mono text-slate-300">
+                    {actualVal === null || actualVal === undefined
+                      ? "—"
+                      : field.type === "bool"
+                        ? actualVal
+                          ? "ON"
+                          : "OFF"
+                        : (field.option_labels?.[String(actualVal)] ?? String(actualVal))}
+                  </span>
+                </span>
+                <StatusBadge status={status} compact />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function WatchConfigCard({ deviceMac }: { deviceMac?: string | null }) {
   const { data: config, isLoading } = useWatchConfig(deviceMac);
+  if (isLoading) {
+    return (
+      <div className="viz-card p-5 text-xs text-slate-400">Loading watch sensor settings…</div>
+    );
+  }
+  if (isDynamicSchemaDriver(config) && config) {
+    return <DynamicSchemaConfigCard config={config} deviceMac={deviceMac} />;
+  }
+  return <Hk13WatchConfigCard config={config} deviceMac={deviceMac} />;
+}
+
+function Hk13WatchConfigCard({
+  config,
+  deviceMac,
+}: {
+  config: WatchConfigResponse | undefined;
+  deviceMac?: string | null;
+}) {
   const updateConfig = useUpdateWatchConfig(deviceMac);
   const clearConfig = useClearWatchConfig(deviceMac);
 
@@ -178,12 +442,6 @@ export function WatchConfigCard({ deviceMac }: { deviceMac?: string | null }) {
       },
     );
   };
-
-  if (isLoading) {
-    return (
-      <div className="viz-card p-5 text-xs text-slate-400">Loading watch sensor settings…</div>
-    );
-  }
 
   const hrActual = config?.hr_continuous.actual;
   const spo2Actual = config?.spo2_timed.actual;

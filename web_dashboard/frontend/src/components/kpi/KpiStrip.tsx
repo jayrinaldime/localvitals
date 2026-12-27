@@ -7,6 +7,9 @@ const METRIC_ACCENT: Record<string, string> = {
   resting_hr: "#fb7185",
   overnight_hrv: "#34d399",
   stress_spo2: "#818cf8",
+  pai: "#f59e0b",
+  biocharge: "#10b981",
+  skin_temp_delta: "#f97316",
 };
 
 function deltaClasses(polarity: Polarity): string {

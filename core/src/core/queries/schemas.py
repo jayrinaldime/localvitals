@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -110,6 +110,8 @@ class UserDeleteResponse(BaseModel):
 class DeviceSummary(BaseModel):
     device_mac: str
     name: str | None = None
+    driver_id: str | None = None
+    sync_interval_minutes: int | None = None
     firmware_rev: str | None = None
     hardware_rev: str | None = None
     last_seen_utc: int | None = None
@@ -128,6 +130,10 @@ class AssignedDeviceSummary(BaseModel):
     user_id: int
     name: str | None = None
     label: str | None = None
+    driver_id: str | None = None
+    sync_interval_minutes: int | None = None
+    config_schema: dict[str, Any] | None = None
+    supports_alarms: bool = False
     priority: int = 100
     preferred_roles: list[str] = Field(default_factory=list)
     is_active: bool = True
@@ -368,6 +374,58 @@ class WorkoutOverlaySession(BaseModel):
     hr_samples: list[WorkoutOverlayHrSample] = Field(default_factory=list)
 
 
+class Hr1mPoint(BaseModel):
+    minute_index: int
+    time_label: str
+    ts_utc: int
+    avg_bpm: int
+    min_bpm: int
+    max_bpm: int
+    sample_count: int = 1
+
+
+class SkinTempPoint(BaseModel):
+    minute_index: int
+    time_label: str
+    ts_utc: int
+    temp_c: float
+    flags: int = 0
+
+
+class RespiratoryRatePoint(BaseModel):
+    measured_ts_utc: int
+    time_label: str
+    breaths_per_min: float
+    is_event: bool = False
+    snr: float | None = None
+
+
+class DailyReadinessDto(BaseModel):
+    resting_hr_bpm: int | None = None
+    max_exercise_hr_bpm: int | None = None
+    pai_score: float | None = None
+    biocharge_score: int | None = None
+    overnight_hrv_rmssd: float | None = None
+    overnight_hrv_sdnn: float | None = None
+    osa_odi: float | None = None
+    osa_score: int | None = None
+    afib_event_count: int = 0
+    avg_skin_temp_c: float | None = None
+    skin_temp_delta_c: float | None = None
+
+
+class Hr1sSample(BaseModel):
+    ts_utc: int
+    bpm: int
+
+
+class Hr1sWindowResponse(BaseModel):
+    start_ts: int
+    end_ts: int
+    sample_count: int
+    samples: list[Hr1sSample] = Field(default_factory=list)
+
+
 class TodayDashboardResponse(BaseModel):
     date: str
     user_id: int | None = None
@@ -378,13 +436,21 @@ class TodayDashboardResponse(BaseModel):
     is_complete: bool
     resting_hr_bpm: float | None = None
     overnight_hrv_ms: float | None = None
+    hr_resolution: Literal["1m", "5m"] = "5m"
+    stress_resolution: Literal["1m", "30m"] = "30m"
+    activity_resolution: Literal["1m", "15m"] = "15m"
+    spo2_resolution: Literal["5m", "hourly"] = "hourly"
     kpis: list[KpiCardData]
     heart_rate: list[HrPoint]
+    heart_rate_1m: list[Hr1mPoint] = Field(default_factory=list)
     energy: list[EnergyPoint]
     activity: list[ActivityPoint]
     stress: list[StressPoint]
     hrv: list[HrvPoint]
     spo2: list[SpO2Point]
+    skin_temperature: list[SkinTempPoint] = Field(default_factory=list)
+    respiratory_rate: list[RespiratoryRatePoint] = Field(default_factory=list)
+    daily_readiness: DailyReadinessDto | None = None
     sleep_sessions: list[SleepSessionData]
     point_measurements: list[PointMeasurementData]
     alerts: list[AlertData]
@@ -694,16 +760,31 @@ class SimpleSensorConfigEntry(BaseModel):
     applied_utc: int | None = None
 
 
+class DynamicConfigFieldEntry(BaseModel):
+    config_key: str
+    status: ConfigSyncState = "unconfigured"
+    desired: Any = None
+    actual: Any = None
+    desired_updated_utc: int | None = None
+    actual_updated_utc: int | None = None
+    applied_utc: int | None = None
+
+
 class WatchConfigUpdateRequest(BaseModel):
     hr_continuous: HRConfigValues | None = None
     spo2_timed: SimpleSensorConfigValues | None = None
     stress_continuous: SimpleSensorConfigValues | None = None
     hrv_continuous: SimpleSensorConfigValues | None = None
+    fields: dict[str, Any] | None = None
 
 
 class WatchConfigResponse(BaseModel):
     device_mac: str | None = None
     device_name: str | None = None
+    driver_id: str | None = None
+    sync_interval_minutes: int | None = None
+    config_schema: dict[str, Any] | None = None
+    supports_alarms: bool = False
     overall_status: ConfigSyncState = "unconfigured"
     pending_count: int = 0
     drift_count: int = 0
@@ -717,6 +798,46 @@ class WatchConfigResponse(BaseModel):
     hrv_continuous: SimpleSensorConfigEntry = Field(
         default_factory=lambda: SimpleSensorConfigEntry(config_key="hrv_continuous")
     )
+    fields: dict[str, DynamicConfigFieldEntry] = Field(default_factory=dict)
+
+
+class SyncIntervalUpdateRequest(BaseModel):
+    sync_interval_minutes: int | None = Field(default=None, ge=5, le=1440)
+
+
+class SyncIntervalUpdateResponse(BaseModel):
+    device_mac: str
+    sync_interval_minutes: int | None = None
+
+
+class DeviceAlarmItem(BaseModel):
+    device_mac: str
+    alarm_slot: int = Field(ge=0, le=9)
+    hour: int = Field(ge=0, le=23)
+    minute: int = Field(ge=0, le=59)
+    repeat_mask: int = Field(default=0, ge=0, le=127)
+    enabled: bool = True
+    snooze: bool = False
+    title: str = Field(default="", max_length=64)
+    status: ConfigSyncState = "unconfigured"
+    applied_utc: int | None = None
+    updated_utc: int
+
+
+class DeviceAlarmUpsertRequest(BaseModel):
+    alarm_slot: int | None = Field(default=None, ge=0, le=9)
+    hour: int = Field(ge=0, le=23)
+    minute: int = Field(ge=0, le=59)
+    repeat_mask: int = Field(default=0, ge=0, le=127)
+    enabled: bool = True
+    snooze: bool = False
+    title: str = Field(default="", max_length=64)
+
+
+class DeviceAlarmDeleteResponse(BaseModel):
+    device_mac: str
+    alarm_slot: int
+    deleted: bool
 
 
 class WatchConfigDeleteResponse(BaseModel):

@@ -1,6 +1,6 @@
 # Story 26.1: Driver-Aware `/device` Sensor Settings, Sync Cadence &amp; Alarms UI
 
-**Status:** `[ ]` Todo  
+**Status:** `[x]` Completed  
 **Scope:** `web_dashboard/`
 
 ## Goal
@@ -21,4 +21,4 @@ Replace hardcoded 4-register `HK13` assumptions on `/device` with a capability- 
 - Backend `pytest`/`ruff`/`black`/`mypy` + Frontend `vitest`/`biome`/`tsc`/`build` all green.
 
 ## Evidence &amp; Artifacts
-- *(To be populated in `epics/epic-26-helio-strap-web-dashboard/artifacts/`.)*
+- [`story-26.1-verification.md`](./artifacts/story-26.1-verification.md)

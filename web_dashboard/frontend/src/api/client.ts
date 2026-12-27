@@ -20,6 +20,8 @@ import type {
   DailyNoteListResponse,
   DailyNoteResponse,
   DailyNoteUpsertRequest,
+  DeviceAlarmItem,
+  DeviceAlarmUpsertRequest,
   DeviceStatusResponse,
   DietDayResponse,
   DietDeleteResponse,
@@ -1408,6 +1410,68 @@ export function useSyncScaleNow() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["scales"] });
       void qc.invalidateQueries({ queryKey: ["body-summary"] });
+    },
+  });
+}
+
+export function useUpdateSyncInterval() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (args: { deviceMac: string; syncIntervalMinutes: number | null }) =>
+      fetchJson<{ device_mac: string; sync_interval_minutes: number | null }>(
+        `/api/v1/devices/${encodeURIComponent(args.deviceMac)}/sync-interval`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sync_interval_minutes: args.syncIntervalMinutes }),
+        },
+      ),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["user-devices"] });
+      void qc.invalidateQueries({ queryKey: ["watch-config"] });
+      void qc.invalidateQueries({ queryKey: ["device-status"] });
+    },
+  });
+}
+
+export function useDeviceAlarms(deviceMac?: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ["device-alarms", deviceMac ?? ""],
+    enabled: Boolean(deviceMac) && enabled,
+    queryFn: () =>
+      fetchJson<DeviceAlarmItem[]>(`/api/v1/devices/${encodeURIComponent(deviceMac ?? "")}/alarms`),
+    staleTime: 15_000,
+  });
+}
+
+export function useUpsertDeviceAlarm(deviceMac?: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: DeviceAlarmUpsertRequest) =>
+      fetchJson<DeviceAlarmItem[]>(
+        `/api/v1/devices/${encodeURIComponent(deviceMac ?? "")}/alarms`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      ),
+    onSuccess: (items) => {
+      qc.setQueryData(["device-alarms", deviceMac ?? ""], items);
+    },
+  });
+}
+
+export function useDeleteDeviceAlarm(deviceMac?: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (alarmSlot: number) =>
+      fetchJson<{ device_mac: string; alarm_slot: number; deleted: boolean }>(
+        `/api/v1/devices/${encodeURIComponent(deviceMac ?? "")}/alarms/${alarmSlot}`,
+        { method: "DELETE" },
+      ),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["device-alarms", deviceMac ?? ""] });
     },
   });
 }

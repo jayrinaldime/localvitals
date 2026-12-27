@@ -29,6 +29,7 @@ from core.db.models import (
     Activity15m,
     DailyActivitySummary,
     DailyNote,
+    DailyReadinessMetric,
     DeviceAlert,
     DeviceAssignment,
     EnergyScore5m,
@@ -68,12 +69,16 @@ from core.queries.rollups import query_daily_rollups
 from core.queries.schemas import (
     ActivityPoint,
     AlertData,
+    DailyReadinessDto,
     EnergyPoint,
+    Hr1mPoint,
     HrPoint,
     HrvPoint,
     KpiCardData,
     KpiDelta,
     PointMeasurementData,
+    RespiratoryRatePoint,
+    SkinTempPoint,
     SleepSegmentData,
     SleepSessionData,
     SpO2Point,
@@ -517,6 +522,134 @@ def query_today_dashboard(
         ),
     ]
 
+    # High-resolution Helio Strap tracks & readiness (additive, empty for HK13-only days)
+    hr1m_rows = merge_hr_1m(
+        session.scalars(
+            select(HeartRate1m)
+            .where(HeartRate1m.user_id == uid, HeartRate1m.local_date == target_date)
+            .order_by(HeartRate1m.minute_index)
+        ).all(),
+        strategy=strategy,
+        priorities=priorities,
+    )
+    has_stress_1m = (
+        session.scalars(
+            select(Stress1m.minute_index)
+            .where(Stress1m.user_id == uid, Stress1m.local_date == target_date)
+            .limit(1)
+        ).first()
+        is not None
+    )
+    has_act_1m = (
+        session.scalars(
+            select(Activity1m.minute_index)
+            .where(Activity1m.user_id == uid, Activity1m.local_date == target_date)
+            .limit(1)
+        ).first()
+        is not None
+    )
+    has_spo2_5m = (
+        session.scalars(
+            select(SpO2Reading.measured_ts_utc)
+            .where(SpO2Reading.user_id == uid, SpO2Reading.local_date == target_date)
+            .limit(1)
+        ).first()
+        is not None
+    )
+    skin_rows = merge_skin_temp_1m(
+        session.scalars(
+            select(SkinTemperature1m)
+            .where(SkinTemperature1m.user_id == uid, SkinTemperature1m.local_date == target_date)
+            .order_by(SkinTemperature1m.minute_index)
+        ).all(),
+        strategy=strategy,
+        priorities=priorities,
+    )
+    resp_rows = list(
+        session.scalars(
+            select(SleepRespiratoryRate)
+            .where(
+                SleepRespiratoryRate.user_id == uid,
+                SleepRespiratoryRate.local_date == target_date,
+            )
+            .order_by(SleepRespiratoryRate.measured_ts_utc)
+        ).all()
+    )
+    readiness_rows = list(
+        session.scalars(
+            select(DailyReadinessMetric).where(
+                DailyReadinessMetric.user_id == uid,
+                DailyReadinessMetric.local_date == target_date,
+            )
+        ).all()
+    )
+    daily_readiness: DailyReadinessDto | None = None
+    if readiness_rows:
+        r_row = readiness_rows[0]
+        if primary_mac is not None:
+            r_row = next(
+                (rr for rr in readiness_rows if rr.source_device_mac == primary_mac),
+                r_row,
+            )
+        daily_readiness = DailyReadinessDto(
+            resting_hr_bpm=r_row.resting_hr_bpm,
+            max_exercise_hr_bpm=r_row.max_exercise_hr_bpm,
+            pai_score=r_row.pai_score,
+            biocharge_score=r_row.biocharge_score,
+            overnight_hrv_rmssd=r_row.overnight_hrv_rmssd,
+            overnight_hrv_sdnn=r_row.overnight_hrv_sdnn,
+            osa_odi=r_row.osa_odi,
+            osa_score=r_row.osa_score,
+            afib_event_count=r_row.afib_event_count,
+            avg_skin_temp_c=r_row.avg_skin_temp_c,
+            skin_temp_delta_c=r_row.skin_temp_delta_c,
+        )
+        if daily_readiness.pai_score is not None:
+            kpis.append(
+                KpiCardData(
+                    key="pai",
+                    title="PAI Score",
+                    value=round(daily_readiness.pai_score, 1),
+                    formatted_value=f"{daily_readiness.pai_score:.0f}",
+                    unit="pts",
+                    subtitle="Personal Activity Intelligence",
+                    status_badge=("Target" if daily_readiness.pai_score >= 100 else None),
+                    sparkline=[],
+                )
+            )
+        if daily_readiness.biocharge_score is not None:
+            kpis.append(
+                KpiCardData(
+                    key="biocharge",
+                    title="BioCharge",
+                    value=float(daily_readiness.biocharge_score),
+                    formatted_value=f"{daily_readiness.biocharge_score}",
+                    unit="/ 100",
+                    subtitle="On-strap readiness score",
+                    sparkline=[],
+                )
+            )
+        if daily_readiness.skin_temp_delta_c is not None:
+            sign = "+" if daily_readiness.skin_temp_delta_c > 0 else ""
+            kpis.append(
+                KpiCardData(
+                    key="skin_temp_delta",
+                    title="Skin Temp Δ",
+                    value=round(daily_readiness.skin_temp_delta_c, 2),
+                    formatted_value=f"{sign}{daily_readiness.skin_temp_delta_c:.2f}",
+                    unit="°C",
+                    subtitle=(
+                        f"{daily_readiness.avg_skin_temp_c:.2f}°C nocturnal avg"
+                        if daily_readiness.avg_skin_temp_c is not None
+                        else "vs 14-day baseline"
+                    ),
+                    status_badge=(
+                        "Elevated" if abs(daily_readiness.skin_temp_delta_c) >= 0.5 else None
+                    ),
+                    sparkline=[],
+                )
+            )
+
     return TodayDashboardResponse(
         date=target_date,
         user_id=uid,
@@ -527,6 +660,10 @@ def query_today_dashboard(
         is_complete=coverage >= 50.0,
         resting_hr_bpm=rhr,
         overnight_hrv_ms=overnight_hrv,
+        hr_resolution=("1m" if hr1m_rows else "5m"),
+        stress_resolution=("1m" if has_stress_1m else "30m"),
+        activity_resolution=("1m" if has_act_1m else "15m"),
+        spo2_resolution=("5m" if has_spo2_5m else "hourly"),
         kpis=kpis,
         heart_rate=[
             HrPoint(
@@ -537,6 +674,39 @@ def query_today_dashboard(
             )
             for r in hr_rows
         ],
+        heart_rate_1m=[
+            Hr1mPoint(
+                minute_index=r.minute_index,
+                time_label=_minute_to_hhmm(r.minute_index),
+                ts_utc=r.bucket_ts_utc,
+                avg_bpm=r.avg_bpm,
+                min_bpm=r.min_bpm,
+                max_bpm=r.max_bpm,
+                sample_count=r.sample_count,
+            )
+            for r in hr1m_rows
+        ],
+        skin_temperature=[
+            SkinTempPoint(
+                minute_index=r.minute_index,
+                time_label=_minute_to_hhmm(r.minute_index),
+                ts_utc=r.bucket_ts_utc,
+                temp_c=r.temp_c,
+                flags=r.flags,
+            )
+            for r in skin_rows
+        ],
+        respiratory_rate=[
+            RespiratoryRatePoint(
+                measured_ts_utc=r.measured_ts_utc,
+                time_label=utc_to_local_hhmm(r.measured_ts_utc, r.tz_offset_min),
+                breaths_per_min=r.breaths_per_min,
+                is_event=bool(r.is_event),
+                snr=r.snr,
+            )
+            for r in resp_rows
+        ],
+        daily_readiness=daily_readiness,
         energy=[
             EnergyPoint(
                 slot_index=e.slot_index,

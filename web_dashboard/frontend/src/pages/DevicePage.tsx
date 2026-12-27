@@ -1,10 +1,17 @@
 import type { EChartsCoreOption } from "echarts";
 import { Battery, BatteryCharging, Cpu, Plus, RefreshCw, Terminal, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useDeviceStatus, useSyncStatus, useTriggerSync, useUserDevices } from "../api/client";
+import {
+  useDeviceStatus,
+  useSyncStatus,
+  useTriggerSync,
+  useUpdateSyncInterval,
+  useUserDevices,
+} from "../api/client";
 import type { AssignedDeviceSummary } from "../api/types";
 import { EChartBox } from "../components/charts/EChartBox";
 import { AddWatchModal } from "../components/device/AddWatchModal";
+import { DeviceAlarmsCard } from "../components/device/DeviceAlarmsCard";
 import { RemoveWatchModal } from "../components/device/RemoveWatchModal";
 import { SmartScalesCard } from "../components/device/SmartScalesCard";
 import { WatchConfigCard } from "../components/device/WatchConfigCard";
@@ -33,7 +40,12 @@ export function DevicePage() {
   const { data, isLoading } = useDeviceStatus(30, selectedMac);
   const syncStatus = useSyncStatus();
   const triggerSync = useTriggerSync();
+  const updateSyncInterval = useUpdateSyncInterval();
   const [lookback, setLookback] = useState<string>("auto");
+  const selectedDevice = useMemo(
+    () => userDevices.find((d) => d.device_mac === selectedMac) ?? null,
+    [selectedMac, userDevices],
+  );
 
   const isSyncing = syncStatus.data?.state === "running" || triggerSync.isPending;
 
@@ -179,9 +191,27 @@ export function DevicePage() {
                   )}
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-white/5">
+                <div className="flex items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-white/5 gap-2 flex-wrap">
                   <span>Synced {formatRelativeTime(dev.last_sync_utc)}</span>
                   <div className="flex items-center gap-1.5">
+                    <select
+                      aria-label={`Sync interval for ${dev.device_mac}`}
+                      value={dev.sync_interval_minutes ?? ""}
+                      disabled={updateSyncInterval.isPending}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        updateSyncInterval.mutate({
+                          deviceMac: dev.device_mac,
+                          syncIntervalMinutes: raw ? Number(raw) : null,
+                        });
+                      }}
+                      className="viz-pill rounded-md px-1.5 py-0.5 text-[10px] text-slate-300"
+                    >
+                      <option value="">Default</option>
+                      <option value="15">15m</option>
+                      <option value="30">30m</option>
+                      <option value="60">60m</option>
+                    </select>
                     <button
                       type="button"
                       disabled={isSyncing}
@@ -291,6 +321,8 @@ export function DevicePage() {
           </div>
 
           <WatchConfigCard deviceMac={selectedMac} />
+
+          {selectedDevice?.supports_alarms && <DeviceAlarmsCard deviceMac={selectedMac} />}
 
           <SmartScalesCard />
 

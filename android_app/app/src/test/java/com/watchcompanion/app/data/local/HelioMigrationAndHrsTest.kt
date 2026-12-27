@@ -24,6 +24,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class HelioMigrationAndHrsTest {
     @Test
+    @Suppress("LongMethod")
     fun `migration 7 to 8 creates helio tables and device columns`() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val dbName = "test-helio-mig-${System.nanoTime()}.db"

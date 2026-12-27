@@ -119,6 +119,7 @@ class ChannelV2Reassembler {
 
     data class FeedResult(val message: ChannelV2Message? = null, val ackToSend: ByteArray? = null)
 
+    @Suppress("ReturnCount")
     fun feed(data: ByteArray, crypto: ZeppSessionCrypto?): FeedResult {
         if (data.size < 5 || (data[0].toInt() and 0xFF) != ZeppConstants.CHV2_FRAME_DATA) {
             return FeedResult()

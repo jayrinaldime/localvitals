@@ -51,6 +51,7 @@ data class GdspSegment(val header: GdspHeader, val rawBytes: ByteArray, val crc3
  * Coroutine-based ZeppOS Channel V2, AuthModule2 (B-163 ECDH + o4g), GDSP Mod 75, and
  * control module client running over any [GattTransport] (Android BLE or [FakeGattTransport]).
  */
+@Suppress("ThrowsCount", "LoopWithTooManyJumpStatements")
 class ZeppHelioClient(
     private val transport: GattTransport,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

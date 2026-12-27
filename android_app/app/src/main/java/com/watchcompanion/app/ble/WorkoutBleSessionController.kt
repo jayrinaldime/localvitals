@@ -221,6 +221,7 @@ class WorkoutBleSessionController(private val deps: WorkoutBleSessionDependencie
         }
     }
 
+    @Suppress("CyclomaticComplexMethod")
     private suspend fun runStreamingLoop(userId: Long, sessionUuid: String, sportType: Int) {
         var backoffMs = INITIAL_BACKOFF_MS
         while (!isStopping && _state.value.isActive) {

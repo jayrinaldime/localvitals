@@ -9,6 +9,7 @@ class ZeppCryptoException(message: String, cause: Throwable? = null) : IllegalAr
  * Pure-Kotlin NIST B-163 (`sect163r2`) ECDH over `GF(2^163)`.
  * Matches `core/src/core/ble/zepp/crypto_b163.py` bit-for-bit.
  */
+@Suppress("ThrowsCount", "LoopWithTooManyJumpStatements")
 object B163Ecdh {
     private const val M = 163
     private val POLY: BigInteger = BigInteger.ZERO

@@ -118,6 +118,7 @@ class FakeHelioStrapSimulator(
 
     private var activeGdspDtype: Int? = null
 
+    @Suppress("LongMethod", "CyclomaticComplexMethod")
     private suspend fun handleModuleMessage(moduleId: Int, payload: ByteArray, encrypted: Boolean) {
         when (moduleId) {
             ZeppConstants.MOD_AUTH2 -> {

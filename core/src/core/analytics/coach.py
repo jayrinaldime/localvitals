@@ -11,6 +11,10 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from core.analytics.skin_temp import (
+    SKIN_TEMP_ELEVATED_DELTA_C,
+    compute_skin_temp_baseline,
+)
 from core.db.models import (
     Activity15m,
     BodyWeightLog,
@@ -79,11 +83,7 @@ def _delta(a: list[float], b: list[float]) -> float | None:
 
 
 def _date_bounds(days: int, anchor_date: str | None = None) -> tuple[str, str]:
-    end = (
-        dt.date.fromisoformat(anchor_date)
-        if anchor_date
-        else dt.datetime.now(dt.UTC).date()
-    )
+    end = dt.date.fromisoformat(anchor_date) if anchor_date else dt.datetime.now(dt.UTC).date()
     start = end - dt.timedelta(days=max(1, days) - 1)
     return start.isoformat(), end.isoformat()
 
@@ -503,6 +503,10 @@ def detect_early_illness_spikes(
     hrv_mean = statistics.fmean(hrvs) if len(hrvs) >= 7 else None
     hrv_sd = statistics.stdev(hrvs) if len(hrvs) >= 7 else None
 
+    skin_temp_info = compute_skin_temp_baseline(session, user_id, end_date, window_days=14)
+    skin_baseline_c: float | None = skin_temp_info["baseline_c"]
+    skin_daily_map: dict[str, float] = skin_temp_info["daily_temps_c"]
+
     flagged_dates: list[dict[str, Any]] = []
     for r in ordered[-7:]:
         rhr_spike = (
@@ -520,14 +524,25 @@ def detect_early_illness_spikes(
             and hrv_sd > 0
             and (r.overnight_hrv - hrv_mean) / hrv_sd <= -1.0
         )
-        if rhr_spike or hrv_drop:
+        day_skin_c = skin_daily_map.get(r.date)
+        skin_delta_c = (
+            round(day_skin_c - skin_baseline_c, 2)
+            if day_skin_c is not None and skin_baseline_c is not None
+            else None
+        )
+        skin_temp_spike = bool(
+            skin_delta_c is not None and skin_delta_c >= SKIN_TEMP_ELEVATED_DELTA_C
+        )
+        if rhr_spike or hrv_drop or skin_temp_spike:
             flagged_dates.append(
                 {
                     "local_date": r.date,
                     "resting_hr": r.resting_hr,
                     "overnight_hrv": r.overnight_hrv,
+                    "skin_temp_delta_c": skin_delta_c,
                     "rhr_spike": bool(rhr_spike),
                     "hrv_drop": bool(hrv_drop),
+                    "skin_temp_spike": skin_temp_spike,
                 }
             )
 
@@ -538,6 +553,7 @@ def detect_early_illness_spikes(
         "baseline": {
             "resting_hr_mean": round(rhr_mean, 1) if rhr_mean is not None else None,
             "overnight_hrv_mean": round(hrv_mean, 1) if hrv_mean is not None else None,
+            "skin_temp_baseline_c": skin_baseline_c,
         },
         "recent_flagged_nights": flagged_dates,
     }
@@ -727,8 +743,7 @@ def analyze_post_meal_hr_energy(
     ).all()
     energy_rows = [
         (
-            int(dt.datetime.fromisoformat(d_str).replace(tzinfo=dt.UTC).timestamp())
-            + slot * 300,
+            int(dt.datetime.fromisoformat(d_str).replace(tzinfo=dt.UTC).timestamp()) + slot * 300,
             sc,
         )
         for d_str, slot, sc in energy_raw

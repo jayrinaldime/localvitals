@@ -1034,4 +1034,18 @@
     <string name="tape_part_left_thigh">L Thigh</string>
     <string name="tape_part_right_calf">R Calf</string>
     <string name="tape_part_left_calf">L Calf</string>
+    <string name="helio_auth_key_label">Helio Strap Auth Key (32 hex chars)</string>
+    <string name="helio_auth_key_error">Enter a valid 16-byte hex key (32 characters)</string>
+    <string name="helio_sync_interval_title">Sync Interval</string>
+    <string name="helio_alarms_title">Vibration Alarms</string>
+    <string name="helio_alarms_empty">No alarms configured on strap</string>
+    <string name="helio_alarms_delete_cd">Delete alarm</string>
+    <string name="helio_alarms_hour_label">HH</string>
+    <string name="helio_alarms_minute_label">MM</string>
+    <string name="helio_alarms_label_hint">Label</string>
+    <string name="helio_alarms_add_btn">Add Alarm</string>
+    <string name="helio_metric_skin_temp">Skin Temperature</string>
+    <string name="helio_metric_resp_rate">Respiratory Rate</string>
+    <string name="helio_metric_biocharge">BioCharge</string>
+    <string name="helio_metric_pai">PAI Score</string>
 </resources>

@@ -1,15 +1,10 @@
 # Health Coach Hardware, Metrics & Readiness Reference
 
 ## 1. Hardware Capabilities & Limits
-- **Form Factor:** Screenless band (`HK13_V1.0`, no display)
-- **Supported Genuine Sensors & Metrics:**
-  - **Optical PPG:** Continuous Heart Rate (`5m` slots, configurable `5/10/15/20/30/60m` interval), Timed Hourly SpO2 (`min/max`), Continuous Stress (`30m`), Continuous HRV (`30m`).
-  - **3-Axis Accelerometer:** 15-min Steps/Calories/Distance buckets, Daily Activity Summary (including `running_steps` & `active_seconds`), Sleep & Nap stages (`Deep`, `Light`, `REM`, `Awake`, `Nap`).
-  - **System:** Battery % & charging state, Find Device vibration, elevated-HR alerts.
-  - **Computed:** Energy Score (`BodyBattery`, 288 × `5m` buckets/day from Sleep, HR, HRV, Stress, Steps, Calories, SpO2).
-- **Explicitly Unsupported / Excluded:**
-  - Blood Pressure, Blood Sugar, ECG, Body Temperature, Built-in GPS, Gyroscope, Automatic Workout Recognition, Watchfaces/Screen settings, Alarms, DND, Sedentary/Drink reminders, Audio/Calling.
-  - **One-Key Measurement:** Excluded because SpO2 and Fatigue values are fabricated.
+- **Supported Screenless Bands:**
+  - **`HK13_V1.0` (QWatch Pro):** Continuous HR (`5m` slots), Timed Hourly SpO2 (`min/max`), Stress (`30m`), HRV (`30m`), 15-min Steps/Calories/Distance, Sleep & Nap stages (`Deep`, `Light`, `REM`, `Awake`, `Nap`), Battery %, Find Device vibration. *(No Skin Temp, Respiratory Rate, OSA, PAI, BioCharge, AFib, Auto-Workouts, or Alarms; One-Key Measurement excluded because SpO2/Fatigue are fabricated.)*
+  - **Amazfit Helio Strap (`stuttgartw`):** High-res `1s`/`1m` Continuous HR & Live BLE HRS (`0x2A37`), `1m` Activity/Wear State, `5m` All-Day SpO2 + Overnight OSA/ODI, `1m` Stress, Overnight HRV (`RMSSD` + `SDNN`), `1m` Wrist Skin Temperature (`°C` + 14-day baseline delta), Overnight Respiratory Rate, Daily RHR / Max Exercise HR / PAI / BioCharge Readiness / PPG AFib indicators, Auto-Detected Workouts, Vibration Alarms, and Find Device vibration.
+  - **Computed (All Wearables):** Energy Score (`BodyBattery`, 288 × `5m` buckets/day from Sleep, HR, HRV, Stress, Steps, Calories, SpO2).
 
 ---
 
@@ -29,6 +24,10 @@
 | **Diet & Adaptive TDEE** | Goal-aware calorie/macro targets (`fat_loss`, `lean_bulk`, `recomp`, `maintenance`, `performance`), fixed `0%` (or `50%`) workout eat-back, and Weekly Adaptive TDEE estimated from logged intake and weight change over 14–28 days (`7,700 kcal/kg`). Alcoholic drinks auto-tag `#alcohol` in daily notes. |
 | **Workouts & Strength PRs** | App-started cardio streams 5s HR via `0x77`/`0x78` (Tanaka max HR `208 - 0.7 × age`). Strength tracks Epley 1RM (`w × (1 + r/30)`), `per_hand` `×2` tonnage, double-progression readiness (`ready_to_progress`), and weekly working sets by `muscle_group`/`target_muscle`. |
 | **Recovery Strain** | Compound anomaly flag when `z_RHR ≥ +1.2` AND `z_HRV ≤ -1.2` vs. 30-day baseline. |
+| **Skin Temp Baseline Delta** | Helio Strap wrist thermistor vs. rolling 14-day nocturnal baseline (`°C`). Absolute wrist temp (`~31–35 °C`) varies with ambient air — interpret **delta**, not absolute value. Sustained `+0.5 °C` or higher alongside elevated RHR or suppressed HRV is an early illness/strain warning (not a fever thermometer). |
+| **Overnight Respiratory Rate** | Normal adult sleeping baseline is ~`12–20 breaths/min` and is very stable night-to-night. A `+2 breaths/min` jump above personal baseline alongside skin temp / RHR elevation supports illness/recovery caution. |
+| **PAI & BioCharge** | **PAI** (Personal Activity Intelligence, rolling 7-day score; target `≥ 100` for cardiovascular benefit). **BioCharge** (`0–100`) is the strap's on-device readiness score; cross-check against LocalVitals Energy Score, HRV, and sleep quality. |
+| **OSA / ODI & PPG AFib** | **OSA ODI** (Oxygen Desaturation Index, events/hour) and **PPG AFib** indicators are wellness screening signals only — never diagnose sleep apnea or arrhythmia; recommend clinical evaluation if repeatedly elevated (`ODI ≥ 5` or recurring AFib alerts). |
 
 ---
 

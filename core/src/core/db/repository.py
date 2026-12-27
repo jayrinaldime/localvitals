@@ -10,7 +10,7 @@ import time
 import uuid
 from collections.abc import Iterable
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -21,6 +21,7 @@ from core.ble.discovery import normalize_mac
 from core.db.connection import build_engine, build_session_factory
 from core.db.models import (
     EXPORTABLE_TABLES,
+    Activity1m,
     Activity15m,
     BatteryReading,
     BodyCompositionDetail,
@@ -31,41 +32,60 @@ from core.db.models import (
     BodyTapePreset,
     BodyWeightLog,
     DailyActivitySummary,
+    DailyReadinessMetric,
     DesiredDeviceConfig,
     Device,
+    DeviceAlarm,
     DeviceAlert,
     DeviceAssignment,
     DeviceConfig,
     EnergyScore5m,
+    HeartRate1m,
+    HeartRate1sBlock,
     HeartRate5m,
     HRV30m,
     PointMeasurement,
     RawSyncPayload,
     ScaleSlotMapping,
     ScaleSyncSetting,
+    SkinTemperature1m,
+    SleepRespiratoryRate,
     SleepSegment,
     SleepSession,
     SpO2Hourly,
+    SpO2Reading,
+    Stress1m,
     Stress30m,
     SyncDomainLog,
     SyncRun,
     User,
+    WorkoutHrSample,
+    WorkoutSession,
 )
 
 if TYPE_CHECKING:
     from core.ble.scales.base import ScaleSyncResult
 from core.schemas import (
+    Activity1mDTO,
     Activity15mDTO,
     BatteryReadingDTO,
     DailyActivitySummaryDTO,
+    DailyReadinessMetricDTO,
+    DeviceAlarmDTO,
     DeviceAlertDTO,
     DeviceInfoDTO,
     EnergyScore5mDTO,
+    HeartRate1mDTO,
+    HeartRate1sBlockDTO,
     HeartRate5mDTO,
     HRV30mDTO,
     PointMeasurementDTO,
+    SkinTemperature1mDTO,
+    SleepRespiratoryRateDTO,
     SleepSessionDTO,
     SpO2HourlyDTO,
+    SpO2ReadingDTO,
+    Stress1mDTO,
     Stress30mDTO,
     WriteStats,
 )
@@ -572,6 +592,68 @@ class WatchRepository:
     def get_device(self, device_mac: str) -> Device | None:
         with self.session() as sess:
             return sess.get(Device, normalize_mac(device_mac))
+
+    def set_device_driver_and_interval(
+        self,
+        device_mac: str,
+        *,
+        driver_id: str | None = None,
+        sync_interval_minutes: int | None = None,
+        config_schema_json: str | None = None,
+        name: str | None = None,
+        now_utc: int | None = None,
+    ) -> Device:
+        """Create or update a wearable Device's driver_id, sync_interval_minutes, and schema."""
+        ts = now_utc if now_utc is not None else int(time.time())
+        mac = normalize_mac(device_mac)
+        with self.session() as sess, sess.begin():
+            dev = sess.get(Device, mac)
+            if dev is None:
+                dev = Device(
+                    device_mac=mac,
+                    name=name,
+                    device_type="watch",
+                    driver_id=driver_id,
+                    sync_interval_minutes=sync_interval_minutes,
+                    config_schema_json=config_schema_json,
+                    is_archived=0,
+                    first_seen_utc=ts,
+                    last_seen_utc=ts,
+                )
+                sess.add(dev)
+            else:
+                if name is not None:
+                    dev.name = name
+                if driver_id is not None:
+                    dev.driver_id = driver_id
+                if sync_interval_minutes is not None:
+                    dev.sync_interval_minutes = sync_interval_minutes
+                if config_schema_json is not None:
+                    dev.config_schema_json = config_schema_json
+                dev.last_seen_utc = ts
+            return dev
+
+    def get_device_gdsp_cursors(self, device_mac: str) -> dict[str, int]:
+        """Load persisted per-stream GDSP incremental timestamps (`{stream_hex: ts_utc}`)."""
+        dev = self.get_device(device_mac)
+        if dev is None or not dev.last_gdsp_cursors_json:
+            return {}
+        try:
+            raw = json.loads(dev.last_gdsp_cursors_json)
+            if isinstance(raw, dict):
+                return {str(k): int(v) for k, v in raw.items() if isinstance(v, (int, float))}
+        except (ValueError, TypeError):
+            pass
+        return {}
+
+    def save_device_gdsp_cursors(self, device_mac: str, cursors: dict[str, int]) -> None:
+        """Persist per-stream GDSP incremental timestamps onto `devices.last_gdsp_cursors_json`."""
+        mac = normalize_mac(device_mac)
+        payload = json.dumps(dict(sorted(cursors.items())), sort_keys=True)
+        with self.session() as sess, sess.begin():
+            dev = sess.get(Device, mac)
+            if dev is not None:
+                dev.last_gdsp_cursors_json = payload
 
     def get_latest_local_date(
         self, domain: str, device_mac: str, user_id: int | None = None
@@ -2729,3 +2811,757 @@ class WatchRepository:
                         log.updated_utc = ts
                     updated += 1
         return updated
+
+    # ------------------------------------------------------------------
+    # High-Resolution & New-Biometric Wearable Tables (Epic 25)
+    # ------------------------------------------------------------------
+
+    def upsert_heart_rate_1m(
+        self,
+        records: Iterable[HeartRate1mDTO],
+        fetched_raw: int,
+        skipped_invalid: int,
+        user_id: int | None = None,
+        run_id: int | None = None,
+        payload_sha256: str | None = None,
+    ) -> WriteStats:
+        rec_list = list(records)
+        inserted = updated = unchanged = 0
+        with self.session() as sess, sess.begin():
+            uid_cache: dict[str, int] = {}
+            deduped: dict[tuple[int, str, str, int], HeartRate1mDTO] = {}
+            for r in rec_list:
+                mac = normalize_mac(r.device_mac)
+                if mac not in uid_cache:
+                    uid_cache[mac] = self._resolve_user_id_in_session(sess, mac, user_id)
+                deduped[(uid_cache[mac], mac, r.local_date, r.minute_index)] = r
+
+            for key, r in deduped.items():
+                uid, mac, ldate, minute_idx = key
+                row = sess.get(HeartRate1m, key)
+                if row is None:
+                    sess.add(
+                        HeartRate1m(
+                            user_id=uid,
+                            source_device_mac=mac,
+                            local_date=ldate,
+                            minute_index=minute_idx,
+                            bucket_ts_utc=r.bucket_ts_utc,
+                            tz_offset_min=r.tz_offset_min,
+                            avg_bpm=r.avg_bpm,
+                            min_bpm=r.min_bpm,
+                            max_bpm=r.max_bpm,
+                            sample_count=r.sample_count,
+                            first_sync_run_id=run_id,
+                            last_sync_run_id=run_id,
+                        )
+                    )
+                    inserted += 1
+                elif (
+                    row.avg_bpm != r.avg_bpm
+                    or row.min_bpm != r.min_bpm
+                    or row.max_bpm != r.max_bpm
+                    or row.sample_count != r.sample_count
+                ):
+                    row.avg_bpm = r.avg_bpm
+                    row.min_bpm = r.min_bpm
+                    row.max_bpm = r.max_bpm
+                    row.sample_count = r.sample_count
+                    row.bucket_ts_utc = r.bucket_ts_utc
+                    row.tz_offset_min = r.tz_offset_min
+                    row.last_sync_run_id = run_id
+                    updated += 1
+                else:
+                    unchanged += 1
+            stats = WriteStats(
+                domain="hr_1m",
+                fetched_raw=fetched_raw,
+                valid_records=len(deduped),
+                skipped_invalid=skipped_invalid,
+                inserted=inserted,
+                updated=updated,
+                unchanged=unchanged,
+                payload_sha256=payload_sha256,
+            )
+            if run_id is not None:
+                self._write_domain_log_in_session(sess, run_id, stats)
+        return stats
+
+    def upsert_heart_rate_1s_blocks(
+        self,
+        records: Iterable[HeartRate1sBlockDTO],
+        fetched_raw: int,
+        skipped_invalid: int,
+        user_id: int | None = None,
+        run_id: int | None = None,
+        payload_sha256: str | None = None,
+    ) -> WriteStats:
+        rec_list = list(records)
+        inserted = updated = unchanged = 0
+        with self.session() as sess, sess.begin():
+            uid_cache: dict[str, int] = {}
+            deduped: dict[tuple[int, str, str, int], HeartRate1sBlockDTO] = {}
+            for r in rec_list:
+                mac = normalize_mac(r.device_mac)
+                if mac not in uid_cache:
+                    uid_cache[mac] = self._resolve_user_id_in_session(sess, mac, user_id)
+                deduped[(uid_cache[mac], mac, r.local_date, r.slot_index)] = r
+
+            for key, r in deduped.items():
+                uid, mac, ldate, slot = key
+                row = sess.get(HeartRate1sBlock, key)
+                if row is None:
+                    sess.add(
+                        HeartRate1sBlock(
+                            user_id=uid,
+                            source_device_mac=mac,
+                            local_date=ldate,
+                            slot_index=slot,
+                            start_ts_utc=r.start_ts_utc,
+                            tz_offset_min=r.tz_offset_min,
+                            sample_count=r.sample_count,
+                            bpm_blob=r.bpm_blob,
+                            first_sync_run_id=run_id,
+                            last_sync_run_id=run_id,
+                        )
+                    )
+                    inserted += 1
+                elif (
+                    row.bpm_blob != r.bpm_blob
+                    or row.sample_count != r.sample_count
+                    or row.start_ts_utc != r.start_ts_utc
+                ):
+                    row.start_ts_utc = r.start_ts_utc
+                    row.tz_offset_min = r.tz_offset_min
+                    row.sample_count = r.sample_count
+                    row.bpm_blob = r.bpm_blob
+                    row.last_sync_run_id = run_id
+                    updated += 1
+                else:
+                    unchanged += 1
+            stats = WriteStats(
+                domain="hr_1s_blocks",
+                fetched_raw=fetched_raw,
+                valid_records=len(deduped),
+                skipped_invalid=skipped_invalid,
+                inserted=inserted,
+                updated=updated,
+                unchanged=unchanged,
+                payload_sha256=payload_sha256,
+            )
+            if run_id is not None:
+                self._write_domain_log_in_session(sess, run_id, stats)
+        return stats
+
+    def upsert_activity_1m(
+        self,
+        records: Iterable[Activity1mDTO],
+        fetched_raw: int,
+        skipped_invalid: int,
+        user_id: int | None = None,
+        run_id: int | None = None,
+        payload_sha256: str | None = None,
+    ) -> WriteStats:
+        rec_list = list(records)
+        inserted = updated = unchanged = 0
+        with self.session() as sess, sess.begin():
+            uid_cache: dict[str, int] = {}
+            deduped: dict[tuple[int, str, str, int], Activity1mDTO] = {}
+            for r in rec_list:
+                mac = normalize_mac(r.device_mac)
+                if mac not in uid_cache:
+                    uid_cache[mac] = self._resolve_user_id_in_session(sess, mac, user_id)
+                deduped[(uid_cache[mac], mac, r.local_date, r.minute_index)] = r
+
+            for key, r in deduped.items():
+                uid, mac, ldate, minute_idx = key
+                row = sess.get(Activity1m, key)
+                if row is None:
+                    sess.add(
+                        Activity1m(
+                            user_id=uid,
+                            source_device_mac=mac,
+                            local_date=ldate,
+                            minute_index=minute_idx,
+                            bucket_ts_utc=r.bucket_ts_utc,
+                            tz_offset_min=r.tz_offset_min,
+                            steps=r.steps,
+                            intensity=r.intensity,
+                            category_raw=r.category_raw,
+                            wear_state=r.wear_state,
+                            first_sync_run_id=run_id,
+                            last_sync_run_id=run_id,
+                        )
+                    )
+                    inserted += 1
+                elif (
+                    row.steps != r.steps
+                    or row.intensity != r.intensity
+                    or row.category_raw != r.category_raw
+                    or row.wear_state != r.wear_state
+                ):
+                    row.steps = r.steps
+                    row.intensity = r.intensity
+                    row.category_raw = r.category_raw
+                    row.wear_state = r.wear_state
+                    row.bucket_ts_utc = r.bucket_ts_utc
+                    row.tz_offset_min = r.tz_offset_min
+                    row.last_sync_run_id = run_id
+                    updated += 1
+                else:
+                    unchanged += 1
+            stats = WriteStats(
+                domain="activity_1m",
+                fetched_raw=fetched_raw,
+                valid_records=len(deduped),
+                skipped_invalid=skipped_invalid,
+                inserted=inserted,
+                updated=updated,
+                unchanged=unchanged,
+                payload_sha256=payload_sha256,
+            )
+            if run_id is not None:
+                self._write_domain_log_in_session(sess, run_id, stats)
+        return stats
+
+    def upsert_spo2_readings(
+        self,
+        records: Iterable[SpO2ReadingDTO],
+        fetched_raw: int,
+        skipped_invalid: int,
+        user_id: int | None = None,
+        run_id: int | None = None,
+        payload_sha256: str | None = None,
+    ) -> WriteStats:
+        rec_list = list(records)
+        inserted = updated = unchanged = 0
+        with self.session() as sess, sess.begin():
+            uid_cache: dict[str, int] = {}
+            deduped: dict[tuple[int, str, int], SpO2ReadingDTO] = {}
+            for r in rec_list:
+                mac = normalize_mac(r.device_mac)
+                if mac not in uid_cache:
+                    uid_cache[mac] = self._resolve_user_id_in_session(sess, mac, user_id)
+                deduped[(uid_cache[mac], mac, r.measured_ts_utc)] = r
+
+            for key, r in deduped.items():
+                uid, mac, ts_utc = key
+                row = sess.get(SpO2Reading, key)
+                if row is None:
+                    sess.add(
+                        SpO2Reading(
+                            user_id=uid,
+                            source_device_mac=mac,
+                            measured_ts_utc=ts_utc,
+                            local_date=r.local_date,
+                            tz_offset_min=r.tz_offset_min,
+                            spo2_pct=r.spo2_pct,
+                            source=r.source,
+                            first_sync_run_id=run_id,
+                            last_sync_run_id=run_id,
+                        )
+                    )
+                    inserted += 1
+                elif row.spo2_pct != r.spo2_pct or row.source != r.source:
+                    row.spo2_pct = r.spo2_pct
+                    row.source = r.source
+                    row.local_date = r.local_date
+                    row.tz_offset_min = r.tz_offset_min
+                    row.last_sync_run_id = run_id
+                    updated += 1
+                else:
+                    unchanged += 1
+            stats = WriteStats(
+                domain="spo2_readings",
+                fetched_raw=fetched_raw,
+                valid_records=len(deduped),
+                skipped_invalid=skipped_invalid,
+                inserted=inserted,
+                updated=updated,
+                unchanged=unchanged,
+                payload_sha256=payload_sha256,
+            )
+            if run_id is not None:
+                self._write_domain_log_in_session(sess, run_id, stats)
+        return stats
+
+    def upsert_stress_1m(
+        self,
+        records: Iterable[Stress1mDTO],
+        fetched_raw: int,
+        skipped_invalid: int,
+        user_id: int | None = None,
+        run_id: int | None = None,
+        payload_sha256: str | None = None,
+    ) -> WriteStats:
+        rec_list = list(records)
+        inserted = updated = unchanged = 0
+        with self.session() as sess, sess.begin():
+            uid_cache: dict[str, int] = {}
+            deduped: dict[tuple[int, str, str, int], Stress1mDTO] = {}
+            for r in rec_list:
+                mac = normalize_mac(r.device_mac)
+                if mac not in uid_cache:
+                    uid_cache[mac] = self._resolve_user_id_in_session(sess, mac, user_id)
+                deduped[(uid_cache[mac], mac, r.local_date, r.minute_index)] = r
+
+            for key, r in deduped.items():
+                uid, mac, ldate, minute_idx = key
+                row = sess.get(Stress1m, key)
+                if row is None:
+                    sess.add(
+                        Stress1m(
+                            user_id=uid,
+                            source_device_mac=mac,
+                            local_date=ldate,
+                            minute_index=minute_idx,
+                            bucket_ts_utc=r.bucket_ts_utc,
+                            tz_offset_min=r.tz_offset_min,
+                            stress_value=r.stress_value,
+                            first_sync_run_id=run_id,
+                            last_sync_run_id=run_id,
+                        )
+                    )
+                    inserted += 1
+                elif row.stress_value != r.stress_value:
+                    row.stress_value = r.stress_value
+                    row.bucket_ts_utc = r.bucket_ts_utc
+                    row.tz_offset_min = r.tz_offset_min
+                    row.last_sync_run_id = run_id
+                    updated += 1
+                else:
+                    unchanged += 1
+            stats = WriteStats(
+                domain="stress_1m",
+                fetched_raw=fetched_raw,
+                valid_records=len(deduped),
+                skipped_invalid=skipped_invalid,
+                inserted=inserted,
+                updated=updated,
+                unchanged=unchanged,
+                payload_sha256=payload_sha256,
+            )
+            if run_id is not None:
+                self._write_domain_log_in_session(sess, run_id, stats)
+        return stats
+
+    def upsert_skin_temperature_1m(
+        self,
+        records: Iterable[SkinTemperature1mDTO],
+        fetched_raw: int,
+        skipped_invalid: int,
+        user_id: int | None = None,
+        run_id: int | None = None,
+        payload_sha256: str | None = None,
+    ) -> WriteStats:
+        rec_list = list(records)
+        inserted = updated = unchanged = 0
+        with self.session() as sess, sess.begin():
+            uid_cache: dict[str, int] = {}
+            deduped: dict[tuple[int, str, str, int], SkinTemperature1mDTO] = {}
+            for r in rec_list:
+                mac = normalize_mac(r.device_mac)
+                if mac not in uid_cache:
+                    uid_cache[mac] = self._resolve_user_id_in_session(sess, mac, user_id)
+                deduped[(uid_cache[mac], mac, r.local_date, r.minute_index)] = r
+
+            for key, r in deduped.items():
+                uid, mac, ldate, minute_idx = key
+                row = sess.get(SkinTemperature1m, key)
+                if row is None:
+                    sess.add(
+                        SkinTemperature1m(
+                            user_id=uid,
+                            source_device_mac=mac,
+                            local_date=ldate,
+                            minute_index=minute_idx,
+                            bucket_ts_utc=r.bucket_ts_utc,
+                            tz_offset_min=r.tz_offset_min,
+                            temp_c=r.temp_c,
+                            flags=r.flags,
+                            first_sync_run_id=run_id,
+                            last_sync_run_id=run_id,
+                        )
+                    )
+                    inserted += 1
+                elif abs(row.temp_c - r.temp_c) > 1e-4 or row.flags != r.flags:
+                    row.temp_c = r.temp_c
+                    row.flags = r.flags
+                    row.bucket_ts_utc = r.bucket_ts_utc
+                    row.tz_offset_min = r.tz_offset_min
+                    row.last_sync_run_id = run_id
+                    updated += 1
+                else:
+                    unchanged += 1
+            stats = WriteStats(
+                domain="skin_temperature_1m",
+                fetched_raw=fetched_raw,
+                valid_records=len(deduped),
+                skipped_invalid=skipped_invalid,
+                inserted=inserted,
+                updated=updated,
+                unchanged=unchanged,
+                payload_sha256=payload_sha256,
+            )
+            if run_id is not None:
+                self._write_domain_log_in_session(sess, run_id, stats)
+        return stats
+
+    def upsert_sleep_respiratory_rate(
+        self,
+        records: Iterable[SleepRespiratoryRateDTO],
+        fetched_raw: int,
+        skipped_invalid: int,
+        user_id: int | None = None,
+        run_id: int | None = None,
+        payload_sha256: str | None = None,
+    ) -> WriteStats:
+        rec_list = list(records)
+        inserted = updated = unchanged = 0
+        with self.session() as sess, sess.begin():
+            uid_cache: dict[str, int] = {}
+            deduped: dict[tuple[int, str, int], SleepRespiratoryRateDTO] = {}
+            for r in rec_list:
+                mac = normalize_mac(r.device_mac)
+                if mac not in uid_cache:
+                    uid_cache[mac] = self._resolve_user_id_in_session(sess, mac, user_id)
+                deduped[(uid_cache[mac], mac, r.measured_ts_utc)] = r
+
+            for key, r in deduped.items():
+                uid, mac, ts_utc = key
+                is_ev = 1 if r.is_event else 0
+                row = sess.get(SleepRespiratoryRate, key)
+                if row is None:
+                    sess.add(
+                        SleepRespiratoryRate(
+                            user_id=uid,
+                            source_device_mac=mac,
+                            measured_ts_utc=ts_utc,
+                            local_date=r.local_date,
+                            tz_offset_min=r.tz_offset_min,
+                            breaths_per_min=r.breaths_per_min,
+                            is_event=is_ev,
+                            snr=r.snr,
+                            first_sync_run_id=run_id,
+                            last_sync_run_id=run_id,
+                        )
+                    )
+                    inserted += 1
+                elif (
+                    abs(row.breaths_per_min - r.breaths_per_min) > 1e-4
+                    or row.is_event != is_ev
+                    or row.snr != r.snr
+                ):
+                    row.breaths_per_min = r.breaths_per_min
+                    row.is_event = is_ev
+                    row.snr = r.snr
+                    row.local_date = r.local_date
+                    row.tz_offset_min = r.tz_offset_min
+                    row.last_sync_run_id = run_id
+                    updated += 1
+                else:
+                    unchanged += 1
+            stats = WriteStats(
+                domain="sleep_respiratory_rate",
+                fetched_raw=fetched_raw,
+                valid_records=len(deduped),
+                skipped_invalid=skipped_invalid,
+                inserted=inserted,
+                updated=updated,
+                unchanged=unchanged,
+                payload_sha256=payload_sha256,
+            )
+            if run_id is not None:
+                self._write_domain_log_in_session(sess, run_id, stats)
+        return stats
+
+    def upsert_daily_readiness_metrics(
+        self,
+        records: Iterable[DailyReadinessMetricDTO],
+        fetched_raw: int,
+        skipped_invalid: int,
+        user_id: int | None = None,
+        run_id: int | None = None,
+        payload_sha256: str | None = None,
+    ) -> WriteStats:
+        """Merge non-null daily readiness metrics by (user_id, source_device_mac, local_date)."""
+        rec_list = list(records)
+        inserted = updated = unchanged = 0
+        merge_fields = (
+            "resting_hr_bpm",
+            "max_exercise_hr_bpm",
+            "pai_score",
+            "biocharge_score",
+            "overnight_hrv_rmssd",
+            "overnight_hrv_sdnn",
+            "osa_odi",
+            "osa_score",
+            "afib_event_count",
+            "avg_skin_temp_c",
+            "skin_temp_delta_c",
+        )
+        with self.session() as sess, sess.begin():
+            uid_cache: dict[str, int] = {}
+            merged: dict[tuple[int, str, str], dict[str, Any]] = {}
+            for r in rec_list:
+                mac = normalize_mac(r.device_mac)
+                if mac not in uid_cache:
+                    uid_cache[mac] = self._resolve_user_id_in_session(sess, mac, user_id)
+                key = (uid_cache[mac], mac, r.local_date)
+                entry = merged.setdefault(key, {"updated_utc": r.updated_utc})
+                entry["updated_utc"] = max(int(entry["updated_utc"]), r.updated_utc)
+                for field in merge_fields:
+                    val = getattr(r, field)
+                    if val is not None:
+                        entry[field] = val
+
+            for key, fields in merged.items():
+                uid, mac, ldate = key
+                row = sess.get(DailyReadinessMetric, key)
+                if row is None:
+                    sess.add(
+                        DailyReadinessMetric(
+                            user_id=uid,
+                            source_device_mac=mac,
+                            local_date=ldate,
+                            resting_hr_bpm=fields.get("resting_hr_bpm"),
+                            max_exercise_hr_bpm=fields.get("max_exercise_hr_bpm"),
+                            pai_score=fields.get("pai_score"),
+                            biocharge_score=fields.get("biocharge_score"),
+                            overnight_hrv_rmssd=fields.get("overnight_hrv_rmssd"),
+                            overnight_hrv_sdnn=fields.get("overnight_hrv_sdnn"),
+                            osa_odi=fields.get("osa_odi"),
+                            osa_score=fields.get("osa_score"),
+                            afib_event_count=int(fields.get("afib_event_count", 0)),
+                            avg_skin_temp_c=fields.get("avg_skin_temp_c"),
+                            skin_temp_delta_c=fields.get("skin_temp_delta_c"),
+                            updated_utc=int(fields["updated_utc"]),
+                            last_sync_run_id=run_id,
+                        )
+                    )
+                    inserted += 1
+                else:
+                    changed = False
+                    for field in merge_fields:
+                        if field not in fields:
+                            continue
+                        new_val = fields[field]
+                        old_val = getattr(row, field)
+                        if isinstance(new_val, float) and isinstance(old_val, float):
+                            if abs(new_val - old_val) > 1e-4:
+                                setattr(row, field, new_val)
+                                changed = True
+                        elif old_val != new_val:
+                            setattr(row, field, new_val)
+                            changed = True
+                    if changed:
+                        row.updated_utc = max(row.updated_utc, int(fields["updated_utc"]))
+                        row.last_sync_run_id = run_id
+                        updated += 1
+                    else:
+                        unchanged += 1
+            stats = WriteStats(
+                domain="daily_readiness",
+                fetched_raw=fetched_raw,
+                valid_records=len(merged),
+                skipped_invalid=skipped_invalid,
+                inserted=inserted,
+                updated=updated,
+                unchanged=unchanged,
+                payload_sha256=payload_sha256,
+            )
+            if run_id is not None:
+                self._write_domain_log_in_session(sess, run_id, stats)
+        return stats
+
+    def upsert_device_alarms(
+        self,
+        records: Iterable[DeviceAlarmDTO],
+        fetched_raw: int | None = None,
+        skipped_invalid: int = 0,
+    ) -> WriteStats:
+        rec_list = list(records)
+        inserted = updated = unchanged = 0
+        with self.session() as sess, sess.begin():
+            deduped: dict[tuple[str, int], DeviceAlarmDTO] = {}
+            for r in rec_list:
+                mac = normalize_mac(r.device_mac)
+                deduped[(mac, r.alarm_slot)] = r
+
+            for key, r in deduped.items():
+                mac, slot = key
+                en = 1 if r.enabled else 0
+                sn = 1 if r.snooze else 0
+                row = sess.get(DeviceAlarm, key)
+                if row is None:
+                    sess.add(
+                        DeviceAlarm(
+                            device_mac=mac,
+                            alarm_slot=slot,
+                            hour=r.hour,
+                            minute=r.minute,
+                            repeat_mask=r.repeat_mask,
+                            enabled=en,
+                            snooze=sn,
+                            title=r.title,
+                            desired_state_json=r.desired_state_json,
+                            applied_utc=r.applied_utc,
+                            updated_utc=r.updated_utc,
+                            deleted_utc=r.deleted_utc,
+                        )
+                    )
+                    inserted += 1
+                elif (
+                    row.hour != r.hour
+                    or row.minute != r.minute
+                    or row.repeat_mask != r.repeat_mask
+                    or row.enabled != en
+                    or row.snooze != sn
+                    or row.title != r.title
+                    or row.desired_state_json != r.desired_state_json
+                    or row.applied_utc != r.applied_utc
+                    or row.deleted_utc != r.deleted_utc
+                ):
+                    row.hour = r.hour
+                    row.minute = r.minute
+                    row.repeat_mask = r.repeat_mask
+                    row.enabled = en
+                    row.snooze = sn
+                    row.title = r.title
+                    row.desired_state_json = r.desired_state_json
+                    row.applied_utc = r.applied_utc
+                    row.updated_utc = r.updated_utc
+                    row.deleted_utc = r.deleted_utc
+                    updated += 1
+                else:
+                    unchanged += 1
+            stats = WriteStats(
+                domain="device_alarms",
+                fetched_raw=fetched_raw if fetched_raw is not None else len(rec_list),
+                valid_records=len(deduped),
+                skipped_invalid=skipped_invalid,
+                inserted=inserted,
+                updated=updated,
+                unchanged=unchanged,
+            )
+        return stats
+
+    def get_device_alarms(
+        self,
+        device_mac: str,
+        *,
+        include_deleted: bool = False,
+    ) -> list[DeviceAlarm]:
+        mac = normalize_mac(device_mac)
+        with self.session() as sess:
+            stmt = select(DeviceAlarm).where(DeviceAlarm.device_mac == mac)
+            if not include_deleted:
+                stmt = stmt.where(DeviceAlarm.deleted_utc.is_(None))
+            return list(sess.scalars(stmt.order_by(DeviceAlarm.alarm_slot.asc())).all())
+
+    def upsert_auto_workout_session(
+        self,
+        *,
+        user_id: int,
+        device_mac: str,
+        local_date: str,
+        tz_offset_min: int,
+        workout_type: str,
+        workout_subtype: str,
+        title: str,
+        start_ts_utc: int,
+        end_ts_utc: int,
+        active_duration_sec: int,
+        calories_burned: float | None = None,
+        distance_m: int | None = None,
+        avg_speed_kmh: float | None = None,
+        avg_hr_bpm: int | None = None,
+        max_hr_bpm: int | None = None,
+        min_hr_bpm: int | None = None,
+        notes: str = "",
+        hr_samples: list[tuple[int, int]] | None = None,
+        now_utc: int | None = None,
+    ) -> tuple[int | None, str]:
+        """Insert a wearable auto-detected workout session if no overlapping session exists.
+
+        Returns ``(session_id, status)`` where status is ``"inserted"``, ``"unchanged"``,
+        or ``"skipped_overlap"``.
+        """
+        mac = normalize_mac(device_mac)
+        ts = int(now_utc if now_utc is not None else time.time())
+        end_ts = max(end_ts_utc, start_ts_utc + max(active_duration_sec, 0))
+        with self.session() as sess, sess.begin():
+            # Check for existing overlapping non-deleted sessions for this user
+            existing_rows = list(
+                sess.scalars(
+                    select(WorkoutSession).where(
+                        WorkoutSession.user_id == user_id,
+                        WorkoutSession.deleted_utc.is_(None),
+                        WorkoutSession.start_ts_utc <= end_ts,
+                    )
+                ).all()
+            )
+            for row in existing_rows:
+                row_end = (
+                    row.end_ts_utc
+                    if row.end_ts_utc is not None
+                    else row.start_ts_utc + max(row.active_duration_sec, 60)
+                )
+                # Exact duplicate from same wearable
+                if row.source_device_mac == mac and abs(row.start_ts_utc - start_ts_utc) <= 60:
+                    if hr_samples:
+                        for sample_ts, bpm in hr_samples:
+                            if 30 <= bpm <= 240:
+                                if sess.get(WorkoutHrSample, (row.session_id, sample_ts)) is None:
+                                    sess.add(
+                                        WorkoutHrSample(
+                                            session_id=row.session_id,
+                                            measured_ts_utc=sample_ts,
+                                            bpm=bpm,
+                                        )
+                                    )
+                    return row.session_id, "unchanged"
+                # Overlap check (> 0 seconds overlap with any existing phone/watch workout)
+                overlap_start = max(start_ts_utc, row.start_ts_utc)
+                overlap_end = min(end_ts, row_end)
+                if overlap_end > overlap_start:
+                    return row.session_id, "skipped_overlap"
+
+            session_row = WorkoutSession(
+                user_id=user_id,
+                client_uuid=str(uuid.uuid4()),
+                source_device_mac=mac,
+                local_date=local_date,
+                tz_offset_min=tz_offset_min,
+                workout_type=workout_type,
+                workout_subtype=workout_subtype,
+                title=title,
+                start_ts_utc=start_ts_utc,
+                end_ts_utc=end_ts,
+                active_duration_sec=max(active_duration_sec, 0),
+                calories_burned=calories_burned,
+                calories_source="watch",
+                distance_m=distance_m,
+                avg_speed_kmh=avg_speed_kmh,
+                avg_hr_bpm=avg_hr_bpm,
+                max_hr_bpm=max_hr_bpm,
+                min_hr_bpm=min_hr_bpm,
+                notes=notes,
+                created_utc=ts,
+                updated_utc=ts,
+            )
+            sess.add(session_row)
+            sess.flush()
+            if hr_samples:
+                seen_ts: set[int] = set()
+                for sample_ts, bpm in hr_samples:
+                    if 30 <= bpm <= 240 and sample_ts not in seen_ts:
+                        seen_ts.add(sample_ts)
+                        sess.add(
+                            WorkoutHrSample(
+                                session_id=session_row.session_id,
+                                measured_ts_utc=sample_ts,
+                                bpm=bpm,
+                            )
+                        )
+            return session_row.session_id, "inserted"

@@ -11,13 +11,18 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from core.db.models import (
+    Activity1m,
     Activity15m,
     DailyActivitySummary,
     DeviceAssignment,
+    HeartRate1m,
     HeartRate5m,
     HRV30m,
+    SkinTemperature1m,
     SleepSession,
     SpO2Hourly,
+    SpO2Reading,
+    Stress1m,
     Stress30m,
     User,
 )
@@ -81,6 +86,57 @@ class MergedHrvRow:
     bucket_ts_utc: int
     tz_offset_min: int
     hrv_ms: int
+
+
+@dataclass(slots=True)
+class MergedHr1mRow:
+    local_date: str
+    minute_index: int
+    bucket_ts_utc: int
+    tz_offset_min: int
+    avg_bpm: int
+    min_bpm: int
+    max_bpm: int
+    sample_count: int
+
+
+@dataclass(slots=True)
+class MergedActivity1mRow:
+    local_date: str
+    minute_index: int
+    bucket_ts_utc: int
+    tz_offset_min: int
+    steps: int
+    intensity: int
+    wear_state: str
+
+
+@dataclass(slots=True)
+class MergedStress1mRow:
+    local_date: str
+    minute_index: int
+    bucket_ts_utc: int
+    tz_offset_min: int
+    stress_value: int
+
+
+@dataclass(slots=True)
+class MergedSkinTemp1mRow:
+    local_date: str
+    minute_index: int
+    bucket_ts_utc: int
+    tz_offset_min: int
+    temp_c: float
+    flags: int
+
+
+@dataclass(slots=True)
+class MergedSpO2ReadingRow:
+    local_date: str
+    measured_ts_utc: int
+    tz_offset_min: int
+    spo2_pct: int
+    source: str
 
 
 def resolve_user_in_session(session: Session, user_ref: int | str | None = None) -> User | None:
@@ -361,6 +417,189 @@ def merge_hrv_30m(
         else:  # "max" (default)
             val = max(x.hrv_ms for x in grp)
         out.append(MergedHrvRow(ldate, slot, best.bucket_ts_utc, best.tz_offset_min, val))
+    return out
+
+
+def merge_hr_1m(
+    rows: Sequence[HeartRate1m],
+    strategy: str = "max",
+    priorities: dict[str, int] | None = None,
+) -> list[MergedHr1mRow]:
+    groups: dict[tuple[str, int], list[HeartRate1m]] = defaultdict(list)
+    for r in rows:
+        groups[(r.local_date, r.minute_index)].append(r)
+
+    out: list[MergedHr1mRow] = []
+    for (ldate, m_idx), grp in sorted(groups.items()):
+        if len(grp) == 1:
+            r = grp[0]
+            out.append(
+                MergedHr1mRow(
+                    ldate,
+                    m_idx,
+                    r.bucket_ts_utc,
+                    r.tz_offset_min,
+                    r.avg_bpm,
+                    r.min_bpm,
+                    r.max_bpm,
+                    r.sample_count,
+                )
+            )
+            continue
+        best = min(grp, key=lambda x: _prio(x.source_device_mac, priorities))
+        if strategy == "priority":
+            avg_v, min_v, max_v, cnt = best.avg_bpm, best.min_bpm, best.max_bpm, best.sample_count
+        elif strategy == "average":
+            avg_v = int(round(sum(x.avg_bpm for x in grp) / len(grp)))
+            min_v = min(x.min_bpm for x in grp)
+            max_v = max(x.max_bpm for x in grp)
+            cnt = sum(x.sample_count for x in grp)
+        else:
+            top = max(grp, key=lambda x: (x.avg_bpm, -_prio(x.source_device_mac, priorities)[0]))
+            avg_v = top.avg_bpm
+            min_v = min(x.min_bpm for x in grp)
+            max_v = max(x.max_bpm for x in grp)
+            cnt = max(x.sample_count for x in grp)
+        out.append(
+            MergedHr1mRow(
+                ldate, m_idx, best.bucket_ts_utc, best.tz_offset_min, avg_v, min_v, max_v, cnt
+            )
+        )
+    return out
+
+
+def merge_activity_1m(
+    rows: Sequence[Activity1m],
+    strategy: str = "max",
+    priorities: dict[str, int] | None = None,
+) -> list[MergedActivity1mRow]:
+    groups: dict[tuple[str, int], list[Activity1m]] = defaultdict(list)
+    for r in rows:
+        groups[(r.local_date, r.minute_index)].append(r)
+
+    out: list[MergedActivity1mRow] = []
+    for (ldate, m_idx), grp in sorted(groups.items()):
+        if len(grp) == 1:
+            r = grp[0]
+            out.append(
+                MergedActivity1mRow(
+                    ldate,
+                    m_idx,
+                    r.bucket_ts_utc,
+                    r.tz_offset_min,
+                    r.steps,
+                    r.intensity,
+                    r.wear_state,
+                )
+            )
+            continue
+        best = min(grp, key=lambda x: _prio(x.source_device_mac, priorities))
+        if strategy == "priority":
+            steps, inten, wear = best.steps, best.intensity, best.wear_state
+        elif strategy == "average":
+            steps = int(round(sum(x.steps for x in grp) / len(grp)))
+            inten = int(round(sum(x.intensity for x in grp) / len(grp)))
+            wear = best.wear_state
+        else:
+            steps = max(x.steps for x in grp)
+            inten = max(x.intensity for x in grp)
+            wear = best.wear_state
+        out.append(
+            MergedActivity1mRow(
+                ldate, m_idx, best.bucket_ts_utc, best.tz_offset_min, steps, inten, wear
+            )
+        )
+    return out
+
+
+def merge_stress_1m(
+    rows: Sequence[Stress1m],
+    strategy: str = "max",
+    priorities: dict[str, int] | None = None,
+) -> list[MergedStress1mRow]:
+    groups: dict[tuple[str, int], list[Stress1m]] = defaultdict(list)
+    for r in rows:
+        groups[(r.local_date, r.minute_index)].append(r)
+
+    out: list[MergedStress1mRow] = []
+    for (ldate, m_idx), grp in sorted(groups.items()):
+        if len(grp) == 1:
+            r = grp[0]
+            out.append(
+                MergedStress1mRow(ldate, m_idx, r.bucket_ts_utc, r.tz_offset_min, r.stress_value)
+            )
+            continue
+        best = min(grp, key=lambda x: _prio(x.source_device_mac, priorities))
+        if strategy == "priority":
+            val = best.stress_value
+        elif strategy == "average":
+            val = int(round(sum(x.stress_value for x in grp) / len(grp)))
+        else:
+            val = max(x.stress_value for x in grp)
+        out.append(MergedStress1mRow(ldate, m_idx, best.bucket_ts_utc, best.tz_offset_min, val))
+    return out
+
+
+def merge_skin_temp_1m(
+    rows: Sequence[SkinTemperature1m],
+    strategy: str = "priority",
+    priorities: dict[str, int] | None = None,
+) -> list[MergedSkinTemp1mRow]:
+    groups: dict[tuple[str, int], list[SkinTemperature1m]] = defaultdict(list)
+    for r in rows:
+        groups[(r.local_date, r.minute_index)].append(r)
+
+    out: list[MergedSkinTemp1mRow] = []
+    for (ldate, m_idx), grp in sorted(groups.items()):
+        if len(grp) == 1:
+            r = grp[0]
+            out.append(
+                MergedSkinTemp1mRow(
+                    ldate, m_idx, r.bucket_ts_utc, r.tz_offset_min, r.temp_c, r.flags
+                )
+            )
+            continue
+        best = min(grp, key=lambda x: _prio(x.source_device_mac, priorities))
+        temp_c = (
+            round(sum(x.temp_c for x in grp) / len(grp), 2)
+            if strategy == "average"
+            else best.temp_c
+        )
+        out.append(
+            MergedSkinTemp1mRow(
+                ldate, m_idx, best.bucket_ts_utc, best.tz_offset_min, temp_c, best.flags
+            )
+        )
+    return out
+
+
+def merge_spo2_readings(
+    rows: Sequence[SpO2Reading],
+    strategy: str = "priority",
+    priorities: dict[str, int] | None = None,
+) -> list[MergedSpO2ReadingRow]:
+    groups: dict[int, list[SpO2Reading]] = defaultdict(list)
+    for r in rows:
+        groups[r.measured_ts_utc].append(r)
+
+    out: list[MergedSpO2ReadingRow] = []
+    for ts_utc, grp in sorted(groups.items()):
+        if len(grp) == 1:
+            r = grp[0]
+            out.append(
+                MergedSpO2ReadingRow(r.local_date, ts_utc, r.tz_offset_min, r.spo2_pct, r.source)
+            )
+            continue
+        best = min(grp, key=lambda x: _prio(x.source_device_mac, priorities))
+        if strategy == "average":
+            val = int(round(sum(x.spo2_pct for x in grp) / len(grp)))
+        elif strategy == "max":
+            val = max(x.spo2_pct for x in grp)
+        else:
+            val = best.spo2_pct
+        out.append(
+            MergedSpO2ReadingRow(best.local_date, ts_utc, best.tz_offset_min, val, best.source)
+        )
     return out
 
 

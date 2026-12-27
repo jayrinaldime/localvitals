@@ -35,12 +35,15 @@ from core.db.models import (
     BodyTapePreset,
     BodyWeightLog,
     DailyNote,
+    DailyReadinessMetric,
     DesiredDeviceConfig,
     Device,
+    DeviceAlarm,
     DeviceAssignment,
     DeviceConfig,
     EnergyScore5m,
     FoodItem,
+    HeartRate1m,
     HeartRate5m,
     HRV30m,
     MealCombo,
@@ -49,6 +52,8 @@ from core.db.models import (
     MobileSyncClient,
     NutritionGoal,
     PendingMealPhoto,
+    SkinTemperature1m,
+    SleepRespiratoryRate,
     SleepSegment,
     SleepSession,
     SpO2Hourly,
@@ -65,9 +70,14 @@ from core.schemas import (
     Activity15mDTO,
     BatteryReadingDTO,
     DailyActivitySummaryDTO,
+    DailyReadinessMetricDTO,
+    DeviceAlarmDTO,
+    HeartRate1mDTO,
     HeartRate5mDTO,
     HRV30mDTO,
     PointMeasurementDTO,
+    SkinTemperature1mDTO,
+    SleepRespiratoryRateDTO,
     SleepSessionDTO,
     SpO2HourlyDTO,
     Stress30mDTO,
@@ -332,6 +342,11 @@ class MobileTelemetryPush(_SyncModel):
     point_measurements: list[PointMeasurementDTO] = Field(default_factory=list)
     battery_readings: list[BatteryReadingDTO] = Field(default_factory=list)
     device_configs: list[MobileDeviceConfigItem] = Field(default_factory=list)
+    heart_rate_1m: list[HeartRate1mDTO] = Field(default_factory=list)
+    skin_temperature_1m: list[SkinTemperature1mDTO] = Field(default_factory=list)
+    sleep_respiratory_rate: list[SleepRespiratoryRateDTO] = Field(default_factory=list)
+    daily_readiness_metrics: list[DailyReadinessMetricDTO] = Field(default_factory=list)
+    device_alarms: list[DeviceAlarmDTO] = Field(default_factory=list)
 
 
 class MobileSyncPushRequest(_SyncModel):
@@ -380,6 +395,9 @@ class MobileAssignedWatch(_SyncModel):
     label: str | None = None
     firmware_rev: str | None = None
     hardware_rev: str | None = None
+    driver_id: str | None = None
+    config_schema_json: str | None = None
+    sync_interval_minutes: int | None = None
     priority: int = 100
     last_sync_utc: int | None = None
 
@@ -531,6 +549,11 @@ class MobileSyncPullResponse(_SyncModel):
     hrv_30m: list[MobileHRVItem] = Field(default_factory=list)
     sleep_sessions: list[MobileSleepSessionItem] = Field(default_factory=list)
     battery_readings: list[MobileBatteryItem] = Field(default_factory=list)
+    heart_rate_1m: list[HeartRate1mDTO] = Field(default_factory=list)
+    skin_temperature_1m: list[SkinTemperature1mDTO] = Field(default_factory=list)
+    sleep_respiratory_rate: list[SleepRespiratoryRateDTO] = Field(default_factory=list)
+    daily_readiness_metrics: list[DailyReadinessMetricDTO] = Field(default_factory=list)
+    device_alarms: list[DeviceAlarmDTO] = Field(default_factory=list)
 
 
 # ------------------------------------------------------------------
@@ -1403,6 +1426,49 @@ def apply_mobile_push(
                     )
                 )
 
+        if tel.heart_rate_1m:
+            st = repo.upsert_heart_rate_1m(
+                tel.heart_rate_1m,
+                fetched_raw=len(tel.heart_rate_1m),
+                skipped_invalid=0,
+                user_id=user_id,
+            )
+            accepted["telemetry_rows"] += st.inserted + st.updated
+            affected_dates.update(r.local_date for r in tel.heart_rate_1m)
+        if tel.skin_temperature_1m:
+            st = repo.upsert_skin_temperature_1m(
+                tel.skin_temperature_1m,
+                fetched_raw=len(tel.skin_temperature_1m),
+                skipped_invalid=0,
+                user_id=user_id,
+            )
+            accepted["telemetry_rows"] += st.inserted + st.updated
+            affected_dates.update(r.local_date for r in tel.skin_temperature_1m)
+        if tel.sleep_respiratory_rate:
+            st = repo.upsert_sleep_respiratory_rate(
+                tel.sleep_respiratory_rate,
+                fetched_raw=len(tel.sleep_respiratory_rate),
+                skipped_invalid=0,
+                user_id=user_id,
+            )
+            accepted["telemetry_rows"] += st.inserted + st.updated
+            affected_dates.update(r.local_date for r in tel.sleep_respiratory_rate)
+        if tel.daily_readiness_metrics:
+            st = repo.upsert_daily_readiness_metrics(
+                tel.daily_readiness_metrics,
+                fetched_raw=len(tel.daily_readiness_metrics),
+                skipped_invalid=0,
+                user_id=user_id,
+            )
+            accepted["telemetry_rows"] += st.inserted + st.updated
+            affected_dates.update(r.local_date for r in tel.daily_readiness_metrics)
+        if tel.device_alarms:
+            st = repo.upsert_device_alarms(
+                tel.device_alarms,
+                fetched_raw=len(tel.device_alarms),
+                skipped_invalid=0,
+            )
+            accepted["telemetry_rows"] += st.inserted + st.updated
         if tel.heart_rate_5m:
             st = repo.upsert_heart_rate_5m(
                 tel.heart_rate_5m,
@@ -1589,6 +1655,9 @@ def build_mobile_pull(
             label=assign.label,
             firmware_rev=dev.firmware_rev,
             hardware_rev=dev.hardware_rev,
+            driver_id=dev.driver_id,
+            config_schema_json=dev.config_schema_json,
+            sync_interval_minutes=dev.sync_interval_minutes,
             priority=assign.priority,
             last_sync_utc=last_sync_by_mac.get(dev.device_mac),
         )
@@ -2277,6 +2346,124 @@ def build_mobile_pull(
                 is_push=False,
             )
 
+    hr_1m_items = [
+        HeartRate1mDTO(
+            device_mac=r.source_device_mac,
+            local_date=r.local_date,
+            minute_index=r.minute_index,
+            bucket_ts_utc=r.bucket_ts_utc,
+            tz_offset_min=r.tz_offset_min,
+            avg_bpm=r.avg_bpm,
+            min_bpm=r.min_bpm,
+            max_bpm=r.max_bpm,
+            sample_count=r.sample_count,
+        )
+        for r in session.execute(
+            select(HeartRate1m)
+            .where(
+                HeartRate1m.user_id == user_id,
+                HeartRate1m.local_date >= chunk_start_date,
+                HeartRate1m.local_date <= chunk_end_date,
+            )
+            .order_by(HeartRate1m.local_date.asc(), HeartRate1m.minute_index.asc())
+        ).scalars()
+    ]
+    skin_temp_1m_items = [
+        SkinTemperature1mDTO(
+            device_mac=r.source_device_mac,
+            local_date=r.local_date,
+            minute_index=r.minute_index,
+            bucket_ts_utc=r.bucket_ts_utc,
+            tz_offset_min=r.tz_offset_min,
+            temp_c=r.temp_c,
+            flags=r.flags,
+        )
+        for r in session.execute(
+            select(SkinTemperature1m)
+            .where(
+                SkinTemperature1m.user_id == user_id,
+                SkinTemperature1m.local_date >= chunk_start_date,
+                SkinTemperature1m.local_date <= chunk_end_date,
+            )
+            .order_by(SkinTemperature1m.local_date.asc(), SkinTemperature1m.minute_index.asc())
+        ).scalars()
+    ]
+    resp_rate_items = [
+        SleepRespiratoryRateDTO(
+            device_mac=r.source_device_mac,
+            local_date=r.local_date,
+            measured_ts_utc=r.measured_ts_utc,
+            tz_offset_min=r.tz_offset_min,
+            breaths_per_min=r.breaths_per_min,
+            is_event=bool(r.is_event),
+            snr=r.snr,
+        )
+        for r in session.execute(
+            select(SleepRespiratoryRate)
+            .where(
+                SleepRespiratoryRate.user_id == user_id,
+                SleepRespiratoryRate.local_date >= chunk_start_date,
+                SleepRespiratoryRate.local_date <= chunk_end_date,
+            )
+            .order_by(SleepRespiratoryRate.measured_ts_utc.asc())
+        ).scalars()
+    ]
+    readiness_items = [
+        DailyReadinessMetricDTO(
+            device_mac=r.source_device_mac,
+            local_date=r.local_date,
+            resting_hr_bpm=r.resting_hr_bpm,
+            max_exercise_hr_bpm=r.max_exercise_hr_bpm,
+            pai_score=r.pai_score,
+            biocharge_score=r.biocharge_score,
+            overnight_hrv_rmssd=r.overnight_hrv_rmssd,
+            overnight_hrv_sdnn=r.overnight_hrv_sdnn,
+            osa_odi=r.osa_odi,
+            osa_score=r.osa_score,
+            afib_event_count=r.afib_event_count,
+            avg_skin_temp_c=r.avg_skin_temp_c,
+            skin_temp_delta_c=r.skin_temp_delta_c,
+            updated_utc=r.updated_utc,
+        )
+        for r in session.execute(
+            select(DailyReadinessMetric)
+            .where(
+                DailyReadinessMetric.user_id == user_id,
+                DailyReadinessMetric.local_date >= chunk_start_date,
+                DailyReadinessMetric.local_date <= chunk_end_date,
+            )
+            .order_by(DailyReadinessMetric.local_date.asc())
+        ).scalars()
+    ]
+    alarm_items = (
+        [
+            DeviceAlarmDTO(
+                device_mac=a.device_mac,
+                alarm_slot=a.alarm_slot,
+                hour=a.hour,
+                minute=a.minute,
+                repeat_mask=a.repeat_mask,
+                enabled=bool(a.enabled),
+                snooze=bool(a.snooze),
+                title=a.title,
+                desired_state_json=a.desired_state_json,
+                applied_utc=a.applied_utc,
+                updated_utc=a.updated_utc,
+                deleted_utc=a.deleted_utc,
+            )
+            for a in session.execute(
+                select(DeviceAlarm)
+                .where(
+                    DeviceAlarm.device_mac.in_(active_macs),
+                    DeviceAlarm.updated_utc >= since_utc,
+                )
+                .order_by(DeviceAlarm.device_mac.asc(), DeviceAlarm.alarm_slot.asc())
+            ).scalars()
+        ]
+        if active_macs
+        else []
+    )
+
     sync_version = get_sync_version_token(session, user_id=user_id)
     return MobileSyncPullResponse(
         server_utc=server_utc,
@@ -2319,4 +2506,9 @@ def build_mobile_pull(
         hrv_30m=hrv_items,
         sleep_sessions=sleep_items,
         battery_readings=batt_items,
+        heart_rate_1m=hr_1m_items,
+        skin_temperature_1m=skin_temp_1m_items,
+        sleep_respiratory_rate=resp_rate_items,
+        daily_readiness_metrics=readiness_items,
+        device_alarms=alarm_items,
     )

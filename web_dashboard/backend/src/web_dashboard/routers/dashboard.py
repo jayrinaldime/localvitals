@@ -11,7 +11,7 @@ from core.analytics.metrics import format_duration_min
 from core.analytics.trends import compute_baseline, compute_period_delta, compute_sma
 from core.db.connection import get_sync_version_token
 from core.queries.device import query_meta
-from core.queries.intraday import query_today_dashboard
+from core.queries.intraday import query_hr_1s_window, query_today_dashboard
 from core.queries.merge import resolve_user_in_session
 from core.queries.rollups import (
     aggregate_period_rollups,
@@ -20,6 +20,8 @@ from core.queries.rollups import (
 )
 from core.queries.schemas import (
     DailyMetricRow,
+    Hr1sSample,
+    Hr1sWindowResponse,
     KpiCardData,
     RangeDashboardResponse,
     RangePreset,
@@ -28,6 +30,7 @@ from core.queries.schemas import (
 from web_dashboard.cache import SyncAwareCache
 
 router = APIRouter(prefix="/api/v1/dashboard", tags=["dashboard"])
+intraday_router = APIRouter(prefix="/api/v1/intraday", tags=["intraday"])
 
 RANGE_DAYS: dict[RangePreset, int] = {"7d": 7, "30d": 30, "90d": 90, "1y": 365}
 
@@ -344,4 +347,33 @@ def get_range_dashboard(
             version,
             f"range:{uid}:{range}:{anchor_str}:{include_incomplete}:{step_goal}",
             _compute,
+        )
+
+
+@intraday_router.get("/hr-1s", response_model=Hr1sWindowResponse)
+def get_hr_1s_window(
+    request: Request,
+    start_ts: Annotated[int, Query(description="Window start epoch UTC (seconds)")],
+    end_ts: Annotated[int, Query(description="Window end epoch UTC (seconds)")],
+    user: Annotated[str | None, Query(description="User ID or slug")] = None,
+) -> Hr1sWindowResponse:
+    """Unpack lossless 1 Hz heart rate blocks for an on-demand zoom window."""
+    if end_ts < start_ts:
+        raise HTTPException(status_code=422, detail="end_ts must be >= start_ts")
+    if end_ts - start_ts > 86400:
+        raise HTTPException(status_code=422, detail="Window cannot exceed 24 hours (86400s)")
+    session_factory = request.app.state.session_factory
+    with session_factory() as session:
+        resolved = resolve_user_in_session(session, user)
+        if user is not None and resolved is None:
+            raise HTTPException(status_code=404, detail=f"User profile '{user}' not found")
+        if resolved is None:
+            return Hr1sWindowResponse(start_ts=start_ts, end_ts=end_ts, sample_count=0, samples=[])
+        raw_samples = query_hr_1s_window(session, resolved.user_id, start_ts, end_ts)
+        samples = [Hr1sSample(ts_utc=s["ts_utc"], bpm=s["bpm"]) for s in raw_samples]
+        return Hr1sWindowResponse(
+            start_ts=start_ts,
+            end_ts=end_ts,
+            sample_count=len(samples),
+            samples=samples,
         )

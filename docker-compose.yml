@@ -17,11 +17,14 @@ services:
       TZ: ${TZ:-Asia/Tokyo}
       WATCH_DB_PATH: /app/data/watch_health.db
       WATCH_BACKUP_DIR: /app/data/backups
+      BLE_SECRETS_DIR: ${BLE_SECRETS_DIR:-/app/data/secrets}
     volumes:
       # Host BlueZ D-Bus socket for BLE scanning & GATT connections
       - /var/run/dbus:/var/run/dbus:ro
       # Persistent watch SQLite database & daily backups (shared with web-dashboard)
       - ./data:/app/data
+      # chmod 700 directory for BLE pairing/auth keys (Omron scale, Amazfit Helio Strap)
+      - ./data/secrets:/app/data/secrets
 
   web-dashboard:
     image: ghcr.io/jayrinaldime/localvitals-web-dashboard:latest

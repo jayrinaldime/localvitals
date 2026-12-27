@@ -14,6 +14,25 @@
 | Epic | Title | Stories | Status |
 | --- | --- | --- | --- |
 | [Epic 22](./epic-22-server-lan-auto-discovery/README.md) | Server LAN Auto-Discovery (mDNS / DNS-SD &amp; UDP Fallback) | 3 | `[~]` Ongoing |
+| [Epic 23](./epic-23-helio-strap-protocol-and-decoders/README.md) | Amazfit Helio Strap: Protocol Investigation, Decoders &amp; Clean-Room Spec (Phase 0) | 3 | `[x]` Completed |
+| [Epic 24](./epic-24-helio-strap-core-driver-and-sync-server/README.md) | Amazfit Helio Strap: Core Wearable Driver, Multi-Watch `sync_server` &amp; CLI (Milestone 1) | 3 | `[x]` Completed |
+| [Epic 25](./epic-25-helio-strap-high-res-schema-and-analytics/README.md) | Amazfit Helio Strap: High-Resolution Schema, Auto-Workouts &amp; Analytics (Milestone 2) | 3 | `[x]` Completed |
+| [Epic 26](./epic-26-helio-strap-web-dashboard/README.md) | Amazfit Helio Strap: Web Dashboard Dynamic Controls &amp; High-Res Charts (Milestone 2) | 2 | `[x]` Completed |
+| [Epic 27](./epic-27-helio-strap-android-companion/README.md) | Amazfit Helio Strap: Android Companion App Support (Milestone 2) | 3 | `[x]` Completed |
+
+<details>
+<summary>Amazfit Helio Strap Epic Dependency Flow (Epics 23–27)</summary>
+
+```mermaid
+flowchart LR
+    E23["Epic 23 (Phase 0)<br/>Protocol Decoders,<br/>Spec &amp; Golden Fixtures"] --> E24["Epic 24 (Milestone 1)<br/>Core Driver, Multi-Watch<br/>sync_server &amp; CLI"]
+    E24 --> E25["Epic 25 (Milestone 2)<br/>High-Res Schema,<br/>Auto-Workouts &amp; Coach"]
+    E25 --> E26["Epic 26 (Milestone 2)<br/>Web Dashboard Controls<br/>&amp; High-Res Charts"]
+    E25 --> E27["Epic 27 (Milestone 2)<br/>Android Zepp Driver,<br/>0x2A37 Cardio &amp; UI"]
+    E26 --> E27
+```
+
+</details>
 
 ---
 

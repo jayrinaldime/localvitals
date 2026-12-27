@@ -224,6 +224,20 @@ def get_sync_version_token(session: Session, user_id: int | None = None) -> str:
             ),
             {"uid": user_id},
         ).first()
+        highres_row = session.execute(
+            text(
+                "SELECT "
+                "(SELECT COUNT(*) FROM heart_rate_1m WHERE user_id = :uid), "
+                "(SELECT COUNT(*) FROM heart_rate_1s_blocks WHERE user_id = :uid), "
+                "(SELECT COUNT(*) FROM activity_1m WHERE user_id = :uid), "
+                "(SELECT COUNT(*) FROM spo2_readings WHERE user_id = :uid), "
+                "(SELECT COUNT(*) FROM stress_1m WHERE user_id = :uid), "
+                "(SELECT COUNT(*) FROM skin_temperature_1m WHERE user_id = :uid), "
+                "(SELECT COUNT(*) FROM sleep_respiratory_rate WHERE user_id = :uid), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM daily_readiness_metrics WHERE user_id = :uid)"
+            ),
+            {"uid": user_id},
+        ).first()
     else:
         energy_row = session.execute(
             text("SELECT COALESCE(MAX(computed_utc), 0) FROM energy_scores_5m")
@@ -283,9 +297,30 @@ def get_sync_version_token(session: Session, user_id: int | None = None) -> str:
                 "FROM coach_interventions"
             )
         ).first()
+        highres_row = session.execute(
+            text(
+                "SELECT "
+                "(SELECT COUNT(*) FROM heart_rate_1m), "
+                "(SELECT COUNT(*) FROM heart_rate_1s_blocks), "
+                "(SELECT COUNT(*) FROM activity_1m), "
+                "(SELECT COUNT(*) FROM spo2_readings), "
+                "(SELECT COUNT(*) FROM stress_1m), "
+                "(SELECT COUNT(*) FROM skin_temperature_1m), "
+                "(SELECT COUNT(*) FROM sleep_respiratory_rate), "
+                "(SELECT COALESCE(MAX(updated_utc), 0) FROM daily_readiness_metrics)"
+            )
+        ).first()
 
     cfg_row = session.execute(
         text("SELECT COUNT(*), COALESCE(MAX(updated_utc), 0) FROM device_configs")
+    ).first()
+    alarms_row = session.execute(
+        text(
+            "SELECT SUM(CASE WHEN deleted_utc IS NULL THEN 1 ELSE 0 END), "
+            "COALESCE(MAX(updated_utc), 0), COALESCE(MAX(applied_utc), 0), "
+            "COALESCE(MAX(deleted_utc), 0) "
+            "FROM device_alarms"
+        )
     ).first()
     desired_cfg_row = session.execute(
         text(
@@ -333,6 +368,8 @@ def get_sync_version_token(session: Session, user_id: int | None = None) -> str:
         *(int(v or 0) for v in (workout_row or (0, 0, 0, 0, 0))),
         *(int(v or 0) for v in (tape_row or (0, 0, 0, 0))),
         *(int(v or 0) for v in (intervention_row or (0, 0, 0))),
+        *(int(v or 0) for v in (highres_row or (0, 0, 0, 0, 0, 0, 0, 0))),
+        *(int(v or 0) for v in (alarms_row or (0, 0, 0, 0))),
     ]
     return ":".join(str(p) for p in parts)
 

@@ -53,9 +53,17 @@ export function SessionDetailDrawer({
               {detail?.title || "Workout Session"}
             </h2>
             {detail && (
-              <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
-                {detail.local_date} · {detail.workout_type.toUpperCase()} · {detail.workout_subtype}
-              </p>
+              <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                  {detail.local_date} · {detail.workout_type.toUpperCase()} ·{" "}
+                  {detail.workout_subtype}
+                </p>
+                {detail.source_device_mac && (
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                    Auto-detected
+                  </span>
+                )}
+              </div>
             )}
           </div>
           <div className="flex items-center gap-2">

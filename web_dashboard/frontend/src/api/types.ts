@@ -70,12 +70,68 @@ export interface UserDeleteResponse {
   next_default_user_id: number | null;
 }
 
+export interface ConfigSchemaField {
+  key: string;
+  label: string;
+  type: "bool" | "enum" | "int";
+  options?: Array<number | string>;
+  option_labels?: Record<string, string>;
+  unit?: string;
+  field_id?: number;
+  ftype?: number;
+}
+
+export interface DeviceConfigSchema {
+  driver_id?: string;
+  category?: number;
+  version?: number;
+  fields: ConfigSchemaField[];
+}
+
+export interface DynamicConfigFieldEntry {
+  config_key: string;
+  status: ConfigSyncState;
+  desired: boolean | number | string | null;
+  actual: boolean | number | string | null;
+  desired_updated_utc: number | null;
+  actual_updated_utc: number | null;
+  applied_utc: number | null;
+}
+
+export interface DeviceAlarmItem {
+  device_mac: string;
+  alarm_slot: number;
+  hour: number;
+  minute: number;
+  repeat_mask: number;
+  enabled: boolean;
+  snooze: boolean;
+  title: string;
+  status: ConfigSyncState;
+  applied_utc: number | null;
+  updated_utc: number;
+}
+
+export interface DeviceAlarmUpsertRequest {
+  alarm_slot?: number | null;
+  hour: number;
+  minute: number;
+  repeat_mask: number;
+  enabled: boolean;
+  snooze: boolean;
+  title: string;
+}
+
 export interface AssignedDeviceSummary {
   assignment_id: number;
   device_mac: string;
   user_id: number;
   name: string | null;
   label: string | null;
+  driver_id?: string | null;
+  sync_interval_minutes?: number | null;
+  config_schema?: DeviceConfigSchema | null;
+  supports_alarms?: boolean;
   priority: number;
   preferred_roles: string[];
   is_active: boolean;
@@ -139,6 +195,8 @@ export interface UnassignDeviceResponse {
 export interface DeviceSummary {
   device_mac: string;
   name: string | null;
+  driver_id?: string | null;
+  sync_interval_minutes?: number | null;
   firmware_rev: string | null;
   hardware_rev: string | null;
   last_seen_utc: number | null;
@@ -320,6 +378,46 @@ export interface WorkoutOverlaySession {
   hr_samples: WorkoutOverlayHrSample[];
 }
 
+export interface Hr1mPoint {
+  minute_index: number;
+  time_label: string;
+  ts_utc: number;
+  avg_bpm: number;
+  min_bpm: number;
+  max_bpm: number;
+  sample_count: number;
+}
+
+export interface SkinTempPoint {
+  minute_index: number;
+  time_label: string;
+  ts_utc: number;
+  temp_c: number;
+  flags: number;
+}
+
+export interface RespiratoryRatePoint {
+  measured_ts_utc: number;
+  time_label: string;
+  breaths_per_min: number;
+  is_event: boolean;
+  snr: number | null;
+}
+
+export interface DailyReadinessDto {
+  resting_hr_bpm: number | null;
+  max_exercise_hr_bpm: number | null;
+  pai_score: number | null;
+  biocharge_score: number | null;
+  overnight_hrv_rmssd: number | null;
+  overnight_hrv_sdnn: number | null;
+  osa_odi: number | null;
+  osa_score: number | null;
+  afib_event_count: number;
+  avg_skin_temp_c: number | null;
+  skin_temp_delta_c: number | null;
+}
+
 export interface TodayDashboardResponse {
   date: string;
   user_id: number | null;
@@ -330,13 +428,21 @@ export interface TodayDashboardResponse {
   is_complete: boolean;
   resting_hr_bpm: number | null;
   overnight_hrv_ms: number | null;
+  hr_resolution?: "1m" | "5m";
+  stress_resolution?: "1m" | "30m";
+  activity_resolution?: "1m" | "15m";
+  spo2_resolution?: "5m" | "hourly";
   kpis: KpiCardData[];
   heart_rate: HrPoint[];
+  heart_rate_1m?: Hr1mPoint[];
   energy: EnergyPoint[];
   activity: ActivityPoint[];
   stress: StressPoint[];
   hrv: HrvPoint[];
   spo2: SpO2Point[];
+  skin_temperature?: SkinTempPoint[];
+  respiratory_rate?: RespiratoryRatePoint[];
+  daily_readiness?: DailyReadinessDto | null;
   sleep_sessions: SleepSessionData[];
   point_measurements: PointMeasurementData[];
   alerts: AlertData[];
@@ -625,11 +731,16 @@ export interface WatchConfigUpdateRequest {
   spo2_timed?: SimpleSensorConfigValues;
   stress_continuous?: SimpleSensorConfigValues;
   hrv_continuous?: SimpleSensorConfigValues;
+  fields?: Record<string, boolean | number | string>;
 }
 
 export interface WatchConfigResponse {
   device_mac: string | null;
   device_name: string | null;
+  driver_id?: string | null;
+  sync_interval_minutes?: number | null;
+  config_schema?: DeviceConfigSchema | null;
+  supports_alarms?: boolean;
   overall_status: ConfigSyncState;
   pending_count: number;
   drift_count: number;
@@ -637,6 +748,7 @@ export interface WatchConfigResponse {
   spo2_timed: SimpleSensorConfigEntry;
   stress_continuous: SimpleSensorConfigEntry;
   hrv_continuous: SimpleSensorConfigEntry;
+  fields?: Record<string, DynamicConfigFieldEntry>;
 }
 
 export interface WatchConfigDeleteResponse {

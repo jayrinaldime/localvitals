@@ -36,6 +36,8 @@ class ActiveWatchTarget:
     user_slug: str | None
     assignment_id: int | None
     mqtt_profile_slug: str | None
+    driver_id: str | None = None
+    sync_interval_minutes: int | None = None
 
 
 def backup_sqlite_db(db_url: str, backup_dir: Path, keep_count: int = 7) -> Path | None:
@@ -89,6 +91,7 @@ class WatchSyncDaemon:
         self._first_presence_done = asyncio.Event()
         self._sync_wakeup = asyncio.Event()
         self._sync_missed: dict[str, bool] = {}
+        self._last_sync_attempt_utc: dict[str, float] = {}
         self._last_presence_by_mac: dict[str, PresenceResult] = {}
         self._scale_syncer = ScaleSyncScheduler(
             repo=self._repo,
@@ -148,9 +151,39 @@ class WatchSyncDaemon:
                     user_slug=slug,
                     assignment_id=a.assignment_id,
                     mqtt_profile_slug=mqtt_slug,
+                    driver_id=(dev.driver_id if dev else None),
+                    sync_interval_minutes=(dev.sync_interval_minutes if dev else None),
                 )
             )
         return targets
+
+    def _effective_sync_interval_sec(self, target: ActiveWatchTarget) -> float:
+        if target.sync_interval_minutes is not None and target.sync_interval_minutes > 0:
+            return float(target.sync_interval_minutes * 60)
+        return float(self._settings.sync_interval_sec)
+
+    def _is_target_due(self, target: ActiveWatchTarget, now_utc: float) -> bool:
+        if self._sync_missed.get(target.device_mac):
+            return True
+        last = self._last_sync_attempt_utc.get(target.device_mac)
+        if last is None:
+            return True
+        return (now_utc - last) >= self._effective_sync_interval_sec(target)
+
+    def _next_sync_wait_sec(self, now_utc: float) -> float:
+        targets = self._load_active_targets()
+        if not targets:
+            return float(self._settings.sync_interval_sec)
+        waits: list[float] = []
+        for t in targets:
+            interval = self._effective_sync_interval_sec(t)
+            last = self._last_sync_attempt_utc.get(t.device_mac)
+            if last is None:
+                waits.append(1.0)
+            else:
+                remaining = interval - (now_utc - last)
+                waits.append(max(1.0, remaining))
+        return min(waits)
 
     def touch_heartbeat(self) -> None:
         try:
@@ -218,11 +251,27 @@ class WatchSyncDaemon:
                     self._settings.scan_timeout_sec,
                 )
                 try:
-                    presence = await self._ble.scan_presence(
-                        device_mac=t.device_mac, device_name=t.device_name
+                    try:
+                        presence = await self._ble.scan_presence(
+                            device_mac=t.device_mac,
+                            device_name=t.device_name,
+                            driver_id=t.driver_id,
+                        )
+                    except TypeError:
+                        try:
+                            presence = await self._ble.scan_presence(
+                                device_mac=t.device_mac, device_name=t.device_name
+                            )
+                        except TypeError:
+                            presence = await self._ble.scan_presence()
+                except Exception as exc:
+                    LOGGER.warning(
+                        "Presence scan failed for %s (%s): %s",
+                        t.device_mac,
+                        type(exc).__name__,
+                        exc or repr(exc),
                     )
-                except TypeError:
-                    presence = await self._ble.scan_presence()
+                    presence = PresenceResult(detected=False, checked_at_utc=int(time.time()))
             self._last_presence_by_mac[t.device_mac] = presence
             last_result = presence
             if presence.detected and self._sync_missed.get(t.device_mac):
@@ -243,12 +292,22 @@ class WatchSyncDaemon:
         self.touch_heartbeat()
         return last_result
 
-    async def run_sync_cycle(self, force: bool = False) -> bool:
-        """Sync health data for each detected active watch under its owning user_id."""
+    async def run_sync_cycle(self, force: bool = False, *, now_utc: float | None = None) -> bool:
+        """Sync health data for each due & detected active watch under its owning user_id."""
         targets = self._load_active_targets()
         any_synced = False
+        now = time.time() if now_utc is None else now_utc
 
         for t in targets:
+            if not force and not self._is_target_due(t, now):
+                LOGGER.debug(
+                    "Skipping sync for %s (%s): interval %.0fs not elapsed",
+                    t.device_mac,
+                    t.driver_id or "qcwireless_hk13",
+                    self._effective_sync_interval_sec(t),
+                )
+                continue
+
             prev_p = self._last_presence_by_mac.get(t.device_mac)
             if not force and prev_p is not None and not prev_p.detected:
                 LOGGER.info("Skipping sync for %s: currently undetected (away)", t.device_mac)
@@ -265,10 +324,12 @@ class WatchSyncDaemon:
                     continue
 
                 LOGGER.info(
-                    "Starting scheduled watch sync for %s (profile=%s)...",
+                    "Starting scheduled watch sync for %s (driver=%s, profile=%s)...",
                     t.device_mac,
+                    t.driver_id or "qcwireless_hk13",
                     t.user_slug or "default",
                 )
+                self._last_sync_attempt_utc[t.device_mac] = now
                 try:
                     try:
                         result = await self._ble.sync_watch(
@@ -278,9 +339,20 @@ class WatchSyncDaemon:
                             os_address=t.os_address,
                             user_id=t.user_id,
                             assignment_id=t.assignment_id,
+                            driver_id=t.driver_id,
                         )
                     except TypeError:
-                        result = await self._ble.sync_watch(self._repo)
+                        try:
+                            result = await self._ble.sync_watch(
+                                self._repo,
+                                device_mac=t.device_mac,
+                                device_name=t.device_name,
+                                os_address=t.os_address,
+                                user_id=t.user_id,
+                                assignment_id=t.assignment_id,
+                            )
+                        except TypeError:
+                            result = await self._ble.sync_watch(self._repo)
                     LOGGER.info(
                         "Sync run #%s (%s) finished with status=%s (errors=%s)",
                         result.run_id,
@@ -320,16 +392,25 @@ class WatchSyncDaemon:
         mac = target.device_mac if target else self._settings.watch_mac
         name = target.device_name if target else self._settings.watch_name
         os_addr = target.os_address if target else self._settings.watch_os_address
+        driver_id = target.driver_id if target else None
         ack_slug = target.mqtt_profile_slug if target else None
 
         async with self._ble_lock:
             if command == "find_device":
                 try:
                     ack = await self._ble.find_device(
-                        device_mac=mac, device_name=name, os_address=os_addr
+                        device_mac=mac,
+                        device_name=name,
+                        os_address=os_addr,
+                        driver_id=driver_id,
                     )
                 except TypeError:
-                    ack = await self._ble.find_device()
+                    try:
+                        ack = await self._ble.find_device(
+                            device_mac=mac, device_name=name, os_address=os_addr
+                        )
+                    except TypeError:
+                        ack = await self._ble.find_device()
             elif command == "vibrate":
                 raw_mode = str(payload.get("mode", "")).strip().lower()
                 mode: Literal["notify", "find"] | None = None
@@ -345,12 +426,22 @@ class WatchSyncDaemon:
                         device_mac=mac,
                         device_name=name,
                         os_address=os_addr,
+                        driver_id=driver_id,
                     )
                 except TypeError:
-                    ack = await self._ble.vibrate(
-                        message=str(message) if message is not None else None,
-                        mode=mode,
-                    )
+                    try:
+                        ack = await self._ble.vibrate(
+                            message=str(message) if message is not None else None,
+                            mode=mode,
+                            device_mac=mac,
+                            device_name=name,
+                            os_address=os_addr,
+                        )
+                    except TypeError:
+                        ack = await self._ble.vibrate(
+                            message=str(message) if message is not None else None,
+                            mode=mode,
+                        )
             else:
                 LOGGER.warning("Ignoring unknown MQTT command: %s", command)
                 return
@@ -424,7 +515,8 @@ class WatchSyncDaemon:
                 await self.run_sync_cycle(force=False)
             except Exception:
                 LOGGER.exception("Unhandled error in sync loop")
-            if await self._wait_for_next_sync(self._settings.sync_interval_sec):
+            wait_sec = self._next_sync_wait_sec(time.time())
+            if await self._wait_for_next_sync(wait_sec):
                 break
 
     async def _maintenance_loop(self) -> None:

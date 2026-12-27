@@ -160,6 +160,9 @@ def _ensure_additive_sync_columns(engine: Engine) -> None:
         ("body_height_logs", "deleted_utc", "INTEGER"),
         ("daily_notes", "deleted_utc", "INTEGER"),
         ("desired_device_configs", "deleted_utc", "INTEGER"),
+        ("devices", "config_schema_json", "TEXT"),
+        ("devices", "sync_interval_minutes", "INTEGER"),
+        ("devices", "last_gdsp_cursors_json", "TEXT"),
     ]
     with engine.begin() as conn:
         for table_name, col_name, col_type in alter_specs:

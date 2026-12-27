@@ -150,8 +150,67 @@ class SecureTokenStore(private val dataStore: DataStore<Preferences>, private va
         }
     }
 
+    suspend fun saveDeviceAuthKey(mac: String, keyBytes: ByteArray) {
+        val norm = normalizeMacKey(mac)
+        if (keyBytes.size != DEVICE_AUTH_KEY_BYTES) {
+            throw IllegalArgumentException("Device authKey must be $DEVICE_AUTH_KEY_BYTES bytes")
+        }
+        val payload = cipherProvider.encrypt(keyBytes)
+        val encoder = Base64.getEncoder()
+        dataStore.edit { prefs ->
+            prefs[Keys.deviceAuthKeyIv(norm)] = encoder.encodeToString(payload.iv)
+            prefs[Keys.deviceAuthKeyCt(norm)] = encoder.encodeToString(payload.ciphertext)
+        }
+    }
+
+    suspend fun getDeviceAuthKey(mac: String): ByteArray? {
+        val norm = normalizeMacKey(mac)
+        val prefs = dataStore.data.first()
+        val encodedIv = prefs[Keys.deviceAuthKeyIv(norm)]
+        val encodedCt = prefs[Keys.deviceAuthKeyCt(norm)]
+        if (encodedIv.isNullOrBlank() || encodedCt.isNullOrBlank()) {
+            return null
+        }
+        return try {
+            val decoder = Base64.getDecoder()
+            val iv = decoder.decode(encodedIv)
+            val ct = decoder.decode(encodedCt)
+            val pt = cipherProvider.decrypt(EncryptedPayload(iv = iv, ciphertext = ct))
+            if (pt.size == DEVICE_AUTH_KEY_BYTES) pt else null
+        } catch (_: GeneralSecurityException) {
+            deleteDeviceAuthKey(mac)
+            null
+        } catch (_: IllegalArgumentException) {
+            deleteDeviceAuthKey(mac)
+            null
+        }
+    }
+
+    suspend fun hasDeviceAuthKey(mac: String): Boolean {
+        val norm = normalizeMacKey(mac)
+        val prefs = dataStore.data.first()
+        return !prefs[Keys.deviceAuthKeyCt(norm)].isNullOrBlank() &&
+            !prefs[Keys.deviceAuthKeyIv(norm)].isNullOrBlank()
+    }
+
+    suspend fun deleteDeviceAuthKey(mac: String) {
+        val norm = normalizeMacKey(mac)
+        dataStore.edit { prefs ->
+            prefs.remove(Keys.deviceAuthKeyIv(norm))
+            prefs.remove(Keys.deviceAuthKeyCt(norm))
+        }
+    }
+
+    private fun normalizeMacKey(mac: String): String = mac.uppercase().replace(Regex("[^0-9A-F]"), "")
+
     private object Keys {
         val TOKEN_IV = stringPreferencesKey("token_iv_b64")
         val ENCRYPTED_TOKEN = stringPreferencesKey("token_ct_b64")
+        fun deviceAuthKeyIv(normMac: String) = stringPreferencesKey("dev_auth_iv_$normMac")
+        fun deviceAuthKeyCt(normMac: String) = stringPreferencesKey("dev_auth_ct_$normMac")
+    }
+
+    private companion object {
+        const val DEVICE_AUTH_KEY_BYTES = 16
     }
 }

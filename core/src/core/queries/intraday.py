@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -24,17 +25,25 @@ from core.analytics.metrics import (
 )
 from core.analytics.trends import compute_baseline, compute_polarity
 from core.db.models import (
+    Activity1m,
     Activity15m,
     DailyActivitySummary,
     DailyNote,
+    DailyReadinessMetric,
     DeviceAlert,
     DeviceAssignment,
     EnergyScore5m,
+    HeartRate1m,
+    HeartRate1sBlock,
     HeartRate5m,
     HRV30m,
     PointMeasurement,
+    SkinTemperature1m,
+    SleepRespiratoryRate,
     SleepSession,
     SpO2Hourly,
+    SpO2Reading,
+    Stress1m,
     Stress30m,
     WorkoutHrSample,
     WorkoutSession,
@@ -42,12 +51,17 @@ from core.db.models import (
 from core.queries.device import get_primary_device
 from core.queries.merge import (
     get_user_device_priorities,
+    merge_activity_1m,
     merge_activity_15m,
     merge_daily_activity_summary,
+    merge_hr_1m,
     merge_hr_5m,
     merge_hrv_30m,
+    merge_skin_temp_1m,
     merge_sleep_sessions,
     merge_spo2_hourly,
+    merge_spo2_readings,
+    merge_stress_1m,
     merge_stress_30m,
     resolve_user_in_session,
 )
@@ -55,12 +69,16 @@ from core.queries.rollups import query_daily_rollups
 from core.queries.schemas import (
     ActivityPoint,
     AlertData,
+    DailyReadinessDto,
     EnergyPoint,
+    Hr1mPoint,
     HrPoint,
     HrvPoint,
     KpiCardData,
     KpiDelta,
     PointMeasurementData,
+    RespiratoryRatePoint,
+    SkinTempPoint,
     SleepSegmentData,
     SleepSessionData,
     SpO2Point,
@@ -504,6 +522,134 @@ def query_today_dashboard(
         ),
     ]
 
+    # High-resolution Helio Strap tracks & readiness (additive, empty for HK13-only days)
+    hr1m_rows = merge_hr_1m(
+        session.scalars(
+            select(HeartRate1m)
+            .where(HeartRate1m.user_id == uid, HeartRate1m.local_date == target_date)
+            .order_by(HeartRate1m.minute_index)
+        ).all(),
+        strategy=strategy,
+        priorities=priorities,
+    )
+    has_stress_1m = (
+        session.scalars(
+            select(Stress1m.minute_index)
+            .where(Stress1m.user_id == uid, Stress1m.local_date == target_date)
+            .limit(1)
+        ).first()
+        is not None
+    )
+    has_act_1m = (
+        session.scalars(
+            select(Activity1m.minute_index)
+            .where(Activity1m.user_id == uid, Activity1m.local_date == target_date)
+            .limit(1)
+        ).first()
+        is not None
+    )
+    has_spo2_5m = (
+        session.scalars(
+            select(SpO2Reading.measured_ts_utc)
+            .where(SpO2Reading.user_id == uid, SpO2Reading.local_date == target_date)
+            .limit(1)
+        ).first()
+        is not None
+    )
+    skin_rows = merge_skin_temp_1m(
+        session.scalars(
+            select(SkinTemperature1m)
+            .where(SkinTemperature1m.user_id == uid, SkinTemperature1m.local_date == target_date)
+            .order_by(SkinTemperature1m.minute_index)
+        ).all(),
+        strategy=strategy,
+        priorities=priorities,
+    )
+    resp_rows = list(
+        session.scalars(
+            select(SleepRespiratoryRate)
+            .where(
+                SleepRespiratoryRate.user_id == uid,
+                SleepRespiratoryRate.local_date == target_date,
+            )
+            .order_by(SleepRespiratoryRate.measured_ts_utc)
+        ).all()
+    )
+    readiness_rows = list(
+        session.scalars(
+            select(DailyReadinessMetric).where(
+                DailyReadinessMetric.user_id == uid,
+                DailyReadinessMetric.local_date == target_date,
+            )
+        ).all()
+    )
+    daily_readiness: DailyReadinessDto | None = None
+    if readiness_rows:
+        r_row = readiness_rows[0]
+        if primary_mac is not None:
+            r_row = next(
+                (rr for rr in readiness_rows if rr.source_device_mac == primary_mac),
+                r_row,
+            )
+        daily_readiness = DailyReadinessDto(
+            resting_hr_bpm=r_row.resting_hr_bpm,
+            max_exercise_hr_bpm=r_row.max_exercise_hr_bpm,
+            pai_score=r_row.pai_score,
+            biocharge_score=r_row.biocharge_score,
+            overnight_hrv_rmssd=r_row.overnight_hrv_rmssd,
+            overnight_hrv_sdnn=r_row.overnight_hrv_sdnn,
+            osa_odi=r_row.osa_odi,
+            osa_score=r_row.osa_score,
+            afib_event_count=r_row.afib_event_count,
+            avg_skin_temp_c=r_row.avg_skin_temp_c,
+            skin_temp_delta_c=r_row.skin_temp_delta_c,
+        )
+        if daily_readiness.pai_score is not None:
+            kpis.append(
+                KpiCardData(
+                    key="pai",
+                    title="PAI Score",
+                    value=round(daily_readiness.pai_score, 1),
+                    formatted_value=f"{daily_readiness.pai_score:.0f}",
+                    unit="pts",
+                    subtitle="Personal Activity Intelligence",
+                    status_badge=("Target" if daily_readiness.pai_score >= 100 else None),
+                    sparkline=[],
+                )
+            )
+        if daily_readiness.biocharge_score is not None:
+            kpis.append(
+                KpiCardData(
+                    key="biocharge",
+                    title="BioCharge",
+                    value=float(daily_readiness.biocharge_score),
+                    formatted_value=f"{daily_readiness.biocharge_score}",
+                    unit="/ 100",
+                    subtitle="On-strap readiness score",
+                    sparkline=[],
+                )
+            )
+        if daily_readiness.skin_temp_delta_c is not None:
+            sign = "+" if daily_readiness.skin_temp_delta_c > 0 else ""
+            kpis.append(
+                KpiCardData(
+                    key="skin_temp_delta",
+                    title="Skin Temp Δ",
+                    value=round(daily_readiness.skin_temp_delta_c, 2),
+                    formatted_value=f"{sign}{daily_readiness.skin_temp_delta_c:.2f}",
+                    unit="°C",
+                    subtitle=(
+                        f"{daily_readiness.avg_skin_temp_c:.2f}°C nocturnal avg"
+                        if daily_readiness.avg_skin_temp_c is not None
+                        else "vs 14-day baseline"
+                    ),
+                    status_badge=(
+                        "Elevated" if abs(daily_readiness.skin_temp_delta_c) >= 0.5 else None
+                    ),
+                    sparkline=[],
+                )
+            )
+
     return TodayDashboardResponse(
         date=target_date,
         user_id=uid,
@@ -514,6 +660,10 @@ def query_today_dashboard(
         is_complete=coverage >= 50.0,
         resting_hr_bpm=rhr,
         overnight_hrv_ms=overnight_hrv,
+        hr_resolution=("1m" if hr1m_rows else "5m"),
+        stress_resolution=("1m" if has_stress_1m else "30m"),
+        activity_resolution=("1m" if has_act_1m else "15m"),
+        spo2_resolution=("5m" if has_spo2_5m else "hourly"),
         kpis=kpis,
         heart_rate=[
             HrPoint(
@@ -524,6 +674,39 @@ def query_today_dashboard(
             )
             for r in hr_rows
         ],
+        heart_rate_1m=[
+            Hr1mPoint(
+                minute_index=r.minute_index,
+                time_label=_minute_to_hhmm(r.minute_index),
+                ts_utc=r.bucket_ts_utc,
+                avg_bpm=r.avg_bpm,
+                min_bpm=r.min_bpm,
+                max_bpm=r.max_bpm,
+                sample_count=r.sample_count,
+            )
+            for r in hr1m_rows
+        ],
+        skin_temperature=[
+            SkinTempPoint(
+                minute_index=r.minute_index,
+                time_label=_minute_to_hhmm(r.minute_index),
+                ts_utc=r.bucket_ts_utc,
+                temp_c=r.temp_c,
+                flags=r.flags,
+            )
+            for r in skin_rows
+        ],
+        respiratory_rate=[
+            RespiratoryRatePoint(
+                measured_ts_utc=r.measured_ts_utc,
+                time_label=utc_to_local_hhmm(r.measured_ts_utc, r.tz_offset_min),
+                breaths_per_min=r.breaths_per_min,
+                is_event=bool(r.is_event),
+                snr=r.snr,
+            )
+            for r in resp_rows
+        ],
+        daily_readiness=daily_readiness,
         energy=[
             EnergyPoint(
                 slot_index=e.slot_index,
@@ -647,3 +830,319 @@ def query_today_dashboard(
             for w in workout_rows
         ],
     )
+
+
+def _minute_to_hhmm(minute_index: int) -> str:
+    return f"{minute_index // 60:02d}:{minute_index % 60:02d}"
+
+
+def query_adaptive_intraday(
+    session: Session,
+    target_date: str,
+    user_id: int | None = None,
+) -> dict[str, Any]:
+    """Return resolution-aware intraday series (1m/5m HR, 1m/30m stress, 1m/15m activity,
+    5m/hourly SpO2, 1m skin temp, and overnight respiratory rate) with HK13 fallback.
+    """
+    user = resolve_user_in_session(session, user_id)
+    if user is None:
+        return {
+            "date": target_date,
+            "heart_rate": {"resolution": "5m", "points": []},
+            "stress": {"resolution": "30m", "points": []},
+            "activity": {"resolution": "15m", "points": []},
+            "spo2": {"resolution": "hourly", "points": []},
+            "skin_temperature": {"resolution": "1m", "points": []},
+            "respiratory_rate": {"points": []},
+        }
+
+    uid = user.user_id
+    strategy = user.merge_strategy
+    priorities = get_user_device_priorities(session, uid)
+
+    # Heart Rate: prefer 1m, fallback to 5m
+    hr1m_rows = merge_hr_1m(
+        session.scalars(
+            select(HeartRate1m)
+            .where(HeartRate1m.user_id == uid, HeartRate1m.local_date == target_date)
+            .order_by(HeartRate1m.minute_index)
+        ).all(),
+        strategy=strategy,
+        priorities=priorities,
+    )
+    if hr1m_rows:
+        hr_series: dict[str, Any] = {
+            "resolution": "1m",
+            "points": [
+                {
+                    "minute_index": r.minute_index,
+                    "time_label": _minute_to_hhmm(r.minute_index),
+                    "bucket_ts_utc": r.bucket_ts_utc,
+                    "avg_bpm": r.avg_bpm,
+                    "min_bpm": r.min_bpm,
+                    "max_bpm": r.max_bpm,
+                    "sample_count": r.sample_count,
+                }
+                for r in hr1m_rows
+            ],
+        }
+    else:
+        hr5m_rows = merge_hr_5m(
+            session.scalars(
+                select(HeartRate5m)
+                .where(HeartRate5m.user_id == uid, HeartRate5m.local_date == target_date)
+                .order_by(HeartRate5m.slot_index)
+            ).all(),
+            strategy=strategy,
+            priorities=priorities,
+        )
+        hr_series = {
+            "resolution": "5m",
+            "points": [
+                {
+                    "slot_index": r.slot_index,
+                    "time_label": slot_to_hhmm(r.slot_index, 5),
+                    "bucket_ts_utc": r.bucket_ts_utc,
+                    "avg_bpm": r.bpm,
+                    "min_bpm": r.bpm,
+                    "max_bpm": r.bpm,
+                    "sample_count": 1,
+                }
+                for r in hr5m_rows
+            ],
+        }
+
+    # Stress: prefer 1m, fallback to 30m
+    stress1m_rows = merge_stress_1m(
+        session.scalars(
+            select(Stress1m)
+            .where(Stress1m.user_id == uid, Stress1m.local_date == target_date)
+            .order_by(Stress1m.minute_index)
+        ).all(),
+        strategy=strategy,
+        priorities=priorities,
+    )
+    if stress1m_rows:
+        stress_series: dict[str, Any] = {
+            "resolution": "1m",
+            "points": [
+                {
+                    "minute_index": r.minute_index,
+                    "time_label": _minute_to_hhmm(r.minute_index),
+                    "bucket_ts_utc": r.bucket_ts_utc,
+                    "stress_value": r.stress_value,
+                    "zone": stress_zone_for_value(r.stress_value),
+                }
+                for r in stress1m_rows
+            ],
+        }
+    else:
+        stress30m_rows = merge_stress_30m(
+            session.scalars(
+                select(Stress30m)
+                .where(Stress30m.user_id == uid, Stress30m.local_date == target_date)
+                .order_by(Stress30m.slot_index)
+            ).all(),
+            strategy=strategy,
+            priorities=priorities,
+        )
+        stress_series = {
+            "resolution": "30m",
+            "points": [
+                {
+                    "slot_index": r.slot_index,
+                    "time_label": slot_to_hhmm(r.slot_index, 30),
+                    "bucket_ts_utc": r.bucket_ts_utc,
+                    "stress_value": r.stress_value,
+                    "zone": stress_zone_for_value(r.stress_value),
+                }
+                for r in stress30m_rows
+            ],
+        }
+
+    # Activity: prefer 1m, fallback to 15m
+    act1m_rows = merge_activity_1m(
+        session.scalars(
+            select(Activity1m)
+            .where(Activity1m.user_id == uid, Activity1m.local_date == target_date)
+            .order_by(Activity1m.minute_index)
+        ).all(),
+        strategy=strategy,
+        priorities=priorities,
+    )
+    if act1m_rows:
+        activity_series: dict[str, Any] = {
+            "resolution": "1m",
+            "points": [
+                {
+                    "minute_index": r.minute_index,
+                    "time_label": _minute_to_hhmm(r.minute_index),
+                    "bucket_ts_utc": r.bucket_ts_utc,
+                    "steps": r.steps,
+                    "intensity": r.intensity,
+                    "wear_state": r.wear_state,
+                }
+                for r in act1m_rows
+            ],
+        }
+    else:
+        act15m_rows = merge_activity_15m(
+            session.scalars(
+                select(Activity15m)
+                .where(Activity15m.user_id == uid, Activity15m.local_date == target_date)
+                .order_by(Activity15m.slot_index)
+            ).all(),
+            strategy=strategy,
+            priorities=priorities,
+        )
+        activity_series = {
+            "resolution": "15m",
+            "points": [
+                {
+                    "slot_index": r.slot_index,
+                    "time_label": slot_to_hhmm(r.slot_index, 15),
+                    "bucket_ts_utc": r.bucket_ts_utc,
+                    "steps": r.steps,
+                    "calories": r.calories,
+                    "distance_m": r.distance_m,
+                }
+                for r in act15m_rows
+            ],
+        }
+
+    # SpO2: prefer 5m readings, fallback to hourly
+    spo2_read_rows = merge_spo2_readings(
+        session.scalars(
+            select(SpO2Reading)
+            .where(SpO2Reading.user_id == uid, SpO2Reading.local_date == target_date)
+            .order_by(SpO2Reading.measured_ts_utc)
+        ).all(),
+        strategy=strategy,
+        priorities=priorities,
+    )
+    if spo2_read_rows:
+        spo2_series: dict[str, Any] = {
+            "resolution": "5m",
+            "points": [
+                {
+                    "measured_ts_utc": r.measured_ts_utc,
+                    "time_label": utc_to_local_hhmm(r.measured_ts_utc, r.tz_offset_min),
+                    "spo2_pct": r.spo2_pct,
+                    "source": r.source,
+                }
+                for r in spo2_read_rows
+            ],
+        }
+    else:
+        spo2_hr_rows = merge_spo2_hourly(
+            session.scalars(
+                select(SpO2Hourly)
+                .where(SpO2Hourly.user_id == uid, SpO2Hourly.local_date == target_date)
+                .order_by(SpO2Hourly.hour_index)
+            ).all(),
+            strategy=strategy,
+            priorities=priorities,
+        )
+        spo2_series = {
+            "resolution": "hourly",
+            "points": [
+                {
+                    "hour_index": r.hour_index,
+                    "time_label": f"{r.hour_index:02d}:00",
+                    "bucket_ts_utc": r.bucket_ts_utc,
+                    "min_spo2": r.min_spo2,
+                    "max_spo2": r.max_spo2,
+                }
+                for r in spo2_hr_rows
+            ],
+        }
+
+    # Skin temperature (1m, Helio-specific)
+    skin_rows = merge_skin_temp_1m(
+        session.scalars(
+            select(SkinTemperature1m)
+            .where(SkinTemperature1m.user_id == uid, SkinTemperature1m.local_date == target_date)
+            .order_by(SkinTemperature1m.minute_index)
+        ).all(),
+        strategy=strategy,
+        priorities=priorities,
+    )
+    skin_series: dict[str, Any] = {
+        "resolution": "1m",
+        "points": [
+            {
+                "minute_index": r.minute_index,
+                "time_label": _minute_to_hhmm(r.minute_index),
+                "bucket_ts_utc": r.bucket_ts_utc,
+                "temp_c": r.temp_c,
+                "flags": r.flags,
+            }
+            for r in skin_rows
+        ],
+    }
+
+    # Overnight respiratory rate
+    resp_rows = list(
+        session.scalars(
+            select(SleepRespiratoryRate)
+            .where(
+                SleepRespiratoryRate.user_id == uid,
+                SleepRespiratoryRate.local_date == target_date,
+            )
+            .order_by(SleepRespiratoryRate.measured_ts_utc)
+        ).all()
+    )
+    resp_series: dict[str, Any] = {
+        "points": [
+            {
+                "measured_ts_utc": r.measured_ts_utc,
+                "time_label": utc_to_local_hhmm(r.measured_ts_utc, r.tz_offset_min),
+                "breaths_per_min": r.breaths_per_min,
+                "is_event": bool(r.is_event),
+                "snr": r.snr,
+            }
+            for r in resp_rows
+        ]
+    }
+
+    return {
+        "date": target_date,
+        "heart_rate": hr_series,
+        "stress": stress_series,
+        "activity": activity_series,
+        "spo2": spo2_series,
+        "skin_temperature": skin_series,
+        "respiratory_rate": resp_series,
+    }
+
+
+def query_hr_1s_window(
+    session: Session,
+    user_id: int,
+    start_ts_utc: int,
+    end_ts_utc: int,
+) -> list[dict[str, int]]:
+    """Unpack lossless 1 Hz heart_rate_1s_blocks for [start_ts_utc, end_ts_utc]."""
+    if end_ts_utc < start_ts_utc:
+        return []
+    blocks = list(
+        session.scalars(
+            select(HeartRate1sBlock)
+            .where(
+                HeartRate1sBlock.user_id == user_id,
+                HeartRate1sBlock.start_ts_utc >= start_ts_utc - 300,
+                HeartRate1sBlock.start_ts_utc <= end_ts_utc,
+            )
+            .order_by(HeartRate1sBlock.start_ts_utc)
+        ).all()
+    )
+    samples_by_ts: dict[int, int] = {}
+    for blk in blocks:
+        blob = blk.bpm_blob[: blk.sample_count]
+        base = blk.start_ts_utc
+        for offset, bpm in enumerate(blob):
+            ts = base + offset
+            if start_ts_utc <= ts <= end_ts_utc and 30 <= bpm <= 240:
+                if ts not in samples_by_ts or bpm > samples_by_ts[ts]:
+                    samples_by_ts[ts] = bpm
+    return [{"ts_utc": ts, "bpm": bpm} for ts, bpm in sorted(samples_by_ts.items())]

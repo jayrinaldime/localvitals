@@ -550,6 +550,7 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
         DietSyncHandler.mergePulledPage(database, userId, page, deps.mealPhotoStorage)
         WorkoutSyncHandler.mergePulledPage(database, userId, page)
         BodyMeasurementSyncHandler.mergePulledPage(database, userId, page)
+        HelioSyncHandler.mergePull(database, userId, page)
     }
 
     private suspend fun mergeTelemetryPage(userId: Long, page: MobileSyncPullResponseDto) {
@@ -645,7 +646,10 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
                     isArchived = false,
                     firstSeenUtc = existing?.firstSeenUtc ?: now,
                     lastSeenUtc = maxOf(existing?.lastSeenUtc ?: 0L, watch.lastSyncUtc ?: now),
-                    lastServerWatchSyncUtc = watch.lastSyncUtc ?: existing?.lastServerWatchSyncUtc
+                    lastServerWatchSyncUtc = watch.lastSyncUtc ?: existing?.lastServerWatchSyncUtc,
+                    driverId = watch.driverId ?: existing?.driverId,
+                    configSchemaJson = watch.configSchemaJson ?: existing?.configSchemaJson,
+                    syncIntervalMinutes = watch.syncIntervalMinutes ?: existing?.syncIntervalMinutes
                 )
             )
             profileDao.upsertDeviceAssignment(

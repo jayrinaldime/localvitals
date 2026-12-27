@@ -1,6 +1,6 @@
 # Story 27.1: Pure-Kotlin `ZeppHelioDriver` &amp; Android Keystore `authKey` Storage
 
-**Status:** `[ ]` Todo  
+**Status:** `[x]` Completed  
 **Scope:** `android_app/`
 
 ## Goal
@@ -23,4 +23,4 @@ Mirror the `core/` wearable driver abstraction in pure Kotlin (`ble/protocol/zep
 - `./gradlew ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug`.
 
 ## Evidence &amp; Artifacts
-- *(To be populated in `epics/epic-27-helio-strap-android-companion/artifacts/`.)*
+- [`artifacts/story-27.1-zepp-protocol-verification.md`](./artifacts/story-27.1-zepp-protocol-verification.md)

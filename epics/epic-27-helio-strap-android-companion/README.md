@@ -1,6 +1,6 @@
 # Epic 27: Amazfit Helio Strap — Android Companion App Support (Milestone 2)
 
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Goal
 Bring full local BLE Amazfit Helio Strap support to **`android_app/`** alongside `HK13_XXXX`—implementing a pure-Kotlin `ZeppHelioDriver` (NIST B-163 ECDH, Channel V2, `o4g` AES-128-ECB, GDSP Mod `75`) with Android Keystore `authKey` storage, Room + mobile sync for high-res &amp; new biometric metrics, standard BLE HRS `0x2A37` 1 Hz live cardio HR streaming, and driver-aware Watch Settings, Alarms, and Charts UI.
@@ -23,9 +23,9 @@ flowchart LR
 
 | Story | Scope | Title | Status |
 | --- | --- | --- | --- |
-| [Story 27.1](./story-27.1-android-zepp-ble-driver-and-keystore-auth.md) | `android_app/` | Pure-Kotlin `ZeppHelioDriver` (B-163 ECDH, Channel V2, GDSP Mod `75`), `WearableDriverRegistry` &amp; Keystore `authKey` | `[ ]` Todo |
-| [Story 27.2](./story-27.2-android-room-high-res-sync-and-live-2a37-cardio.md) | `android_app/`, `core/` | Room Migration, Mobile Push/Pull for High-Res &amp; New Metrics &amp; `0x2A37` 1 Hz Live Cardio HR | `[ ]` Todo |
-| [Story 27.3](./story-27.3-android-helio-pairing-settings-alarms-and-charts.md) | `android_app/` | Settings → Watch Pairing/Key Setup, Dynamic Helio Settings &amp; Alarms UI, and Skin Temp / High-Res Detail Charts | `[ ]` Todo |
+| [Story 27.1](./story-27.1-android-zepp-ble-driver-and-keystore-auth.md) | `android_app/` | Pure-Kotlin `ZeppHelioDriver` (B-163 ECDH, Channel V2, GDSP Mod `75`), `WearableDriverRegistry` &amp; Keystore `authKey` | `[x]` Completed |
+| [Story 27.2](./story-27.2-android-room-high-res-sync-and-live-2a37-cardio.md) | `android_app/`, `core/` | Room Migration, Mobile Push/Pull for High-Res &amp; New Metrics &amp; `0x2A37` 1 Hz Live Cardio HR | `[x]` Completed |
+| [Story 27.3](./story-27.3-android-helio-pairing-settings-alarms-and-charts.md) | `android_app/` | Settings → Watch Pairing/Key Setup, Dynamic Helio Settings &amp; Alarms UI, and Skin Temp / High-Res Detail Charts | `[x]` Completed |
 
 ---
 

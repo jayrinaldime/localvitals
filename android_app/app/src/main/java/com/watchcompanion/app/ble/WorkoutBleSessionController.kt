@@ -5,6 +5,8 @@ import com.watchcompanion.app.ble.protocol.LiveWorkoutTelemetryParser
 import com.watchcompanion.app.ble.protocol.WorkoutAction
 import com.watchcompanion.app.ble.protocol.WorkoutControlCommand
 import com.watchcompanion.app.ble.protocol.WorkoutSportType
+import com.watchcompanion.app.ble.protocol.zepp.GdspCodecs
+import com.watchcompanion.app.ble.protocol.zepp.ZeppConstants
 import com.watchcompanion.app.ble.transport.GattTransport
 import com.watchcompanion.app.ble.transport.GattTransportFactory
 import com.watchcompanion.app.ble.transport.WatchProtocolClient
@@ -240,20 +242,37 @@ class WorkoutBleSessionController(private val deps: WorkoutBleSessionDependencie
                 _state.update { it.copy(connectionState = WorkoutBleConnectionState.CONNECTED) }
 
                 coroutineScope {
-                    val collectJob = launch(start = CoroutineStart.UNDISPATCHED) {
-                        transport.notifications
-                            .filter { it.characteristicUuid == BleConstants.UART_NOTIFY_UUID }
-                            .collect { note ->
-                                handleNotification(userId, sessionUuid, note.payload)
-                            }
-                    }
+                    val isHelioStrap = device.driverId == ZeppConstants.DRIVER_ID_ZEPP_HELIO_STRAP
+                    if (isHelioStrap) {
+                        transport.enableNotifications(
+                            ZeppConstants.STD_HRS_SERVICE_UUID,
+                            ZeppConstants.CHAR_STD_HR_LIVE,
+                            true
+                        )
+                        val collectJob = launch(start = CoroutineStart.UNDISPATCHED) {
+                            transport.notifications
+                                .filter { it.characteristicUuid == ZeppConstants.CHAR_STD_HR_LIVE }
+                                .collect { note ->
+                                    handleBleHrsNotification(userId, sessionUuid, note.payload)
+                                }
+                        }
+                        collectJob.join()
+                    } else {
+                        val collectJob = launch(start = CoroutineStart.UNDISPATCHED) {
+                            transport.notifications
+                                .filter { it.characteristicUuid == BleConstants.UART_NOTIFY_UUID }
+                                .collect { note ->
+                                    handleNotification(userId, sessionUuid, note.payload)
+                                }
+                        }
 
-                    val initialAction = if (_state.value.isPaused) WorkoutAction.PAUSE else WorkoutAction.START
-                    client.send16bFireAndForget(
-                        BleConstants.CMD_WORKOUT_CONTROL,
-                        WorkoutControlCommand.buildPayload(initialAction, sportType)
-                    )
-                    collectJob.join()
+                        val initialAction = if (_state.value.isPaused) WorkoutAction.PAUSE else WorkoutAction.START
+                        client.send16bFireAndForget(
+                            BleConstants.CMD_WORKOUT_CONTROL,
+                            WorkoutControlCommand.buildPayload(initialAction, sportType)
+                        )
+                        collectJob.join()
+                    }
                 }
 
                 // Notifications flow completed unexpectedly -> treat as disconnect unless stopping
@@ -282,6 +301,37 @@ class WorkoutBleSessionController(private val deps: WorkoutBleSessionDependencie
                 delay(backoffMs)
                 backoffMs = (backoffMs * 2).coerceAtMost(MAX_BACKOFF_MS)
             }
+        }
+    }
+
+    private suspend fun handleBleHrsNotification(userId: Long, sessionUuid: String, payload: ByteArray) {
+        val sample = GdspCodecs.decodeBleHeartRate0x2A37(payload) ?: return
+        val nowUtc = deps.clock.nowEpochSeconds()
+        val zone = HrZoneCalculator.computeZone(sample.bpm, activeMaxHr)
+        _state.update { current ->
+            val updatedHistory = (current.hrHistory + LiveHrPoint(nowUtc, sample.bpm)).takeLast(MAX_HISTORY_POINTS)
+            current.copy(
+                connectionState = WorkoutBleConnectionState.CONNECTED,
+                bpm = sample.bpm,
+                hrZone = zone,
+                hrHistory = updatedHistory
+            )
+        }
+        val lastSaved = lastSampleSavedTsUtc
+        if (lastSaved == null || nowUtc - lastSaved >= HR_SAMPLE_CADENCE_SEC) {
+            lastSampleSavedTsUtc = nowUtc
+            deps.workoutDao.insertHrSamplesIgnore(
+                listOf(
+                    WorkoutHrSampleEntity(
+                        userId = userId,
+                        sessionClientUuid = sessionUuid,
+                        measuredTsUtc = nowUtc,
+                        bpm = sample.bpm,
+                        hrZone = zone,
+                        syncState = SyncState.PENDING_PUSH
+                    )
+                )
+            )
         }
     }
 

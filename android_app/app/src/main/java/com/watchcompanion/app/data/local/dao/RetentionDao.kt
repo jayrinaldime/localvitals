@@ -71,6 +71,18 @@ interface RetentionDao {
     )
     suspend fun pruneWorkoutSessions(cutoffDate: String): Int
 
+    @Query("DELETE FROM heart_rate_1m WHERE sync_state = '${SyncState.SYNCED}' AND local_date < :cutoffDate")
+    suspend fun pruneHeartRate1m(cutoffDate: String): Int
+
+    @Query("DELETE FROM skin_temperature_1m WHERE sync_state = '${SyncState.SYNCED}' AND local_date < :cutoffDate")
+    suspend fun pruneSkinTemperature1m(cutoffDate: String): Int
+
+    @Query("DELETE FROM sleep_respiratory_rate WHERE sync_state = '${SyncState.SYNCED}' AND local_date < :cutoffDate")
+    suspend fun pruneSleepRespiratoryRate(cutoffDate: String): Int
+
+    @Query("DELETE FROM daily_readiness_metrics WHERE sync_state = '${SyncState.SYNCED}' AND local_date < :cutoffDate")
+    suspend fun pruneDailyReadinessMetrics(cutoffDate: String): Int
+
     @Transaction
     suspend fun pruneSyncedTelemetryBefore(cutoffDate: String, cutoffEpochSeconds: Long): Int =
         pruneHeartRate5m(cutoffDate) +
@@ -85,5 +97,9 @@ interface RetentionDao {
             pruneWorkoutHrSamples(cutoffEpochSeconds) +
             pruneWorkoutSets(cutoffDate) +
             pruneWorkoutSessionItems(cutoffDate) +
-            pruneWorkoutSessions(cutoffDate)
+            pruneWorkoutSessions(cutoffDate) +
+            pruneHeartRate1m(cutoffDate) +
+            pruneSkinTemperature1m(cutoffDate) +
+            pruneSleepRespiratoryRate(cutoffDate) +
+            pruneDailyReadinessMetrics(cutoffDate)
 }

@@ -1,6 +1,6 @@
 # Story 27.2: Room High-Res Sync &amp; `0x2A37` 1 Hz Live Cardio HR
 
-**Status:** `[ ]` Todo  
+**Status:** `[x]` Completed  
 **Scope:** `android_app/`, `core/src/core/sync/mobile.py`
 
 ## Goal
@@ -21,4 +21,4 @@ Extend Android Room persistence and bidirectional mobile sync for Helio Strap's 
 - `./gradlew ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug` &amp; `uv run pytest core/ web_dashboard/`.
 
 ## Evidence &amp; Artifacts
-- *(To be populated in `epics/epic-27-helio-strap-android-companion/artifacts/`.)*
+- [`artifacts/story-27.2-room-sync-and-2a37-verification.md`](./artifacts/story-27.2-room-sync-and-2a37-verification.md)

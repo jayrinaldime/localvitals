@@ -1,6 +1,6 @@
 # Story 27.3: Android Helio Pairing, Dynamic Settings, Alarms &amp; New Metric Charts UI
 
-**Status:** `[ ]` Todo  
+**Status:** `[x]` Completed  
 **Scope:** `android_app/`
 
 ## Goal
@@ -22,4 +22,4 @@ Update `Settings → Watch`, `Today`, and `MetricDetailScreen` in `android_app/`
 - `./gradlew ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug`.
 
 ## Evidence &amp; Artifacts
-- *(To be populated in `epics/epic-27-helio-strap-android-companion/artifacts/`.)*
+- [`artifacts/story-27.3-ui-helpers-and-alarms-verification.md`](./artifacts/story-27.3-ui-helpers-and-alarms-verification.md)

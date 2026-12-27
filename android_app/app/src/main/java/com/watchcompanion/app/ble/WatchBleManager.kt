@@ -82,7 +82,10 @@ class WatchBleManager(private val deps: WatchBleManagerDependencies) {
             isArchived = false,
             firstSeenUtc = existing?.firstSeenUtc ?: now,
             lastSeenUtc = now,
-            lastServerWatchSyncUtc = existing?.lastServerWatchSyncUtc
+            lastServerWatchSyncUtc = existing?.lastServerWatchSyncUtc,
+            driverId = scanned.driverId,
+            configSchemaJson = existing?.configSchemaJson,
+            syncIntervalMinutes = existing?.syncIntervalMinutes
         )
         profileDao.upsertDevice(device)
         profileDao.upsertDeviceAssignment(

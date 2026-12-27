@@ -82,7 +82,13 @@ data class DeviceEntity(
     @ColumnInfo(name = "last_seen_utc")
     val lastSeenUtc: Long,
     @ColumnInfo(name = "last_server_watch_sync_utc")
-    val lastServerWatchSyncUtc: Long? = null
+    val lastServerWatchSyncUtc: Long? = null,
+    @ColumnInfo(name = "driver_id")
+    val driverId: String? = null,
+    @ColumnInfo(name = "config_schema_json")
+    val configSchemaJson: String? = null,
+    @ColumnInfo(name = "sync_interval_minutes")
+    val syncIntervalMinutes: Int? = null
 )
 
 @Entity(

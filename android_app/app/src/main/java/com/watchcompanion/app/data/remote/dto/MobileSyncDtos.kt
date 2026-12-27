@@ -368,7 +368,17 @@ data class MobileTelemetryPushDto(
     @SerialName("battery_readings")
     val batteryReadings: List<BatteryReadingPushDto> = emptyList(),
     @SerialName("device_configs")
-    val deviceConfigs: List<MobileDeviceConfigDto> = emptyList()
+    val deviceConfigs: List<MobileDeviceConfigDto> = emptyList(),
+    @SerialName("heart_rate_1m")
+    val heartRate1m: List<MobileHeartRate1mDto> = emptyList(),
+    @SerialName("skin_temperature_1m")
+    val skinTemperature1m: List<MobileSkinTemperature1mDto> = emptyList(),
+    @SerialName("sleep_respiratory_rate")
+    val sleepRespiratoryRate: List<MobileSleepRespiratoryRateDto> = emptyList(),
+    @SerialName("daily_readiness_metrics")
+    val dailyReadinessMetrics: List<MobileDailyReadinessMetricDto> = emptyList(),
+    @SerialName("device_alarms")
+    val deviceAlarms: List<MobileDeviceAlarmDto> = emptyList()
 )
 
 @Serializable
@@ -669,6 +679,12 @@ data class MobileAssignedWatchDto(
     val firmwareRev: String? = null,
     @SerialName("hardware_rev")
     val hardwareRev: String? = null,
+    @SerialName("driver_id")
+    val driverId: String? = null,
+    @SerialName("config_schema_json")
+    val configSchemaJson: String? = null,
+    @SerialName("sync_interval_minutes")
+    val syncIntervalMinutes: Int? = null,
     @SerialName("priority")
     val priority: Int = 100,
     @SerialName("last_sync_utc")
@@ -1020,5 +1036,15 @@ data class MobileSyncPullResponseDto(
     @SerialName("sleep_sessions")
     val sleepSessions: List<MobileSleepSessionDto> = emptyList(),
     @SerialName("battery_readings")
-    val batteryReadings: List<MobileBatteryDto> = emptyList()
+    val batteryReadings: List<MobileBatteryDto> = emptyList(),
+    @SerialName("heart_rate_1m")
+    val heartRate1m: List<MobileHeartRate1mDto> = emptyList(),
+    @SerialName("skin_temperature_1m")
+    val skinTemperature1m: List<MobileSkinTemperature1mDto> = emptyList(),
+    @SerialName("sleep_respiratory_rate")
+    val sleepRespiratoryRate: List<MobileSleepRespiratoryRateDto> = emptyList(),
+    @SerialName("daily_readiness_metrics")
+    val dailyReadinessMetrics: List<MobileDailyReadinessMetricDto> = emptyList(),
+    @SerialName("device_alarms")
+    val deviceAlarms: List<MobileDeviceAlarmDto> = emptyList()
 )

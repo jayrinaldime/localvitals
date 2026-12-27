@@ -1,6 +1,6 @@
 # Epic 23: Amazfit Helio Strap — Protocol Investigation, Decoders &amp; Clean-Room Spec
 
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Goal
 Close every remaining wire-level unknown for the **Amazfit Helio Strap** (`stuttgartw`) before writing production driver code—decoding the remaining overnight/daily GDSP binary streams and on-strap control writes against the decompiled Zepp APK + one live overnight wear capture, publishing an anonymized clean-room protocol spec (`docs/amazfit_helio_strap_spec.md`), and capturing anonymized golden test fixtures so Epics 24–27 can be refined and verified without hardware.
@@ -23,9 +23,9 @@ flowchart LR
 
 | Story | Scope | Title | Status |
 | --- | --- | --- | --- |
-| [Story 23.1](./story-23.1-overnight-and-remaining-gdsp-decoders.md) | Investigation / `docs/` | Overnight &amp; Remaining GDSP Binary Stream Decoders (`0x48`, `0x13`, `0x49`/`0x4E`, `0x38`, `0x26`/`0x4A`, `0x3A`, `0x0D`, `0x11`, `0x06`/`0x3B`, Mod `73`) | `[ ]` Todo |
-| [Story 23.2](./story-23.2-control-writes-pagination-and-adv-cadence.md) | Investigation / `docs/` | Control Write Formats (`0x2A2B`, Mod `10`/`15`/`23`), GDSP Multi-Segment Pagination &amp; Idle BLE Advertising Cadence | `[ ]` Todo |
-| [Story 23.3](./story-23.3-clean-room-spec-and-golden-fixtures.md) | `docs/`, `core/tests/fixtures/` | Clean-Room `docs/amazfit_helio_strap_spec.md`, Anonymized Golden Fixtures &amp; Epics 24–27 Refinement | `[ ]` Todo |
+| [Story 23.1](./story-23.1-overnight-and-remaining-gdsp-decoders.md) | Investigation / `docs/` | Overnight &amp; Remaining GDSP Binary Stream Decoders (`0x48`, `0x13`, `0x49`/`0x4E`, `0x38`, `0x26`/`0x4A`, `0x3A`, `0x0D`, `0x11`, `0x06`/`0x3B`, Mod `73`) | `[x]` Completed |
+| [Story 23.2](./story-23.2-control-writes-pagination-and-adv-cadence.md) | Investigation / `docs/` | Control Write Formats (`0x2A2B`, Mod `10`/`15`/`23`), GDSP Multi-Segment Pagination &amp; Idle BLE Advertising Cadence | `[x]` Completed |
+| [Story 23.3](./story-23.3-clean-room-spec-and-golden-fixtures.md) | `docs/`, `core/tests/fixtures/` | Clean-Room `docs/amazfit_helio_strap_spec.md`, Anonymized Golden Fixtures &amp; Epics 24–27 Refinement | `[x]` Completed |
 
 ---
 

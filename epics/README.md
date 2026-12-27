@@ -14,7 +14,7 @@
 | Epic | Title | Stories | Status |
 | --- | --- | --- | --- |
 | [Epic 22](./epic-22-server-lan-auto-discovery/README.md) | Server LAN Auto-Discovery (mDNS / DNS-SD &amp; UDP Fallback) | 3 | `[~]` Ongoing |
-| [Epic 23](./epic-23-helio-strap-protocol-and-decoders/README.md) | Amazfit Helio Strap: Protocol Investigation, Decoders &amp; Clean-Room Spec (Phase 0) | 3 | `[ ]` Todo |
+| [Epic 23](./epic-23-helio-strap-protocol-and-decoders/README.md) | Amazfit Helio Strap: Protocol Investigation, Decoders &amp; Clean-Room Spec (Phase 0) | 3 | `[x]` Completed |
 | [Epic 24](./epic-24-helio-strap-core-driver-and-sync-server/README.md) | Amazfit Helio Strap: Core Wearable Driver, Multi-Watch `sync_server` &amp; CLI (Milestone 1) | 3 | `[ ]` Todo |
 | [Epic 25](./epic-25-helio-strap-high-res-schema-and-analytics/README.md) | Amazfit Helio Strap: High-Resolution Schema, Auto-Workouts &amp; Analytics (Milestone 2) | 3 | `[ ]` Todo |
 | [Epic 26](./epic-26-helio-strap-web-dashboard/README.md) | Amazfit Helio Strap: Web Dashboard Dynamic Controls &amp; High-Res Charts (Milestone 2) | 2 | `[ ]` Todo |

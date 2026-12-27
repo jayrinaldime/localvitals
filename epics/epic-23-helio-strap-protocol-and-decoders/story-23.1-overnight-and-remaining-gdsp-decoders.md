@@ -1,6 +1,6 @@
 # Story 23.1: Overnight &amp; Remaining GDSP Binary Stream Decoders
 
-**Status:** `[ ]` Todo  
+**Status:** `[x]` Completed  
 **Scope:** Investigation / Decompiled Zepp APK + Live Overnight Strap Capture
 
 ## Goal
@@ -23,4 +23,4 @@ Verify exact wire-level binary/Protobuf layouts for every remaining Amazfit Heli
 - Raw investigation notes saved in `epics/epic-23-helio-strap-protocol-and-decoders/artifacts/story-23.1-gdsp-decoders.md` (with all personal identifiers scrubbed).
 
 ## Evidence &amp; Artifacts
-- *(To be populated in `epics/epic-23-helio-strap-protocol-and-decoders/artifacts/`.)*
+- [`artifacts/story-23.1-gdsp-decoders.md`](./artifacts/story-23.1-gdsp-decoders.md) — Verified binary &amp; Protobuf layouts for all remaining GDSP streams and Mod `73` Readiness (scrubbed).

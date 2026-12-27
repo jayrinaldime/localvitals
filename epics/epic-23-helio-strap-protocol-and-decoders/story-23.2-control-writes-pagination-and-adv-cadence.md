@@ -1,6 +1,6 @@
 # Story 23.2: Control Write Formats, GDSP Pagination &amp; BLE Advertising Cadence
 
-**Status:** `[ ]` Todo  
+**Status:** `[x]` Completed  
 **Scope:** Investigation / Decompiled Zepp APK + Live Strap Verification
 
 ## Goal
@@ -24,4 +24,4 @@ Verify all remaining on-strap control write commands required to replace the Zep
 - All verified control payloads and pagination rules documented in `epics/epic-23-helio-strap-protocol-and-decoders/artifacts/story-23.2-controls-and-pagination.md` (with personal identifiers scrubbed).
 
 ## Evidence &amp; Artifacts
-- *(To be populated in `epics/epic-23-helio-strap-protocol-and-decoders/artifacts/`.)*
+- [`artifacts/story-23.2-controls-and-pagination.md`](./artifacts/story-23.2-controls-and-pagination.md) — Verified control write payloads (`0x2A2B`, Mod `10`/`15`/`23`), per-stream GDSP pagination rules, and BLE discovery notes (scrubbed).

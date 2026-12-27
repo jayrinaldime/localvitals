@@ -1,6 +1,6 @@
 # Story 23.3: Clean-Room Protocol Spec, Anonymized Golden Fixtures &amp; Plan Refinement
 
-**Status:** `[ ]` Todo  
+**Status:** `[x]` Completed  
 **Scope:** `docs/amazfit_helio_strap_spec.md`, `core/tests/fixtures/zepp/`, `epics/epic-24..27/`
 
 ## Goal
@@ -23,4 +23,5 @@ Consolidate all verified Helio Strap protocol findings into a permanent, public-
 - Review `docs/amazfit_helio_strap_spec.md` and refined Epics 24–27 before starting Milestone 1 implementation (Epic 24).
 
 ## Evidence &amp; Artifacts
-- *(To be populated in `epics/epic-23-helio-strap-protocol-and-decoders/artifacts/`.)*
+- [`docs/amazfit_helio_strap_spec.md`](../../docs/amazfit_helio_strap_spec.md) — Clean-room BLE protocol specification (linked from [`docs/notes.md`](../../docs/notes.md)).
+- [`core/tests/fixtures/zepp/channel_v2_and_crypto.json`](../../core/tests/fixtures/zepp/channel_v2_and_crypto.json), [`gdsp_streams.json`](../../core/tests/fixtures/zepp/gdsp_streams.json), [`control_modules.json`](../../core/tests/fixtures/zepp/control_modules.json) — Anonymized golden fixtures for hardware-free CI testing (`PRIVACY_AUDIT_CLEAN`, `146 passed` in `uv run pytest`).

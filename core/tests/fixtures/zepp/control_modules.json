@@ -1,0 +1,54 @@
+{
+  "description": "Synthetic anonymized control module request/response wire fixtures",
+  "current_time_0x2a2b": {
+    "iso": "2026-01-15T08:30:00",
+    "tz_q": 0,
+    "raw_hex": "ea07010f081e000400000000"
+  },
+  "mod_10_settings_health": {
+    "query_all_hex": "03000800",
+    "query_schema_hex": "03010800",
+    "write_hr_1s_and_spo2_on_hex": "05080300020110fe310b01",
+    "write_ok_resp_hex": "0601"
+  },
+  "mod_15_alarms": {
+    "query_version_hex": "01",
+    "list_alarms_hex": "09",
+    "add_daily_0730_hex": "030157616b65000500071e7f0000000000",
+    "add_ok_resp_hex": "0401",
+    "delete_slot_0_hex": "050100",
+    "delete_ok_resp_hex": "0601",
+    "clear_all_hex": "0b",
+    "clear_ok_resp_hex": "0c01"
+  },
+  "mod_22_realtime_activity": {
+    "query_hex": "03",
+    "resp_hex": "04010c681000001c0c0000d2000000",
+    "expected": {
+      "steps": 4200,
+      "distance_m": 3100,
+      "calories_kcal": 210
+    }
+  },
+  "mod_23_user_info": {
+    "read_all_hex": "03ff070000",
+    "write_biometrics_hex": "010f000000cb07060f00af00b036",
+    "write_ok_resp_hex": "0201"
+  },
+  "mod_24_vibrate": {
+    "find_device_hex": "03000101022c01c8002c01c800",
+    "ok_resp_hex": "0401"
+  },
+  "mod_73_readiness": {
+    "query_version_hex": "00",
+    "version_resp_hex": "0100033c3c01fe",
+    "query_score_hex": "08002e6869"
+  },
+  "mod_75_gdsp": {
+    "query_version_hex": "00",
+    "header_req_0x01_hex": "0101ea07010f0000000000",
+    "start_stream_hex": "02",
+    "close_non_destructive_hex": "0300",
+    "close_ok_resp_hex": "100301"
+  }
+}

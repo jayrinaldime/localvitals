@@ -152,8 +152,8 @@ class SecureTokenStore(private val dataStore: DataStore<Preferences>, private va
 
     suspend fun saveDeviceAuthKey(mac: String, keyBytes: ByteArray) {
         val norm = normalizeMacKey(mac)
-        if (keyBytes.size != DEVICE_AUTH_KEY_BYTES) {
-            throw IllegalArgumentException("Device authKey must be $DEVICE_AUTH_KEY_BYTES bytes")
+        require(keyBytes.size == DEVICE_AUTH_KEY_BYTES) {
+            "Device authKey must be $DEVICE_AUTH_KEY_BYTES bytes"
         }
         val payload = cipherProvider.encrypt(keyBytes)
         val encoder = Base64.getEncoder()

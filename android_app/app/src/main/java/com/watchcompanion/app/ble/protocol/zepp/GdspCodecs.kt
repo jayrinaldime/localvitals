@@ -170,6 +170,7 @@ data class GdspHeader(
  * Pure-Kotlin binary stream decoders for Amazfit Helio Strap GDSP & standard BLE payloads.
  * Matches `core/src/core/ble/zepp/decoders.py` and `gdsp.py` bit-for-bit.
  */
+@Suppress("TooManyFunctions", "ComplexCondition")
 object GdspCodecs {
     fun encodeGdspHeaderRequest(dtype: Int, startUtc: Long, tzQuarterHours: Int = 0): ByteArray {
         val offset = ZoneOffset.ofTotalSeconds(tzQuarterHours * 15 * 60)

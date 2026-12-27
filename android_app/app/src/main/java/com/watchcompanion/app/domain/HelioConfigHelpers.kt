@@ -21,7 +21,13 @@ data class HelioConfigField(
 
 data class HelioConfigSchema(val driverId: String, val fields: List<HelioConfigField>)
 
-data class HrChartPoint(val minuteIndex: Int, val avgBpm: Int, val minBpm: Int, val maxBpm: Int, val isOneMinute: Boolean)
+data class HrChartPoint(
+    val minuteIndex: Int,
+    val avgBpm: Int,
+    val minBpm: Int,
+    val maxBpm: Int,
+    val isOneMinute: Boolean
+)
 
 data class HelioReadinessSummary(
     val biochargeScore: Int?,

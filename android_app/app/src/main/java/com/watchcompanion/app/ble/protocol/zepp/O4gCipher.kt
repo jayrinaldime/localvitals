@@ -92,6 +92,7 @@ object O4gCipher {
         return aes128EcbEncrypt(crypto.packetKey(sessId), blob)
     }
 
+    @Suppress("ThrowsCount")
     fun decrypt(crypto: ZeppSessionCrypto, sessId: Int, origLen: Int, ciphertext: ByteArray): ByteArray {
         if (origLen < 0) {
             throw ZeppCryptoException("Invalid origLen: $origLen")

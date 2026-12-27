@@ -99,12 +99,14 @@ interface HelioTelemetryDao {
     suspend fun pruneSkinTemp1m(userId: Long, cutoffDate: String): Int
 
     @Query(
-        "DELETE FROM sleep_respiratory_rate WHERE user_id = :userId AND local_date < :cutoffDate AND sync_state = 'SYNCED'"
+        "DELETE FROM sleep_respiratory_rate " +
+            "WHERE user_id = :userId AND local_date < :cutoffDate AND sync_state = 'SYNCED'"
     )
     suspend fun pruneRespRate(userId: Long, cutoffDate: String): Int
 
     @Query(
-        "DELETE FROM daily_readiness_metrics WHERE user_id = :userId AND local_date < :cutoffDate AND sync_state = 'SYNCED'"
+        "DELETE FROM daily_readiness_metrics " +
+            "WHERE user_id = :userId AND local_date < :cutoffDate AND sync_state = 'SYNCED'"
     )
     suspend fun pruneDailyReadiness(userId: Long, cutoffDate: String): Int
 }

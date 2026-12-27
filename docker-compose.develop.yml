@@ -13,7 +13,7 @@ services:
       TZ: ${TZ:-Asia/Tokyo}
       WATCH_DB_PATH: /app/data/watch_health.db
       WATCH_BACKUP_DIR: /app/data/backups
-      WATCH_VIZ_PORT: ${WATCH_VIZ_PORT:-8767}
+      WATCH_VIZ_PORT: ${WATCH_VIZ_PORT:-8769}
       BLE_ENABLED: "false"
       MDNS_ENABLED: ${MDNS_ENABLED:-true}
       MDNS_SERVICE_NAME: ${MDNS_SERVICE_NAME:-LocalVitals (Develop)}
@@ -30,7 +30,7 @@ services:
     env_file:
       - .env
     ports:
-      - "${WATCH_VIZ_PORT:-8767}:8765"
+      - "${WATCH_VIZ_PORT:-8769}:8765"
     environment:
       TZ: ${TZ:-Asia/Tokyo}
       WATCH_DB_URL: ${WATCH_DB_URL:-sqlite:////app/data/watch_health.db}

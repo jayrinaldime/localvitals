@@ -31,6 +31,7 @@ data class ZeppSettingWriteItem(val fieldId: Int, val ftype: Int, val value: Any
  * Pure-Kotlin builders & parsers for ZeppOS control modules (Mod 10, 15, 22, 23, 24, 73).
  * Matches `core/src/core/ble/zepp/controls.py` bit-for-bit.
  */
+@Suppress("TooManyFunctions", "CyclomaticComplexMethod", "LoopWithTooManyJumpStatements")
 object ZeppControlCodecs {
     fun buildVibratePayload(pattern: List<Pair<Int, Int>> = listOf(300 to 200, 300 to 200)): ByteArray {
         val buf = ByteBuffer.allocate(5 + pattern.size * 4).order(ByteOrder.LITTLE_ENDIAN)

@@ -133,6 +133,7 @@ abstract class WatchDatabase : RoomDatabase() {
     abstract fun tapeDao(): TapeDao
     abstract fun helioTelemetryDao(): HelioTelemetryDao
 
+    @Suppress("LargeClass")
     companion object {
         const val DATABASE_NAME = "watch_companion.db"
 
@@ -835,11 +836,17 @@ abstract class WatchDatabase : RoomDatabase() {
 
         val MIGRATION_7_8: Migration = object : Migration(7, 8) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE `devices` ADD COLUMN `driver_id` TEXT")
-                db.execSQL("ALTER TABLE `devices` ADD COLUMN `config_schema_json` TEXT")
-                db.execSQL("ALTER TABLE `devices` ADD COLUMN `sync_interval_minutes` INTEGER")
-                db.execSQL(
-                    """
+                createHelioTables(db)
+            }
+        }
+
+        @Suppress("LongMethod")
+        private fun createHelioTables(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `devices` ADD COLUMN `driver_id` TEXT")
+            db.execSQL("ALTER TABLE `devices` ADD COLUMN `config_schema_json` TEXT")
+            db.execSQL("ALTER TABLE `devices` ADD COLUMN `sync_interval_minutes` INTEGER")
+            db.execSQL(
+                """
                     CREATE TABLE IF NOT EXISTS `heart_rate_1m` (
                         `user_id` INTEGER NOT NULL,
                         `source_device_mac` TEXT NOT NULL,
@@ -854,22 +861,22 @@ abstract class WatchDatabase : RoomDatabase() {
                         `sync_state` TEXT NOT NULL,
                         PRIMARY KEY(`user_id`, `source_device_mac`, `local_date`, `minute_index`)
                     )
-                    """.trimIndent()
-                )
-                db.execSQL(
-                    "CREATE INDEX IF NOT EXISTS `index_heart_rate_1m_user_id_local_date_minute_index` " +
-                        "ON `heart_rate_1m` (`user_id`, `local_date`, `minute_index`)"
-                )
-                db.execSQL(
-                    "CREATE INDEX IF NOT EXISTS `index_heart_rate_1m_user_id_bucket_ts_utc` " +
-                        "ON `heart_rate_1m` (`user_id`, `bucket_ts_utc`)"
-                )
-                db.execSQL(
-                    "CREATE INDEX IF NOT EXISTS `index_heart_rate_1m_sync_state` " +
-                        "ON `heart_rate_1m` (`sync_state`)"
-                )
-                db.execSQL(
-                    """
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_heart_rate_1m_user_id_local_date_minute_index` " +
+                    "ON `heart_rate_1m` (`user_id`, `local_date`, `minute_index`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_heart_rate_1m_user_id_bucket_ts_utc` " +
+                    "ON `heart_rate_1m` (`user_id`, `bucket_ts_utc`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_heart_rate_1m_sync_state` " +
+                    "ON `heart_rate_1m` (`sync_state`)"
+            )
+            db.execSQL(
+                """
                     CREATE TABLE IF NOT EXISTS `skin_temperature_1m` (
                         `user_id` INTEGER NOT NULL,
                         `source_device_mac` TEXT NOT NULL,
@@ -882,22 +889,22 @@ abstract class WatchDatabase : RoomDatabase() {
                         `sync_state` TEXT NOT NULL,
                         PRIMARY KEY(`user_id`, `source_device_mac`, `local_date`, `minute_index`)
                     )
-                    """.trimIndent()
-                )
-                db.execSQL(
-                    "CREATE INDEX IF NOT EXISTS `index_skin_temperature_1m_user_id_local_date_minute_index` " +
-                        "ON `skin_temperature_1m` (`user_id`, `local_date`, `minute_index`)"
-                )
-                db.execSQL(
-                    "CREATE INDEX IF NOT EXISTS `index_skin_temperature_1m_user_id_bucket_ts_utc` " +
-                        "ON `skin_temperature_1m` (`user_id`, `bucket_ts_utc`)"
-                )
-                db.execSQL(
-                    "CREATE INDEX IF NOT EXISTS `index_skin_temperature_1m_sync_state` " +
-                        "ON `skin_temperature_1m` (`sync_state`)"
-                )
-                db.execSQL(
-                    """
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_skin_temperature_1m_user_id_local_date_minute_index` " +
+                    "ON `skin_temperature_1m` (`user_id`, `local_date`, `minute_index`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_skin_temperature_1m_user_id_bucket_ts_utc` " +
+                    "ON `skin_temperature_1m` (`user_id`, `bucket_ts_utc`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_skin_temperature_1m_sync_state` " +
+                    "ON `skin_temperature_1m` (`sync_state`)"
+            )
+            db.execSQL(
+                """
                     CREATE TABLE IF NOT EXISTS `sleep_respiratory_rate` (
                         `user_id` INTEGER NOT NULL,
                         `source_device_mac` TEXT NOT NULL,
@@ -910,18 +917,18 @@ abstract class WatchDatabase : RoomDatabase() {
                         `sync_state` TEXT NOT NULL,
                         PRIMARY KEY(`user_id`, `source_device_mac`, `measured_ts_utc`)
                     )
-                    """.trimIndent()
-                )
-                db.execSQL(
-                    "CREATE INDEX IF NOT EXISTS `index_sleep_respiratory_rate_user_id_local_date_measured_ts_utc` " +
-                        "ON `sleep_respiratory_rate` (`user_id`, `local_date`, `measured_ts_utc`)"
-                )
-                db.execSQL(
-                    "CREATE INDEX IF NOT EXISTS `index_sleep_respiratory_rate_sync_state` " +
-                        "ON `sleep_respiratory_rate` (`sync_state`)"
-                )
-                db.execSQL(
-                    """
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_sleep_respiratory_rate_user_id_local_date_measured_ts_utc` " +
+                    "ON `sleep_respiratory_rate` (`user_id`, `local_date`, `measured_ts_utc`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_sleep_respiratory_rate_sync_state` " +
+                    "ON `sleep_respiratory_rate` (`sync_state`)"
+            )
+            db.execSQL(
+                """
                     CREATE TABLE IF NOT EXISTS `daily_readiness_metrics` (
                         `user_id` INTEGER NOT NULL,
                         `source_device_mac` TEXT NOT NULL,
@@ -941,18 +948,18 @@ abstract class WatchDatabase : RoomDatabase() {
                         `sync_state` TEXT NOT NULL,
                         PRIMARY KEY(`user_id`, `source_device_mac`, `local_date`)
                     )
-                    """.trimIndent()
-                )
-                db.execSQL(
-                    "CREATE INDEX IF NOT EXISTS `index_daily_readiness_metrics_user_id_local_date` " +
-                        "ON `daily_readiness_metrics` (`user_id`, `local_date`)"
-                )
-                db.execSQL(
-                    "CREATE INDEX IF NOT EXISTS `index_daily_readiness_metrics_sync_state` " +
-                        "ON `daily_readiness_metrics` (`sync_state`)"
-                )
-                db.execSQL(
-                    """
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_daily_readiness_metrics_user_id_local_date` " +
+                    "ON `daily_readiness_metrics` (`user_id`, `local_date`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_daily_readiness_metrics_sync_state` " +
+                    "ON `daily_readiness_metrics` (`sync_state`)"
+            )
+            db.execSQL(
+                """
                     CREATE TABLE IF NOT EXISTS `device_alarms` (
                         `device_mac` TEXT NOT NULL,
                         `alarm_slot` INTEGER NOT NULL,
@@ -969,13 +976,12 @@ abstract class WatchDatabase : RoomDatabase() {
                         `sync_state` TEXT NOT NULL,
                         PRIMARY KEY(`device_mac`, `alarm_slot`)
                     )
-                    """.trimIndent()
-                )
-                db.execSQL(
-                    "CREATE INDEX IF NOT EXISTS `index_device_alarms_sync_state` " +
-                        "ON `device_alarms` (`sync_state`)"
-                )
-            }
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_device_alarms_sync_state` " +
+                    "ON `device_alarms` (`sync_state`)"
+            )
         }
 
         fun create(context: Context): WatchDatabase = Room.databaseBuilder(

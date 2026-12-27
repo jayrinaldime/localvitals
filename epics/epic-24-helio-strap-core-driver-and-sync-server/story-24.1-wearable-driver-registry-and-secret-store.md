@@ -1,6 +1,6 @@
 # Story 24.1: `WearableDriverPort`, `DeviceSecretStore` &amp; `QcWirelessHk13Driver` Wrapper
 
-**Status:** `[ ]` Todo  
+**Status:** `[x]` Completed  
 **Scope:** `core/`
 
 ## Goal
@@ -26,4 +26,4 @@ Establish the pluggable wearable driver boundary in `core/` so multiple smartwat
 - `uv run pytest core/ && uv run ruff check core/ && uv run black --check core/ && uv run mypy core/`.
 
 ## Evidence &amp; Artifacts
-- *(To be populated in `epics/epic-24-helio-strap-core-driver-and-sync-server/artifacts/`.)*
+- [`artifacts/story-24.1-24.3-verification.txt`](./artifacts/story-24.1-24.3-verification.txt) — Full `pytest` (118 passed), `ruff`, `black --check`, and `mypy` verification output including `core/tests/test_wearable_driver_registry.py`.

@@ -167,7 +167,7 @@ class SleepSessionDTO(StrictSchema):
     light_min: int = Field(ge=0)
     rem_min: int = Field(ge=0)
     awake_min: int = Field(ge=0)
-    protocol_version: Literal["bigdata_0x27", "bigdata_0x3e", "legacy_0x44"]
+    protocol_version: Literal["bigdata_0x27", "bigdata_0x3e", "legacy_0x44", "zepp_gdsp_0x48"]
     segments_sha256: str = Field(min_length=64, max_length=64)
     segments: list[SleepSegmentDTO]
 

@@ -66,6 +66,7 @@ class SyncServerSettings(BaseModel):
     # Database & maintenance settings
     db_path: Path = Field(default=DEFAULT_DB_PATH)
     db_url: str | None = Field(default=None)
+    ble_secrets_dir: Path = Field(default=Path("data/secrets"))
     verify_interval_sec: int = Field(default=86400, ge=0)
     backup_dir: Path | None = Field(default=None)
     backup_keep_count: int = Field(default=7, ge=1)
@@ -108,6 +109,11 @@ class SyncServerSettings(BaseModel):
     def from_env(cls) -> SyncServerSettings:
         """Build settings from process environment variables."""
         db_path_raw = _env_str("WATCH_DB_PATH")
+        resolved_db_path = Path(db_path_raw) if db_path_raw else DEFAULT_DB_PATH
+        secrets_dir_raw = _env_str("BLE_SECRETS_DIR")
+        resolved_secrets_dir = (
+            Path(secrets_dir_raw) if secrets_dir_raw else resolved_db_path.parent / "secrets"
+        )
         backup_dir_raw = _env_str("WATCH_BACKUP_DIR")
         heartbeat_raw = _env_str("WATCH_HEARTBEAT_PATH")
         vibrate_raw = (_env_str("WATCH_VIBRATE_MODE", "notify") or "notify").lower()
@@ -125,8 +131,9 @@ class SyncServerSettings(BaseModel):
             sync_connect_timeout_sec=_env_float("SYNC_CONNECT_TIMEOUT_SEC", 25.0),
             vibrate_mode=vibrate_mode,
             vibrate_default_message=_env_str("WATCH_VIBRATE_MESSAGE", "Home Alert") or "Home Alert",
-            db_path=Path(db_path_raw) if db_path_raw else DEFAULT_DB_PATH,
+            db_path=resolved_db_path,
             db_url=_env_str("WATCH_DB_URL"),
+            ble_secrets_dir=resolved_secrets_dir,
             verify_interval_sec=_env_int("VERIFY_INTERVAL_SEC", 86400),
             backup_dir=Path(backup_dir_raw) if backup_dir_raw else None,
             backup_keep_count=_env_int("WATCH_BACKUP_KEEP", 7),

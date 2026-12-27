@@ -1,6 +1,6 @@
 # Epic 24: Amazfit Helio Strap — Core Wearable Driver, Multi-Watch `sync_server` &amp; CLI (Milestone 1)
 
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Goal
 Deliver **Milestone 1** end-to-end: introduce a clean `WearableDriverPort` + `WearableDriverRegistry` abstraction in `core/` (wrapping `HK13_XXXX` untouched), generalize `DeviceSecretStore`, implement `ZeppHelioStrapDriver` writing **canonical rollups** into existing health tables, and upgrade `sync_server/` + `cli/` with `driver_id`-routed multi-watch syncing and **per-device sync intervals** so both `HK13_XXXX` and the Amazfit Helio Strap sync automatically side by side.
@@ -23,9 +23,9 @@ flowchart LR
 
 | Story | Scope | Title | Status |
 | --- | --- | --- | --- |
-| [Story 24.1](./story-24.1-wearable-driver-registry-and-secret-store.md) | `core/` | `WearableDriverPort` / `WearableDriverRegistry`, `DeviceSecretStore` &amp; Zero-Regression `QcWirelessHk13Driver` Wrapper | `[ ]` Todo |
-| [Story 24.2](./story-24.2-zepp-helio-strap-ble-driver-and-canonical-sync.md) | `core/` | `ZeppHelioStrapDriver` (Channel V2, B-163 ECDH, GDSP Mod `75`), Canonical Rollups &amp; `HelioStrapVirtualTwin` Tests | `[ ]` Todo |
-| [Story 24.3](./story-24.3-multi-watch-sync-server-per-device-cadence-and-cli.md) | `sync_server/`, `cli/`, Docker | `driver_id`-Routed Multi-Watch `sync_server`, Per-Device Sync Interval &amp; `watchctl` Onboarding | `[ ]` Todo |
+| [Story 24.1](./story-24.1-wearable-driver-registry-and-secret-store.md) | `core/` | `WearableDriverPort` / `WearableDriverRegistry`, `DeviceSecretStore` &amp; Zero-Regression `QcWirelessHk13Driver` Wrapper | `[x]` Completed |
+| [Story 24.2](./story-24.2-zepp-helio-strap-ble-driver-and-canonical-sync.md) | `core/` | `ZeppHelioStrapDriver` (Channel V2, B-163 ECDH, GDSP Mod `75`), Canonical Rollups &amp; `HelioStrapVirtualTwin` Tests | `[x]` Completed |
+| [Story 24.3](./story-24.3-multi-watch-sync-server-per-device-cadence-and-cli.md) | `sync_server/`, `cli/`, Docker | `driver_id`-Routed Multi-Watch `sync_server`, Per-Device Sync Interval &amp; `watchctl` Onboarding | `[x]` Completed |
 
 ---
 

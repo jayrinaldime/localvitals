@@ -573,6 +573,68 @@ class WatchRepository:
         with self.session() as sess:
             return sess.get(Device, normalize_mac(device_mac))
 
+    def set_device_driver_and_interval(
+        self,
+        device_mac: str,
+        *,
+        driver_id: str | None = None,
+        sync_interval_minutes: int | None = None,
+        config_schema_json: str | None = None,
+        name: str | None = None,
+        now_utc: int | None = None,
+    ) -> Device:
+        """Create or update a wearable Device's driver_id, sync_interval_minutes, and schema."""
+        ts = now_utc if now_utc is not None else int(time.time())
+        mac = normalize_mac(device_mac)
+        with self.session() as sess, sess.begin():
+            dev = sess.get(Device, mac)
+            if dev is None:
+                dev = Device(
+                    device_mac=mac,
+                    name=name,
+                    device_type="watch",
+                    driver_id=driver_id,
+                    sync_interval_minutes=sync_interval_minutes,
+                    config_schema_json=config_schema_json,
+                    is_archived=0,
+                    first_seen_utc=ts,
+                    last_seen_utc=ts,
+                )
+                sess.add(dev)
+            else:
+                if name is not None:
+                    dev.name = name
+                if driver_id is not None:
+                    dev.driver_id = driver_id
+                if sync_interval_minutes is not None:
+                    dev.sync_interval_minutes = sync_interval_minutes
+                if config_schema_json is not None:
+                    dev.config_schema_json = config_schema_json
+                dev.last_seen_utc = ts
+            return dev
+
+    def get_device_gdsp_cursors(self, device_mac: str) -> dict[str, int]:
+        """Load persisted per-stream GDSP incremental timestamps (`{stream_hex: ts_utc}`)."""
+        dev = self.get_device(device_mac)
+        if dev is None or not dev.last_gdsp_cursors_json:
+            return {}
+        try:
+            raw = json.loads(dev.last_gdsp_cursors_json)
+            if isinstance(raw, dict):
+                return {str(k): int(v) for k, v in raw.items() if isinstance(v, (int, float))}
+        except (ValueError, TypeError):
+            pass
+        return {}
+
+    def save_device_gdsp_cursors(self, device_mac: str, cursors: dict[str, int]) -> None:
+        """Persist per-stream GDSP incremental timestamps onto `devices.last_gdsp_cursors_json`."""
+        mac = normalize_mac(device_mac)
+        payload = json.dumps(dict(sorted(cursors.items())), sort_keys=True)
+        with self.session() as sess, sess.begin():
+            dev = sess.get(Device, mac)
+            if dev is not None:
+                dev.last_gdsp_cursors_json = payload
+
     def get_latest_local_date(
         self, domain: str, device_mac: str, user_id: int | None = None
     ) -> datetime.date | None:

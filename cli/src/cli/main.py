@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 import asyncio
 import datetime
+import getpass
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -25,7 +27,13 @@ from core.analytics.energy_score import (
 )
 from core.ble.discovery import normalize_mac
 from core.ble.operations import factory_reset_watch, probe_watch_history_days
+from core.ble.secret_store import DeviceSecretStore
 from core.ble.transport import WatchBLEClient
+from core.ble.wearables import (
+    DRIVER_ID_QCWIRELESS_HK13,
+    WearableDriverRegistry,
+)
+from core.ble.zepp.constants import DRIVER_ID_ZEPP_HELIO_STRAP, ZEPP_SECRET_PREFIX
 from core.config import (
     DEFAULT_DB_PATH,
     DEFAULT_DEVICE_MAC,
@@ -83,6 +91,24 @@ def _parse_bool(val: str) -> bool:
 
 def _make_repo(args: argparse.Namespace) -> WatchRepository:
     return WatchRepository.from_config(db_path=args.db, db_url=args.db_url)
+
+
+def _make_secret_store(args: argparse.Namespace) -> DeviceSecretStore:
+    raw = getattr(args, "secrets_dir", None) or os.environ.get("BLE_SECRETS_DIR")
+    if raw:
+        return DeviceSecretStore(Path(raw))
+    return DeviceSecretStore(Path(args.db).resolve().parent / "secrets")
+
+
+def _resolve_device_driver_id(
+    repo: WatchRepository, device_mac: str, explicit_driver: str | None = None
+) -> str:
+    if explicit_driver:
+        return explicit_driver.strip().lower()
+    dev = repo.get_device(device_mac)
+    if dev is not None and dev.driver_id:
+        return dev.driver_id.strip().lower()
+    return DRIVER_ID_QCWIRELESS_HK13
 
 
 def _resolve_user_or_fail(repo: WatchRepository, user_ref: str | None) -> int:
@@ -229,14 +255,22 @@ async def _cmd_device(args: argparse.Namespace) -> int:
             owner_str = f"{owner.slug} (#{owner.user_id})" if owner else f"#{a.user_id}"
             name_str = dev.name if dev and dev.name else "-"
             label_str = f" [{a.label}]" if a.label else ""
+            drv_str = dev.driver_id if dev and dev.driver_id else DRIVER_ID_QCWIRELESS_HK13
+            iv_str = (
+                f"{dev.sync_interval_minutes}m"
+                if dev and dev.sync_interval_minutes is not None
+                else "default"
+            )
             print(
-                f"  {a.device_mac} | {name_str}{label_str} | owner={owner_str} | priority={a.priority}"
+                f"  {a.device_mac} | {name_str}{label_str} | driver={drv_str} "
+                f"| interval={iv_str} | owner={owner_str} | priority={a.priority}"
             )
         return 0
 
     if action == "add":
         uid = _resolve_user_or_fail(repo, args.user)
         mac = normalize_mac(args.target_mac)
+        driver_id = (args.driver or DRIVER_ID_QCWIRELESS_HK13).strip().lower()
         existing_active = repo.get_active_assignment(mac)
         if existing_active is not None and existing_active.user_id != uid:
             owner = repo.get_user(existing_active.user_id)
@@ -247,9 +281,55 @@ async def _cmd_device(args: argparse.Namespace) -> int:
             )
             return 1
 
-        should_reset = bool(args.reset)
-        if not args.no_probe and not args.keep and not should_reset:
+        if driver_id == DRIVER_ID_ZEPP_HELIO_STRAP:
+            raw_hex = args.auth_key
+            if not raw_hex:
+                raw_hex = getpass.getpass("Enter 32-hex-char Amazfit authKey: ").strip()
+            cleaned_hex = raw_hex.strip().replace(" ", "").replace(":", "")
+            if cleaned_hex.lower().startswith("0x"):
+                cleaned_hex = cleaned_hex[2:]
             try:
+                key_bytes = bytes.fromhex(cleaned_hex)
+            except ValueError:
+                print("Error: --auth-key must be valid hexadecimal.", file=sys.stderr)
+                return 1
+            if len(key_bytes) != 16:
+                print(
+                    f"Error: authKey must be 16 bytes (32 hex chars), got {len(key_bytes)} bytes.",
+                    file=sys.stderr,
+                )
+                return 1
+            store = _make_secret_store(args)
+            saved_path = store.save_key(mac, key_bytes, prefix=ZEPP_SECRET_PREFIX)
+            print(f"Saved authKey to {saved_path} (mode 0600).")
+        else:
+            should_reset = bool(args.reset)
+            if not args.no_probe and not args.keep and not should_reset:
+                try:
+                    client = WatchBLEClient(
+                        device_name=args.device_name or args.name,
+                        device_mac=mac,
+                        os_address=args.address,
+                        scan_timeout=min(args.scan_timeout, 20.0),
+                    )
+                    async with client:
+                        probe = await probe_watch_history_days(client, mac)
+                        if probe.has_prior_data:
+                            print(
+                                f"Alert: Watch {mac} contains {probe.days_detected} days of prior data "
+                                f"(earliest: {probe.earliest_date})."
+                            )
+                            ans = (
+                                input("Factory reset watch (0xFF) to start fresh? [y/N]: ")
+                                .strip()
+                                .lower()
+                            )
+                            if ans in ("y", "yes"):
+                                await factory_reset_watch(client)
+                                print("Watch factory reset (0xFF) sent.")
+                except Exception as exc:
+                    print(f"Note: BLE history probe skipped ({exc}); proceeding with assignment.")
+            elif should_reset:
                 client = WatchBLEClient(
                     device_name=args.device_name or args.name,
                     device_mac=mac,
@@ -257,41 +337,74 @@ async def _cmd_device(args: argparse.Namespace) -> int:
                     scan_timeout=min(args.scan_timeout, 20.0),
                 )
                 async with client:
-                    probe = await probe_watch_history_days(client, mac)
-                    if probe.has_prior_data:
-                        print(
-                            f"Alert: Watch {mac} contains {probe.days_detected} days of prior data "
-                            f"(earliest: {probe.earliest_date})."
-                        )
-                        ans = (
-                            input("Factory reset watch (0xFF) to start fresh? [y/N]: ")
-                            .strip()
-                            .lower()
-                        )
-                        if ans in ("y", "yes"):
-                            await factory_reset_watch(client)
-                            print("Watch factory reset (0xFF) sent.")
-            except Exception as exc:
-                print(f"Note: BLE history probe skipped ({exc}); proceeding with assignment.")
-        elif should_reset:
-            client = WatchBLEClient(
-                device_name=args.device_name or args.name,
-                device_mac=mac,
-                os_address=args.address,
-                scan_timeout=min(args.scan_timeout, 20.0),
-            )
-            async with client:
-                await factory_reset_watch(client)
-                print("Watch factory reset (0xFF) sent.")
+                    await factory_reset_watch(client)
+                    print("Watch factory reset (0xFF) sent.")
 
+        registry = WearableDriverRegistry()
+        drv = registry.get(driver_id)
+        default_name = (
+            args.device_name
+            if args.device_name
+            else ("Amazfit Helio Strap" if driver_id == DRIVER_ID_ZEPP_HELIO_STRAP else None)
+        )
+        repo.set_device_driver_and_interval(
+            mac,
+            driver_id=driver_id,
+            sync_interval_minutes=args.sync_interval,
+            config_schema_json=json.dumps(drv.config_schema(), sort_keys=True),
+            name=default_name,
+        )
         a = repo.assign_device(
             mac,
             uid,
             label=args.label,
             priority=args.priority,
-            device_name=args.device_name,
+            device_name=default_name,
         )
-        print(f"Assigned watch {a.device_mac} to profile #{uid} (priority={a.priority}).")
+        iv_msg = f", sync_interval={args.sync_interval}m" if args.sync_interval is not None else ""
+        print(
+            f"Assigned watch {a.device_mac} (driver={driver_id}{iv_msg}) "
+            f"to profile #{uid} (priority={a.priority})."
+        )
+        return 0
+
+    if action == "config":
+        mac = normalize_mac(args.target_mac)
+        driver_id = _resolve_device_driver_id(repo, mac, getattr(args, "driver", None))
+        registry = WearableDriverRegistry()
+        drv = registry.get(driver_id)
+        if args.set_key:
+            key_name, raw_val = args.set_key.split("=", 1) if "=" in args.set_key else ("", "")
+            key_name = key_name.strip()
+            if not key_name:
+                print("Error: --set expects KEY=VALUE.", file=sys.stderr)
+                return 1
+            val_s = raw_val.strip().lower()
+            parsed_val: object
+            if val_s in ("true", "on", "yes"):
+                parsed_val = True
+            elif val_s in ("false", "off", "no"):
+                parsed_val = False
+            else:
+                try:
+                    parsed_val = int(val_s)
+                except ValueError:
+                    parsed_val = raw_val.strip()
+            repo.upsert_desired_device_config(mac, key_name, {"value": parsed_val})
+            print(f"Queued desired config {key_name}={parsed_val!r} for {mac} ({driver_id}).")
+            return 0
+        print(f"Device {mac} | driver={driver_id}")
+        print(f"Schema: {json.dumps(drv.config_schema(), indent=2)}")
+        actual = repo.get_device_configs(mac)
+        desired = repo.get_desired_device_configs(mac)
+        if actual:
+            print("Actual configs:")
+            for k, row in sorted(actual.items()):
+                print(f"  {k}: {row.config_json}")
+        if desired:
+            print("Desired configs:")
+            for k, drow in sorted(desired.items()):
+                print(f"  {k}: {drow.config_json} (applied_utc={drow.applied_utc})")
         return 0
 
     if action == "remove":
@@ -419,33 +532,62 @@ async def _cmd_sync_time(args: argparse.Namespace) -> int:
 
 async def _cmd_find(args: argparse.Namespace) -> int:
     repo = _make_repo(args)
-    async with _make_ble_client(args, repo) as client:
-        repo.upsert_device(
-            DeviceInfoDTO(
-                device_mac=args.mac, name=client.device_name, os_ble_address=client.address
-            )
-        )
-        await client.send_16b_fire_and_forget(CMD_FIND_DEVICE, FIND_DEVICE_PAYLOAD)
-    print("Find Device (0x50) sent — watch should vibrate and stop automatically.")
+    driver_id = _resolve_device_driver_id(repo, args.mac, getattr(args, "driver", None))
+    registry = WearableDriverRegistry()
+    driver = registry.get(driver_id)
+    dev = repo.get_device(args.mac)
+    cached_addr = (
+        None if getattr(args, "no_cache", False) else (dev.os_ble_address if dev else None)
+    )
+    detail = await driver.find_device(
+        device_mac=args.mac,
+        device_name=(dev.name if dev and dev.name else args.name),
+        os_address=args.address,
+        cached_address=cached_addr,
+        connect_timeout=args.scan_timeout,
+        secret_store=_make_secret_store(args),
+    )
+    print(f"{detail} — watch should vibrate and stop automatically.")
     return 0
 
 
 async def _cmd_sync(args: argparse.Namespace) -> int:
     repo = _make_repo(args)
     uid = _resolve_user_or_fail(repo, args.user) if args.user else None
-    engine = SyncEngine(repo, args.mac, user_id=uid)
     domains = (
-        [d.strip() for d in args.only.split(",") if d.strip()]
+        tuple(d.strip() for d in args.only.split(",") if d.strip())
         if args.only
-        else list(ALL_SYNC_DOMAINS)
+        else ALL_SYNC_DOMAINS
     )
-    async with _make_ble_client(args, repo) as client:
-        res = await engine.run_sync(
-            client,
+    driver_id = _resolve_device_driver_id(repo, args.mac, getattr(args, "driver", None))
+    if driver_id == DRIVER_ID_QCWIRELESS_HK13 and (args.raw or args.save_raw or args.no_energy):
+        engine = SyncEngine(repo, args.mac, user_id=uid)
+        async with _make_ble_client(args, repo) as client:
+            res = await engine.run_sync(
+                client,
+                lookback_days=args.days,
+                domains=list(domains),
+                save_raw=args.save_raw,
+                compute_energy=not args.no_energy,
+            )
+    else:
+        registry = WearableDriverRegistry()
+        driver = registry.get(driver_id)
+        dev = repo.get_device(args.mac)
+        cached_addr = (
+            None if getattr(args, "no_cache", False) else (dev.os_ble_address if dev else None)
+        )
+        res = await driver.sync(
+            repo,
+            device_mac=args.mac,
+            device_name=(dev.name if dev and dev.name else args.name),
+            os_address=args.address,
+            cached_address=cached_addr,
+            user_id=uid,
+            connect_timeout=args.scan_timeout,
             lookback_days=args.days,
             domains=domains,
-            save_raw=args.save_raw,
-            compute_energy=not args.no_energy,
+            secret_store=_make_secret_store(args),
         )
     print(f"\nSync Run #{res.run_id} — status: {res.status.upper()}")
     for s in res.domain_stats:
@@ -1145,6 +1287,17 @@ def build_parser() -> argparse.ArgumentParser:
         "--db-url", default=None, help="SQLAlchemy DB URL (overrides --db / WATCH_DB_URL)"
     )
     parser.add_argument(
+        "--secrets-dir",
+        default=None,
+        help="Directory for chmod 600 BLE device keys (default: BLE_SECRETS_DIR or <db_dir>/secrets)",
+    )
+    parser.add_argument(
+        "--driver",
+        choices=[DRIVER_ID_QCWIRELESS_HK13, DRIVER_ID_ZEPP_HELIO_STRAP],
+        default=None,
+        help="Optional explicit wearable driver override",
+    )
+    parser.add_argument(
         "--user",
         default=None,
         help="Target user profile slug or ID (default: server default profile)",
@@ -1200,12 +1353,40 @@ def build_parser() -> argparse.ArgumentParser:
     dev_sub.add_parser("list", help="List active watch assignments")
     p_da = dev_sub.add_parser("add", help="Assign a watch to a user profile")
     p_da.add_argument("target_mac", help="Watch Bluetooth MAC address")
+    p_da.add_argument(
+        "--driver",
+        choices=[DRIVER_ID_QCWIRELESS_HK13, DRIVER_ID_ZEPP_HELIO_STRAP],
+        default=DRIVER_ID_QCWIRELESS_HK13,
+        help="Wearable BLE driver (default: qcwireless_hk13)",
+    )
+    p_da.add_argument(
+        "--sync-interval",
+        type=int,
+        default=None,
+        help="Per-device sync interval in minutes (default: server SYNC_INTERVAL_SEC)",
+    )
+    p_da.add_argument(
+        "--auth-key",
+        default=None,
+        help="32-hex-char Amazfit authKey (stored in chmod 600 secrets dir; prompted if omitted)",
+    )
     p_da.add_argument("--device-name", default=None, help="Watch BLE advertised name")
     p_da.add_argument("--label", default=None, help="Friendly nickname (e.g. 'Sleep Band')")
     p_da.add_argument("--priority", type=int, default=100, help="Merge priority (lower = higher)")
     p_da.add_argument("--reset", action="store_true", help="Factory reset (0xFF) before assigning")
     p_da.add_argument("--keep", action="store_true", help="Keep existing data without prompting")
     p_da.add_argument("--no-probe", action="store_true", help="Skip BLE >1d history probe")
+
+    p_dc = dev_sub.add_parser(
+        "config", help="View schema or queue desired sensor config for a watch"
+    )
+    p_dc.add_argument("target_mac", help="Watch Bluetooth MAC address")
+    p_dc.add_argument(
+        "--set",
+        dest="set_key",
+        default=None,
+        help="Queue a desired config key as KEY=VALUE (e.g. spo2_auto=true)",
+    )
 
     p_dr = dev_sub.add_parser(
         "remove", help="Unlink a watch (attempts 0xFF reset; keeps server history)"

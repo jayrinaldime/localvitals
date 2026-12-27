@@ -1,6 +1,6 @@
 # Story 24.3: Multi-Watch `sync_server`, Per-Device Cadence &amp; `watchctl` CLI
 
-**Status:** `[ ]` Todo  
+**Status:** `[x]` Completed  
 **Scope:** `sync_server/`, `cli/`, `docker-compose.yml`, `.env.template`
 
 ## Goal
@@ -24,4 +24,4 @@ Route all `sync_server` and `watchctl` watch operations through `WearableDriverR
 - `uv run pytest sync_server/ cli/ && uv run ruff check sync_server/ cli/ && uv run black --check sync_server/ cli/ && uv run mypy sync_server/ cli/`.
 
 ## Evidence &amp; Artifacts
-- *(To be populated in `epics/epic-24-helio-strap-core-driver-and-sync-server/artifacts/`.)*
+- [`artifacts/story-24.1-24.3-verification.txt`](./artifacts/story-24.1-24.3-verification.txt) — Full `pytest` (118 passed), `ruff`, `black --check`, and `mypy` verification output including `sync_server/tests/test_multi_watch_cadence.py` and `cli/tests/test_helio_onboarding.py`.

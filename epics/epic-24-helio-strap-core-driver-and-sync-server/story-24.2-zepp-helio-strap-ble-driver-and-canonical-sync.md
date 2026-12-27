@@ -1,6 +1,6 @@
 # Story 24.2: `ZeppHelioStrapDriver` &amp; Canonical Rollup Ingestion
 
-**Status:** `[ ]` Todo  
+**Status:** `[x]` Completed  
 **Scope:** `core/`
 
 ## Goal
@@ -27,4 +27,4 @@ Implement the complete `zepp_helio_strap` BLE driver in `core/src/core/ble/zepp/
 - `uv run pytest core/ && uv run ruff check core/ && uv run black --check core/ && uv run mypy core/`.
 
 ## Evidence &amp; Artifacts
-- *(To be populated in `epics/epic-24-helio-strap-core-driver-and-sync-server/artifacts/`.)*
+- [`artifacts/story-24.1-24.3-verification.txt`](./artifacts/story-24.1-24.3-verification.txt) — Full `pytest` (118 passed), `ruff`, `black --check`, and `mypy` verification output including `core/tests/test_zepp_helio_strap.py` and `core/tests/twins/helio_strap_twin.py`.

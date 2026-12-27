@@ -1,0 +1,48 @@
+=== PYTEST (core/, sync_server/, cli/) ===
+============================= test session starts ==============================
+platform darwin -- Python 3.14.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: /Users/jr/Documents/watch_apk
+configfile: pyproject.toml
+plugins: platformdirs-4.14.9, anyio-4.16.0
+collected 118 items
+
+core/tests/test_ble_scale_db_and_analytics.py ....                       [  3%]
+core/tests/test_coach_analytics.py ..                                    [  5%]
+core/tests/test_config_sync.py .                                         [  5%]
+core/tests/test_db_engines.py .                                          [  6%]
+core/tests/test_dedup.py ....                                            [ 10%]
+core/tests/test_diet.py .....                                            [ 14%]
+core/tests/test_energy_score.py ...                                      [ 16%]
+core/tests/test_framer.py .....                                          [ 21%]
+core/tests/test_multi_user_and_migration.py ....                         [ 24%]
+core/tests/test_notifications_and_presence.py ....                       [ 27%]
+core/tests/test_omron_wlp.py ........                                    [ 34%]
+core/tests/test_parsers.py .......                                       [ 40%]
+core/tests/test_renpho_ry002.py .......                                  [ 46%]
+core/tests/test_state_evaluator.py ...                                   [ 49%]
+core/tests/test_sync_integrity.py ...                                    [ 51%]
+core/tests/test_tape_measurements.py ...                                 [ 54%]
+core/tests/test_trends_math.py ......                                    [ 59%]
+core/tests/test_wearable_driver_registry.py ......                       [ 64%]
+core/tests/test_workouts.py ...                                          [ 66%]
+core/tests/test_zepp_helio_strap.py ......                               [ 72%]
+sync_server/tests/test_daemon.py ....                                    [ 75%]
+sync_server/tests/test_discovery.py .........                            [ 83%]
+sync_server/tests/test_mqtt_bridge.py ...                                [ 85%]
+sync_server/tests/test_multi_watch_cadence.py ..                         [ 87%]
+sync_server/tests/test_scale_syncer.py ...                               [ 89%]
+cli/tests/test_cli_and_scripts.py ...                                    [ 92%]
+cli/tests/test_diet_cli.py .                                             [ 93%]
+cli/tests/test_helio_onboarding.py .                                     [ 94%]
+cli/tests/test_scale_cli.py ..                                           [ 95%]
+cli/tests/test_tape_cli.py .....                                         [100%]
+
+============================= 118 passed in 5.02s ==============================
+
+=== RUFF (Epic 24 files) ===
+All checks passed!
+
+=== BLACK --CHECK (Epic 24 files) ===
+
+=== MYPY (Epic 24 files) ===
+Success: no issues found in 24 source files

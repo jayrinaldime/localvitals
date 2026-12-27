@@ -189,10 +189,120 @@ class PointMeasurementDTO(StrictSchema):
 
 class DeviceAlertDTO(StrictSchema):
     device_mac: str
-    alert_type: Literal["low_battery", "high_hr", "drink_water", "sedentary"]
+    alert_type: Literal["low_battery", "high_hr", "drink_water", "sedentary", "afib", "osa"]
     triggered_ts_utc: int = Field(ge=0)
     value: float | None = None
     message: str
+
+
+class HeartRate1mDTO(StrictSchema):
+    device_mac: str
+    local_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    minute_index: int = Field(ge=0, le=1439)
+    bucket_ts_utc: int = Field(ge=0)
+    tz_offset_min: int = Field(ge=-840, le=840)
+    avg_bpm: int = Field(ge=30, le=240)
+    min_bpm: int = Field(ge=30, le=240)
+    max_bpm: int = Field(ge=30, le=240)
+    sample_count: int = Field(default=1, ge=1)
+
+    @model_validator(mode="after")
+    def _ensure_min_le_max(self) -> HeartRate1mDTO:
+        if self.min_bpm > self.max_bpm:
+            raise ValueError(f"min_bpm ({self.min_bpm}) > max_bpm ({self.max_bpm})")
+        return self
+
+
+class HeartRate1sBlockDTO(StrictSchema):
+    device_mac: str
+    local_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    slot_index: int = Field(ge=0, le=287)
+    start_ts_utc: int = Field(ge=0)
+    tz_offset_min: int = Field(default=0, ge=-840, le=840)
+    sample_count: int = Field(ge=1, le=300)
+    bpm_blob: bytes = Field(min_length=1, max_length=300)
+
+
+class Activity1mDTO(StrictSchema):
+    device_mac: str
+    local_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    minute_index: int = Field(ge=0, le=1439)
+    bucket_ts_utc: int = Field(ge=0)
+    tz_offset_min: int = Field(ge=-840, le=840)
+    steps: int = Field(default=0, ge=0)
+    intensity: int = Field(default=0, ge=0)
+    category_raw: int = Field(default=0, ge=0, le=255)
+    wear_state: Literal["worn", "nonwear", "charging", "sleep"] = "worn"
+
+
+class SpO2ReadingDTO(StrictSchema):
+    device_mac: str
+    measured_ts_utc: int = Field(ge=0)
+    local_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    tz_offset_min: int = Field(default=0, ge=-840, le=840)
+    spo2_pct: int = Field(ge=70, le=100)
+    source: Literal["allday_5m", "osa_overnight", "spot"] = "allday_5m"
+
+
+class Stress1mDTO(StrictSchema):
+    device_mac: str
+    local_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    minute_index: int = Field(ge=0, le=1439)
+    bucket_ts_utc: int = Field(ge=0)
+    tz_offset_min: int = Field(ge=-840, le=840)
+    stress_value: int = Field(ge=1, le=100)
+
+
+class SkinTemperature1mDTO(StrictSchema):
+    device_mac: str
+    local_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    minute_index: int = Field(ge=0, le=1439)
+    bucket_ts_utc: int = Field(ge=0)
+    tz_offset_min: int = Field(ge=-840, le=840)
+    temp_c: float = Field(ge=20.0, le=45.0)
+    flags: int = Field(default=0, ge=0)
+
+
+class SleepRespiratoryRateDTO(StrictSchema):
+    device_mac: str
+    measured_ts_utc: int = Field(ge=0)
+    local_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    tz_offset_min: int = Field(default=0, ge=-840, le=840)
+    breaths_per_min: float = Field(gt=0.0, le=80.0)
+    is_event: bool = False
+    snr: int | None = None
+
+
+class DailyReadinessMetricDTO(StrictSchema):
+    device_mac: str
+    local_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    resting_hr_bpm: int | None = Field(default=None, ge=30, le=240)
+    max_exercise_hr_bpm: int | None = Field(default=None, ge=30, le=240)
+    pai_score: float | None = Field(default=None, ge=0.0)
+    biocharge_score: int | None = Field(default=None, ge=0, le=100)
+    overnight_hrv_rmssd: float | None = Field(default=None, ge=0.0)
+    overnight_hrv_sdnn: float | None = Field(default=None, ge=0.0)
+    osa_odi: float | None = Field(default=None, ge=0.0)
+    osa_score: int | None = Field(default=None, ge=0, le=100)
+    afib_event_count: int | None = Field(default=None, ge=0)
+    avg_skin_temp_c: float | None = Field(default=None, ge=20.0, le=45.0)
+    skin_temp_delta_c: float | None = Field(default=None, ge=-15.0, le=15.0)
+    updated_utc: int = Field(ge=0)
+
+
+class DeviceAlarmDTO(StrictSchema):
+    device_mac: str
+    alarm_slot: int = Field(ge=0, le=255)
+    hour: int = Field(ge=0, le=23)
+    minute: int = Field(ge=0, le=59)
+    repeat_mask: int = Field(default=0, ge=0)
+    enabled: bool = True
+    snooze: bool = False
+    title: str = Field(default="", max_length=64)
+    desired_state_json: str | None = None
+    applied_utc: int | None = Field(default=None, ge=0)
+    updated_utc: int = Field(ge=0)
+    deleted_utc: int | None = Field(default=None, ge=0)
 
 
 class EnergyScore5mDTO(StrictSchema):
@@ -230,7 +340,7 @@ class WriteStats(StrictSchema):
         if self.inserted + self.updated + self.unchanged != self.valid_records:
             raise ValueError(
                 f"Accounting invariant violated for {self.domain}: "
-                f"inserted({self.inserted}) + updated({self.updated}) + unchanged({self.unchanged}) "
-                f"!= valid_records({self.valid_records})"
+                f"inserted({self.inserted}) + updated({self.updated}) "
+                f"+ unchanged({self.unchanged}) != valid_records({self.valid_records})"
             )
         return self

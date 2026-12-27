@@ -13,6 +13,7 @@ from collections.abc import Callable
 from typing import Any
 
 from bleak import BleakClient
+from sqlalchemy import select
 
 from core.analytics.alerts import evaluate_low_battery
 from core.analytics.energy_score import compute_energy_score_for_date
@@ -28,10 +29,27 @@ from core.ble.zepp.constants import (
     DEFAULT_ZEPP_ADVERTISED_NAMES,
     DRIVER_ID_ZEPP_HELIO_STRAP,
     GDSP_STREAM_ACTIVITY,
+    GDSP_STREAM_AF_RESULT,
     GDSP_STREAM_ALLDAY_STRESS,
+    GDSP_STREAM_DAILY_MAX_HR,
+    GDSP_STREAM_GPS_DETAIL,
+    GDSP_STREAM_GPS_SUMMARY,
     GDSP_STREAM_HRV,
+    GDSP_STREAM_HRV_SDNN,
+    GDSP_STREAM_IWDC_SPORT_HR,
+    GDSP_STREAM_OSA_EVENT,
+    GDSP_STREAM_OSA_RESULT,
+    GDSP_STREAM_OSA_SPO2,
+    GDSP_STREAM_PAI,
+    GDSP_STREAM_RECOVERY_HR,
+    GDSP_STREAM_RESP_EVENT,
+    GDSP_STREAM_RESP_RATE,
+    GDSP_STREAM_RHR,
+    GDSP_STREAM_SECHRV2,
     GDSP_STREAM_SLEEP_RESULT,
     GDSP_STREAM_SPO2,
+    GDSP_STREAM_SPORTS_EFFECT,
+    GDSP_STREAM_WRIST_TEMP,
     HEALTH_FID_ALLDAY_SPO2,
     HEALTH_FID_ALLDAY_STRESS,
     HEALTH_FID_EXTERNAL_HR_BROADCAST,
@@ -45,40 +63,86 @@ from core.ble.zepp.constants import (
     ZEPP_SECRET_PREFIX,
 )
 from core.ble.zepp.controls import (
+    ZeppAlarmRecord,
+    add_alarms,
+    delete_alarms,
+    list_alarms,
+    modify_alarms,
     read_health_settings,
+    read_readiness_scores,
     trigger_vibrate,
     write_current_time,
     write_health_settings,
+    write_user_biometrics,
 )
 from core.ble.zepp.decoders import (
     ZeppActivityMinute,
+    ZeppAfResultRecord,
     ZeppBatteryInfo,
     ZeppHrvRmssdRecord,
+    ZeppHrvSdnnRecord,
+    ZeppOsaSpO2Record,
     ZeppRealtimeActivity,
+    ZeppRecoveryHrRecord,
+    ZeppRespRateRecord,
+    ZeppSecHrBlock,
+    ZeppSecHrSample,
     ZeppSleepResult,
     ZeppSpO2Record,
+    ZeppSportEffect,
     ZeppStressMinute,
+    ZeppWorkoutDetail,
+    ZeppWorkoutSummary,
+    ZeppWristTempMinute,
     decode_activity_0x01,
+    decode_af_result_0x11,
+    decode_daily_max_hr_0x3d,
+    decode_gps_detail_0x06,
+    decode_gps_summary_0x05,
     decode_hrv_0x49,
+    decode_hrv_sdnn_0x4e,
     decode_huami_battery_00000006,
+    decode_iwdc_sport_hr_0x55,
+    decode_osa_event_0x27,
+    decode_osa_result_0x4a,
+    decode_osa_spo2_0x26,
+    decode_pai_0x0d,
     decode_realtime_activity_mod22,
+    decode_recovery_hr_0x46,
+    decode_resp_event_0x39,
+    decode_resp_rate_0x38,
+    decode_rhr_0x3a,
+    decode_sechrv2_0x57,
     decode_sleep_0x48,
     decode_spo2_0x25,
+    decode_sports_effect_0x3b,
     decode_std_battery_0x2a19,
     decode_stress_0x13,
+    decode_wrist_temp_0x2e,
 )
 from core.ble.zepp.gdsp import GdspClient, GdspSegment
-from core.db.repository import WatchRepository
+from core.db.models import BodyWeightLog
+from core.db.repository import WatchRepository, compute_profile_sync_hash
 from core.schemas import (
+    Activity1mDTO,
     Activity15mDTO,
     BatteryReadingDTO,
     DailyActivitySummaryDTO,
+    DailyReadinessMetricDTO,
+    DeviceAlarmDTO,
+    DeviceAlertDTO,
     DeviceInfoDTO,
+    HeartRate1mDTO,
+    HeartRate1sBlockDTO,
     HeartRate5mDTO,
     HRV30mDTO,
+    SkinTemperature1mDTO,
+    SleepRespiratoryRateDTO,
     SleepSegmentDTO,
     SleepSessionDTO,
     SpO2HourlyDTO,
+    SpO2ReadingDTO,
+    Stress1mDTO,
     Stress30mDTO,
     WriteStats,
 )
@@ -278,6 +342,124 @@ def rollup_hrv_0x49_to_30m(
             )
         )
     return dtos
+
+
+def _wear_state_from_base_mode(base_mode: int) -> str:
+    if base_mode == 3:
+        return "nonwear"
+    if base_mode == 6:
+        return "charging"
+    if base_mode in {4, 5, 7, 8}:
+        return "sleep"
+    return "worn"
+
+
+def convert_activity_0x01_to_1m_dtos(
+    records: list[ZeppActivityMinute],
+    device_mac: str,
+    tz_offset_min: int,
+) -> tuple[list[HeartRate1mDTO], list[Activity1mDTO]]:
+    """Convert 1-minute GDSP 0x01 records into HeartRate1mDTOs and Activity1mDTOs."""
+    hr_dtos: list[HeartRate1mDTO] = []
+    act_dtos: list[Activity1mDTO] = []
+    for rec in records:
+        local_date, minute_of_day, midnight_ts = _local_date_and_minute(rec.ts_utc, tz_offset_min)
+        bucket_ts = midnight_ts + minute_of_day * 60
+        act_dtos.append(
+            Activity1mDTO(
+                device_mac=device_mac,
+                local_date=local_date,
+                minute_index=minute_of_day,
+                bucket_ts_utc=bucket_ts,
+                tz_offset_min=tz_offset_min,
+                steps=rec.steps,
+                intensity=rec.intensity,
+                category_raw=rec.category,
+                wear_state=_wear_state_from_base_mode(rec.base_mode),  # type: ignore[arg-type]
+            )
+        )
+        if rec.hr_bpm is not None:
+            hr_dtos.append(
+                HeartRate1mDTO(
+                    device_mac=device_mac,
+                    local_date=local_date,
+                    minute_index=minute_of_day,
+                    bucket_ts_utc=bucket_ts,
+                    tz_offset_min=tz_offset_min,
+                    avg_bpm=rec.hr_bpm,
+                    min_bpm=rec.hr_bpm,
+                    max_bpm=rec.hr_bpm,
+                    sample_count=1,
+                )
+            )
+    return hr_dtos, act_dtos
+
+
+def convert_sechrv2_to_1s_and_1m(
+    blocks: list[ZeppSecHrBlock],
+    sport_samples: list[ZeppSecHrSample],
+    device_mac: str,
+    tz_offset_min: int,
+) -> tuple[list[HeartRate1sBlockDTO], list[HeartRate1mDTO]]:
+    """Convert 0x57 1 Hz blocks (+ 0x55 sport HR) into HeartRate1sBlockDTOs and 1-min rollups."""
+    block_dtos: list[HeartRate1sBlockDTO] = []
+    per_min: dict[tuple[str, int], tuple[int, list[int]]] = {}
+
+    for blk in blocks:
+        local_date, minute_of_day, midnight_ts = _local_date_and_minute(
+            blk.start_ts_utc, tz_offset_min
+        )
+        slot = minute_of_day // 5
+        blob = blk.bpm_bytes[:300]
+        if blob:
+            block_dtos.append(
+                HeartRate1sBlockDTO(
+                    device_mac=device_mac,
+                    local_date=local_date,
+                    slot_index=slot,
+                    start_ts_utc=blk.start_ts_utc,
+                    tz_offset_min=tz_offset_min,
+                    sample_count=len(blob),
+                    bpm_blob=blob,
+                )
+            )
+        for offset_sec, bpm in enumerate(blob):
+            if 30 <= bpm <= 240:
+                ld, m_idx, mid = _local_date_and_minute(
+                    blk.start_ts_utc + offset_sec, tz_offset_min
+                )
+                key = (ld, m_idx)
+                if key not in per_min:
+                    per_min[key] = (mid + m_idx * 60, [])
+                per_min[key][1].append(bpm)
+
+    for sample in sport_samples:
+        ld, m_idx, mid = _local_date_and_minute(sample.ts_utc, tz_offset_min)
+        key = (ld, m_idx)
+        if key not in per_min:
+            per_min[key] = (mid + m_idx * 60, [])
+        per_min[key][1].append(sample.bpm)
+
+    hr1m_dtos: list[HeartRate1mDTO] = []
+    for (ld, m_idx), (bucket_ts, vals) in sorted(per_min.items()):
+        avg_v = round(sum(vals) / len(vals))
+        min_v = min(vals)
+        max_v = max(vals)
+        if 30 <= avg_v <= 240:
+            hr1m_dtos.append(
+                HeartRate1mDTO(
+                    device_mac=device_mac,
+                    local_date=ld,
+                    minute_index=m_idx,
+                    bucket_ts_utc=bucket_ts,
+                    tz_offset_min=tz_offset_min,
+                    avg_bpm=avg_v,
+                    min_bpm=min_v,
+                    max_bpm=max_v,
+                    sample_count=len(vals),
+                )
+            )
+    return block_dtos, hr1m_dtos
 
 
 def convert_sleep_0x48_to_sessions(
@@ -691,6 +873,31 @@ class ZeppHelioStrapDriver:
                                 )
                                 touched_dates.update(d.local_date for d in hr_dtos)
                                 result.domain_stats.append(stats)
+                                # Also persist 1-min HR & 1 Hz blocks (0x57 / 0x55)
+                                hr1m_from_01, _ = convert_activity_0x01_to_1m_dtos(
+                                    activity_records_cache, device_mac, tz_offset_min
+                                )
+                                if hr1m_from_01:
+                                    repo.upsert_heart_rate_1m(
+                                        hr1m_from_01,
+                                        fetched_raw=len(hr1m_from_01),
+                                        skipped_invalid=0,
+                                        user_id=owner_user_id,
+                                        run_id=run_id,
+                                    )
+                                with contextlib.suppress(Exception):
+                                    sec_dates = await self._sync_hr_1s_and_sport(
+                                        repo,
+                                        gdsp,
+                                        cursors,
+                                        default_since,
+                                        tz_q,
+                                        tz_offset_min,
+                                        device_mac,
+                                        owner_user_id,
+                                        run_id,
+                                    )
+                                    touched_dates.update(sec_dates)
                             else:
                                 act_dtos = rollup_activity_0x01_to_activity_15m(
                                     activity_records_cache,
@@ -707,6 +914,17 @@ class ZeppHelioStrapDriver:
                                 )
                                 touched_dates.update(d.local_date for d in act_dtos)
                                 result.domain_stats.append(stats)
+                                _, act1m_dtos = convert_activity_0x01_to_1m_dtos(
+                                    activity_records_cache, device_mac, tz_offset_min
+                                )
+                                if act1m_dtos:
+                                    repo.upsert_activity_1m(
+                                        act1m_dtos,
+                                        fetched_raw=len(act1m_dtos),
+                                        skipped_invalid=0,
+                                        user_id=owner_user_id,
+                                        run_id=run_id,
+                                    )
                         elif domain == "sleep":
                             stats, dates = await self._sync_sleep(
                                 repo,
@@ -760,6 +978,7 @@ class ZeppHelioStrapDriver:
                                 device_mac,
                                 owner_user_id,
                                 run_id,
+                                now_utc,
                             )
                             touched_dates.update(dates)
                             result.domain_stats.append(stats)
@@ -779,6 +998,68 @@ class ZeppHelioStrapDriver:
                             ),
                             status="failed",
                             error_message=str(exc),
+                        )
+
+                # Milestone 2 extended streams (best-effort; never fail canonical sync if absent)
+                if domains is None:
+                    with contextlib.suppress(Exception):
+                        st_dates = await self._sync_skin_temp(
+                            repo,
+                            gdsp,
+                            cursors,
+                            default_since,
+                            tz_q,
+                            tz_offset_min,
+                            device_mac,
+                            owner_user_id,
+                            run_id,
+                            now_utc,
+                        )
+                        touched_dates.update(st_dates)
+                    with contextlib.suppress(Exception):
+                        await self._sync_respiratory_rate(
+                            repo,
+                            gdsp,
+                            cursors,
+                            default_since,
+                            tz_q,
+                            tz_offset_min,
+                            device_mac,
+                            owner_user_id,
+                            run_id,
+                        )
+                    with contextlib.suppress(Exception):
+                        alerts = await self._sync_readiness_and_anomalies(
+                            repo,
+                            chv2,
+                            gdsp,
+                            cursors,
+                            default_since,
+                            tz_q,
+                            tz_offset_min,
+                            device_mac,
+                            owner_user_id,
+                            run_id,
+                            now_utc,
+                        )
+                        result.alerts.extend(alerts)
+                    with contextlib.suppress(Exception):
+                        await self._sync_auto_workouts(
+                            repo,
+                            gdsp,
+                            cursors,
+                            default_since,
+                            tz_q,
+                            tz_offset_min,
+                            device_mac,
+                            owner_user_id,
+                            now_utc,
+                        )
+                    with contextlib.suppress(Exception):
+                        await self._reconcile_alarms(repo, chv2, device_mac, now_utc)
+                    with contextlib.suppress(Exception):
+                        await self._sync_user_biometrics(
+                            repo, chv2, device_mac, owner_user_id, now_utc
                         )
             finally:
                 await gdsp.stop()
@@ -1056,6 +1337,26 @@ class ZeppHelioStrapDriver:
             user_id=user_id,
             run_id=run_id,
         )
+        # Also persist high-res SpO2 readings (5m / spot)
+        spo2_reading_dtos = [
+            SpO2ReadingDTO(
+                device_mac=device_mac,
+                measured_ts_utc=rec.ts_utc,
+                local_date=_local_date_and_minute(rec.ts_utc, tz_offset_min)[0],
+                tz_offset_min=tz_offset_min,
+                spo2_pct=rec.spo2_pct,
+                source="allday_5m" if rec.is_auto else "spot",
+            )
+            for rec in all_recs
+        ]
+        if spo2_reading_dtos:
+            repo.upsert_spo2_readings(
+                spo2_reading_dtos,
+                fetched_raw=len(all_recs),
+                skipped_invalid=0,
+                user_id=user_id,
+                run_id=run_id,
+            )
         return stats, {d.local_date for d in dtos}
 
     async def _sync_stress(
@@ -1095,6 +1396,28 @@ class ZeppHelioStrapDriver:
             user_id=user_id,
             run_id=run_id,
         )
+        stress1m_dtos = [
+            Stress1mDTO(
+                device_mac=device_mac,
+                local_date=_local_date_and_minute(rec.ts_utc, tz_offset_min)[0],
+                minute_index=_local_date_and_minute(rec.ts_utc, tz_offset_min)[1],
+                bucket_ts_utc=(
+                    _local_date_and_minute(rec.ts_utc, tz_offset_min)[2]
+                    + _local_date_and_minute(rec.ts_utc, tz_offset_min)[1] * 60
+                ),
+                tz_offset_min=tz_offset_min,
+                stress_value=rec.stress_value,
+            )
+            for rec in all_recs
+        ]
+        if stress1m_dtos:
+            repo.upsert_stress_1m(
+                stress1m_dtos,
+                fetched_raw=len(all_recs),
+                skipped_invalid=0,
+                user_id=user_id,
+                run_id=run_id,
+            )
         return stats, {d.local_date for d in dtos}
 
     async def _sync_hrv(
@@ -1108,6 +1431,7 @@ class ZeppHelioStrapDriver:
         device_mac: str,
         user_id: int,
         run_id: int,
+        now_utc: int,
     ) -> tuple[WriteStats, set[str]]:
         cursor_key = f"0x{GDSP_STREAM_HRV:02x}"
         start_utc = cursors.get(cursor_key, default_since)
@@ -1133,7 +1457,754 @@ class ZeppHelioStrapDriver:
             user_id=user_id,
             run_id=run_id,
         )
+
+        # Also fetch 0x4E SDNN and persist overnight RMSSD/SDNN into daily_readiness_metrics
+        sdnn_recs: list[ZeppHrvSdnnRecord] = []
+        with contextlib.suppress(Exception):
+            sdnn_key = f"0x{GDSP_STREAM_HRV_SDNN:02x}"
+            sdnn_start = cursors.get(sdnn_key, default_since)
+
+            def _adv_sdnn(seg: GdspSegment) -> int | None:
+                parsed = decode_hrv_sdnn_0x4e(seg.raw_bytes)
+                return (parsed[-1].ts_utc + 60) if parsed else None
+
+            s_segs, s_next = await gdsp.fetch_paginated(
+                GDSP_STREAM_HRV_SDNN, sdnn_start, advance_cursor=_adv_sdnn, tz_quarter_hours=tz_q
+            )
+            for seg in s_segs:
+                sdnn_recs.extend(decode_hrv_sdnn_0x4e(seg.raw_bytes))
+            if s_segs and s_next > sdnn_start:
+                cursors[sdnn_key] = s_next
+
+        rmssd_by_day: dict[str, list[int]] = defaultdict(list)
+        for r in all_recs:
+            ld = _local_date_and_minute(r.ts_utc, tz_offset_min)[0]
+            rmssd_by_day[ld].append(r.rmssd_ms)
+        sdnn_by_day: dict[str, list[int]] = defaultdict(list)
+        for s in sdnn_recs:
+            ld = _local_date_and_minute(s.ts_utc, tz_offset_min)[0]
+            sdnn_by_day[ld].append(s.sdnn_ms)
+        readiness_dtos: list[DailyReadinessMetricDTO] = []
+        for ld in sorted(set(rmssd_by_day) | set(sdnn_by_day)):
+            rm_vals = rmssd_by_day.get(ld)
+            sd_vals = sdnn_by_day.get(ld)
+            readiness_dtos.append(
+                DailyReadinessMetricDTO(
+                    device_mac=device_mac,
+                    local_date=ld,
+                    overnight_hrv_rmssd=round(sum(rm_vals) / len(rm_vals), 1) if rm_vals else None,
+                    overnight_hrv_sdnn=round(sum(sd_vals) / len(sd_vals), 1) if sd_vals else None,
+                    updated_utc=now_utc,
+                )
+            )
+        if readiness_dtos:
+            repo.upsert_daily_readiness_metrics(
+                readiness_dtos,
+                fetched_raw=len(readiness_dtos),
+                skipped_invalid=0,
+                user_id=user_id,
+                run_id=run_id,
+            )
+
         return stats, {d.local_date for d in dtos}
+
+    async def _sync_hr_1s_and_sport(
+        self,
+        repo: WatchRepository,
+        gdsp: GdspClient,
+        cursors: dict[str, int],
+        default_since: int,
+        tz_q: int,
+        tz_offset_min: int,
+        device_mac: str,
+        user_id: int,
+        run_id: int,
+    ) -> set[str]:
+        blocks: list[ZeppSecHrBlock] = []
+        sport_samples: list[ZeppSecHrSample] = []
+
+        with contextlib.suppress(Exception):
+            k57 = f"0x{GDSP_STREAM_SECHRV2:02x}"
+            start57 = cursors.get(k57, default_since)
+
+            def _adv57(seg: GdspSegment) -> int | None:
+                parsed = decode_sechrv2_0x57(seg.raw_bytes)
+                return (parsed[-1].start_ts_utc + parsed[-1].sample_count) if parsed else None
+
+            segs57, next57 = await gdsp.fetch_paginated(
+                GDSP_STREAM_SECHRV2, start57, advance_cursor=_adv57, tz_quarter_hours=tz_q
+            )
+            for seg in segs57:
+                blocks.extend(decode_sechrv2_0x57(seg.raw_bytes))
+            if segs57 and next57 > start57:
+                cursors[k57] = next57
+
+        with contextlib.suppress(Exception):
+            k55 = f"0x{GDSP_STREAM_IWDC_SPORT_HR:02x}"
+            start55 = cursors.get(k55, default_since)
+
+            def _adv55(seg: GdspSegment) -> int | None:
+                parsed = decode_iwdc_sport_hr_0x55(seg.raw_bytes)
+                return (parsed[-1].ts_utc + 1) if parsed else None
+
+            segs55, next55 = await gdsp.fetch_paginated(
+                GDSP_STREAM_IWDC_SPORT_HR, start55, advance_cursor=_adv55, tz_quarter_hours=tz_q
+            )
+            for seg in segs55:
+                sport_samples.extend(decode_iwdc_sport_hr_0x55(seg.raw_bytes))
+            if segs55 and next55 > start55:
+                cursors[k55] = next55
+
+        blk_dtos, hr1m_dtos = convert_sechrv2_to_1s_and_1m(
+            blocks, sport_samples, device_mac, tz_offset_min
+        )
+        if blk_dtos:
+            repo.upsert_heart_rate_1s_blocks(
+                blk_dtos,
+                fetched_raw=len(blocks),
+                skipped_invalid=0,
+                user_id=user_id,
+                run_id=run_id,
+            )
+        if hr1m_dtos:
+            repo.upsert_heart_rate_1m(
+                hr1m_dtos,
+                fetched_raw=len(hr1m_dtos),
+                skipped_invalid=0,
+                user_id=user_id,
+                run_id=run_id,
+            )
+        return {d.local_date for d in blk_dtos} | {d.local_date for d in hr1m_dtos}
+
+    async def _sync_skin_temp(
+        self,
+        repo: WatchRepository,
+        gdsp: GdspClient,
+        cursors: dict[str, int],
+        default_since: int,
+        tz_q: int,
+        tz_offset_min: int,
+        device_mac: str,
+        user_id: int,
+        run_id: int,
+        now_utc: int,
+    ) -> set[str]:
+        key = f"0x{GDSP_STREAM_WRIST_TEMP:02x}"
+        start_utc = cursors.get(key, default_since)
+        all_recs: list[ZeppWristTempMinute] = []
+
+        def _adv(seg: GdspSegment) -> int | None:
+            cnt = len(seg.raw_bytes) // 8
+            return (seg.header.start_ts_utc + cnt * 60) if cnt > 0 else None
+
+        segs, next_c = await gdsp.fetch_paginated(
+            GDSP_STREAM_WRIST_TEMP, start_utc, advance_cursor=_adv, tz_quarter_hours=tz_q
+        )
+        for seg in segs:
+            all_recs.extend(decode_wrist_temp_0x2e(seg.raw_bytes, seg.header.start_ts_utc))
+        if segs and next_c > start_utc:
+            cursors[key] = next_c
+
+        if not all_recs:
+            return set()
+
+        dtos: list[SkinTemperature1mDTO] = []
+        by_day: dict[str, list[float]] = defaultdict(list)
+        for rec in all_recs:
+            ld, m_idx, mid = _local_date_and_minute(rec.ts_utc, tz_offset_min)
+            dtos.append(
+                SkinTemperature1mDTO(
+                    device_mac=device_mac,
+                    local_date=ld,
+                    minute_index=m_idx,
+                    bucket_ts_utc=mid + m_idx * 60,
+                    tz_offset_min=tz_offset_min,
+                    temp_c=rec.temp_c,
+                    flags=rec.flags,
+                )
+            )
+            by_day[ld].append(rec.temp_c)
+
+        repo.upsert_skin_temperature_1m(
+            dtos, fetched_raw=len(all_recs), skipped_invalid=0, user_id=user_id, run_id=run_id
+        )
+        daily_dtos = [
+            DailyReadinessMetricDTO(
+                device_mac=device_mac,
+                local_date=ld,
+                avg_skin_temp_c=round(sum(vals) / len(vals), 2),
+                updated_utc=now_utc,
+            )
+            for ld, vals in sorted(by_day.items())
+        ]
+        if daily_dtos:
+            repo.upsert_daily_readiness_metrics(
+                daily_dtos,
+                fetched_raw=len(daily_dtos),
+                skipped_invalid=0,
+                user_id=user_id,
+                run_id=run_id,
+            )
+        return set(by_day.keys())
+
+    async def _sync_respiratory_rate(
+        self,
+        repo: WatchRepository,
+        gdsp: GdspClient,
+        cursors: dict[str, int],
+        default_since: int,
+        tz_q: int,
+        tz_offset_min: int,
+        device_mac: str,
+        user_id: int,
+        run_id: int,
+    ) -> None:
+        all_recs: list[ZeppRespRateRecord] = []
+        for stream_id, decoder in (
+            (GDSP_STREAM_RESP_RATE, decode_resp_rate_0x38),
+            (GDSP_STREAM_RESP_EVENT, decode_resp_event_0x39),
+        ):
+            with contextlib.suppress(Exception):
+                k = f"0x{stream_id:02x}"
+                start_u = cursors.get(k, default_since)
+
+                def _adv(seg: GdspSegment, _dec: Any = decoder) -> int | None:
+                    parsed = _dec(seg.raw_bytes)
+                    return (parsed[-1].ts_utc + 1) if parsed else None
+
+                segs, next_c = await gdsp.fetch_paginated(
+                    stream_id, start_u, advance_cursor=_adv, tz_quarter_hours=tz_q
+                )
+                for seg in segs:
+                    all_recs.extend(decoder(seg.raw_bytes))
+                if segs and next_c > start_u:
+                    cursors[k] = next_c
+
+        if not all_recs:
+            return
+        dtos = [
+            SleepRespiratoryRateDTO(
+                device_mac=device_mac,
+                measured_ts_utc=rec.ts_utc,
+                local_date=_local_date_and_minute(rec.ts_utc, tz_offset_min)[0],
+                tz_offset_min=tz_offset_min,
+                breaths_per_min=rec.breaths_per_min,
+                is_event=rec.is_event,
+                snr=rec.snr,
+            )
+            for rec in all_recs
+        ]
+        repo.upsert_sleep_respiratory_rate(
+            dtos, fetched_raw=len(all_recs), skipped_invalid=0, user_id=user_id, run_id=run_id
+        )
+
+    async def _sync_readiness_and_anomalies(
+        self,
+        repo: WatchRepository,
+        chv2: ChannelV2Client,
+        gdsp: GdspClient,
+        cursors: dict[str, int],
+        default_since: int,
+        tz_q: int,
+        tz_offset_min: int,
+        device_mac: str,
+        user_id: int,
+        run_id: int,
+        now_utc: int,
+    ) -> list[DeviceAlertDTO]:
+        alerts: list[DeviceAlertDTO] = []
+        readiness_dtos: list[DailyReadinessMetricDTO] = []
+
+        # 0x3A Resting Heart Rate
+        with contextlib.suppress(Exception):
+            k = f"0x{GDSP_STREAM_RHR:02x}"
+            start_u = cursors.get(k, default_since)
+            segs, next_c = await gdsp.fetch_paginated(
+                GDSP_STREAM_RHR,
+                start_u,
+                advance_cursor=lambda s: (
+                    (decode_rhr_0x3a(s.raw_bytes)[-1].ts_utc + 1)
+                    if decode_rhr_0x3a(s.raw_bytes)
+                    else None
+                ),
+                tz_quarter_hours=tz_q,
+            )
+            for seg in segs:
+                for rhr_rec in decode_rhr_0x3a(seg.raw_bytes):
+                    ld = _local_date_and_minute(rhr_rec.ts_utc, tz_offset_min)[0]
+                    readiness_dtos.append(
+                        DailyReadinessMetricDTO(
+                            device_mac=device_mac,
+                            local_date=ld,
+                            resting_hr_bpm=rhr_rec.rhr_bpm,
+                            updated_utc=now_utc,
+                        )
+                    )
+            if segs and next_c > start_u:
+                cursors[k] = next_c
+
+        # 0x3D Daily Max Exercise HR
+        with contextlib.suppress(Exception):
+            k = f"0x{GDSP_STREAM_DAILY_MAX_HR:02x}"
+            start_u = cursors.get(k, default_since)
+            segs, next_c = await gdsp.fetch_paginated(
+                GDSP_STREAM_DAILY_MAX_HR,
+                start_u,
+                advance_cursor=lambda s: (
+                    (decode_daily_max_hr_0x3d(s.raw_bytes)[-1].ts_utc + 1)
+                    if decode_daily_max_hr_0x3d(s.raw_bytes)
+                    else None
+                ),
+                tz_quarter_hours=tz_q,
+            )
+            for seg in segs:
+                for max_hr_rec in decode_daily_max_hr_0x3d(seg.raw_bytes):
+                    ld = _local_date_and_minute(max_hr_rec.ts_utc, tz_offset_min)[0]
+                    readiness_dtos.append(
+                        DailyReadinessMetricDTO(
+                            device_mac=device_mac,
+                            local_date=ld,
+                            max_exercise_hr_bpm=max_hr_rec.max_hr_bpm,
+                            updated_utc=now_utc,
+                        )
+                    )
+            if segs and next_c > start_u:
+                cursors[k] = next_c
+
+        # 0x0D PAI (single segment)
+        with contextlib.suppress(Exception):
+            seg_pai = await gdsp.fetch_segment(
+                GDSP_STREAM_PAI, default_since, tz_quarter_hours=tz_q
+            )
+            if seg_pai is not None:
+                for pai_rec in decode_pai_0x0d(seg_pai.raw_bytes):
+                    ld = _local_date_and_minute(pai_rec.ts_utc, tz_offset_min)[0]
+                    readiness_dtos.append(
+                        DailyReadinessMetricDTO(
+                            device_mac=device_mac,
+                            local_date=ld,
+                            pai_score=pai_rec.total_pai,
+                            updated_utc=now_utc,
+                        )
+                    )
+
+        # 0x11 AFib results -> readiness count + device_alerts
+        with contextlib.suppress(Exception):
+            k = f"0x{GDSP_STREAM_AF_RESULT:02x}"
+            start_u = cursors.get(k, default_since)
+            af_recs: list[ZeppAfResultRecord] = []
+            segs, next_c = await gdsp.fetch_paginated(
+                GDSP_STREAM_AF_RESULT,
+                start_u,
+                advance_cursor=lambda s: (
+                    (decode_af_result_0x11(s.raw_bytes)[-1].ts_utc + 60)
+                    if decode_af_result_0x11(s.raw_bytes)
+                    else None
+                ),
+                tz_quarter_hours=tz_q,
+            )
+            for seg in segs:
+                af_recs.extend(decode_af_result_0x11(seg.raw_bytes))
+            if segs and next_c > start_u:
+                cursors[k] = next_c
+            af_by_day: dict[str, int] = defaultdict(int)
+            for af_rec in af_recs:
+                ld = _local_date_and_minute(af_rec.ts_utc, tz_offset_min)[0]
+                if af_rec.is_afib_positive:
+                    af_by_day[ld] += 1
+                    alert = DeviceAlertDTO(
+                        device_mac=device_mac,
+                        alert_type="afib",
+                        triggered_ts_utc=af_rec.ts_utc,
+                        value=float(af_rec.result_code),
+                        message=(
+                            f"Irregular heart rhythm / AFib indicator (code {af_rec.result_code})"
+                        ),
+                    )
+                    repo.upsert_alert(alert)
+                    alerts.append(alert)
+            for ld, cnt in af_by_day.items():
+                readiness_dtos.append(
+                    DailyReadinessMetricDTO(
+                        device_mac=device_mac,
+                        local_date=ld,
+                        afib_event_count=cnt,
+                        updated_utc=now_utc,
+                    )
+                )
+
+        # 0x26 OSA SpO2, 0x27 OSA Events, 0x4A OSA Result
+        with contextlib.suppress(Exception):
+            k26 = f"0x{GDSP_STREAM_OSA_SPO2:02x}"
+            s26 = cursors.get(k26, default_since)
+            osa_spo2: list[ZeppOsaSpO2Record] = []
+            segs, next_c = await gdsp.fetch_paginated(
+                GDSP_STREAM_OSA_SPO2,
+                s26,
+                advance_cursor=lambda s: (
+                    (decode_osa_spo2_0x26(s.raw_bytes)[-1].ts_utc + 30)
+                    if decode_osa_spo2_0x26(s.raw_bytes)
+                    else None
+                ),
+                tz_quarter_hours=tz_q,
+            )
+            for seg in segs:
+                osa_spo2.extend(decode_osa_spo2_0x26(seg.raw_bytes))
+            if segs and next_c > s26:
+                cursors[k26] = next_c
+            if osa_spo2:
+                repo.upsert_spo2_readings(
+                    [
+                        SpO2ReadingDTO(
+                            device_mac=device_mac,
+                            measured_ts_utc=r.ts_utc,
+                            local_date=_local_date_and_minute(r.ts_utc, tz_offset_min)[0],
+                            tz_offset_min=tz_offset_min,
+                            spo2_pct=r.spo2_pct,
+                            source="osa_overnight",
+                        )
+                        for r in osa_spo2
+                    ],
+                    fetched_raw=len(osa_spo2),
+                    skipped_invalid=0,
+                    user_id=user_id,
+                    run_id=run_id,
+                )
+
+        with contextlib.suppress(Exception):
+            k27 = f"0x{GDSP_STREAM_OSA_EVENT:02x}"
+            s27 = cursors.get(k27, default_since)
+            segs, next_c = await gdsp.fetch_paginated(
+                GDSP_STREAM_OSA_EVENT,
+                s27,
+                advance_cursor=lambda s: (
+                    (decode_osa_event_0x27(s.raw_bytes)[-1].ts_utc + 30)
+                    if decode_osa_event_0x27(s.raw_bytes)
+                    else None
+                ),
+                tz_quarter_hours=tz_q,
+            )
+            for seg in segs:
+                for ev in decode_osa_event_0x27(seg.raw_bytes):
+                    alert = DeviceAlertDTO(
+                        device_mac=device_mac,
+                        alert_type="osa",
+                        triggered_ts_utc=ev.ts_utc,
+                        value=float(ev.spo2_decrease),
+                        message=f"Overnight SpO2 desaturation event (-{ev.spo2_decrease}%)",
+                    )
+                    repo.upsert_alert(alert)
+                    alerts.append(alert)
+            if segs and next_c > s27:
+                cursors[k27] = next_c
+
+        with contextlib.suppress(Exception):
+            k4a = f"0x{GDSP_STREAM_OSA_RESULT:02x}"
+            s4a = cursors.get(k4a, default_since)
+            segs, next_c = await gdsp.fetch_paginated(
+                GDSP_STREAM_OSA_RESULT,
+                s4a,
+                advance_cursor=lambda s: (
+                    (decode_osa_result_0x4a(s.raw_bytes)[-1].belong_time_utc + 60)
+                    if decode_osa_result_0x4a(s.raw_bytes)
+                    else None
+                ),
+                tz_quarter_hours=tz_q,
+            )
+            for seg in segs:
+                for res in decode_osa_result_0x4a(seg.raw_bytes):
+                    ld = _local_date_and_minute(res.belong_time_utc, tz_offset_min)[0]
+                    readiness_dtos.append(
+                        DailyReadinessMetricDTO(
+                            device_mac=device_mac,
+                            local_date=ld,
+                            osa_odi=res.odi_refined,
+                            osa_score=min(100, res.odi_score),
+                            updated_utc=now_utc,
+                        )
+                    )
+            if segs and next_c > s4a:
+                cursors[k4a] = next_c
+
+        # Mod 73 ReadinessScore (BioCharge)
+        with contextlib.suppress(Exception):
+            scores = await read_readiness_scores(chv2, default_since)
+            for sc in scores:
+                ld = _local_date_and_minute(sc.ts_utc, tz_offset_min)[0]
+                readiness_dtos.append(
+                    DailyReadinessMetricDTO(
+                        device_mac=device_mac,
+                        local_date=ld,
+                        biocharge_score=sc.readiness_score,
+                        resting_hr_bpm=sc.sleep_rhr,
+                        updated_utc=now_utc,
+                    )
+                )
+
+        if readiness_dtos:
+            repo.upsert_daily_readiness_metrics(
+                readiness_dtos,
+                fetched_raw=len(readiness_dtos),
+                skipped_invalid=0,
+                user_id=user_id,
+                run_id=run_id,
+            )
+        return alerts
+
+    async def _sync_auto_workouts(
+        self,
+        repo: WatchRepository,
+        gdsp: GdspClient,
+        cursors: dict[str, int],
+        default_since: int,
+        tz_q: int,
+        tz_offset_min: int,
+        device_mac: str,
+        user_id: int,
+        now_utc: int,
+    ) -> int:
+        summaries: list[ZeppWorkoutSummary] = []
+        details: list[ZeppWorkoutDetail] = []
+        sport_effect: ZeppSportEffect | None = None
+        recovery_hrs: list[ZeppRecoveryHrRecord] = []
+
+        with contextlib.suppress(Exception):
+            seg05 = await gdsp.fetch_segment(
+                GDSP_STREAM_GPS_SUMMARY, default_since, tz_quarter_hours=tz_q
+            )
+            if seg05 is not None:
+                summaries.extend(decode_gps_summary_0x05(seg05.raw_bytes))
+
+        with contextlib.suppress(Exception):
+            seg06 = await gdsp.fetch_segment(
+                GDSP_STREAM_GPS_DETAIL, default_since, tz_quarter_hours=tz_q
+            )
+            if seg06 is not None:
+                det = decode_gps_detail_0x06(seg06.raw_bytes)
+                if det.hr_samples:
+                    details.append(det)
+
+        with contextlib.suppress(Exception):
+            seg3b = await gdsp.fetch_segment(
+                GDSP_STREAM_SPORTS_EFFECT, default_since, tz_quarter_hours=tz_q
+            )
+            if seg3b is not None:
+                sport_effect = decode_sports_effect_0x3b(seg3b.raw_bytes)
+
+        with contextlib.suppress(Exception):
+            k46 = f"0x{GDSP_STREAM_RECOVERY_HR:02x}"
+            s46 = cursors.get(k46, default_since)
+            segs46, next46 = await gdsp.fetch_paginated(
+                GDSP_STREAM_RECOVERY_HR,
+                s46,
+                advance_cursor=lambda s: (
+                    (decode_recovery_hr_0x46(s.raw_bytes)[-1].ts_utc + 1)
+                    if decode_recovery_hr_0x46(s.raw_bytes)
+                    else None
+                ),
+                tz_quarter_hours=tz_q,
+            )
+            for seg in segs46:
+                recovery_hrs.extend(decode_recovery_hr_0x46(seg.raw_bytes))
+            if segs46 and next46 > s46:
+                cursors[k46] = next46
+
+        # If 0x06 detail exists without 0x05 summary, synthesize a summary from detail HR samples
+        if not summaries and details:
+            for det in details:
+                if not det.hr_samples:
+                    continue
+                first_s = det.hr_samples[0][0] // 1000
+                last_s = det.hr_samples[-1][0] // 1000
+                bpms = [b for _, b in det.hr_samples]
+                summaries.append(
+                    ZeppWorkoutSummary(
+                        start_ts_utc=first_s,
+                        duration_sec=max(1, last_s - first_s),
+                        avg_hr_bpm=round(sum(bpms) / len(bpms)),
+                        max_hr_bpm=max(bpms),
+                        min_hr_bpm=min(bpms),
+                    )
+                )
+
+        imported = 0
+        for summary in summaries:
+            end_ts = summary.start_ts_utc + max(summary.duration_sec, 60)
+            matched_hr: list[tuple[int, int]] = []
+            for det in details:
+                for ts_ms, bpm in det.hr_samples:
+                    ts_s = ts_ms // 1000
+                    if summary.start_ts_utc - 300 <= ts_s <= end_ts + 300:
+                        matched_hr.append((ts_s, bpm))
+            notes_parts = ["source=ble_wearable"]
+            if sport_effect and sport_effect.aerobic_te is not None:
+                notes_parts.append(f"aerobic_te={sport_effect.aerobic_te}")
+            if summary.training_load is not None:
+                notes_parts.append(f"load={summary.training_load}")
+            if recovery_hrs:
+                rec0 = recovery_hrs[0]
+                if rec0.samples:
+                    notes_parts.append(f"recovery_hr_drop={rec0.samples[0] - rec0.samples[-1]}bpm")
+            ld = _local_date_and_minute(summary.start_ts_utc, tz_offset_min)[0]
+            _, status = repo.upsert_auto_workout_session(
+                user_id=user_id,
+                device_mac=device_mac,
+                local_date=ld,
+                tz_offset_min=tz_offset_min,
+                workout_type="cardio",
+                workout_subtype="auto_wearable",
+                title="Auto-Detected Workout (Helio Strap)",
+                start_ts_utc=summary.start_ts_utc,
+                end_ts_utc=end_ts,
+                active_duration_sec=summary.duration_sec,
+                calories_burned=summary.calories_kcal,
+                distance_m=summary.distance_m,
+                avg_speed_kmh=summary.avg_speed_kmh,
+                avg_hr_bpm=summary.avg_hr_bpm,
+                max_hr_bpm=summary.max_hr_bpm,
+                min_hr_bpm=summary.min_hr_bpm,
+                notes="; ".join(notes_parts),
+                hr_samples=matched_hr,
+                now_utc=now_utc,
+            )
+            if status == "inserted":
+                imported += 1
+        return imported
+
+    async def _reconcile_alarms(
+        self,
+        repo: WatchRepository,
+        chv2: ChannelV2Client,
+        device_mac: str,
+        now_utc: int,
+    ) -> None:
+        strap_alarms = await list_alarms(chv2)
+        strap_by_slot = {a.alarm_id: a for a in strap_alarms}
+        db_alarms = repo.get_device_alarms(device_mac, include_deleted=True)
+
+        to_add: list[ZeppAlarmRecord] = []
+        to_mod: list[ZeppAlarmRecord] = []
+        to_del: list[int] = []
+        applied_slots: list[int] = []
+
+        for row in db_alarms:
+            if row.deleted_utc is not None:
+                if row.alarm_slot in strap_by_slot:
+                    to_del.append(row.alarm_slot)
+                continue
+            if row.desired_state_json is None:
+                continue
+            try:
+                desired = json.loads(row.desired_state_json)
+            except ValueError:
+                continue
+            rec = ZeppAlarmRecord(
+                alarm_id=row.alarm_slot,
+                hour=int(desired.get("hour", row.hour)),
+                minute=int(desired.get("minute", row.minute)),
+                repeat_mask=int(desired.get("repeat_mask", row.repeat_mask)),
+                enabled=bool(desired.get("enabled", bool(row.enabled))),
+                snooze=bool(desired.get("snooze", bool(row.snooze))),
+                title=str(desired.get("title", row.title)),
+            )
+            cur = strap_by_slot.get(row.alarm_slot)
+            if cur is None:
+                to_add.append(rec)
+                applied_slots.append(row.alarm_slot)
+            elif (
+                cur.hour != rec.hour
+                or cur.minute != rec.minute
+                or cur.repeat_mask != rec.repeat_mask
+                or cur.enabled != rec.enabled
+                or cur.snooze != rec.snooze
+                or cur.title != rec.title
+            ):
+                to_mod.append(rec)
+                applied_slots.append(row.alarm_slot)
+
+        if to_del:
+            await delete_alarms(chv2, to_del)
+        if to_add:
+            await add_alarms(chv2, to_add)
+        if to_mod:
+            await modify_alarms(chv2, to_mod)
+
+        # Refresh actual alarms from strap into device_alarms
+        final_alarms = await list_alarms(chv2)
+        if final_alarms:
+            applied_set = set(applied_slots)
+            repo.upsert_device_alarms(
+                [
+                    DeviceAlarmDTO(
+                        device_mac=device_mac,
+                        alarm_slot=a.alarm_id,
+                        hour=a.hour,
+                        minute=a.minute,
+                        repeat_mask=a.repeat_mask,
+                        enabled=a.enabled,
+                        snooze=a.snooze,
+                        title=a.title,
+                        applied_utc=now_utc if a.alarm_id in applied_set else None,
+                        updated_utc=now_utc,
+                    )
+                    for a in final_alarms
+                ]
+            )
+
+    async def _sync_user_biometrics(
+        self,
+        repo: WatchRepository,
+        chv2: ChannelV2Client,
+        device_mac: str,
+        user_id: int,
+        now_utc: int,
+    ) -> None:
+        user = repo.get_user(user_id)
+        if user is None:
+            return
+        latest_weight: float | None = None
+        with repo.session() as sess:
+            w_row = sess.scalar(
+                select(BodyWeightLog)
+                .where(
+                    BodyWeightLog.user_id == user_id,
+                    BodyWeightLog.deleted_utc.is_(None),
+                )
+                .order_by(BodyWeightLog.measured_ts_utc.desc())
+                .limit(1)
+            )
+            if w_row is not None:
+                latest_weight = float(w_row.weight_kg)
+
+        base_hash = compute_profile_sync_hash(user.birth_date, user.sex, user.height_cm)
+        weight_str = f"{round(latest_weight, 1):.1f}" if latest_weight is not None else ""
+        full_hash = hashlib.sha256(f"{base_hash}|{weight_str}".encode()).hexdigest()
+
+        existing_cfgs = repo.get_device_configs(device_mac)
+        if "user_biometrics_hash" in existing_cfgs:
+            try:
+                prev = json.loads(existing_cfgs["user_biometrics_hash"].config_json)
+                if prev.get("hash") == full_hash:
+                    return
+            except ValueError:
+                pass
+
+        if not any((user.birth_date, user.sex, user.height_cm, latest_weight)):
+            return
+
+        await write_user_biometrics(
+            chv2,
+            birth_date=user.birth_date,
+            sex=user.sex,
+            height_cm=user.height_cm,
+            weight_kg=latest_weight,
+        )
+        repo.upsert_device_config(
+            device_mac,
+            "user_biometrics_hash",
+            {"hash": full_hash},
+            now_utc=now_utc,
+        )
 
     async def find_device_with_transport(
         self,

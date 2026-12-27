@@ -9,6 +9,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -1610,19 +1611,292 @@ class CoachIntervention(Base):
     deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
+class HeartRate1m(Base):
+    """1-minute high-resolution heart rate bucket (avg/min/max/count)."""
+
+    __tablename__ = "heart_rate_1m"
+    __table_args__ = (
+        CheckConstraint("minute_index BETWEEN 0 AND 1439", name="ck_hr1m_minute"),
+        CheckConstraint("avg_bpm BETWEEN 30 AND 240", name="ck_hr1m_avg"),
+        CheckConstraint("min_bpm BETWEEN 30 AND 240", name="ck_hr1m_min"),
+        CheckConstraint("max_bpm BETWEEN 30 AND 240", name="ck_hr1m_max"),
+        CheckConstraint("min_bpm <= max_bpm", name="ck_hr1m_min_le_max"),
+        CheckConstraint("sample_count >= 1", name="ck_hr1m_count"),
+        Index("ix_hr1m_user_date_min", "user_id", "local_date", "minute_index"),
+        Index("ix_hr1m_user_ts", "user_id", "bucket_ts_utc"),
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    source_device_mac: Mapped[str] = mapped_column(
+        String(32), ForeignKey("devices.device_mac", ondelete="RESTRICT"), primary_key=True
+    )
+    local_date: Mapped[str] = mapped_column(String(10), primary_key=True)
+    minute_index: Mapped[int] = mapped_column(Integer, primary_key=True)
+    bucket_ts_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    tz_offset_min: Mapped[int] = mapped_column(Integer, nullable=False)
+    avg_bpm: Mapped[int] = mapped_column(Integer, nullable=False)
+    min_bpm: Mapped[int] = mapped_column(Integer, nullable=False)
+    max_bpm: Mapped[int] = mapped_column(Integer, nullable=False)
+    sample_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    first_sync_run_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_sync_run_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class HeartRate1sBlock(Base):
+    """Lossless packed 1 Hz heart rate 5-minute block (up to 300 bytes/block)."""
+
+    __tablename__ = "heart_rate_1s_blocks"
+    __table_args__ = (
+        CheckConstraint("slot_index BETWEEN 0 AND 287", name="ck_hr1s_slot"),
+        CheckConstraint("sample_count BETWEEN 1 AND 300", name="ck_hr1s_count"),
+        Index("ix_hr1s_user_date_slot", "user_id", "local_date", "slot_index"),
+        Index("ix_hr1s_user_ts", "user_id", "start_ts_utc"),
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    source_device_mac: Mapped[str] = mapped_column(
+        String(32), ForeignKey("devices.device_mac", ondelete="RESTRICT"), primary_key=True
+    )
+    local_date: Mapped[str] = mapped_column(String(10), primary_key=True)
+    slot_index: Mapped[int] = mapped_column(Integer, primary_key=True)
+    start_ts_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    tz_offset_min: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    sample_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    bpm_blob: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    first_sync_run_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_sync_run_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class Activity1m(Base):
+    """1-minute high-resolution activity, intensity, and wear state."""
+
+    __tablename__ = "activity_1m"
+    __table_args__ = (
+        CheckConstraint("minute_index BETWEEN 0 AND 1439", name="ck_act1m_minute"),
+        CheckConstraint("steps >= 0 AND intensity >= 0", name="ck_act1m_nonneg"),
+        CheckConstraint(
+            "wear_state IN ('worn', 'nonwear', 'charging', 'sleep')",
+            name="ck_act1m_wear_state",
+        ),
+        Index("ix_act1m_user_date_min", "user_id", "local_date", "minute_index"),
+        Index("ix_act1m_user_ts", "user_id", "bucket_ts_utc"),
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    source_device_mac: Mapped[str] = mapped_column(
+        String(32), ForeignKey("devices.device_mac", ondelete="RESTRICT"), primary_key=True
+    )
+    local_date: Mapped[str] = mapped_column(String(10), primary_key=True)
+    minute_index: Mapped[int] = mapped_column(Integer, primary_key=True)
+    bucket_ts_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    tz_offset_min: Mapped[int] = mapped_column(Integer, nullable=False)
+    steps: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    intensity: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    category_raw: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    wear_state: Mapped[str] = mapped_column(String(16), nullable=False, default="worn")
+    first_sync_run_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_sync_run_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class SpO2Reading(Base):
+    """High-resolution SpO2 readings (5-min all-day, overnight OSA, or spot)."""
+
+    __tablename__ = "spo2_readings"
+    __table_args__ = (
+        CheckConstraint("spo2_pct BETWEEN 70 AND 100", name="ck_spo2_read_pct"),
+        CheckConstraint(
+            "source IN ('allday_5m', 'osa_overnight', 'spot')",
+            name="ck_spo2_read_source",
+        ),
+        Index("ix_spo2_read_user_date", "user_id", "local_date", "measured_ts_utc"),
+        Index("ix_spo2_read_user_ts", "user_id", "measured_ts_utc"),
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    source_device_mac: Mapped[str] = mapped_column(
+        String(32), ForeignKey("devices.device_mac", ondelete="RESTRICT"), primary_key=True
+    )
+    measured_ts_utc: Mapped[int] = mapped_column(Integer, primary_key=True)
+    local_date: Mapped[str] = mapped_column(String(10), nullable=False)
+    tz_offset_min: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    spo2_pct: Mapped[int] = mapped_column(Integer, nullable=False)
+    source: Mapped[str] = mapped_column(String(24), nullable=False, default="allday_5m")
+    first_sync_run_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_sync_run_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class Stress1m(Base):
+    """1-minute high-resolution stress readings (1..100)."""
+
+    __tablename__ = "stress_1m"
+    __table_args__ = (
+        CheckConstraint("minute_index BETWEEN 0 AND 1439", name="ck_stress1m_minute"),
+        CheckConstraint("stress_value BETWEEN 1 AND 100", name="ck_stress1m_val"),
+        Index("ix_stress1m_user_date_min", "user_id", "local_date", "minute_index"),
+        Index("ix_stress1m_user_ts", "user_id", "bucket_ts_utc"),
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    source_device_mac: Mapped[str] = mapped_column(
+        String(32), ForeignKey("devices.device_mac", ondelete="RESTRICT"), primary_key=True
+    )
+    local_date: Mapped[str] = mapped_column(String(10), primary_key=True)
+    minute_index: Mapped[int] = mapped_column(Integer, primary_key=True)
+    bucket_ts_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    tz_offset_min: Mapped[int] = mapped_column(Integer, nullable=False)
+    stress_value: Mapped[int] = mapped_column(Integer, nullable=False)
+    first_sync_run_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_sync_run_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class SkinTemperature1m(Base):
+    """1-minute wrist skin temperature readings (°C)."""
+
+    __tablename__ = "skin_temperature_1m"
+    __table_args__ = (
+        CheckConstraint("minute_index BETWEEN 0 AND 1439", name="ck_skintemp1m_minute"),
+        CheckConstraint("temp_c >= 20.0 AND temp_c <= 45.0", name="ck_skintemp1m_temp"),
+        Index("ix_skintemp1m_user_date_min", "user_id", "local_date", "minute_index"),
+        Index("ix_skintemp1m_user_ts", "user_id", "bucket_ts_utc"),
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    source_device_mac: Mapped[str] = mapped_column(
+        String(32), ForeignKey("devices.device_mac", ondelete="RESTRICT"), primary_key=True
+    )
+    local_date: Mapped[str] = mapped_column(String(10), primary_key=True)
+    minute_index: Mapped[int] = mapped_column(Integer, primary_key=True)
+    bucket_ts_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    tz_offset_min: Mapped[int] = mapped_column(Integer, nullable=False)
+    temp_c: Mapped[float] = mapped_column(Float, nullable=False)
+    flags: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    first_sync_run_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_sync_run_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class SleepRespiratoryRate(Base):
+    """Overnight sleep respiratory rate samples and respiratory events."""
+
+    __tablename__ = "sleep_respiratory_rate"
+    __table_args__ = (
+        CheckConstraint(
+            "breaths_per_min > 0.0 AND breaths_per_min <= 80.0",
+            name="ck_resp_rate_bpm",
+        ),
+        CheckConstraint("is_event IN (0, 1)", name="ck_resp_rate_is_event"),
+        Index("ix_resp_rate_user_date", "user_id", "local_date", "measured_ts_utc"),
+        Index("ix_resp_rate_user_ts", "user_id", "measured_ts_utc"),
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    source_device_mac: Mapped[str] = mapped_column(
+        String(32), ForeignKey("devices.device_mac", ondelete="RESTRICT"), primary_key=True
+    )
+    measured_ts_utc: Mapped[int] = mapped_column(Integer, primary_key=True)
+    local_date: Mapped[str] = mapped_column(String(10), nullable=False)
+    tz_offset_min: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    breaths_per_min: Mapped[float] = mapped_column(Float, nullable=False)
+    is_event: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    snr: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    first_sync_run_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_sync_run_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class DailyReadinessMetric(Base):
+    """Daily aggregated wearable readiness, RHR, PAI, BioCharge, OSA, AFib, and skin temp."""
+
+    __tablename__ = "daily_readiness_metrics"
+    __table_args__ = (
+        CheckConstraint("afib_event_count >= 0", name="ck_daily_readiness_afib_count"),
+        Index("ix_daily_readiness_user_date", "user_id", "local_date"),
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    source_device_mac: Mapped[str] = mapped_column(
+        String(32), ForeignKey("devices.device_mac", ondelete="RESTRICT"), primary_key=True
+    )
+    local_date: Mapped[str] = mapped_column(String(10), primary_key=True)
+    resting_hr_bpm: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    max_exercise_hr_bpm: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    pai_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    biocharge_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    overnight_hrv_rmssd: Mapped[float | None] = mapped_column(Float, nullable=True)
+    overnight_hrv_sdnn: Mapped[float | None] = mapped_column(Float, nullable=True)
+    osa_odi: Mapped[float | None] = mapped_column(Float, nullable=True)
+    osa_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    afib_event_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    avg_skin_temp_c: Mapped[float | None] = mapped_column(Float, nullable=True)
+    skin_temp_delta_c: Mapped[float | None] = mapped_column(Float, nullable=True)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    last_sync_run_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class DeviceAlarm(Base):
+    """On-device vibration alarm slots with desired-vs-actual reconciliation state."""
+
+    __tablename__ = "device_alarms"
+    __table_args__ = (
+        CheckConstraint("alarm_slot >= 0", name="ck_device_alarms_slot"),
+        CheckConstraint("hour BETWEEN 0 AND 23", name="ck_device_alarms_hour"),
+        CheckConstraint("minute BETWEEN 0 AND 59", name="ck_device_alarms_minute"),
+        CheckConstraint("enabled IN (0, 1)", name="ck_device_alarms_enabled"),
+        CheckConstraint("snooze IN (0, 1)", name="ck_device_alarms_snooze"),
+    )
+
+    device_mac: Mapped[str] = mapped_column(
+        String(32), ForeignKey("devices.device_mac", ondelete="CASCADE"), primary_key=True
+    )
+    alarm_slot: Mapped[int] = mapped_column(Integer, primary_key=True)
+    hour: Mapped[int] = mapped_column(Integer, nullable=False)
+    minute: Mapped[int] = mapped_column(Integer, nullable=False)
+    repeat_mask: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    enabled: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    snooze: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    title: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    desired_state_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    applied_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    updated_utc: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_utc: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
 EXPORTABLE_TABLES: dict[str, type[Base]] = {
     "users": User,
     "devices": Device,
     "device_assignments": DeviceAssignment,
     "device_configs": DeviceConfig,
     "desired_device_configs": DesiredDeviceConfig,
+    "device_alarms": DeviceAlarm,
     "sync_runs": SyncRun,
     "sync_domain_logs": SyncDomainLog,
     "heart_rate_5m": HeartRate5m,
+    "heart_rate_1m": HeartRate1m,
+    "heart_rate_1s_blocks": HeartRate1sBlock,
     "activity_15m": Activity15m,
+    "activity_1m": Activity1m,
     "daily_activity_summary": DailyActivitySummary,
     "spo2_hourly": SpO2Hourly,
+    "spo2_readings": SpO2Reading,
     "stress_30m": Stress30m,
+    "stress_1m": Stress1m,
+    "skin_temperature_1m": SkinTemperature1m,
+    "sleep_respiratory_rate": SleepRespiratoryRate,
+    "daily_readiness_metrics": DailyReadinessMetric,
     "hrv_30m": HRV30m,
     "sleep_sessions": SleepSession,
     "sleep_segments": SleepSegment,

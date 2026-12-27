@@ -1,6 +1,6 @@
 # Story 25.3: Adaptive 1-Min / 5-Min Queries &amp; `health-coach` Enrichment
 
-**Status:** `[ ]` Todo  
+**Status:** `[x]` Completed  
 **Scope:** `core/`, `skills/health-coach/`
 
 ## Goal
@@ -21,4 +21,4 @@ Upgrade LocalVitals' query, merge, and coaching analytics layers to automaticall
 - `uv run pytest core/ web_dashboard/ && uv run ruff check core/ skills/ && uv run black --check core/ skills/ && uv run mypy core/`.
 
 ## Evidence &amp; Artifacts
-- *(To be populated in `epics/epic-25-helio-strap-high-res-schema-and-analytics/artifacts/`.)*
+- [`artifacts/story-25.1-25.3-verification.txt`](./artifacts/story-25.1-25.3-verification.txt) — Adaptive 1m/5m intraday query fallback, 1 Hz block unpacking, 14-day skin temp baseline/illness detection, and `build_health_report()` verification log.

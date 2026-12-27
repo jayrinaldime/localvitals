@@ -34,22 +34,41 @@ from core.ble.zepp.constants import (
     GDSP_STATUS_INVALID_STATE,
     GDSP_STATUS_SUCCESS,
     GDSP_STREAM_ACTIVITY,
+    GDSP_STREAM_AF_RESULT,
     GDSP_STREAM_ALLDAY_STRESS,
+    GDSP_STREAM_DAILY_MAX_HR,
+    GDSP_STREAM_GPS_DETAIL,
     GDSP_STREAM_HRV,
+    GDSP_STREAM_HRV_SDNN,
+    GDSP_STREAM_IWDC_SPORT_HR,
+    GDSP_STREAM_PAI,
+    GDSP_STREAM_RECOVERY_HR,
+    GDSP_STREAM_RESP_RATE,
+    GDSP_STREAM_RHR,
+    GDSP_STREAM_SECHRV2,
     GDSP_STREAM_SLEEP_RESULT,
     GDSP_STREAM_SPO2,
+    GDSP_STREAM_WRIST_TEMP,
     HEALTH_FID_ALLDAY_SPO2,
     HEALTH_FID_ALLDAY_STRESS,
     HEALTH_FID_HR_FREQ,
+    MOD_ALARM,
     MOD_AUTH2,
     MOD_ECHO,
     MOD_GDSP,
     MOD_MOTOR_VIBRATE,
+    MOD_READINESS,
     MOD_REALTIME_ACTIVITY,
     MOD_SETTINGS,
+    MOD_USER_INFO,
     SETTINGS_CAT_HEALTH,
     SETTINGS_FTYPE_BOOL,
     SETTINGS_FTYPE_ENUM,
+)
+from core.ble.zepp.controls import (
+    ZeppAlarmRecord,
+    build_alarm_add_payload,
+    parse_alarm_list_response,
 )
 from core.ble.zepp.crypto_b163 import (
     ZeppSessionCrypto,
@@ -95,8 +114,10 @@ class HelioStrapVirtualTwin:
         # Recorded audit state for assertions
         self.gdsp_close_payloads: list[bytes] = []
         self.vibrate_commands: list[bytes] = []
+        self.user_info_writes: list[bytes] = []
         self.written_current_time: bytes | None = None
         self.acks_received_from_host: list[bytes] = []
+        self.alarms: dict[int, ZeppAlarmRecord] = {}
 
         # Simulated strap state
         self.firmware_rev = "3.27.0.1"
@@ -126,6 +147,22 @@ class HelioStrapVirtualTwin:
                 base_ts,
                 bytes.fromhex(streams["0x25"]["raw_hex"]),
             ),
+            GDSP_STREAM_WRIST_TEMP: (
+                int(streams["0x2e"]["start_ts"]),
+                bytes.fromhex(streams["0x2e"]["raw_hex"]),
+            ),
+            GDSP_STREAM_RESP_RATE: (
+                base_ts,
+                bytes.fromhex(streams["0x38"]["raw_hex"]),
+            ),
+            GDSP_STREAM_RHR: (
+                base_ts,
+                bytes.fromhex(streams["0x3a"]["raw_hex"]),
+            ),
+            GDSP_STREAM_DAILY_MAX_HR: (
+                base_ts,
+                bytes.fromhex(streams["0x3d"]["raw_hex"]),
+            ),
             GDSP_STREAM_SLEEP_RESULT: (
                 base_ts,
                 bytes.fromhex(streams["0x48"]["raw_hex"]),
@@ -134,7 +171,40 @@ class HelioStrapVirtualTwin:
                 base_ts,
                 bytes.fromhex(streams["0x49"]["raw_hex"]),
             ),
+            GDSP_STREAM_HRV_SDNN: (
+                base_ts,
+                bytes.fromhex(streams["0x4e"]["raw_hex"]),
+            ),
+            GDSP_STREAM_IWDC_SPORT_HR: (
+                base_ts,
+                bytes.fromhex(streams["0x55"]["raw_hex"]),
+            ),
+            GDSP_STREAM_SECHRV2: (
+                base_ts,
+                bytes.fromhex(streams["0x57"]["raw_hex"]),
+            ),
+            GDSP_STREAM_PAI: (
+                base_ts,
+                bytes.fromhex(streams["0x0d"]["raw_hex"]),
+            ),
+            GDSP_STREAM_AF_RESULT: (
+                base_ts,
+                bytes.fromhex(streams["0x11"]["raw_hex"]),
+            ),
+            GDSP_STREAM_RECOVERY_HR: (
+                base_ts,
+                bytes.fromhex(streams["0x46"]["raw_hex"]),
+            ),
+            GDSP_STREAM_GPS_DETAIL: (
+                base_ts,
+                bytes.fromhex(streams["0x06"]["raw_hex"]),
+            ),
         }
+        # Synthetic 41-byte ReadinessScore record for Mod 73
+        rec73 = bytearray(41)
+        struct.pack_into("<IIbBBB", rec73, 0, base_ts + 25200, base_ts + 25200, 0, 1, 52, 54)
+        struct.pack_into("<BBB", rec73, 16, 84, 86, 80)
+        self.readiness_resp = b"\x09\x01" + bytes(rec73)
         self._active_gdsp_dtype: int | None = None
 
     @property
@@ -265,8 +335,39 @@ class HelioStrapVirtualTwin:
         elif module_id == MOD_SETTINGS:
             assert encrypted, "Mod 10 must be o4g encrypted"
             self._handle_settings(payload)
+        elif module_id == MOD_ALARM:
+            self._handle_alarms(payload)
+        elif module_id == MOD_USER_INFO:
+            assert encrypted, "Mod 23 must be o4g encrypted"
+            self.user_info_writes.append(payload)
+            self._send_chv2_response(MOD_USER_INFO, b"\x02\x01", encrypted=True)
+        elif module_id == MOD_READINESS:
+            if payload.startswith(b"\x08"):
+                self._send_chv2_response(MOD_READINESS, self.readiness_resp, encrypted=False)
+            else:
+                self._send_chv2_response(MOD_READINESS, b"\x01\x00\x03", encrypted=False)
         elif module_id == MOD_GDSP:
             self._handle_gdsp(payload)
+
+    def _handle_alarms(self, payload: bytes) -> None:
+        if payload == b"\x09":
+            items = [self.alarms[k] for k in sorted(self.alarms)]
+            body = build_alarm_add_payload(items)
+            resp = b"\x0a" + body[1:]
+            self._send_chv2_response(MOD_ALARM, resp, encrypted=False)
+        elif payload.startswith(b"\x03") or payload.startswith(b"\x07"):
+            parsed = parse_alarm_list_response(b"\x0a" + payload[1:])
+            for a in parsed:
+                self.alarms[a.alarm_id] = a
+            ack_cmd = 0x04 if payload[0] == 0x03 else 0x08
+            self._send_chv2_response(MOD_ALARM, bytes([ack_cmd, 0x01]), encrypted=False)
+        elif payload.startswith(b"\x05") and len(payload) >= 2:
+            for aid in payload[2 : 2 + payload[1]]:
+                self.alarms.pop(aid, None)
+            self._send_chv2_response(MOD_ALARM, b"\x06\x01", encrypted=False)
+        elif payload == b"\x0b":
+            self.alarms.clear()
+            self._send_chv2_response(MOD_ALARM, b"\x0c\x01", encrypted=False)
 
     def _handle_auth2(self, payload: bytes) -> None:
         if payload == b"\x00":
@@ -363,8 +464,21 @@ class HelioStrapVirtualTwin:
                 return
             # Also for timestamped streams, if req_ts is already past fixture data, return 0
             if (
-                dtype in {GDSP_STREAM_SPO2, GDSP_STREAM_SLEEP_RESULT, GDSP_STREAM_HRV}
-                and req_ts > start_ts + 86400
+                dtype
+                in {
+                    GDSP_STREAM_SPO2,
+                    GDSP_STREAM_SLEEP_RESULT,
+                    GDSP_STREAM_HRV,
+                    GDSP_STREAM_HRV_SDNN,
+                    GDSP_STREAM_SECHRV2,
+                    GDSP_STREAM_IWDC_SPORT_HR,
+                    GDSP_STREAM_RESP_RATE,
+                    GDSP_STREAM_RHR,
+                    GDSP_STREAM_DAILY_MAX_HR,
+                    GDSP_STREAM_AF_RESULT,
+                    GDSP_STREAM_RECOVERY_HR,
+                }
+                and req_ts > start_ts
             ):
                 self._send_chv2_response(
                     MOD_GDSP,

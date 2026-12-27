@@ -1,6 +1,6 @@
 # Story 25.2: Full-Stream Helio Strap Ingestion &amp; Auto-Workout Import
 
-**Status:** `[ ]` Todo  
+**Status:** `[x]` Completed  
 **Scope:** `core/`
 
 ## Goal
@@ -23,4 +23,4 @@ Extend `ZeppHelioStrapDriver` to decode and persist all remaining high-resolutio
 - `uv run pytest core/ && uv run ruff check core/ && uv run black --check core/ && uv run mypy core/`.
 
 ## Evidence &amp; Artifacts
-- *(To be populated in `epics/epic-25-helio-strap-high-res-schema-and-analytics/artifacts/`.)*
+- [`artifacts/story-25.1-25.3-verification.txt`](./artifacts/story-25.1-25.3-verification.txt) — Full-stream golden decoder tests, `HelioStrapVirtualTwin` E2E ingest, auto-workout deduplication, Mod `15` alarms, Mod `23` biometrics, and Mod `73` readiness verification log.

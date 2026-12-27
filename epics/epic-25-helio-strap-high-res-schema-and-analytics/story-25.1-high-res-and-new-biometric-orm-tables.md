@@ -1,6 +1,6 @@
 # Story 25.1: Additive High-Resolution &amp; New-Biometric ORM Tables
 
-**Status:** `[ ]` Todo  
+**Status:** `[x]` Completed  
 **Scope:** `core/`
 
 ## Goal
@@ -27,4 +27,4 @@ Define additive SQLAlchemy 2.x ORM tables for high-resolution and Helio-exclusiv
 - `uv run pytest core/ && uv run ruff check core/ && uv run black --check core/ && uv run mypy core/`.
 
 ## Evidence &amp; Artifacts
-- *(To be populated in `epics/epic-25-helio-strap-high-res-schema-and-analytics/artifacts/`.)*
+- [`artifacts/story-25.1-25.3-verification.txt`](./artifacts/story-25.1-25.3-verification.txt) — Full `pytest`, `ruff`, `black`, and `mypy` verification log (`136 passed`, 0 mypy/ruff/black issues on Epic 25 files).

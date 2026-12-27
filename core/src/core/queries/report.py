@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from core.analytics.coach import compute_data_readiness
 from core.analytics.correlations import compute_correlation
 from core.analytics.metrics import format_duration_min
+from core.analytics.skin_temp import compute_skin_temp_baseline
 from core.analytics.trends import (
     build_scorecards,
     compute_baseline,
@@ -22,6 +23,8 @@ from core.analytics.trends import (
 from core.db.connection import get_sync_version_token
 from core.db.models import (
     DailyNote,
+    DailyReadinessMetric,
+    SleepRespiratoryRate,
     WorkoutExercise,
     WorkoutSchedule,
     WorkoutSession,
@@ -650,5 +653,71 @@ def build_health_report(
         report["readiness"] = compute_data_readiness(session, user.user_id, anchor_date=anchor_str)
     except Exception:
         report["readiness"] = None
+
+    # High-resolution wearable readiness & Helio Strap signals (skin temp, resp rate, PAI, BioCharge, OSA)
+    try:
+        skin_info = compute_skin_temp_baseline(session, user.user_id, anchor_str, window_days=14)
+        readiness_row = session.scalars(
+            select(DailyReadinessMetric)
+            .where(
+                DailyReadinessMetric.user_id == user.user_id,
+                DailyReadinessMetric.local_date == anchor_str,
+            )
+            .order_by(DailyReadinessMetric.updated_utc.desc())
+            .limit(1)
+        ).first()
+        resp_rows = list(
+            session.scalars(
+                select(SleepRespiratoryRate).where(
+                    SleepRespiratoryRate.user_id == user.user_id,
+                    SleepRespiratoryRate.local_date == anchor_str,
+                )
+            ).all()
+        )
+        resp_summary: dict[str, Any] | None = None
+        if resp_rows:
+            br_vals = [r.breaths_per_min for r in resp_rows]
+            resp_summary = {
+                "avg_breaths_per_min": round(sum(br_vals) / len(br_vals), 1),
+                "min_breaths_per_min": round(min(br_vals), 1),
+                "max_breaths_per_min": round(max(br_vals), 1),
+                "event_count": sum(1 for r in resp_rows if r.is_event),
+                "sample_count": len(resp_rows),
+            }
+        osa_summary: dict[str, Any] | None = None
+        if readiness_row is not None and (
+            readiness_row.osa_odi is not None or readiness_row.osa_score is not None
+        ):
+            osa_summary = {
+                "odi": readiness_row.osa_odi,
+                "score": readiness_row.osa_score,
+            }
+        has_any_signal = (
+            readiness_row is not None
+            or skin_info["today_temp_c"] is not None
+            or resp_summary is not None
+        )
+        report["wearable_readiness"] = (
+            {
+                "date": anchor_str,
+                "skin_temp_today_c": skin_info["today_temp_c"],
+                "skin_temp_baseline_c": skin_info["baseline_c"],
+                "skin_temp_delta_c": skin_info["delta_c"],
+                "skin_temp_elevated": skin_info["elevated_flag"],
+                "respiratory_rate": resp_summary,
+                "pai": readiness_row.pai_score if readiness_row else None,
+                "biocharge": readiness_row.biocharge_score if readiness_row else None,
+                "overnight_hrv_rmssd": readiness_row.overnight_hrv_rmssd if readiness_row else None,
+                "overnight_hrv_sdnn": readiness_row.overnight_hrv_sdnn if readiness_row else None,
+                "resting_hr_bpm": readiness_row.resting_hr_bpm if readiness_row else None,
+                "max_exercise_hr_bpm": readiness_row.max_exercise_hr_bpm if readiness_row else None,
+                "afib_event_count": readiness_row.afib_event_count if readiness_row else 0,
+                "osa_summary": osa_summary,
+            }
+            if has_any_signal
+            else None
+        )
+    except Exception:
+        report["wearable_readiness"] = None
 
     return report

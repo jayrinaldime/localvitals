@@ -62,7 +62,7 @@ class BatteryReadingDTO(StrictSchema):
     recorded_ts_utc: int = Field(ge=0)
     level_pct: int = Field(ge=0, le=100)
     is_charging: bool
-    source: Literal["poll", "push"] = "poll"
+    source: Literal["poll", "push", "zepp_helio"] = "poll"
 
 
 class HRConfigDTO(StrictSchema):

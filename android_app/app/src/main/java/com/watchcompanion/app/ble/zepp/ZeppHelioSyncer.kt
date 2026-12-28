@@ -87,7 +87,7 @@ class ZeppHelioSyncer(
                         recordedTsUtc = nowUtc,
                         levelPct = parsed.levelPct,
                         isCharging = parsed.isCharging,
-                        source = "zepp_helio",
+                        source = "poll",
                         syncState = SyncState.PENDING_PUSH
                     )
                 )
@@ -405,11 +405,14 @@ class ZeppHelioSyncer(
         for (seg in segs) {
             for (r in GdspCodecs.decodeSleep0x48(seg.rawBytes)) {
                 if (!r.hasMainSleep || r.mainEndMin <= r.mainStartMin) continue
-                val startUtc = r.belongTimeUtc + r.mainStartMin * 60L
-                val endUtc = r.belongTimeUtc + r.mainEndMin * 60L
+                val usesPrevDayBase = r.mainEndMin >= 1440 ||
+                    (r.tsUtc > 0L && r.belongTimeUtc + r.mainEndMin * 60L > r.tsUtc + 43200L)
+                val baseUtc = if (usesPrevDayBase) r.belongTimeUtc - 86400L else r.belongTimeUtc
+                val startUtc = baseUtc + r.mainStartMin * 60L
+                val endUtc = baseUtc + r.mainEndMin * 60L
                 val localDate = dateOf(r.belongTimeUtc)
                 val sessionKey = SleepSessionEntity.buildSessionKey(userId, deviceMac, isNap = false, startUtc)
-                val totalMin = (r.deepMin + r.lightMin + r.remMin).coerceAtLeast(0)
+                val totalMin = (r.deepMin + r.lightMin + r.remMin + r.wakeMin).coerceAtLeast(0)
                 val session = SleepSessionEntity(
                     sessionKey = sessionKey,
                     userId = userId,
@@ -434,8 +437,12 @@ class ZeppHelioSyncer(
                         seqIndex = idx,
                         stage = s.stage,
                         rawStageCode = s.rawMode,
-                        startTsUtc = r.belongTimeUtc + s.startOffsetMin * 60L,
-                        durationMin = (s.stopOffsetMin - s.startOffsetMin).coerceAtLeast(0)
+                        startTsUtc = baseUtc + s.startOffsetMin * 60L,
+                        durationMin = if (usesPrevDayBase || s.stopOffsetMin == s.startOffsetMin) {
+                            (s.stopOffsetMin - s.startOffsetMin + 1).coerceAtLeast(1)
+                        } else {
+                            (s.stopOffsetMin - s.startOffsetMin).coerceAtLeast(1)
+                        }
                     )
                 }
                 database.telemetryDao().upsertSleepSessionWithSegments(session, segments)

@@ -19,9 +19,11 @@
 | [Epic 25](./epic-25-helio-strap-high-res-schema-and-analytics/README.md) | Amazfit Helio Strap: High-Resolution Schema, Auto-Workouts &amp; Analytics (Milestone 2) | 3 | `[x]` Completed |
 | [Epic 26](./epic-26-helio-strap-web-dashboard/README.md) | Amazfit Helio Strap: Web Dashboard Dynamic Controls &amp; High-Res Charts (Milestone 2) | 2 | `[x]` Completed |
 | [Epic 27](./epic-27-helio-strap-android-companion/README.md) | Amazfit Helio Strap: Android Companion App Support (Milestone 2) | 3 | `[x]` Completed |
+| [Epic 28](./epic-28-helio-strap-android-wiring-and-decoder-fixes/README.md) | Amazfit Helio Strap: Android End-to-End Wiring &amp; Live Overnight Decoder Fixes | 5 | `[ ]` Todo |
+| [Epic 29](./epic-29-helio-strap-web-pairing-and-ble-wiring/README.md) | Amazfit Helio Strap: Web Dashboard Pairing, Auth Key &amp; Backend BLE Driver Wiring | 4 | `[ ]` Todo |
 
 <details>
-<summary>Amazfit Helio Strap Epic Dependency Flow (Epics 23–27)</summary>
+<summary>Amazfit Helio Strap Epic Dependency Flow (Epics 23–29)</summary>
 
 ```mermaid
 flowchart LR
@@ -30,6 +32,8 @@ flowchart LR
     E25 --> E26["Epic 26 (Milestone 2)<br/>Web Dashboard Controls<br/>&amp; High-Res Charts"]
     E25 --> E27["Epic 27 (Milestone 2)<br/>Android Zepp Driver,<br/>0x2A37 Cardio &amp; UI"]
     E26 --> E27
+    E27 --> E28["Epic 28<br/>Android End-to-End Wiring<br/>&amp; Overnight Decoder Fixes"]
+    E26 --> E29["Epic 29<br/>Web Pairing, Auth Key<br/>&amp; Backend BLE Wiring"]
 ```
 
 </details>

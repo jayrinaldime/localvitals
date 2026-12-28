@@ -410,3 +410,39 @@ def test_helio_strap_virtual_twin_e2e_idempotent_sync_and_multi_watch_merge(
     assert isinstance(ChannelV2Client(twin), ChannelV2Client)
 
     engine.dispose()
+
+
+def test_sleep_0x48_prev_day_offset_inclusive_bounds_and_total_min() -> None:
+    """Regression: real Helio Strap 0x48 encodes offsets >=1440 relative to belong_time-86400
+    and uses inclusive [start, stop] minute bounds (including 1-minute segments where st == sp)."""
+    import struct
+
+    belong_time = 1798383600  # 2026-12-28 00:00:00+09:00
+    ts_utc = 1798414508       # 2026-12-28 08:35:08+09:00
+    buf = bytearray(594)
+    # main_start=1515 (01:15 on Dec 28), main_end=1525 (01:25 on Dec 28)
+    struct.pack_into('<IIBBhhhhBBBBBB', buf, 0, ts_utc, belong_time, 1, 1, 1515, 1525, 1514, 1526, 1, 1, 0, 63, 72, 0)
+    struct.pack_into('<BB', buf, 84, 3, 0)
+    # 3 inclusive segments: 1515..1519 (5m light), 1520..1520 (1m awake), 1521..1524 (4m deep)
+    struct.pack_into('<hhB', buf, 86, 1515, 1519, 4)
+    struct.pack_into('<hhB', buf, 91, 1520, 1520, 7)
+    struct.pack_into('<hhB', buf, 96, 1521, 1524, 5)
+    # rem=0, light=5, deep=4, wake=1
+    struct.pack_into('<hhhh', buf, 586, 0, 5, 4, 1)
+
+    recs = decode_sleep_0x48(bytes(buf))
+    assert len(recs) == 1
+    assert len(recs[0].main_stages) == 3  # 1-minute segment (1520..1520) preserved
+
+    dtos = convert_sleep_0x48_to_sessions(recs, HELIO_MAC, 540)
+    assert len(dtos) == 1
+    s = dtos[0]
+    assert s.local_date == '2026-12-28'
+    assert s.start_ts_utc == belong_time - 86400 + 1515 * 60
+    assert s.end_ts_utc == belong_time - 86400 + 1525 * 60
+    assert s.total_min == 10  # deep(4) + light(5) + rem(0) + awake(1)
+    assert [(seg.stage, seg.duration_min) for seg in s.segments] == [
+        ('light', 5),
+        ('awake', 1),
+        ('deep', 4),
+    ]

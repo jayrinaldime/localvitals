@@ -473,17 +473,29 @@ def convert_sleep_0x48_to_sessions(
         local_date, _, _ = _local_date_and_minute(rec.belong_time_utc, tz_offset_min)
 
         if rec.has_main_sleep and rec.main_end_min > rec.main_start_min:
-            start_ts = rec.belong_time_utc + rec.main_start_min * 60
-            end_ts = rec.belong_time_utc + rec.main_end_min * 60
+            # Real Zepp/Helio Strap 0x48 firmware encodes main/stage minute offsets relative
+            # to (belong_time_utc - 86400) so pre-midnight (<1440) and post-midnight (>=1440)
+            # minutes are both positive, and uses inclusive [start, stop] minute indices.
+            uses_prev_day_base = rec.main_end_min >= 1440 or (
+                rec.ts_utc > 0 and rec.belong_time_utc + rec.main_end_min * 60 > rec.ts_utc + 43200
+            )
+            base_ts = rec.belong_time_utc - 86400 if uses_prev_day_base else rec.belong_time_utc
+            start_ts = base_ts + rec.main_start_min * 60
+            end_ts = base_ts + rec.main_end_min * 60
             segs: list[SleepSegmentDTO] = []
             for idx, st in enumerate(rec.main_stages):
-                dur = max(0, st.stop_offset_min - st.start_offset_min)
+                inclusive = uses_prev_day_base or st.stop_offset_min == st.start_offset_min
+                dur = (
+                    st.stop_offset_min - st.start_offset_min + 1
+                    if inclusive
+                    else max(1, st.stop_offset_min - st.start_offset_min)
+                )
                 segs.append(
                     SleepSegmentDTO(
                         seq_index=idx,
                         stage=st.stage,
                         raw_stage_code=st.raw_mode,
-                        start_ts_utc=rec.belong_time_utc + st.start_offset_min * 60,
+                        start_ts_utc=base_ts + st.start_offset_min * 60,
                         duration_min=dur,
                     )
                 )
@@ -491,9 +503,9 @@ def convert_sleep_0x48_to_sessions(
                 [(s.stage, s.start_ts_utc, s.duration_min) for s in segs], separators=(",", ":")
             )
             seg_hash = hashlib.sha256(seg_sig.encode("utf-8")).hexdigest()
-            total_min = rec.deep_min + rec.light_min + rec.rem_min
+            total_min = rec.deep_min + rec.light_min + rec.rem_min + rec.wake_min
             if total_min == 0:
-                total_min = max(0, rec.main_end_min - rec.main_start_min - rec.wake_min)
+                total_min = max(0, rec.main_end_min - rec.main_start_min)
             sessions.append(
                 SleepSessionDTO(
                     device_mac=device_mac,
@@ -516,8 +528,9 @@ def convert_sleep_0x48_to_sessions(
         for nap in rec.short_sleeps:
             if nap.stop_offset_min <= nap.start_offset_min or nap.duration_min <= 0:
                 continue
-            nap_start = rec.belong_time_utc + nap.start_offset_min * 60
-            nap_end = rec.belong_time_utc + nap.stop_offset_min * 60
+            nap_base = rec.belong_time_utc - 86400 if nap.stop_offset_min >= 1440 else rec.belong_time_utc
+            nap_start = nap_base + nap.start_offset_min * 60
+            nap_end = nap_base + nap.stop_offset_min * 60
             nap_segs = [
                 SleepSegmentDTO(
                     seq_index=0,

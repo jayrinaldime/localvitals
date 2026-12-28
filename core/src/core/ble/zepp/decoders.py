@@ -188,7 +188,7 @@ def decode_sleep_0x48(raw: bytes) -> list[ZeppSleepResult]:
             for idx in range(min(limit, 50)):
                 st, sp, mode = struct.unpack_from("<hhB", raw, base_off + idx * 5)
                 stage_name = ZEPP_SLEEP_STAGE_MAP.get(mode)
-                if stage_name is not None and sp > st:
+                if stage_name is not None and sp >= st:
                     segs.append(
                         ZeppSleepStageSegment(
                             start_offset_min=st,

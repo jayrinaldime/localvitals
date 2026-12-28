@@ -1,4 +1,4 @@
-"""Tests for multi-user profile CRUD, WebP avatar upload/EXIF strip, multi-watch APIs, and cache isolation."""
+"""Tests for multi-user profiles, WebP avatars, multi-watch APIs, and cache isolation."""
 
 from __future__ import annotations
 
@@ -47,6 +47,7 @@ class _FakeBleService:
         *,
         device_name: str | None = None,
         os_address: str | None = None,
+        driver_id: str | None = None,
     ) -> HistoryProbeResult:
         return HistoryProbeResult(
             device_mac=device_mac,

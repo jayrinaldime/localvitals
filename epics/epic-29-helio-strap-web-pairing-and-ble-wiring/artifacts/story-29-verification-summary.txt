@@ -1,0 +1,21 @@
+# Epic 29 Automated Verification Summary
+
+Date: 2026-12-28
+
+## Backend & Core (`pytest`, `ruff`, `black`, `mypy`)
+- `uv run pytest web_dashboard/ core/ -q`: 144 passed, 1 warning (19.40s)
+- `uv run ruff check web_dashboard/ core/src/core/ble/discovery.py core/src/core/queries/device.py core/src/core/queries/schemas.py`: All checks passed!
+- `uv run black --check web_dashboard/ core/src/core/ble/discovery.py core/src/core/queries/device.py core/src/core/queries/schemas.py core/src/core/db/repository.py`: All done! 40 files would be left unchanged.
+- `uv run mypy web_dashboard/backend/src/web_dashboard/`: Success: no issues found in 21 source files
+
+Note: `core/src/core/db/repository.py` has pre-existing ruff issues (2 E501 lines, duplicate body measurement method definitions F811, 1 SIM102) untouched by Epic 29.
+
+## Frontend (`vitest`, `biome`, `tsc`, `vite build`)
+- `cd web_dashboard/frontend && bun run test`: 7 passed (7), 21 passed (21)
+- `cd web_dashboard/frontend && bun run check`: Checked 59 files in 224ms. No fixes applied.
+- `cd web_dashboard/frontend && bun run typecheck`: Exit code 0
+- `cd web_dashboard/frontend && bun run build`: dist/assets/index-NTNvQ2ns.js built in 5.49s
+
+## New Tests Added
+- `web_dashboard/backend/tests/test_helio_pairing_api.py` (5 tests)
+- `web_dashboard/frontend/src/utils/helioAuthKey.test.ts` (4 tests)

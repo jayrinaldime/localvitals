@@ -22,6 +22,7 @@ import type {
   DailyNoteUpsertRequest,
   DeviceAlarmItem,
   DeviceAlarmUpsertRequest,
+  DeviceAuthKeyUpdateResponse,
   DeviceStatusResponse,
   DietDayResponse,
   DietDeleteResponse,
@@ -534,12 +535,44 @@ export function useBleProbe() {
       device_mac: string;
       device_name?: string | null;
       os_address?: string | null;
+      driver_id?: string | null;
     }) =>
       fetchJson<BleProbeResponse>("/api/v1/ble/probe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       }),
+  });
+}
+
+export function useUpdateDeviceAuthKey() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      deviceMac,
+      authKey,
+      verifyBle = false,
+    }: {
+      deviceMac: string;
+      authKey: string;
+      verifyBle?: boolean;
+    }) =>
+      fetchJson<DeviceAuthKeyUpdateResponse>(
+        `/api/v1/devices/${encodeURIComponent(deviceMac)}/auth-key`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            auth_key: authKey,
+            verify_ble: verifyBle,
+          }),
+        },
+      ),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["user-devices"] });
+      void qc.invalidateQueries({ queryKey: ["meta"] });
+      void qc.invalidateQueries({ queryKey: ["device-status"] });
+    },
   });
 }
 

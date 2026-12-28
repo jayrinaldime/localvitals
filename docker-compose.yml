@@ -45,10 +45,13 @@ services:
       WATCH_DB_URL: ${WATCH_DB_URL:-sqlite:////app/data/watch_health.db}
       WATCH_VIZ_HOST: 0.0.0.0
       WATCH_VIZ_PORT: 8765
+      BLE_SECRETS_DIR: ${BLE_SECRETS_DIR:-/app/data/secrets}
     volumes:
       # Host BlueZ D-Bus socket so the dashboard Sync button can talk to BlueZ
       - /var/run/dbus:/var/run/dbus:ro
       # Shared SQLite WAL database (read-only telemetry + daily_notes writes)
       - ./data:/app/data
+      # chmod 700 directory for BLE pairing/auth keys (Omron scale, Amazfit Helio Strap)
+      - ./data/secrets:/app/data/secrets
     depends_on:
       - sync-server

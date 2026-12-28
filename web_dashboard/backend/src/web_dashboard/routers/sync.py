@@ -6,7 +6,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
-from core.queries.device import get_primary_device
+from core.ble.discovery import normalize_mac
+from core.db.models import Device
+from core.queries.device import get_primary_device, resolve_device_driver_id
 from core.queries.merge import resolve_user_in_session
 from core.queries.schemas import SyncJobStatus, SyncTriggerRequest
 from web_dashboard.sync_runner import SyncJobManager
@@ -33,14 +35,25 @@ def trigger_sync(
 
     target_user = (body.user if body and body.user else None) or user
     target_mac = (body.device_mac if body and body.device_mac else None) or device_mac
+    target_driver: str | None = None
 
-    if target_mac is None and target_user is not None:
-        with request.app.state.session_factory() as session:
+    with request.app.state.session_factory() as session:
+        if target_mac is None and target_user is not None:
             resolved = resolve_user_in_session(session, target_user)
             if resolved is not None:
                 dev = get_primary_device(session, user_id=resolved.user_id)
                 if dev is not None:
                     target_mac = dev.device_mac
+                    target_driver = resolve_device_driver_id(dev)
+        elif target_mac is not None:
+            dev = session.get(Device, normalize_mac(target_mac))
+            if dev is not None:
+                target_driver = resolve_device_driver_id(dev)
 
     manager: SyncJobManager = request.app.state.sync_manager
-    return manager.trigger(days=days, device_mac=target_mac, user_ref=target_user)
+    return manager.trigger(
+        days=days,
+        device_mac=target_mac,
+        user_ref=target_user,
+        driver_id=target_driver,
+    )

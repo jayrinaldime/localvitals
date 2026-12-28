@@ -241,6 +241,7 @@ class DiscoveredWatch(BaseModel):
     name: str | None = None
     rssi: int | None = None
     is_likely_watch: bool = False
+    driver_id: str = "qcwireless_hk13"
 
 
 _WATCH_SERVICE_HINTS = (
@@ -248,7 +249,19 @@ _WATCH_SERVICE_HINTS = (
     "de5bf728-d711-4e47-af26-65e3012a5dc7",
     "0000fee7-0000-1000-8000-00805f9b34fb",
 )
+_ZEPP_SERVICE_UUID_PREFIX = "0000fee0"
+_ZEPP_NAME_HINTS = ("amazfit helio strap", "stuttgart")
 _WATCH_NAME_PREFIXES = ("hk", "r0", "p8", "p2", "p7", "qc", "colmi", "watch", "ring")
+
+
+def classify_watch_driver(name: str | None, service_uuids: set[str] | frozenset[str]) -> str:
+    """Classify a scanned BLE advertisement as `zepp_helio_strap` or `qcwireless_hk13`."""
+    lower_name = (name or "").strip().lower()
+    if any(hint in lower_name for hint in _ZEPP_NAME_HINTS):
+        return "zepp_helio_strap"
+    if any(u.lower().startswith(_ZEPP_SERVICE_UUID_PREFIX) for u in service_uuids):
+        return "zepp_helio_strap"
+    return "qcwireless_hk13"
 
 
 def _extract_mac_from_adv(device: BLEDevice, adv: AdvertisementData) -> str:
@@ -274,8 +287,11 @@ async def scan_nearby_watches(
     def on_detect(device: BLEDevice, adv: AdvertisementData) -> None:
         name = (adv.local_name or device.name or "").strip() or None
         svc_uuids = {u.lower() for u in (adv.service_uuids or [])}
-        likely = bool(svc_uuids.intersection(_WATCH_SERVICE_HINTS)) or (
-            name is not None and name.lower().startswith(_WATCH_NAME_PREFIXES)
+        driver_id = classify_watch_driver(name, svc_uuids)
+        likely = (
+            driver_id == "zepp_helio_strap"
+            or bool(svc_uuids.intersection(_WATCH_SERVICE_HINTS))
+            or (name is not None and name.lower().startswith(_WATCH_NAME_PREFIXES))
         )
         if not name and not likely:
             return
@@ -289,6 +305,11 @@ async def scan_nearby_watches(
                 name=name or (prev.name if prev else None),
                 rssi=rssi,
                 is_likely_watch=likely or (prev.is_likely_watch if prev else False),
+                driver_id=(
+                    driver_id
+                    if driver_id == "zepp_helio_strap"
+                    else (prev.driver_id if prev else driver_id)
+                ),
             )
 
     scanner_kwargs: dict[str, Any] = {"detection_callback": on_detect}

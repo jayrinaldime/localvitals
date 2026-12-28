@@ -11,6 +11,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from core.ble.secret_store import DeviceSecretStore
+from core.ble.wearables import WearableDriverRegistry
 from core.db.connection import (
     build_app_write_engine,
     build_readonly_engine,
@@ -59,9 +61,16 @@ def create_app(
     cache = SyncAwareCache(max_entries=cfg.cache_max_entries)
 
     if db_path is not None and str(db_path) != ":memory:":
-        avatars_dir = Path(db_path).resolve().parent / "avatars"
+        data_root = Path(db_path).resolve().parent
+        avatars_dir = data_root / "avatars"
+        default_secrets_dir = data_root / "secrets"
     else:
         avatars_dir = Path("data/avatars").resolve()
+        default_secrets_dir = Path("data/secrets").resolve()
+
+    secrets_dir = cfg.ble_secrets_dir or default_secrets_dir
+    secret_store = DeviceSecretStore(secrets_dir)
+    wearable_registry = WearableDriverRegistry()
 
     app = FastAPI(
         title="LocalVitals Health API",
@@ -76,9 +85,18 @@ def create_app(
     app.state.write_session_factory = write_session_factory
     app.state.repo = repo
     app.state.avatars_dir = avatars_dir
+    app.state.secret_store = secret_store
+    app.state.wearable_registry = wearable_registry
     app.state.cache = cache
-    app.state.sync_manager = SyncJobManager(db_url=cfg.db_url)
-    app.state.ble_service = BleOperationService()
+    app.state.sync_manager = SyncJobManager(
+        db_url=cfg.db_url,
+        secret_store=secret_store,
+        registry=wearable_registry,
+    )
+    app.state.ble_service = BleOperationService(
+        secret_store=secret_store,
+        registry=wearable_registry,
+    )
     app.state.device_action_runner = default_device_action_runner
 
     # Allow local Vite dev server during development only

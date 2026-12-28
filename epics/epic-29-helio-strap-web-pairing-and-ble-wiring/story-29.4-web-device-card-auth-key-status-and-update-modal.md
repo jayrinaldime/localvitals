@@ -1,6 +1,6 @@
 # Story 29.4: Frontend `/device` Watch Card Driver Badge, Auth Key Status &amp; Update Key Modal
 
-**Status:** `[ ]` Todo  
+**Status:** `[x]` Completed  
 **Scope:** `web_dashboard/frontend/` (`DevicePage.tsx`, `components/device/AuthKeyModal.tsx`, `api/types.ts`)
 
 ## Goal
@@ -22,4 +22,4 @@ Surface clear driver identity and `authKey` readiness on paired watch cards in `
 - `cd web_dashboard/frontend && bun run test && bun run lint && bun run typecheck && bun run build`.
 
 ## Evidence &amp; Artifacts
-- *(To be populated in `epics/epic-29-helio-strap-web-pairing-and-ble-wiring/artifacts/`.)*
+- [story-29-verification-summary.txt](./artifacts/story-29-verification-summary.txt)

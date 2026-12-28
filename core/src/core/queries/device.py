@@ -11,8 +11,10 @@ from sqlalchemy import desc, func, select, text
 from sqlalchemy.orm import Session, selectinload
 
 from core.ble.discovery import normalize_mac
+from core.ble.secret_store import DeviceSecretStore
 from core.ble.wearables.hk13 import DRIVER_ID_QCWIRELESS_HK13, HK13_CONFIG_SCHEMA
 from core.ble.wearables.registry import WearableDriverRegistry
+from core.ble.zepp.constants import DRIVER_ID_ZEPP_HELIO_STRAP, ZEPP_SECRET_PREFIX
 from core.db.models import (
     BatteryReading,
     DesiredDeviceConfig,
@@ -140,7 +142,12 @@ def serialize_user_profile(session: Session, user: User) -> UserProfileSummary:
     )
 
 
-def list_user_assigned_devices(session: Session, user_id: int) -> list[AssignedDeviceSummary]:
+def list_user_assigned_devices(
+    session: Session,
+    user_id: int,
+    *,
+    secret_store: DeviceSecretStore | None = None,
+) -> list[AssignedDeviceSummary]:
     """Return all actively assigned watches for user_id with latest battery & sync status."""
     assignments = session.scalars(
         select(DeviceAssignment)
@@ -151,6 +158,10 @@ def list_user_assigned_devices(session: Session, user_id: int) -> list[AssignedD
     out: list[AssignedDeviceSummary] = []
     for a in assignments:
         dev = session.get(Device, a.device_mac)
+        driver_id = resolve_device_driver_id(dev)
+        has_auth_key = False
+        if secret_store is not None and driver_id == DRIVER_ID_ZEPP_HELIO_STRAP:
+            has_auth_key = secret_store.has_key(a.device_mac, prefix=ZEPP_SECRET_PREFIX)
         last_bat = session.execute(
             select(BatteryReading)
             .where(BatteryReading.device_mac == a.device_mac)
@@ -180,10 +191,11 @@ def list_user_assigned_devices(session: Session, user_id: int) -> list[AssignedD
                 user_id=a.user_id,
                 name=dev.name if dev else None,
                 label=a.label,
-                driver_id=resolve_device_driver_id(dev),
+                driver_id=driver_id,
                 sync_interval_minutes=dev.sync_interval_minutes if dev else None,
                 config_schema=resolve_device_config_schema(dev) if dev else None,
                 supports_alarms=device_supports_alarms(dev),
+                has_auth_key=has_auth_key,
                 priority=a.priority,
                 preferred_roles=roles,
                 is_active=bool(a.is_active),

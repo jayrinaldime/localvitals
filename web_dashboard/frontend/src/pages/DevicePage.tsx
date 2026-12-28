@@ -1,5 +1,15 @@
 import type { EChartsCoreOption } from "echarts";
-import { Battery, BatteryCharging, Cpu, Plus, RefreshCw, Terminal, Trash2 } from "lucide-react";
+import {
+  AlertTriangle,
+  Battery,
+  BatteryCharging,
+  Cpu,
+  KeyRound,
+  Plus,
+  RefreshCw,
+  Terminal,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   useDeviceStatus,
@@ -11,12 +21,14 @@ import {
 import type { AssignedDeviceSummary } from "../api/types";
 import { EChartBox } from "../components/charts/EChartBox";
 import { AddWatchModal } from "../components/device/AddWatchModal";
+import { AuthKeyModal } from "../components/device/AuthKeyModal";
 import { DeviceAlarmsCard } from "../components/device/DeviceAlarmsCard";
 import { RemoveWatchModal } from "../components/device/RemoveWatchModal";
 import { SmartScalesCard } from "../components/device/SmartScalesCard";
 import { WatchConfigCard } from "../components/device/WatchConfigCard";
 import { useProfile } from "../state/profile";
 import { formatRelativeTime } from "../utils/format";
+import { driverDisplayLabel, isHelioDriver } from "../utils/helioAuthKey";
 
 export function DevicePage() {
   const { activeUser, activeUserId } = useProfile();
@@ -24,6 +36,7 @@ export function DevicePage() {
   const [selectedMac, setSelectedMac] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [removingDevice, setRemovingDevice] = useState<AssignedDeviceSummary | null>(null);
+  const [authKeyDevice, setAuthKeyDevice] = useState<AssignedDeviceSummary | null>(null);
 
   // Keep selectedMac synced to the active profile's watches
   useEffect(() => {
@@ -149,6 +162,8 @@ export function DevicePage() {
           {userDevices.map((dev, idx) => {
             const isSelected = dev.device_mac === selectedMac;
             const bat = dev.latest_battery;
+            const isHelio = isHelioDriver(dev.driver_id);
+            const hasKey = Boolean(dev.has_auth_key);
             return (
               <div
                 key={dev.device_mac}
@@ -162,7 +177,7 @@ export function DevicePage() {
                     onClick={() => setSelectedMac(dev.device_mac)}
                     className="text-left min-w-0 flex-1 cursor-pointer"
                   >
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span
                         className={`w-2 h-2 rounded-full shrink-0 ${
                           isSelected ? "bg-sky-400" : "bg-slate-500"
@@ -170,6 +185,15 @@ export function DevicePage() {
                       />
                       <span className="text-sm font-semibold truncate">
                         {dev.label || dev.name || dev.device_mac}
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
+                          isHelio
+                            ? "bg-violet-500/15 text-violet-300 border-violet-500/30"
+                            : "bg-slate-500/15 text-slate-300 border-slate-500/30"
+                        }`}
+                      >
+                        {driverDisplayLabel(dev.driver_id)}
                       </span>
                     </div>
                     <div className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-2">
@@ -190,6 +214,28 @@ export function DevicePage() {
                     </span>
                   )}
                 </div>
+
+                {isHelio && (
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold border ${
+                        hasKey
+                          ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                          : "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                      }`}
+                    >
+                      <KeyRound className="w-3 h-3" />
+                      {hasKey ? "Auth Key Set" : "Auth Key Missing"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAuthKeyDevice(dev)}
+                      className="text-[11px] font-semibold text-sky-300 hover:text-sky-200 cursor-pointer"
+                    >
+                      {hasKey ? "Update Key" : "Set Key"}
+                    </button>
+                  </div>
+                )}
 
                 <div className="flex items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-white/5 gap-2 flex-wrap">
                   <span>Synced {formatRelativeTime(dev.last_sync_utc)}</span>
@@ -254,6 +300,30 @@ export function DevicePage() {
           )}
         </div>
       )}
+
+      {selectedDevice &&
+        isHelioDriver(selectedDevice.driver_id) &&
+        !selectedDevice.has_auth_key && (
+          <div className="rounded-xl p-3.5 bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-2 text-xs text-amber-300">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>
+                <strong>
+                  {selectedDevice.label || selectedDevice.name || selectedDevice.device_mac}
+                </strong>{" "}
+                is missing its 16-byte Amazfit authKey. Set it before running Sync Now or Find
+                Watch.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAuthKeyDevice(selectedDevice)}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 text-amber-200 hover:bg-amber-500/30 border border-amber-500/40 cursor-pointer shrink-0"
+            >
+              Set Auth Key
+            </button>
+          </div>
+        )}
 
       {syncStatus.data && syncStatus.data.output_lines.length > 0 && (
         <div className="viz-card p-4 space-y-2">
@@ -394,6 +464,10 @@ export function DevicePage() {
           device={removingDevice}
           onClose={() => setRemovingDevice(null)}
         />
+      )}
+
+      {authKeyDevice && (
+        <AuthKeyModal device={authKeyDevice} onClose={() => setAuthKeyDevice(null)} />
       )}
     </div>
   );

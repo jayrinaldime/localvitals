@@ -36,6 +36,7 @@ services:
       WATCH_DB_URL: ${WATCH_DB_URL:-sqlite:////app/data/watch_health.db}
       WATCH_VIZ_HOST: 0.0.0.0
       WATCH_VIZ_PORT: 8765
+      BLE_SECRETS_DIR: ${BLE_SECRETS_DIR:-/app/data/secrets}
     volumes:
       # Isolated develop SQLite database (no /var/run/dbus — Bluetooth disabled)
       - ./data:/app/data

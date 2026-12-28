@@ -397,6 +397,8 @@ class WatchRepository:
         preferred_roles: list[str] | None = None,
         device_name: str | None = None,
         os_ble_address: str | None = None,
+        driver_id: str | None = None,
+        sync_interval_minutes: int | None = None,
         now_utc: int | None = None,
     ) -> DeviceAssignment:
         """Assign a physical watch to a user profile (rejects if actively owned by another user)."""
@@ -422,6 +424,12 @@ class WatchRepository:
                     active.priority = priority
                     if roles_json is not None:
                         active.preferred_roles_json = roles_json
+                    dev_existing = sess.get(Device, mac)
+                    if dev_existing is not None:
+                        if driver_id is not None:
+                            dev_existing.driver_id = driver_id
+                        if sync_interval_minutes is not None:
+                            dev_existing.sync_interval_minutes = sync_interval_minutes
                     return active
                 owner = sess.get(User, active.user_id)
                 owner_label = owner.display_name if owner else f"user #{active.user_id}"
@@ -436,6 +444,8 @@ class WatchRepository:
                     device_mac=mac,
                     name=device_name,
                     os_ble_address=os_ble_address,
+                    driver_id=driver_id,
+                    sync_interval_minutes=sync_interval_minutes,
                     is_archived=0,
                     first_seen_utc=ts,
                     last_seen_utc=ts,
@@ -447,6 +457,10 @@ class WatchRepository:
                     dev.name = device_name
                 if os_ble_address:
                     dev.os_ble_address = os_ble_address
+                if driver_id is not None:
+                    dev.driver_id = driver_id
+                if sync_interval_minutes is not None:
+                    dev.sync_interval_minutes = sync_interval_minutes
                 dev.last_seen_utc = ts
 
             assignment = DeviceAssignment(

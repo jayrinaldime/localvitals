@@ -13,6 +13,8 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from sqlalchemy import select
 
 from core.ble.discovery import normalize_mac
+from core.ble.secret_store import DeviceSecretStore
+from core.ble.zepp.constants import ZEPP_SECRET_PREFIX
 from core.db.connection import get_sync_version_token
 from core.db.models import DesiredDeviceConfig, Device, DeviceAlarm
 from core.protocol.settings import (
@@ -28,6 +30,7 @@ from core.queries.device import (
     query_device_status,
     query_watch_config,
     resolve_device_config_schema,
+    resolve_device_driver_id,
 )
 from core.queries.merge import resolve_user_in_session
 from core.queries.schemas import (
@@ -36,6 +39,9 @@ from core.queries.schemas import (
     DeviceAlarmDeleteResponse,
     DeviceAlarmItem,
     DeviceAlarmUpsertRequest,
+    DeviceAuthKeyDeleteResponse,
+    DeviceAuthKeyUpdateRequest,
+    DeviceAuthKeyUpdateResponse,
     DeviceStatusResponse,
     SyncIntervalUpdateRequest,
     SyncIntervalUpdateResponse,
@@ -44,6 +50,7 @@ from core.queries.schemas import (
     WatchConfigUpdateRequest,
 )
 from web_dashboard.cache import SyncAwareCache
+from web_dashboard.sync_runner import BleOperationService, parse_auth_key_hex
 
 router = APIRouter(prefix="/api/v1/device", tags=["device"])
 devices_router = APIRouter(prefix="/api/v1/devices", tags=["devices"])
@@ -271,18 +278,51 @@ def default_device_action_runner(action: str) -> DeviceActionResponse:
 
 
 @router.post("/find", response_model=DeviceActionResponse)
-def trigger_find_device(
+async def trigger_find_device(
     request: Request,
     user: Annotated[str | None, Query(description="User ID or slug")] = None,
     device_mac: Annotated[str | None, Query(description="Specific watch MAC")] = None,
 ) -> DeviceActionResponse:
-    """Trigger watch Find Device vibration (`0x50`) via the server's BLE adapter."""
+    """Trigger watch Find Device vibration routed via WearableDriverRegistry."""
     runner: DeviceActionRunner = request.app.state.device_action_runner
-    return runner("find")
+    if runner is not default_device_action_runner:
+        return runner("find")
+
+    target_mac: str | None = None
+    target_name: str | None = None
+    target_os_addr: str | None = None
+    target_driver: str | None = None
+    with request.app.state.session_factory() as session:
+        resolved = resolve_user_in_session(session, user)
+        uid = resolved.user_id if resolved else None
+        dev = get_primary_device(session, user_id=uid, device_mac=device_mac)
+        if dev is not None:
+            target_mac = dev.device_mac
+            target_name = dev.name
+            target_os_addr = dev.os_ble_address
+            target_driver = resolve_device_driver_id(dev)
+
+    if target_mac is None:
+        return runner("find")
+
+    ble_svc: BleOperationService = request.app.state.ble_service
+    ok, message = await ble_svc.find_device(
+        target_mac,
+        device_name=target_name,
+        os_address=target_os_addr,
+        driver_id=target_driver,
+    )
+    return DeviceActionResponse(
+        action="find",
+        ok=ok,
+        message=message,
+        exit_code=0 if ok else 1,
+        output_lines=[message] if message else [],
+    )
 
 
 # ------------------------------------------------------------------
-# Driver-aware /api/v1/devices endpoints (sync cadence & alarms)
+# Driver-aware /api/v1/devices endpoints (sync cadence, auth key & alarms)
 # ------------------------------------------------------------------
 
 
@@ -291,15 +331,74 @@ def list_devices(
     request: Request,
     user: Annotated[str | None, Query(description="User ID or slug")] = None,
 ) -> list[AssignedDeviceSummary]:
-    """List assigned watches with driver_id, config_schema, and sync_interval_minutes."""
+    """List assigned watches with driver_id, config_schema, authKey status, and sync interval."""
     session_factory = request.app.state.session_factory
+    secret_store: DeviceSecretStore | None = getattr(request.app.state, "secret_store", None)
     with session_factory() as session:
         resolved = resolve_user_in_session(session, user)
         if user is not None and resolved is None:
             raise HTTPException(status_code=404, detail=f"User profile '{user}' not found")
         if resolved is None:
             return []
-        return list_user_assigned_devices(session, resolved.user_id)
+        return list_user_assigned_devices(session, resolved.user_id, secret_store=secret_store)
+
+
+@devices_router.put("/{device_mac}/auth-key", response_model=DeviceAuthKeyUpdateResponse)
+async def update_device_auth_key(
+    request: Request,
+    device_mac: str,
+    body: DeviceAuthKeyUpdateRequest,
+) -> DeviceAuthKeyUpdateResponse:
+    """Validate and save a write-only 16-byte authKey to DeviceSecretStore (chmod 600)."""
+    mac = normalize_mac(device_mac)
+    with request.app.state.session_factory() as session:
+        device = session.get(Device, mac)
+        if device is None:
+            raise HTTPException(status_code=404, detail=f"Device '{mac}' not found")
+        device_name = device.name
+        os_address = device.os_ble_address
+
+    try:
+        key_bytes = parse_auth_key_hex(body.auth_key)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    verified = False
+    if body.verify_ble:
+        ble_svc: BleOperationService = request.app.state.ble_service
+        ok, err = await ble_svc.verify_helio_auth_key(
+            mac, key_bytes, device_name=device_name, os_address=os_address
+        )
+        if not ok:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Amazfit Helio Strap authKey verification failed: {err}",
+            )
+        verified = True
+
+    secret_store: DeviceSecretStore = request.app.state.secret_store
+    secret_store.save_key(mac, key_bytes, prefix=ZEPP_SECRET_PREFIX)
+    return DeviceAuthKeyUpdateResponse(
+        device_mac=mac,
+        has_auth_key=True,
+        verified=verified,
+    )
+
+
+@devices_router.delete("/{device_mac}/auth-key", response_model=DeviceAuthKeyDeleteResponse)
+def delete_device_auth_key(
+    request: Request,
+    device_mac: str,
+) -> DeviceAuthKeyDeleteResponse:
+    """Remove a saved authKey file from DeviceSecretStore."""
+    mac = normalize_mac(device_mac)
+    secret_store: DeviceSecretStore = request.app.state.secret_store
+    deleted = secret_store.delete_key(mac, prefix=ZEPP_SECRET_PREFIX)
+    return DeviceAuthKeyDeleteResponse(
+        device_mac=mac,
+        has_auth_key=False,
+        deleted=deleted,
+    )
 
 
 @devices_router.put("/{device_mac}/sync-interval", response_model=SyncIntervalUpdateResponse)

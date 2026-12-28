@@ -132,6 +132,7 @@ export interface AssignedDeviceSummary {
   sync_interval_minutes?: number | null;
   config_schema?: DeviceConfigSchema | null;
   supports_alarms?: boolean;
+  has_auth_key?: boolean;
   priority: number;
   preferred_roles: string[];
   is_active: boolean;
@@ -150,6 +151,7 @@ export interface BleScanDevice {
   name: string | null;
   rssi: number | null;
   is_likely_watch: boolean;
+  driver_id?: string;
   assigned_to_user_id: number | null;
   assigned_to_display_name: string | null;
 }
@@ -172,9 +174,19 @@ export interface AssignDeviceRequest {
   device_name?: string | null;
   os_address?: string | null;
   label?: string | null;
+  driver_id?: string | null;
+  sync_interval_minutes?: number | null;
+  auth_key?: string | null;
+  verify_ble?: boolean;
   priority?: number;
   preferred_roles?: string[];
   reset_before_assign?: boolean;
+}
+
+export interface DeviceAuthKeyUpdateResponse {
+  device_mac: string;
+  has_auth_key: boolean;
+  verified: boolean;
 }
 
 export interface UpdateAssignmentRequest {

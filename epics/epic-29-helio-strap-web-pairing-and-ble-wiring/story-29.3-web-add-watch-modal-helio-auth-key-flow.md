@@ -1,6 +1,6 @@
 # Story 29.3: Frontend `AddWatchModal` Helio Detection, `authKey` Prompt &amp; Manual Driver Selector
 
-**Status:** `[ ]` Todo  
+**Status:** `[x]` Completed  
 **Scope:** `web_dashboard/frontend/` (`AddWatchModal.tsx`, `api/types.ts`, `api/client.ts`)
 
 ## Goal
@@ -25,4 +25,4 @@ Update `AddWatchModal.tsx` so selecting or manually entering an **Amazfit Helio 
 - `cd web_dashboard/frontend && bun run test && bun run lint && bun run typecheck && bun run build`.
 
 ## Evidence &amp; Artifacts
-- *(To be populated in `epics/epic-29-helio-strap-web-pairing-and-ble-wiring/artifacts/`.)*
+- [story-29-verification-summary.txt](./artifacts/story-29-verification-summary.txt)

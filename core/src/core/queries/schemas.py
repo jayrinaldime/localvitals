@@ -134,6 +134,7 @@ class AssignedDeviceSummary(BaseModel):
     sync_interval_minutes: int | None = None
     config_schema: dict[str, Any] | None = None
     supports_alarms: bool = False
+    has_auth_key: bool = False
     priority: int = 100
     preferred_roles: list[str] = Field(default_factory=list)
     is_active: bool = True
@@ -152,6 +153,7 @@ class BleScanDevice(BaseModel):
     name: str | None = None
     rssi: int | None = None
     is_likely_watch: bool = False
+    driver_id: str = "qcwireless_hk13"
     assigned_to_user_id: int | None = None
     assigned_to_display_name: str | None = None
 
@@ -164,6 +166,7 @@ class BleProbeRequest(BaseModel):
     device_mac: str = Field(min_length=11, max_length=32)
     device_name: str | None = None
     os_address: str | None = None
+    driver_id: str | None = None
 
 
 class BleProbeResponse(BaseModel):
@@ -180,9 +183,30 @@ class AssignDeviceRequest(BaseModel):
     device_name: str | None = None
     os_address: str | None = None
     label: str | None = Field(default=None, max_length=64)
+    driver_id: str | None = None
+    sync_interval_minutes: int | None = Field(default=None, ge=5, le=1440)
+    auth_key: str | None = None
+    verify_ble: bool = False
     priority: int = Field(default=100, ge=1, le=999)
     preferred_roles: list[str] = Field(default_factory=list)
     reset_before_assign: bool = False
+
+
+class DeviceAuthKeyUpdateRequest(BaseModel):
+    auth_key: str = Field(min_length=1, max_length=128)
+    verify_ble: bool = False
+
+
+class DeviceAuthKeyUpdateResponse(BaseModel):
+    device_mac: str
+    has_auth_key: bool
+    verified: bool = False
+
+
+class DeviceAuthKeyDeleteResponse(BaseModel):
+    device_mac: str
+    has_auth_key: bool
+    deleted: bool
 
 
 class UpdateAssignmentRequest(BaseModel):

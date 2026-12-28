@@ -1,6 +1,6 @@
 # Story 29.1: Backend BLE Scan `driver_id` Detection, Auth Key API &amp; `DeviceSecretStore` Wiring
 
-**Status:** `[ ]` Todo  
+**Status:** `[x]` Completed  
 **Scope:** `web_dashboard/backend/`, `core/src/core/queries/schemas.py`, `docker-compose.yml`
 
 ## Goal
@@ -23,4 +23,4 @@ Enable the `web_dashboard` backend to identify `zepp_helio_strap` devices during
 - `uv run pytest web_dashboard/ core/ && uv run ruff check web_dashboard/ && uv run black --check web_dashboard/ && uv run mypy web_dashboard/`.
 
 ## Evidence &amp; Artifacts
-- *(To be populated in `epics/epic-29-helio-strap-web-pairing-and-ble-wiring/artifacts/`.)*
+- [story-29-verification-summary.txt](./artifacts/story-29-verification-summary.txt)

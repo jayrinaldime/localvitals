@@ -13,6 +13,9 @@ from PIL import Image, ImageOps
 from sqlalchemy.exc import IntegrityError
 
 from core.ble.discovery import normalize_mac
+from core.ble.secret_store import DeviceSecretStore
+from core.ble.wearables import UnknownWearableDriverError, WearableDriverRegistry
+from core.ble.zepp.constants import DRIVER_ID_ZEPP_HELIO_STRAP, ZEPP_SECRET_PREFIX
 from core.db.repository import WatchRepository
 from core.queries.device import list_user_assigned_devices, serialize_user_profile
 from core.queries.schemas import (
@@ -30,7 +33,7 @@ from core.queries.schemas import (
     UserProfileSummary,
     UserUpdateRequest,
 )
-from web_dashboard.sync_runner import BleOperationService
+from web_dashboard.sync_runner import BleOperationService, parse_auth_key_hex
 
 router = APIRouter(prefix="/api/v1", tags=["users"])
 
@@ -224,8 +227,9 @@ def list_user_devices(request: Request, user_id: int) -> list[AssignedDeviceSumm
     repo = _get_repo(request)
     if repo.get_user(user_id) is None:
         raise HTTPException(status_code=404, detail=f"User {user_id} not found")
+    secret_store: DeviceSecretStore | None = getattr(request.app.state, "secret_store", None)
     with request.app.state.session_factory() as sess:
-        return list_user_assigned_devices(sess, user_id)
+        return list_user_assigned_devices(sess, user_id, secret_store=secret_store)
 
 
 @router.post("/users/{user_id}/devices", response_model=AssignedDeviceSummary, status_code=201)
@@ -248,13 +252,41 @@ async def assign_user_device(
             detail=f"Watch {mac} is already assigned to '{owner_name}'. Unlink it there first.",
         )
 
-    if body.reset_before_assign:
-        ble_svc: BleOperationService = request.app.state.ble_service
+    registry: WearableDriverRegistry = request.app.state.wearable_registry
+    try:
+        resolved_driver = registry.resolve_driver_id(body.driver_id)
+        registry.get(resolved_driver)
+    except UnknownWearableDriverError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    secret_store: DeviceSecretStore = request.app.state.secret_store
+    ble_svc: BleOperationService = request.app.state.ble_service
+    if body.auth_key is not None and body.auth_key.strip():
+        try:
+            key_bytes = parse_auth_key_hex(body.auth_key)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if body.verify_ble and resolved_driver == DRIVER_ID_ZEPP_HELIO_STRAP:
+            verified, verr = await ble_svc.verify_helio_auth_key(
+                mac, key_bytes, device_name=body.device_name, os_address=body.os_address
+            )
+            if not verified:
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"Amazfit Helio Strap authKey verification failed: {verr}",
+                )
+        secret_store.save_key(mac, key_bytes, prefix=ZEPP_SECRET_PREFIX)
+
+    if body.reset_before_assign and resolved_driver != DRIVER_ID_ZEPP_HELIO_STRAP:
         ok, err = await ble_svc.factory_reset(
             mac, device_name=body.device_name, os_address=body.os_address
         )
         if not ok:
             raise HTTPException(status_code=502, detail=f"BLE factory reset (0xFF) failed: {err}")
+
+    sync_interval = body.sync_interval_minutes
+    if sync_interval is None and resolved_driver == DRIVER_ID_ZEPP_HELIO_STRAP:
+        sync_interval = 15
 
     try:
         repo.assign_device(
@@ -265,12 +297,14 @@ async def assign_user_device(
             preferred_roles=body.preferred_roles,
             device_name=body.device_name,
             os_ble_address=body.os_address,
+            driver_id=resolved_driver,
+            sync_interval_minutes=sync_interval,
         )
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     with request.app.state.session_factory() as sess:
-        devices = list_user_assigned_devices(sess, user_id)
+        devices = list_user_assigned_devices(sess, user_id, secret_store=secret_store)
         for d in devices:
             if d.device_mac == mac:
                 return d
@@ -295,8 +329,9 @@ def update_user_device(
     for field_name in body.model_fields_set:
         kwargs[field_name] = getattr(body, field_name)
     repo.update_assignment(active.assignment_id, **kwargs)  # type: ignore[arg-type]
+    secret_store: DeviceSecretStore | None = getattr(request.app.state, "secret_store", None)
     with request.app.state.session_factory() as sess:
-        for d in list_user_assigned_devices(sess, user_id):
+        for d in list_user_assigned_devices(sess, user_id, secret_store=secret_store):
             if d.device_mac == mac:
                 return d
     raise HTTPException(status_code=404, detail="Device assignment not found")
@@ -381,6 +416,7 @@ async def ble_scan(request: Request) -> BleScanResponse:
                 name=d.name,
                 rssi=d.rssi,
                 is_likely_watch=d.is_likely_watch,
+                driver_id=d.driver_id,
                 assigned_to_user_id=owner.user_id if owner else None,
                 assigned_to_display_name=owner.display_name if owner else None,
             )
@@ -392,7 +428,12 @@ async def ble_scan(request: Request) -> BleScanResponse:
 async def ble_probe(request: Request, body: BleProbeRequest) -> BleProbeResponse:
     ble_svc: BleOperationService = request.app.state.ble_service
     mac = normalize_mac(body.device_mac)
-    res = await ble_svc.probe_history(mac, device_name=body.device_name, os_address=body.os_address)
+    res = await ble_svc.probe_history(
+        mac,
+        device_name=body.device_name,
+        os_address=body.os_address,
+        driver_id=body.driver_id,
+    )
     return BleProbeResponse(
         device_mac=mac,
         reachable=res.reachable,

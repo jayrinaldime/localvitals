@@ -1,6 +1,6 @@
 # Epic 29: Amazfit Helio Strap — Web Dashboard Pairing, Auth Key &amp; Backend BLE Driver Wiring
 
-**Status:** `Todo`
+**Status:** `Completed`
 
 ## Goal
 Close the web-side integration gaps discovered during live `v0.2.0` testing on `/device`:
@@ -37,10 +37,10 @@ flowchart LR
 
 | Story | Scope | Title | Status |
 | --- | --- | --- | --- |
-| [Story 29.1](./story-29.1-web-backend-scan-driver-and-auth-key-api.md) | `web_dashboard/backend/`, Docker | Backend BLE Scan `driver_id` Detection, `POST /users/{id}/devices` + `PUT /devices/{mac}/auth-key` &amp; `DeviceSecretStore` Wiring | `[ ]` Todo |
-| [Story 29.2](./story-29.2-wire-web-sync-runner-and-ble-service-to-driver-registry.md) | `web_dashboard/backend/` | Wire `SyncJobManager` (`sync_runner.py`) &amp; `BleOperationService` (`find_device`, `probe_history`) to `WearableDriverRegistry` | `[ ]` Todo |
-| [Story 29.3](./story-29.3-web-add-watch-modal-helio-auth-key-flow.md) | `web_dashboard/frontend/` | Frontend `AddWatchModal` Helio Detection, 16-Byte `authKey` Prompt + Verify &amp; Manual Driver Selector | `[ ]` Todo |
-| [Story 29.4](./story-29.4-web-device-card-auth-key-status-and-update-modal.md) | `web_dashboard/frontend/` | Frontend `/device` Watch Card Driver Badge, `Auth Key` Status Pill &amp; Update Auth Key Modal | `[ ]` Todo |
+| [Story 29.1](./story-29.1-web-backend-scan-driver-and-auth-key-api.md) | `web_dashboard/backend/`, Docker | Backend BLE Scan `driver_id` Detection, `POST /users/{id}/devices` + `PUT /devices/{mac}/auth-key` &amp; `DeviceSecretStore` Wiring | `[x]` Completed |
+| [Story 29.2](./story-29.2-wire-web-sync-runner-and-ble-service-to-driver-registry.md) | `web_dashboard/backend/` | Wire `SyncJobManager` (`sync_runner.py`) &amp; `BleOperationService` (`find_device`, `probe_history`) to `WearableDriverRegistry` | `[x]` Completed |
+| [Story 29.3](./story-29.3-web-add-watch-modal-helio-auth-key-flow.md) | `web_dashboard/frontend/` | Frontend `AddWatchModal` Helio Detection, 16-Byte `authKey` Prompt + Verify &amp; Manual Driver Selector | `[x]` Completed |
+| [Story 29.4](./story-29.4-web-device-card-auth-key-status-and-update-modal.md) | `web_dashboard/frontend/` | Frontend `/device` Watch Card Driver Badge, `Auth Key` Status Pill &amp; Update Auth Key Modal | `[x]` Completed |
 
 ---
 

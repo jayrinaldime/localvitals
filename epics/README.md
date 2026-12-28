@@ -20,7 +20,7 @@
 | [Epic 26](./epic-26-helio-strap-web-dashboard/README.md) | Amazfit Helio Strap: Web Dashboard Dynamic Controls &amp; High-Res Charts (Milestone 2) | 2 | `[x]` Completed |
 | [Epic 27](./epic-27-helio-strap-android-companion/README.md) | Amazfit Helio Strap: Android Companion App Support (Milestone 2) | 3 | `[x]` Completed |
 | [Epic 28](./epic-28-helio-strap-android-wiring-and-decoder-fixes/README.md) | Amazfit Helio Strap: Android End-to-End Wiring &amp; Live Overnight Decoder Fixes | 5 | `[~]` Ongoing |
-| [Epic 29](./epic-29-helio-strap-web-pairing-and-ble-wiring/README.md) | Amazfit Helio Strap: Web Dashboard Pairing, Auth Key &amp; Backend BLE Driver Wiring | 4 | `[ ]` Todo |
+| [Epic 29](./epic-29-helio-strap-web-pairing-and-ble-wiring/README.md) | Amazfit Helio Strap: Web Dashboard Pairing, Auth Key &amp; Backend BLE Driver Wiring | 4 | `[x]` Completed |
 
 <details>
 <summary>Amazfit Helio Strap Epic Dependency Flow (Epics 23–29)</summary>

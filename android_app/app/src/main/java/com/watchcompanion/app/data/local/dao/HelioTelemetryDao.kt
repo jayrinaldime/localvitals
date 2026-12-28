@@ -10,6 +10,7 @@ import com.watchcompanion.app.data.local.entity.SkinTemperature1mEntity
 import com.watchcompanion.app.data.local.entity.SleepRespiratoryRateEntity
 import kotlinx.coroutines.flow.Flow
 
+@Suppress("TooManyFunctions")
 @Dao
 interface HelioTelemetryDao {
     @Upsert
@@ -35,6 +36,13 @@ interface HelioTelemetryDao {
     fun observeHeartRate1m(userId: Long, localDate: String): Flow<List<HeartRate1mEntity>>
 
     @Query(
+        "SELECT * FROM heart_rate_1m " +
+            "WHERE user_id = :userId AND local_date BETWEEN :startDate AND :endDate " +
+            "ORDER BY local_date ASC, minute_index ASC"
+    )
+    fun observeHeartRate1mRange(userId: Long, startDate: String, endDate: String): Flow<List<HeartRate1mEntity>>
+
+    @Query(
         "SELECT * FROM skin_temperature_1m " +
             "WHERE user_id = :userId AND local_date = :localDate " +
             "ORDER BY minute_index ASC"
@@ -42,11 +50,25 @@ interface HelioTelemetryDao {
     fun observeSkinTemp1m(userId: Long, localDate: String): Flow<List<SkinTemperature1mEntity>>
 
     @Query(
+        "SELECT * FROM skin_temperature_1m " +
+            "WHERE user_id = :userId AND local_date BETWEEN :startDate AND :endDate " +
+            "ORDER BY local_date ASC, minute_index ASC"
+    )
+    fun observeSkinTemp1mRange(userId: Long, startDate: String, endDate: String): Flow<List<SkinTemperature1mEntity>>
+
+    @Query(
         "SELECT * FROM sleep_respiratory_rate " +
             "WHERE user_id = :userId AND local_date = :localDate AND is_event = 0 " +
             "ORDER BY measured_ts_utc ASC"
     )
     fun observeRespRate(userId: Long, localDate: String): Flow<List<SleepRespiratoryRateEntity>>
+
+    @Query(
+        "SELECT * FROM sleep_respiratory_rate " +
+            "WHERE user_id = :userId AND local_date BETWEEN :startDate AND :endDate AND is_event = 0 " +
+            "ORDER BY local_date ASC, measured_ts_utc ASC"
+    )
+    fun observeRespRateRange(userId: Long, startDate: String, endDate: String): Flow<List<SleepRespiratoryRateEntity>>
 
     @Query(
         "SELECT * FROM daily_readiness_metrics " +

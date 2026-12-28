@@ -62,6 +62,8 @@ fun MetricType.titleRes(): Int = when (this) {
     MetricType.SPO2 -> R.string.metric_spo2
     MetricType.BODY_WEIGHT -> R.string.metric_weight
     MetricType.BATTERY -> R.string.metric_battery
+    MetricType.SKIN_TEMP -> R.string.helio_metric_skin_temp
+    MetricType.RESPIRATORY_RATE -> R.string.helio_metric_resp_rate
 }
 
 @StringRes
@@ -76,6 +78,8 @@ private fun PanelTitle.res(): Int = when (this) {
     PanelTitle.WEIGHT -> R.string.panel_weight
     PanelTitle.BMI -> R.string.panel_bmi
     PanelTitle.BATTERY -> R.string.panel_battery
+    PanelTitle.SKIN_TEMP -> R.string.helio_metric_skin_temp
+    PanelTitle.RESPIRATORY_RATE -> R.string.helio_metric_resp_rate
 }
 
 @StringRes
@@ -127,6 +131,8 @@ fun ValueUnit.label(): String? = when (this) {
     ValueUnit.KG -> stringResource(R.string.unit_kg)
     ValueUnit.LB -> stringResource(R.string.unit_lb)
     ValueUnit.BMI -> stringResource(R.string.unit_bmi)
+    ValueUnit.CELSIUS -> stringResource(R.string.helio_skin_temp_unit)
+    ValueUnit.BREATHS_PER_MIN -> stringResource(R.string.helio_resp_rate_unit)
     ValueUnit.MINUTES, ValueUnit.NONE -> null
 }
 

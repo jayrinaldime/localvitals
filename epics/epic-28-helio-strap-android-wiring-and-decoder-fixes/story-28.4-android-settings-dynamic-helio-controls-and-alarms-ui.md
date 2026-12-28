@@ -1,6 +1,6 @@
 # Story 28.4: Android Settings UI — Dynamic Helio `HEALTH` Controls, Sync Interval &amp; Alarms Sheet
 
-**Status:** `[ ]` Todo  
+**Status:** `[~]` Ongoing  
 **Scope:** `android_app/` (`WatchSectionCallbacks.kt`, `WatchSensorSettingsCard.kt`, `WatchAlarmsSheet.kt`, `WatchViewModel.kt`, `SettingsScreen.kt`)
 
 ## Goal
@@ -20,4 +20,4 @@ Wire `HelioConfigHelpers` into `SettingsScreen` so paired **Amazfit Helio Strap*
 - `./gradlew ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug`.
 
 ## Evidence &amp; Artifacts
-- *(To be populated in `epics/epic-28-helio-strap-android-wiring-and-decoder-fixes/artifacts/`.)*
+- [story-28.1-28.5-verification.md](./artifacts/story-28.1-28.5-verification.md)

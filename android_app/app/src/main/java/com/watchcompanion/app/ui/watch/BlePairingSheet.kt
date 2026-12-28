@@ -19,15 +19,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BluetoothSearching
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -46,10 +51,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.watchcompanion.app.R
+import com.watchcompanion.app.ble.protocol.zepp.ZeppConstants
 import com.watchcompanion.app.ble.transport.ScannedWatch
+import com.watchcompanion.app.domain.HelioConfigHelpers
 import com.watchcompanion.app.ui.theme.WatchTheme
 import com.watchcompanion.app.ui.theme.tabularNumerals
 
@@ -114,7 +123,11 @@ fun BlePairingSheet(
     onPairWatch: (ScannedWatch) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    hasBlePermissionsOverride: Boolean? = null
+    hasBlePermissionsOverride: Boolean? = null,
+    isVerifyingHelioAuth: Boolean = false,
+    helioAuthError: String? = null,
+    onPairHelioWatch: (ScannedWatch, String) -> Unit = { w, _ -> onPairWatch(w) },
+    onClearHelioAuthError: () -> Unit = {}
 ) {
     val colors = WatchTheme.colors
     val context = LocalContext.current
@@ -124,6 +137,7 @@ fun BlePairingSheet(
     var hasPermissions by remember {
         mutableStateOf(hasBlePermissionsOverride ?: hasAllBlePermissions(context))
     }
+    var pendingHelioWatch by remember { mutableStateOf<ScannedWatch?>(null) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -187,6 +201,18 @@ fun BlePairingSheet(
             )
 
             when {
+                pendingHelioWatch != null -> HelioAuthKeyStep(
+                    watch = pendingHelioWatch!!,
+                    isVerifying = isVerifyingHelioAuth,
+                    externalError = helioAuthError,
+                    onBack = {
+                        onClearHelioAuthError()
+                        pendingHelioWatch = null
+                    },
+                    onVerifyAndPair = { hex ->
+                        onPairHelioWatch(pendingHelioWatch!!, hex)
+                    }
+                )
                 permissionDenied || !hasPermissions -> BlePermissionNotice(
                     onRequestPermission = {
                         if (hasBlePermissionsOverride == null) {
@@ -204,7 +230,15 @@ fun BlePairingSheet(
                 else -> BleScanResultsSection(
                     isScanning = isScanning,
                     scanResults = scanResults,
-                    onPairWatch = onPairWatch,
+                    onPairWatch = { watch ->
+                        if (watch.driverId == ZeppConstants.DRIVER_ID_ZEPP_HELIO_STRAP) {
+                            onStopScan()
+                            onClearHelioAuthError()
+                            pendingHelioWatch = watch
+                        } else {
+                            onPairWatch(watch)
+                        }
+                    },
                     onRescan = onStartScan
                 )
             }
@@ -337,11 +371,34 @@ private fun ScannedWatchRow(watch: ScannedWatch, onPair: () -> Unit) {
                 modifier = Modifier.size(22.dp)
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = watch.name ?: watch.deviceMac,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.textPrimary
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = watch.name ?: watch.deviceMac,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.textPrimary
+                    )
+                    val isHelio = watch.driverId == ZeppConstants.DRIVER_ID_ZEPP_HELIO_STRAP
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = if (isHelio) {
+                            colors.metricEnergy.copy(alpha = 0.16f)
+                        } else {
+                            colors.bgElevated
+                        }
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (isHelio) R.string.helio_badge_label else R.string.hk13_badge_label
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isHelio) colors.metricEnergy else colors.textSecondary,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                        )
+                    }
+                }
                 Text(
                     text = "${watch.deviceMac} · ${stringResource(R.string.ble_pair_rssi_format, watch.rssi)}",
                     style = MaterialTheme.typography.bodySmall.tabularNumerals(),
@@ -358,6 +415,125 @@ private fun ScannedWatchRow(watch: ScannedWatch, onPair: () -> Unit) {
                 )
             ) {
                 Text(stringResource(R.string.ble_pair_button))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HelioAuthKeyStep(
+    watch: ScannedWatch,
+    isVerifying: Boolean,
+    externalError: String?,
+    onBack: () -> Unit,
+    onVerifyAndPair: (String) -> Unit
+) {
+    val colors = WatchTheme.colors
+    var authKeyHex by remember { mutableStateOf("") }
+    var showKey by remember { mutableStateOf(false) }
+    var localError by remember { mutableStateOf<String?>(null) }
+    val invalidKeyMsg = stringResource(R.string.helio_auth_key_error)
+    val errorText = localError ?: externalError
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("helio_auth_key_step"),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Key,
+                contentDescription = null,
+                tint = colors.metricEnergy,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = stringResource(R.string.helio_auth_key_step_title),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.textPrimary
+            )
+        }
+        Text(
+            text = stringResource(R.string.helio_auth_key_step_subtitle, watch.name ?: watch.deviceMac),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textSecondary
+        )
+        OutlinedTextField(
+            value = authKeyHex,
+            onValueChange = {
+                authKeyHex = it
+                localError = null
+            },
+            enabled = !isVerifying,
+            label = { Text(stringResource(R.string.helio_auth_key_label)) },
+            placeholder = { Text(stringResource(R.string.helio_auth_key_hint)) },
+            singleLine = true,
+            visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                IconButton(onClick = { showKey = !showKey }) {
+                    Icon(
+                        imageVector = if (showKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                        contentDescription = stringResource(
+                            if (showKey) R.string.helio_auth_key_hide_cd else R.string.helio_auth_key_show_cd
+                        )
+                    )
+                }
+            },
+            isError = errorText != null,
+            supportingText = errorText?.let { msg -> { Text(msg, color = colors.metricHr) } },
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("helio_auth_key_input")
+        )
+        if (isVerifying) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                Text(
+                    text = stringResource(R.string.helio_auth_key_verifying),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
+                onClick = onBack,
+                enabled = !isVerifying,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text(stringResource(R.string.helio_auth_key_back))
+            }
+            Button(
+                onClick = {
+                    if (HelioConfigHelpers.parseAuthKeyHex(authKeyHex) == null) {
+                        localError = invalidKeyMsg
+                    } else {
+                        localError = null
+                        onVerifyAndPair(authKeyHex)
+                    }
+                },
+                enabled = !isVerifying,
+                modifier = Modifier
+                    .weight(1.4f)
+                    .testTag("helio_verify_pair_btn"),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.metricEnergy,
+                    contentColor = if (colors.isDark) colors.bgCanvas else Color.White
+                )
+            ) {
+                Text(stringResource(R.string.helio_auth_key_verify_pair))
             }
         }
     }

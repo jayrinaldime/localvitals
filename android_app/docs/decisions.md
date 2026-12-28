@@ -38,6 +38,7 @@ A chronological record of Android-specific architectural, library, UI, BLE, and 
 | AD-028 | 2026-12-09 | LAN/VPN-gated parallel `1 > 2 > 3` `BarcodeLookupRepository` arbitration (`SyncState.PENDING_PUSH` on Tier 3 hits) and per-profile Settings toggle | Accepted |
 | AD-029 | 2026-12-18 | Renpho `R-Y002` pure-Kotlin codecs (`RenphoTapeCodecs`), zero-pairing `RenphoTapeBleClient`, Room `v7` (`MIGRATION_6_7`), `BodyMeasurementSyncHandler`, `TapeRulerDial`, `WatchRoute.TapeCapture`, and `Settings → Smart Tape Measure` | Accepted |
 | AD-030 | 2026-12-28 | Amazfit Helio Strap (`zepp_helio_strap`) pure-Kotlin protocol stack (`ble/protocol/zepp/`), `ZeppHelioClient`, per-MAC Keystore `authKey` storage in `SecureTokenStore`, Room `v8` (`MIGRATION_7_8`), `HelioSyncHandler`, BLE HRS `0x2A37` live cardio streaming, `BleScanner` Helio detection, `HelioConfigHelpers`, and `WatchAlarmsSheet` | Accepted |
+| AD-031 | 2026-12-28 | Wire `BlePairingSheet` 2-step `authKey` + ECDH verification, `WatchBleManager` `driverId` dispatch to `ZeppHelioSyncer`, dynamic `HelioSensorSettingsCard` + sync interval + `WatchAlarmsSheet`, and `Today`/`MetricDetailScreen` Room `v8` Helio charts (`MetricType.SKIN_TEMP`, `MetricType.RESPIRATORY_RATE`) | Accepted |
 
 ---
 

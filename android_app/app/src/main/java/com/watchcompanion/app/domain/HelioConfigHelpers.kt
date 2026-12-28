@@ -15,6 +15,8 @@ data class HelioConfigField(
     val key: String,
     val label: String,
     val type: String,
+    val fieldId: Int? = null,
+    val ftype: Int? = null,
     val options: List<Int> = emptyList(),
     val optionLabels: Map<String, String> = emptyMap()
 )
@@ -54,17 +56,37 @@ object HelioConfigHelpers {
     val ALLOWED_SYNC_INTERVALS_MIN: List<Int> = listOf(15, 30, 60)
 
     /**
-     * Validate and decode a 16-byte hex `authKey` (accepts optional spaces, dashes, or colons).
+     * Validate and decode a 16-byte hex `authKey` (accepts optional `0x` prefix, spaces, dashes, or colons).
      * Returns `null` if invalid.
      */
     fun parseAuthKeyHex(raw: String): ByteArray? {
-        val cleaned = raw.trim().replace(Regex("[\\s:-]"), "")
+        val stripped = raw.trim().let {
+            if (it.startsWith("0x", ignoreCase = true)) it.substring(2) else it
+        }
+        val cleaned = stripped.replace(Regex("[\\s:-]"), "")
         if (cleaned.length != AUTH_KEY_HEX_LEN) return null
         if (!cleaned.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
         return ByteArray(AUTH_KEY_HEX_LEN / 2) { i ->
             cleaned.substring(i * 2, i * 2 + 2).toInt(16).toByte()
         }
     }
+
+    /**
+     * Default `HEALTH` (Mod 10, cat=0x08, ver=3) config schema matching `core.ble.zepp.constants`.
+     */
+    const val DEFAULT_HELIO_CONFIG_SCHEMA_JSON =
+        """{"driver_id":"zepp_helio_strap","category":8,"version":3,"fields":[""" +
+            """{"key":"hr_continuous","field_id":1,"ftype":16,"label":"Continuous Heart Rate","type":"enum",""" +
+            """"options":[0,1,5,10,30,254],"option_labels":{"0":"Off","1":"1 min","5":"5 min","10":"10 min",""" +
+            """"30":"30 min","254":"1 sec (Continuous)"}},""" +
+            """{"key":"spo2_auto","field_id":49,"ftype":11,"label":"All-Day Blood Oxygen (SpO2)","type":"bool"},""" +
+            """{"key":"stress_auto","field_id":19,"ftype":11,"label":"All-Day Stress Monitoring","type":"bool"},""" +
+            """{"key":"scientific_sleep","field_id":17,"ftype":11,""" +
+            """"label":"Assisted / Scientific Sleep Monitoring","type":"bool"},""" +
+            """{"key":"sleep_spo2_osa","field_id":18,"ftype":11,""" +
+            """"label":"Sleep Breathing Quality (SpO2/OSA)","type":"bool"},""" +
+            """{"key":"external_hr_broadcast","field_id":131,"ftype":11,""" +
+            """"label":"BLE Heart Rate Broadcast (0x2A37)","type":"bool"}]}"""
 
     /**
      * Parse server-provided `devices.config_schema_json` into typed dynamic settings fields.
@@ -80,15 +102,27 @@ object HelioConfigHelpers {
                 val key = obj["key"]?.jsonPrimitive?.content ?: return@mapNotNull null
                 val label = obj["label"]?.jsonPrimitive?.content ?: key
                 val type = obj["type"]?.jsonPrimitive?.content ?: "bool"
+                val fieldId = obj["field_id"]?.jsonPrimitive?.intOrNull
+                val ftype = obj["ftype"]?.jsonPrimitive?.intOrNull
                 val options = obj["options"]?.jsonArray?.mapNotNull { it.jsonPrimitive.intOrNull }.orEmpty()
                 val optionLabels = obj["option_labels"]?.jsonObject?.entries?.associate { (k, v) ->
                     k to v.jsonPrimitive.content
                 }.orEmpty()
-                HelioConfigField(key = key, label = label, type = type, options = options, optionLabels = optionLabels)
+                HelioConfigField(
+                    key = key,
+                    label = label,
+                    type = type,
+                    fieldId = fieldId,
+                    ftype = ftype,
+                    options = options,
+                    optionLabels = optionLabels
+                )
             }
             HelioConfigSchema(driverId = driverId, fields = fields)
         }.getOrNull()
     }
+
+    fun defaultSchema(): HelioConfigSchema = parseConfigSchema(DEFAULT_HELIO_CONFIG_SCHEMA_JSON)!!
 
     /**
      * Prefer 1-minute HR (`heart_rate_1m`) when present, otherwise seamlessly fall back to 5-min HR.

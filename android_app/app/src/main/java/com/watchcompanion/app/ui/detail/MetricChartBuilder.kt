@@ -8,8 +8,11 @@ import com.watchcompanion.app.data.local.entity.DailyActivitySummaryEntity
 import com.watchcompanion.app.data.local.entity.DailyNoteEntity
 import com.watchcompanion.app.data.local.entity.DailyRollupEntity
 import com.watchcompanion.app.data.local.entity.EnergyScore5mEntity
+import com.watchcompanion.app.data.local.entity.HeartRate1mEntity
 import com.watchcompanion.app.data.local.entity.HeartRate5mEntity
 import com.watchcompanion.app.data.local.entity.Hrv30mEntity
+import com.watchcompanion.app.data.local.entity.SkinTemperature1mEntity
+import com.watchcompanion.app.data.local.entity.SleepRespiratoryRateEntity
 import com.watchcompanion.app.data.local.entity.Spo2HourlyEntity
 import com.watchcompanion.app.data.local.entity.Stress30mEntity
 import com.watchcompanion.app.domain.BodyMetricsCalculator
@@ -32,7 +35,9 @@ enum class MetricType {
     STRESS_HRV,
     SPO2,
     BODY_WEIGHT,
-    BATTERY;
+    BATTERY,
+    SKIN_TEMP,
+    RESPIRATORY_RATE;
 
     val ranges: List<DetailRange>
         get() = if (this == BODY_WEIGHT) {
@@ -78,9 +83,22 @@ enum class ChartAccent {
     SLEEP_NAP
 }
 
-enum class ValueUnit { BPM, PERCENT, MS, STEPS, POINTS, KG, LB, BMI, MINUTES, NONE }
+enum class ValueUnit { BPM, PERCENT, MS, STEPS, POINTS, KG, LB, BMI, MINUTES, CELSIUS, BREATHS_PER_MIN, NONE }
 
-enum class PanelTitle { ENERGY, SLEEP, HEART_RATE, STEPS, STRESS, HRV, SPO2, WEIGHT, BMI, BATTERY }
+enum class PanelTitle {
+    ENERGY,
+    SLEEP,
+    HEART_RATE,
+    STEPS,
+    STRESS,
+    HRV,
+    SPO2,
+    WEIGHT,
+    BMI,
+    BATTERY,
+    SKIN_TEMP,
+    RESPIRATORY_RATE
+}
 
 enum class SummaryKind { AVERAGE, TOTAL, LATEST, PEAK }
 
@@ -183,10 +201,14 @@ data class DetailInputs(
     val stepsGoal: Int = 10_000,
     val batteryReadings: List<BatteryReadingEntity> = emptyList(),
     val lowBatteryThresholdPct: Int? = null,
+    val heartRate1m: List<HeartRate1mEntity> = emptyList(),
+    val skinTemp1m: List<SkinTemperature1mEntity> = emptyList(),
+    val respRate: List<SleepRespiratoryRateEntity> = emptyList(),
     val zoneId: ZoneId = ZoneId.systemDefault()
 )
 
 /** Pure range-aggregation / rollup mapping for the 7 Metric Detail screens. */
+@Suppress("LargeClass")
 object MetricChartBuilder {
     private const val SLOTS_5M = 288
     private const val SLOTS_30M = 48
@@ -203,7 +225,91 @@ object MetricChartBuilder {
             MetricType.SLEEP -> sleep(range, dates, inputs)
             MetricType.BODY_WEIGHT -> body(dates, inputs)
             MetricType.BATTERY -> buildBatteryDetail(range, inputs)
+            MetricType.SKIN_TEMP -> skinTemp(range, dates, inputs)
+            MetricType.RESPIRATORY_RATE -> respRate(range, dates, inputs)
         }
+    }
+
+    private fun skinTemp(range: DetailRange, dates: List<String>, i: DetailInputs): MetricDetailContent {
+        val all = i.skinTemp1m
+        val points = if (range == DetailRange.D1) {
+            val d = dates.first()
+            val byMin = all.filter { it.localDate == d }.associateBy { it.minuteIndex }
+            (0 until 1440 step 5).map { m ->
+                val slice = (m until m + 5).mapNotNull { byMin[it]?.tempC }
+                val avg = slice.takeIf { it.isNotEmpty() }?.average()
+                ChartPoint(
+                    label = String.format(Locale.US, "%02d:%02d", m / 60, m % 60),
+                    value = avg,
+                    readout = fmt(avg, 2)
+                )
+            }
+        } else {
+            dates.map { d ->
+                val vals = all.filter { it.localDate == d }.map { it.tempC }
+                val avg = vals.takeIf { it.isNotEmpty() }?.average()
+                ChartPoint(d.substring(5), avg, readout = fmt(avg, 2))
+            }
+        }
+        val valid = all.map { it.tempC }
+        val avg = valid.takeIf { it.isNotEmpty() }?.average()
+        val spec = ChartSpec(
+            PanelTitle.SKIN_TEMP,
+            ChartStyle.LINE,
+            ChartAccent.STEPS,
+            points,
+            ValueUnit.CELSIUS,
+            xTicks = if (range == DetailRange.D1) dayTicks(SLOTS_5M, 5) else dateTicks(dates),
+            summaryReadout = fmt(avg, 2)
+        )
+        return MetricDetailContent(
+            listOf(spec),
+            stats = listOf(
+                StatItem(StatKey.AVERAGE, fmt(avg, 2), ValueUnit.CELSIUS),
+                StatItem(StatKey.LOWEST, fmt(valid.minOrNull(), 2), ValueUnit.CELSIUS),
+                StatItem(StatKey.PEAK, fmt(valid.maxOrNull(), 2), ValueUnit.CELSIUS)
+            )
+        )
+    }
+
+    private fun respRate(range: DetailRange, dates: List<String>, i: DetailInputs): MetricDetailContent {
+        val all = i.respRate.filter { !it.isEvent }
+        val points = if (range == DetailRange.D1) {
+            val d = dates.first()
+            all.filter { it.localDate == d }.sortedBy { it.measuredTsUtc }.map { r ->
+                val dt = Instant.ofEpochSecond(r.measuredTsUtc).atZone(i.zoneId)
+                ChartPoint(
+                    label = String.format(Locale.US, "%02d:%02d", dt.hour, dt.minute),
+                    value = r.breathsPerMin,
+                    readout = fmt(r.breathsPerMin, 1)
+                )
+            }
+        } else {
+            dates.map { d ->
+                val vals = all.filter { it.localDate == d }.map { it.breathsPerMin }
+                val avg = vals.takeIf { it.isNotEmpty() }?.average()
+                ChartPoint(d.substring(5), avg, readout = fmt(avg, 1))
+            }
+        }
+        val valid = all.map { it.breathsPerMin }
+        val avg = valid.takeIf { it.isNotEmpty() }?.average()
+        val spec = ChartSpec(
+            PanelTitle.RESPIRATORY_RATE,
+            ChartStyle.BARS,
+            ChartAccent.SPO2,
+            points,
+            ValueUnit.BREATHS_PER_MIN,
+            xTicks = if (range == DetailRange.D1) emptyList() else dateTicks(dates),
+            summaryReadout = fmt(avg, 1)
+        )
+        return MetricDetailContent(
+            listOf(spec),
+            stats = listOf(
+                StatItem(StatKey.AVERAGE, fmt(avg, 1), ValueUnit.BREATHS_PER_MIN),
+                StatItem(StatKey.LOWEST, fmt(valid.minOrNull(), 1), ValueUnit.BREATHS_PER_MIN),
+                StatItem(StatKey.PEAK, fmt(valid.maxOrNull(), 1), ValueUnit.BREATHS_PER_MIN)
+            )
+        )
     }
 
     private fun fmt(v: Double?, decimals: Int = 0): String? = v?.let { String.format(Locale.US, "%.${decimals}f", it) }
@@ -307,6 +413,43 @@ object MetricChartBuilder {
         if (range == DetailRange.D1) heartRateDay(dates.first(), i) else heartRateRange(dates, i)
 
     private fun heartRateDay(d: String, i: DetailInputs): MetricDetailContent {
+        val rows1m = i.heartRate1m.filter { it.localDate == d && it.avgBpm > 0 }
+        if (rows1m.isNotEmpty()) {
+            val rollup = i.rollups.firstOrNull { it.localDate == d }
+            val resting = rows1m.map { it.avgBpm }.sorted().take(15).average()
+            val byMin = rows1m.associateBy { it.minuteIndex }
+            val points = (0 until 1440).map { m ->
+                val row = byMin[m]
+                ChartPoint(
+                    label = String.format(Locale.US, "%02d:%02d", m / 60, m % 60),
+                    value = row?.avgBpm?.toDouble(),
+                    low = row?.minBpm?.toDouble(),
+                    high = row?.maxBpm?.toDouble(),
+                    readout = row?.let {
+                        if (it.minBpm != it.maxBpm) "${it.avgBpm} (${it.minBpm}–${it.maxBpm})" else "${it.avgBpm}"
+                    }
+                )
+            }
+            val spec = ChartSpec(
+                PanelTitle.HEART_RATE,
+                ChartStyle.LINE,
+                ChartAccent.HR,
+                points,
+                ValueUnit.BPM,
+                reference = resting,
+                xTicks = listOf(0 to "00:00", 360 to "06:00", 720 to "12:00", 1080 to "18:00", 1439 to "23:59"),
+                summaryReadout = fmt(rows1m.map { it.avgBpm }.average())
+            )
+            return MetricDetailContent(
+                listOf(spec),
+                stats = listOf(
+                    StatItem(StatKey.RESTING_HR, fmt(resting), ValueUnit.BPM),
+                    StatItem(StatKey.AVERAGE, fmt(rows1m.map { it.avgBpm }.average()), ValueUnit.BPM),
+                    StatItem(StatKey.HR_MIN, fmt(rows1m.minOfOrNull { it.minBpm } ?: rollup?.hrMin), ValueUnit.BPM),
+                    StatItem(StatKey.HR_MAX, fmt(rows1m.maxOfOrNull { it.maxBpm } ?: rollup?.hrMax), ValueUnit.BPM)
+                )
+            )
+        }
         val rows = i.heartRate.filter { it.localDate == d && it.bpm > 0 }
         val rollup = i.rollups.firstOrNull { it.localDate == d }
         val resting = if (rows.isNotEmpty()) {

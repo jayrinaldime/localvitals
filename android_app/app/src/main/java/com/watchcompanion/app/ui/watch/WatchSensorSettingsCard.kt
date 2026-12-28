@@ -27,9 +27,90 @@ import androidx.compose.ui.unit.dp
 import com.watchcompanion.app.R
 import com.watchcompanion.app.ble.protocol.ConfigSyncStatus
 import com.watchcompanion.app.ble.protocol.SensorConfigCodecs
+import com.watchcompanion.app.domain.HelioConfigField
 import com.watchcompanion.app.ui.components.WatchCard
 import com.watchcompanion.app.ui.theme.WatchTheme
 import com.watchcompanion.app.ui.theme.tabularNumerals
+
+/**
+ * Dynamic driver-aware sensor settings card for Amazfit Helio Strap (`zepp_helio_strap`).
+ * Preserves the exact existing `HK13_XXXX` [WatchSensorSettingsCard] untouched.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun HelioSensorSettingsCard(
+    fields: List<HelioFieldUiModel>,
+    onUpdateField: (HelioConfigField, Any) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = WatchTheme.colors
+    WatchCard(modifier = modifier.testTag("helio_sensor_settings_card")) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            fields.forEachIndexed { idx, item ->
+                if (idx > 0) {
+                    HorizontalDivider(color = colors.borderSubtle)
+                }
+                if (item.field.type == "enum") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = item.field.label,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.textPrimary
+                            )
+                            ConfigStatusBadge(status = item.status, tag = "badge_helio_${item.field.key}")
+                        }
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            item.field.options.forEach { opt ->
+                                val label = item.field.optionLabels[opt.toString()] ?: opt.toString()
+                                FilterChip(
+                                    selected = item.enumValue == opt,
+                                    onClick = { onUpdateField(item.field, opt) },
+                                    modifier = Modifier.testTag("helio_opt_${item.field.key}_$opt"),
+                                    label = {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelMedium.tabularNumerals()
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = colors.metricEnergy.copy(alpha = 0.20f),
+                                        selectedLabelColor = colors.metricEnergy
+                                    )
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = item.field.label,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.textPrimary
+                            )
+                            ConfigStatusBadge(status = item.status, tag = "badge_helio_${item.field.key}")
+                        }
+                        Switch(
+                            checked = item.boolValue,
+                            onCheckedChange = { checked -> onUpdateField(item.field, checked) },
+                            modifier = Modifier.testTag("switch_helio_${item.field.key}"),
+                            colors = SwitchDefaults.colors(checkedTrackColor = colors.metricEnergy)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 
 /**
  * Watch Sensor Settings card matching `web_dashboard` / `ui_design.md` Section 5.4:

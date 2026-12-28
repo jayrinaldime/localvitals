@@ -1,6 +1,6 @@
 # Epic 28: Amazfit Helio Strap — Android End-to-End Wiring &amp; Live Overnight Decoder Fixes
 
-**Status:** `Todo`
+**Status:** `Ongoing`
 
 ## Goal
 Close every integration gap discovered during live on-device APK testing (`v0.2.0`) and live overnight Helio Strap capture:
@@ -38,11 +38,11 @@ flowchart LR
 
 | Story | Scope | Title | Status |
 | --- | --- | --- | --- |
-| [Story 28.1](./story-28.1-live-overnight-decoder-fixes.md) | `core/`, `android_app/` | Fix `0x4E` HRV SDNN Decoder &amp; Validate `0x48` Sleep / `0x13` Stress Against Live Overnight Capture | `[ ]` Todo |
-| [Story 28.2](./story-28.2-android-pairing-authkey-prompt-and-ecdh-verify.md) | `android_app/` | Wire `BlePairingSheet` &amp; `WatchViewModel` 16-Byte `authKey` Prompt, Keystore Save &amp; Live ECDH Verification | `[ ]` Todo |
-| [Story 28.3](./story-28.3-wire-watch-ble-manager-to-zepp-helio-client.md) | `android_app/` | Wire `WatchBleManager` `driverId` Dispatch to `ZeppHelioClient` (Sync, Find Watch, Configs, Alarms &amp; Live `0x2A37`) | `[ ]` Todo |
-| [Story 28.4](./story-28.4-android-settings-dynamic-helio-controls-and-alarms-ui.md) | `android_app/` | Wire `SettingsScreen` Dynamic Helio `HEALTH` Controls, Per-Device Sync Interval &amp; Vibration Alarms Sheet | `[ ]` Todo |
-| [Story 28.5](./story-28.5-android-today-and-detail-high-res-helio-charts.md) | `android_app/` | Wire `Today` &amp; `MetricDetailScreen` to Room `v8` Helio DAOs (1-Min HR, Skin Temp, Resp Rate &amp; BioCharge/PAI) | `[ ]` Todo |
+| [Story 28.1](./story-28.1-live-overnight-decoder-fixes.md) | `core/`, `android_app/` | Fix `0x4E` HRV SDNN Decoder &amp; Validate `0x48` Sleep / `0x13` Stress Against Live Overnight Capture | `[~]` Ongoing |
+| [Story 28.2](./story-28.2-android-pairing-authkey-prompt-and-ecdh-verify.md) | `android_app/` | Wire `BlePairingSheet` &amp; `WatchViewModel` 16-Byte `authKey` Prompt, Keystore Save &amp; Live ECDH Verification | `[~]` Ongoing |
+| [Story 28.3](./story-28.3-wire-watch-ble-manager-to-zepp-helio-client.md) | `android_app/` | Wire `WatchBleManager` `driverId` Dispatch to `ZeppHelioClient` (Sync, Find Watch, Configs, Alarms &amp; Live `0x2A37`) | `[~]` Ongoing |
+| [Story 28.4](./story-28.4-android-settings-dynamic-helio-controls-and-alarms-ui.md) | `android_app/` | Wire `SettingsScreen` Dynamic Helio `HEALTH` Controls, Per-Device Sync Interval &amp; Vibration Alarms Sheet | `[~]` Ongoing |
+| [Story 28.5](./story-28.5-android-today-and-detail-high-res-helio-charts.md) | `android_app/` | Wire `Today` &amp; `MetricDetailScreen` to Room `v8` Helio DAOs (1-Min HR, Skin Temp, Resp Rate &amp; BioCharge/PAI) | `[~]` Ongoing |
 
 ---
 

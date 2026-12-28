@@ -131,7 +131,7 @@ Strip the 1-byte sequence number (`pkt[0]`) from every `00000005` notification b
 - **`0x25` (`spo2`, v2: `1 B` ver `0x02` + `65 B/rec`):** `ts(u32)`, `packed(u8: bit7=auto, bits0..6=spo2_pct)`, `extra(60 B)`.
 - **`0x13` (`allday_stress`, `1 B/min`):** `u8[i]` at `header.start_time + i * 60 s`; valid `1..100` (`0`/`0xFF` = null). (`0x12` spot stress: `5 B/rec` `<IB>`).
 - **`0x49` (`hrv`, `6 B/rec`, `<IbB>`):** `ts(u32)`, `tz_q(i8)`, `rmssd_ms(u8)`.
-- **`0x4E` (`hrv_sdnn`, `9 B/rec`, `<bII>`):** `tz_q(i8)`, `ts(u32)`, `sdnn_ms(u32)`. *(Timezone byte precedes timestamp.)*
+- **`0x4E` (`hrv_sdnn`, `9 B/rec`, `<IbI>`):** `ts(u32)`, `tz_q(i8)`, `sdnn_ms(u32)`. *(Timestamp precedes timezone byte, matching `0x49`; previously mis-documented as `<bII>`, which shifted UTC+9 `tz_q=0x24` into the timestamp MSB and produced 1989 dates.)*
 
 ### 5.2 High-Resolution, New-Biometric & Workout Streams (Milestone 2)
 - **`0x57` (`sechrv2`, packed 1 Hz HR blocks):** `[start_ts(u32), count(u16)] + hr_bpm[count]` (`count = 300` = 5-min block; `0`/`0xFF` = invalid).

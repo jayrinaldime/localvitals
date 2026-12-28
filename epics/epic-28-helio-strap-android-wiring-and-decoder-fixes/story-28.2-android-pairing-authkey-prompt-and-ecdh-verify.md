@@ -1,6 +1,6 @@
 # Story 28.2: Android Pairing `authKey` Prompt, Keystore Save &amp; Live ECDH Verification
 
-**Status:** `[ ]` Todo  
+**Status:** `[~]` Ongoing  
 **Scope:** `android_app/` (`BlePairingSheet.kt`, `WatchViewModel.kt`, `WatchSectionCallbacks.kt`, `WatchBleManager.kt`, `res/values/strings.xml`)
 
 ## Goal
@@ -29,4 +29,4 @@ Update the Android watch pairing flow so selecting an **Amazfit Helio Strap** (`
 - `./gradlew ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug`.
 
 ## Evidence &amp; Artifacts
-- *(To be populated in `epics/epic-28-helio-strap-android-wiring-and-decoder-fixes/artifacts/`.)*
+- [story-28.1-28.5-verification.md](./artifacts/story-28.1-28.5-verification.md)

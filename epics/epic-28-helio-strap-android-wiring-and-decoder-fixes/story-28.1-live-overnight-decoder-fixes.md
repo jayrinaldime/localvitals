@@ -1,6 +1,6 @@
 # Story 28.1: Fix `0x4E` HRV SDNN Decoder &amp; Validate Overnight Streams
 
-**Status:** `[ ]` Todo  
+**Status:** `[~]` Ongoing  
 **Scope:** `core/src/core/ble/zepp/decoders.py`, `android_app/.../ble/protocol/zepp/GdspCodecs.kt`, `docs/amazfit_helio_strap_spec.md`
 
 ## Goal
@@ -21,4 +21,4 @@ Fix live-hardware decoder discrepancies caught against the real overnight Amazfi
 - `./gradlew testDebugUnitTest ktlintCheck detekt` (matching parity tests for `GdspCodecs`).
 
 ## Evidence &amp; Artifacts
-- *(To be populated in `epics/epic-28-helio-strap-android-wiring-and-decoder-fixes/artifacts/`.)*
+- [story-28.1-28.5-verification.md](./artifacts/story-28.1-28.5-verification.md)

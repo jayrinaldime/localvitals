@@ -7,6 +7,7 @@ import com.watchcompanion.app.core.Clock
 import com.watchcompanion.app.data.local.dao.BodyLogDao
 import com.watchcompanion.app.data.local.dao.DailyNoteDao
 import com.watchcompanion.app.data.local.dao.DashboardDao
+import com.watchcompanion.app.data.local.dao.HelioTelemetryDao
 import com.watchcompanion.app.data.local.dao.ProfileDao
 import com.watchcompanion.app.data.prefs.PreferencesRepository
 import com.watchcompanion.app.domain.UnitSystem
@@ -41,7 +42,8 @@ data class MetricDetailDependencies(
     val preferencesRepository: PreferencesRepository,
     val clock: Clock,
     val zoneId: ZoneId = ZoneId.systemDefault(),
-    val dailyNoteDao: DailyNoteDao? = null
+    val dailyNoteDao: DailyNoteDao? = null,
+    val helioTelemetryDao: HelioTelemetryDao? = null
 ) {
     constructor(container: AppContainer) : this(
         dashboardDao = container.database.dashboardDao(),
@@ -49,7 +51,8 @@ data class MetricDetailDependencies(
         profileDao = container.database.profileDao(),
         preferencesRepository = container.preferencesRepository,
         clock = container.clock,
-        dailyNoteDao = container.database.dailyNoteDao()
+        dailyNoteDao = container.database.dailyNoteDao(),
+        helioTelemetryDao = container.database.helioTelemetryDao()
     )
 }
 
@@ -140,6 +143,7 @@ class MetricDetailViewModel(
         }
     }
 
+    @Suppress("CyclomaticComplexMethod")
     private fun inputsFlow(q: DetailQuery, goal: Int, batteryThreshold: Int?): Flow<DetailInputs> {
         val start = q.endDate.minusDays((q.range.days - 1).toLong()).toString()
         val end = q.endDate.toString()
@@ -149,8 +153,12 @@ class MetricDetailViewModel(
             MetricType.ENERGY -> combine(rollups, dao.observeEnergyScoresRange(q.userId, start, end)) { r, e ->
                 DetailInputs(rollups = r, energy = e)
             }
-            MetricType.HEART_RATE -> combine(rollups, dao.observeHeartRateRange(q.userId, start, end)) { r, h ->
-                DetailInputs(rollups = r, heartRate = h)
+            MetricType.HEART_RATE -> combine(
+                rollups,
+                dao.observeHeartRateRange(q.userId, start, end),
+                deps.helioTelemetryDao?.observeHeartRate1mRange(q.userId, start, end) ?: flowOf(emptyList())
+            ) { r, h, h1m ->
+                DetailInputs(rollups = r, heartRate = h, heartRate1m = h1m)
             }
             MetricType.STEPS -> combine(
                 rollups,
@@ -176,6 +184,18 @@ class MetricDetailViewModel(
                 combine(w, flowOf(Unit)) { weights, _ -> DetailInputs(weightsDesc = weights) }
             }
             MetricType.BATTERY -> batteryInputsFlow(q, batteryThreshold)
+            MetricType.SKIN_TEMP -> combine(
+                rollups,
+                deps.helioTelemetryDao?.observeSkinTemp1mRange(q.userId, start, end) ?: flowOf(emptyList())
+            ) { r, t ->
+                DetailInputs(rollups = r, skinTemp1m = t, zoneId = deps.zoneId)
+            }
+            MetricType.RESPIRATORY_RATE -> combine(
+                rollups,
+                deps.helioTelemetryDao?.observeRespRateRange(q.userId, start, end) ?: flowOf(emptyList())
+            ) { r, rr ->
+                DetailInputs(rollups = r, respRate = rr, zoneId = deps.zoneId)
+            }
         }
     }
 

@@ -237,8 +237,95 @@ private fun androidx.compose.foundation.lazy.LazyListScope.populated(uiState: To
             )
         }
     }
+    helioReadinessItems(uiState, date, actions)
     item { BodyCard(uiState, actions) { actions.onOpenMetric(MetricType.BODY_WEIGHT, date) } }
     item { NoteCard(uiState, actions) }
+}
+
+@Suppress("LongMethod")
+private fun androidx.compose.foundation.lazy.LazyListScope.helioReadinessItems(
+    uiState: TodayUiState,
+    date: String,
+    actions: TodayActions
+) {
+    val helio = uiState.helioReadiness ?: return
+    if (!helio.hasAnyMetric) return
+    if (helio.biochargeScore != null || helio.paiScore != null || uiState.osaScore != null) {
+        item {
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                helio.biochargeScore?.let { bc ->
+                    VitalCard(
+                        label = R.string.helio_metric_biocharge,
+                        accent = WatchTheme.colors.metricEnergy,
+                        value = bc.toString(),
+                        unit = stringResource(R.string.unit_pts),
+                        tag = "helio_biocharge",
+                        onClick = { actions.onOpenMetric(MetricType.ENERGY, date) },
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    )
+                }
+                helio.paiScore?.let { pai ->
+                    VitalCard(
+                        label = R.string.helio_metric_pai,
+                        accent = WatchTheme.colors.metricHrv,
+                        value = String.format(Locale.US, "%.0f", pai),
+                        unit = stringResource(R.string.unit_pts),
+                        tag = "helio_pai",
+                        onClick = { actions.onOpenMetric(MetricType.HEART_RATE, date) },
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    )
+                }
+                uiState.osaScore?.let { osa ->
+                    VitalCard(
+                        label = R.string.helio_metric_osa,
+                        accent = WatchTheme.colors.metricSpo2,
+                        value = osa.toString(),
+                        unit = null,
+                        tag = "helio_osa",
+                        onClick = { actions.onOpenMetric(MetricType.SPO2, date) },
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    )
+                }
+            }
+        }
+    }
+    if (helio.avgSkinTempC != null || helio.avgRespRateBpm != null) {
+        item {
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                helio.avgSkinTempC?.let { tempC ->
+                    VitalCard(
+                        label = R.string.helio_metric_skin_temp,
+                        accent = WatchTheme.colors.metricSteps,
+                        value = String.format(Locale.US, "%.2f", tempC),
+                        unit = stringResource(R.string.helio_skin_temp_unit),
+                        tag = "helio_skin_temp",
+                        onClick = { actions.onOpenMetric(MetricType.SKIN_TEMP, date) },
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        footnote = helio.skinTempDeltaC?.let {
+                            stringResource(R.string.helio_skin_temp_delta_format, it)
+                        }
+                    )
+                }
+                helio.avgRespRateBpm?.let { rr ->
+                    VitalCard(
+                        label = R.string.helio_metric_resp_rate,
+                        accent = WatchTheme.colors.metricSpo2,
+                        value = String.format(Locale.US, "%.1f", rr),
+                        unit = stringResource(R.string.helio_resp_rate_unit),
+                        tag = "helio_resp_rate",
+                        onClick = { actions.onOpenMetric(MetricType.RESPIRATORY_RATE, date) },
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable

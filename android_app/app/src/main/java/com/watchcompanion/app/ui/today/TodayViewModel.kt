@@ -9,16 +9,21 @@ import com.watchcompanion.app.core.Clock
 import com.watchcompanion.app.data.local.dao.BodyLogDao
 import com.watchcompanion.app.data.local.dao.DailyNoteDao
 import com.watchcompanion.app.data.local.dao.DashboardDao
+import com.watchcompanion.app.data.local.dao.HelioTelemetryDao
 import com.watchcompanion.app.data.local.dao.ProfileDao
 import com.watchcompanion.app.data.local.dao.SleepSessionWithSegments
 import com.watchcompanion.app.data.local.entity.Activity15mEntity
 import com.watchcompanion.app.data.local.entity.BodyWeightEntity
 import com.watchcompanion.app.data.local.entity.DailyActivitySummaryEntity
 import com.watchcompanion.app.data.local.entity.DailyNoteEntity
+import com.watchcompanion.app.data.local.entity.DailyReadinessMetricEntity
 import com.watchcompanion.app.data.local.entity.DailyRollupEntity
 import com.watchcompanion.app.data.local.entity.EnergyScore5mEntity
+import com.watchcompanion.app.data.local.entity.HeartRate1mEntity
 import com.watchcompanion.app.data.local.entity.HeartRate5mEntity
 import com.watchcompanion.app.data.local.entity.Hrv30mEntity
+import com.watchcompanion.app.data.local.entity.SkinTemperature1mEntity
+import com.watchcompanion.app.data.local.entity.SleepRespiratoryRateEntity
 import com.watchcompanion.app.data.local.entity.Spo2HourlyEntity
 import com.watchcompanion.app.data.local.entity.Stress30mEntity
 import com.watchcompanion.app.data.prefs.AppPreferences
@@ -29,6 +34,8 @@ import com.watchcompanion.app.domain.DailyNoteCodec
 import com.watchcompanion.app.domain.DayInputs
 import com.watchcompanion.app.domain.DaySummary
 import com.watchcompanion.app.domain.DaySummaryBuilder
+import com.watchcompanion.app.domain.HelioConfigHelpers
+import com.watchcompanion.app.domain.HelioReadinessSummary
 import com.watchcompanion.app.domain.UnitSystem
 import java.time.Instant
 import java.time.LocalDate
@@ -71,7 +78,10 @@ data class TodayUiState(
     val pendingChanges: Int = 0,
     val showOfflineStrip: Boolean = false,
     val isRefreshing: Boolean = false,
-    val stepsGoal: Int = AppPreferences.DEFAULT_DAILY_STEPS_GOAL
+    val stepsGoal: Int = AppPreferences.DEFAULT_DAILY_STEPS_GOAL,
+    val helioReadiness: HelioReadinessSummary? = null,
+    val osaScore: Int? = null,
+    val hasHighResHr1m: Boolean = false
 )
 
 data class TodayDependencies(
@@ -87,7 +97,8 @@ data class TodayDependencies(
     val hasPairedWatch: Flow<Boolean>,
     val clock: Clock,
     val zoneId: ZoneId = ZoneId.systemDefault(),
-    val selectedDateFlow: MutableStateFlow<LocalDate>? = null
+    val selectedDateFlow: MutableStateFlow<LocalDate>? = null,
+    val helioTelemetryDao: HelioTelemetryDao? = null
 ) {
     constructor(container: AppContainer) : this(
         dashboardDao = container.database.dashboardDao(),
@@ -108,7 +119,8 @@ data class TodayDependencies(
             }
         },
         clock = container.clock,
-        selectedDateFlow = container.sharedSelectedDate
+        selectedDateFlow = container.sharedSelectedDate,
+        helioTelemetryDao = container.database.helioTelemetryDao()
     )
 }
 
@@ -118,6 +130,13 @@ private data class GroupA(
     val hr: List<HeartRate5mEntity>,
     val activity: List<Activity15mEntity>,
     val summaries: List<DailyActivitySummaryEntity>
+)
+
+private data class HelioDayBundle(
+    val hr1m: List<HeartRate1mEntity> = emptyList(),
+    val skinTemp1m: List<SkinTemperature1mEntity> = emptyList(),
+    val respRate: List<SleepRespiratoryRateEntity> = emptyList(),
+    val readiness: List<DailyReadinessMetricEntity> = emptyList()
 )
 
 private data class GroupB(
@@ -205,6 +224,7 @@ class TodayViewModel(private val deps: TodayDependencies) : ViewModel() {
         }
     }
 
+    @Suppress("LongMethod")
     private fun dayStateFlow(
         stepsGoal: Int,
         userId: Long,
@@ -229,7 +249,17 @@ class TodayViewModel(private val deps: TodayDependencies) : ViewModel() {
             dao.observeSleepSessionsRange(userId, d, d),
             deps.dailyNoteDao.observeNote(userId, d)
         ) { spo2, stress, hrv, sleep, note -> GroupB(spo2, stress, hrv, sleep, note) }
-        return combine(groupA, groupB, deps.bodyLogDao.observeWeightLogs(userId)) { a, b, weights ->
+        val helioFlow = deps.helioTelemetryDao?.let { hDao ->
+            combine(
+                hDao.observeHeartRate1m(userId, d),
+                hDao.observeSkinTemp1m(userId, d),
+                hDao.observeRespRate(userId, d),
+                hDao.observeDailyReadiness(userId, d)
+            ) { hr1m, temp1m, resp, readiness ->
+                HelioDayBundle(hr1m, temp1m, resp, readiness)
+            }
+        } ?: flowOf(HelioDayBundle())
+        return combine(groupA, groupB, deps.bodyLogDao.observeWeightLogs(userId), helioFlow) { a, b, weights, helio ->
             val inputs = DayInputs(
                 localDate = d,
                 rollup = a.rollup,
@@ -245,6 +275,9 @@ class TodayViewModel(private val deps: TodayDependencies) : ViewModel() {
                 stepsGoal = stepsGoal
             )
             val summary = DaySummaryBuilder.build(inputs)
+            val readinessRow = helio.readiness.firstOrNull()
+            val helioSummary = HelioConfigHelpers.buildReadinessSummary(readinessRow, helio.skinTemp1m, helio.respRate)
+                .takeIf { it.hasAnyMetric }
             val note = inputs.note
             val preview = note?.takeIf { it.notes.isNotBlank() || DailyNoteCodec.parseTags(it.tagsJson).isNotEmpty() }
                 ?.let { NotePreview(DailyNoteCodec.parseTags(it.tagsJson), it.notes.trim()) }
@@ -269,10 +302,13 @@ class TodayViewModel(private val deps: TodayDependencies) : ViewModel() {
                 todayDate = currentToday,
                 isToday = date == currentToday,
                 summary = summary,
-                isEmpty = !summary.hasTelemetry && preview == null && latest == null,
+                isEmpty = !summary.hasTelemetry && preview == null && latest == null && helioSummary == null,
                 body = body,
                 notePreview = preview,
-                stepsGoal = stepsGoal
+                stepsGoal = stepsGoal,
+                helioReadiness = helioSummary,
+                osaScore = readinessRow?.osaScore,
+                hasHighResHr1m = helio.hr1m.isNotEmpty()
             )
         }
     }

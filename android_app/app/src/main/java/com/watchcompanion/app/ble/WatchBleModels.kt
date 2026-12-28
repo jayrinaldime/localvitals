@@ -8,6 +8,7 @@ import com.watchcompanion.app.core.DefaultCoroutineDispatchers
 import com.watchcompanion.app.core.SystemClock
 import com.watchcompanion.app.data.local.WatchDatabase
 import com.watchcompanion.app.data.prefs.PreferencesRepository
+import com.watchcompanion.app.data.prefs.SecureTokenStore
 import com.watchcompanion.app.data.sync.SyncCoordinator
 import com.watchcompanion.app.notifications.BatteryAlertNotifier
 import com.watchcompanion.app.notifications.NoOpBatteryAlertNotifier
@@ -24,7 +25,8 @@ data class WatchBleManagerDependencies(
     val clock: Clock = SystemClock(),
     val dispatchers: CoroutineDispatchers = DefaultCoroutineDispatchers(),
     val zoneIdProvider: () -> ZoneId = { ZoneId.systemDefault() },
-    val batteryAlertNotifier: BatteryAlertNotifier = NoOpBatteryAlertNotifier
+    val batteryAlertNotifier: BatteryAlertNotifier = NoOpBatteryAlertNotifier,
+    val secureTokenStore: SecureTokenStore? = null
 )
 
 sealed interface BleSyncStatus {
@@ -75,6 +77,14 @@ sealed interface SensorConfigUpdate {
     ) : SensorConfigUpdate
 
     data class SimpleToggle(val configKey: String, val enabled: Boolean) : SensorConfigUpdate
+
+    data class HelioDynamic(
+        val configKey: String,
+        val configJson: String,
+        val fieldId: Int? = null,
+        val ftype: Int? = null,
+        val value: Any? = null
+    ) : SensorConfigUpdate
 }
 
 enum class SensorApplyOutcome {

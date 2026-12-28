@@ -287,12 +287,12 @@
     <string name="watch_config_queued_offline">Saved locally; will apply on next watch sync.</string>
 
     <!-- BLE Pairing Sheet -->
-    <string name="ble_pair_sheet_title">Pair HK13 Watch</string>
+    <string name="ble_pair_sheet_title">Pair Watch / Strap</string>
     <string name="ble_pair_sheet_subtitle">Keep your watch awake and nearby while scanning over Bluetooth Low Energy.</string>
     <string name="ble_pair_scanning">Scanning for nearby watches…</string>
-    <string name="ble_pair_empty_results">Searching for HK13_XXXX advertisements…</string>
+    <string name="ble_pair_empty_results">Searching for HK13 &amp; Amazfit Helio Strap advertisements…</string>
     <string name="ble_pair_permission_title">Bluetooth Permission Needed</string>
-    <string name="ble_pair_permission_body">Grant Nearby Devices (Bluetooth) permission to scan and connect to your HK13_XXXX watch.</string>
+    <string name="ble_pair_permission_body">Grant Nearby Devices (Bluetooth) permission to scan and connect to your watch or Helio Strap.</string>
     <string name="ble_pair_grant_permission">Allow Bluetooth &amp; Scan</string>
     <string name="ble_pair_rescan">Scan Again</string>
     <string name="ble_pair_button">Pair</string>
@@ -1036,8 +1036,25 @@
     <string name="tape_part_left_calf">L Calf</string>
     <string name="helio_auth_key_label">Helio Strap Auth Key (32 hex chars)</string>
     <string name="helio_auth_key_error">Enter a valid 16-byte hex key (32 characters)</string>
+    <string name="helio_auth_key_step_title">Verify Helio Strap</string>
+    <string name="helio_auth_key_step_subtitle">Enter the 16-byte hex authKey for %1$s. It is verified over Bluetooth and stored encrypted in Android Keystore.</string>
+    <string name="helio_auth_key_hint">0x… or 32 hex chars</string>
+    <string name="helio_auth_key_verify_pair">Verify &amp; Pair</string>
+    <string name="helio_auth_key_verifying">Verifying ECDH handshake…</string>
+    <string name="helio_auth_key_back">Back</string>
+    <string name="helio_auth_key_missing_banner">Auth Key Required — Set Key</string>
+    <string name="helio_auth_key_missing_desc">This Helio Strap has no local authKey in Android Keystore. Set it to enable Bluetooth sync and controls.</string>
+    <string name="helio_auth_key_update_btn">Update Auth Key</string>
+    <string name="helio_auth_key_set_btn">Set Auth Key</string>
+    <string name="helio_auth_key_save_btn">Verify &amp; Save</string>
+    <string name="helio_auth_key_saved">Helio Strap authKey verified and saved.</string>
+    <string name="helio_auth_key_show_cd">Show auth key</string>
+    <string name="helio_auth_key_hide_cd">Hide auth key</string>
+    <string name="helio_badge_label">Helio Strap</string>
+    <string name="hk13_badge_label">HK13</string>
     <string name="helio_sync_interval_title">Sync Interval</string>
     <string name="helio_alarms_title">Vibration Alarms</string>
+    <string name="helio_alarms_manage_cta">Alarms</string>
     <string name="helio_alarms_empty">No alarms configured on strap</string>
     <string name="helio_alarms_delete_cd">Delete alarm</string>
     <string name="helio_alarms_hour_label">HH</string>
@@ -1048,4 +1065,12 @@
     <string name="helio_metric_resp_rate">Respiratory Rate</string>
     <string name="helio_metric_biocharge">BioCharge</string>
     <string name="helio_metric_pai">PAI Score</string>
+    <string name="helio_metric_osa">OSA Score</string>
+    <string name="helio_skin_temp_unit">°C</string>
+    <string name="helio_resp_rate_unit">br/min</string>
+    <string name="helio_skin_temp_format">%1$.2f °C</string>
+    <string name="helio_skin_temp_delta_format">%1$+.2f °C</string>
+    <string name="helio_resp_rate_format">%1$.1f br/min</string>
+    <string name="helio_hr_1m_badge">1m HR</string>
+    <string name="helio_hr_5m_badge">5m HR</string>
 </resources>

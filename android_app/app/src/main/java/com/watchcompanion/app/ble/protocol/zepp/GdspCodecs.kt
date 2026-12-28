@@ -387,8 +387,8 @@ object GdspCodecs {
         val out = mutableListOf<ZeppHrvSdnnRecord>()
         for (i in 0 until raw.size / 9) {
             val off = i * 9
-            val tzQ = raw[off].toInt()
-            val ts = O4gCipher.readU32Le(raw, off + 1)
+            val ts = O4gCipher.readU32Le(raw, off)
+            val tzQ = raw[off + 4].toInt()
             val sdnn = O4gCipher.readU32Le(raw, off + 5)
             if (ts > 0L) {
                 out.add(ZeppHrvSdnnRecord(ts, tzQ, sdnn))
@@ -529,6 +529,32 @@ object GdspCodecs {
             val chan = raw[off + 7].toInt() and 0xFF
             if (ts > 0L && br in 1..80) {
                 out.add(ZeppRespRateRecord(ts, tzQ, br.toDouble(), snr, chan, isEvent = false))
+            }
+        }
+        return out
+    }
+
+    fun decodeOsaResult0x4A(raw: ByteArray): List<ZeppOsaResult> {
+        val recSize = 2896
+        val out = mutableListOf<ZeppOsaResult>()
+        for (i in 0 until raw.size / recSize) {
+            val off = i * recSize
+            val belong = O4gCipher.readU32Le(raw, off)
+            val validTime = O4gCipher.readU32Le(raw, off + 4)
+            val odiRaw = O4gCipher.readU32Le(raw, off + 8)
+            val score = raw[off + 12].toInt() and 0xFF
+            val odNum = raw[off + 15].toInt() and 0xFF
+            if (belong > 0L) {
+                val odiRefined = if (odiRaw > 100L) round(odiRaw.toDouble()) / 100.0 else odiRaw.toDouble()
+                out.add(
+                    ZeppOsaResult(
+                        belongTimeUtc = belong,
+                        odiValidTime = validTime,
+                        odiRefined = odiRefined,
+                        odiScore = score,
+                        odNumRefined = odNum
+                    )
+                )
             }
         }
         return out

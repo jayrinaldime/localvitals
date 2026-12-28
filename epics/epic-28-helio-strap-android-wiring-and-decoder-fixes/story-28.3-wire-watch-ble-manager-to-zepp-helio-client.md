@@ -1,6 +1,6 @@
 # Story 28.3: Wire `WatchBleManager` `driverId` Dispatch to `ZeppHelioClient`
 
-**Status:** `[ ]` Todo  
+**Status:** `[~]` Ongoing  
 **Scope:** `android_app/` (`WatchBleManager.kt`, `AppContainer.kt`, `ble/zepp/ZeppHelioSyncer.kt`)
 
 ## Goal
@@ -26,4 +26,4 @@ Route all `WatchBleManager` BLE operations by `device.driverId` so `zepp_helio_s
 - `./gradlew ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug`.
 
 ## Evidence &amp; Artifacts
-- *(To be populated in `epics/epic-28-helio-strap-android-wiring-and-decoder-fixes/artifacts/`.)*
+- [story-28.1-28.5-verification.md](./artifacts/story-28.1-28.5-verification.md)

@@ -1,6 +1,6 @@
 # Story 28.5: Android `Today` &amp; `MetricDetailScreen` High-Res Helio Charts
 
-**Status:** `[ ]` Todo  
+**Status:** `[~]` Ongoing  
 **Scope:** `android_app/` (`TodayViewModel.kt`, `TodayScreen.kt`, `MetricDetailViewModel.kt`, `MetricDetailScreen.kt`, `MetricChartBuilder.kt`, `DaySummaryBuilder.kt`)
 
 ## Goal
@@ -20,4 +20,4 @@ Connect `Today` and `MetricDetailScreen` to the Room `v8` Helio Strap DAOs so us
 - `./gradlew ktlintCheck detekt testDebugUnitTest lintDebug assembleDebug`.
 
 ## Evidence &amp; Artifacts
-- *(To be populated in `epics/epic-28-helio-strap-android-wiring-and-decoder-fixes/artifacts/`.)*
+- [story-28.1-28.5-verification.md](./artifacts/story-28.1-28.5-verification.md)

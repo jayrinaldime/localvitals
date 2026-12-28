@@ -257,7 +257,8 @@ class DefaultAppContainer(
                 applicationScope = applicationScope,
                 clock = clock,
                 dispatchers = dispatchers,
-                batteryAlertNotifier = batteryAlertNotifier
+                batteryAlertNotifier = batteryAlertNotifier,
+                secureTokenStore = secureTokenStore
             )
         )
     }

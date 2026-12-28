@@ -238,10 +238,10 @@ def decode_hrv_0x49(raw: bytes) -> list[ZeppHrvRmssdRecord]:
 
 
 def decode_hrv_sdnn_0x4e(raw: bytes) -> list[ZeppHrvSdnnRecord]:
-    """Decode GDSP 0x4E HRV SDNN (9 B/rec, <bII> — tz_q precedes ts)."""
+    """Decode GDSP 0x4E HRV SDNN (9 B/rec, <IbI> — timestamp precedes tz_q, matching 0x49)."""
     records: list[ZeppHrvSdnnRecord] = []
     for i in range(len(raw) // 9):
-        tz_q, ts, sdnn = struct.unpack_from("<bII", raw, i * 9)
+        ts, tz_q, sdnn = struct.unpack_from("<IbI", raw, i * 9)
         if ts > 0:
             records.append(ZeppHrvSdnnRecord(ts_utc=ts, tz_quarter_hours=tz_q, sdnn_ms=sdnn))
     return records

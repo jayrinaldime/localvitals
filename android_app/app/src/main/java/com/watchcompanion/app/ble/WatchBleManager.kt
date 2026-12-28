@@ -13,10 +13,15 @@ import com.watchcompanion.app.ble.protocol.SystemCodecs
 import com.watchcompanion.app.ble.protocol.WatchTimestamps
 import com.watchcompanion.app.ble.protocol.hexToByteArray
 import com.watchcompanion.app.ble.protocol.toHexString
+import com.watchcompanion.app.ble.protocol.zepp.GdspCodecs
+import com.watchcompanion.app.ble.protocol.zepp.ZeppConstants
+import com.watchcompanion.app.ble.protocol.zepp.ZeppSettingWriteItem
 import com.watchcompanion.app.ble.transport.BlePermissionException
 import com.watchcompanion.app.ble.transport.GattTransport
 import com.watchcompanion.app.ble.transport.ScannedWatch
 import com.watchcompanion.app.ble.transport.WatchProtocolClient
+import com.watchcompanion.app.ble.zepp.ZeppHelioClient
+import com.watchcompanion.app.ble.zepp.ZeppHelioSyncer
 import com.watchcompanion.app.data.local.entity.BatteryReadingEntity
 import com.watchcompanion.app.data.local.entity.DesiredDeviceConfigEntity
 import com.watchcompanion.app.data.local.entity.DeviceAssignmentEntity
@@ -25,6 +30,7 @@ import com.watchcompanion.app.data.local.entity.DeviceEntity
 import com.watchcompanion.app.data.local.entity.OFFLINE_USER_ID
 import com.watchcompanion.app.data.local.entity.PointMeasurementEntity
 import com.watchcompanion.app.data.local.entity.SyncState
+import com.watchcompanion.app.domain.HelioConfigHelpers
 import java.time.Instant
 import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
@@ -49,6 +55,7 @@ import kotlinx.coroutines.withContext
  * Find Watch (`0x50`/`0x72`), Sensor Config reconciliation, Live Measurements (`0x69`/`0x6A`),
  * and Home Wi-Fi / LAN ownership handoff via [BleHandoffController].
  */
+@Suppress("LargeClass")
 class WatchBleManager(private val deps: WatchBleManagerDependencies) {
     private val database get() = deps.database
     private val preferencesRepository get() = deps.preferencesRepository
@@ -63,6 +70,77 @@ class WatchBleManager(private val deps: WatchBleManagerDependencies) {
     private val _bleSyncStatus = MutableStateFlow<BleSyncStatus>(BleSyncStatus.Idle)
     val bleSyncStatus: StateFlow<BleSyncStatus> = _bleSyncStatus.asStateFlow()
 
+    suspend fun hasHelioAuthKey(deviceMac: String): Boolean =
+        deps.secureTokenStore?.hasDeviceAuthKey(BleConstants.normalizeMac(deviceMac)) == true
+
+    suspend fun verifyAndPairHelioWatch(scanned: ScannedWatch, authKeyBytes: ByteArray): Result<DeviceEntity> =
+        withContext(dispatchers.io) {
+            val mac = BleConstants.normalizeMac(scanned.deviceMac)
+            val store = deps.secureTokenStore
+                ?: return@withContext Result.failure(IllegalStateException("Secure key storage unavailable."))
+            val authCheck = bleMutex.withLock {
+                verifyHelioAuthOverBleLocked(mac, scanned.name, authKeyBytes)
+            }
+            if (authCheck.isFailure) {
+                return@withContext Result.failure(
+                    authCheck.exceptionOrNull() ?: IllegalStateException("Auth verification failed.")
+                )
+            }
+            store.saveDeviceAuthKey(mac, authKeyBytes)
+            val paired = pairWatch(scanned.copy(driverId = ZeppConstants.DRIVER_ID_ZEPP_HELIO_STRAP))
+            Result.success(paired)
+        }
+
+    suspend fun verifyAndSaveHelioAuthKey(deviceMac: String, authKeyBytes: ByteArray): Result<Unit> =
+        withContext(dispatchers.io) {
+            val mac = BleConstants.normalizeMac(deviceMac)
+            val store = deps.secureTokenStore
+                ?: return@withContext Result.failure(IllegalStateException("Secure key storage unavailable."))
+            val existing = database.profileDao().getDevice(mac)
+            val authCheck = bleMutex.withLock {
+                verifyHelioAuthOverBleLocked(mac, existing?.name, authKeyBytes)
+            }
+            if (authCheck.isFailure) {
+                return@withContext Result.failure(
+                    authCheck.exceptionOrNull() ?: IllegalStateException("Auth verification failed.")
+                )
+            }
+            store.saveDeviceAuthKey(mac, authKeyBytes)
+            Result.success(Unit)
+        }
+
+    private suspend fun verifyHelioAuthOverBleLocked(
+        mac: String,
+        deviceName: String?,
+        authKeyBytes: ByteArray
+    ): Result<Unit> {
+        val transport = transportFactory.create()
+        val client = ZeppHelioClient(transport)
+        return try {
+            runCatching {
+                transport.connect(mac, deviceName)
+                client.start()
+                client.authenticate(authKeyBytes)
+                Unit
+            }.onFailure { err ->
+                if (err is CancellationException) throw err
+            }
+        } finally {
+            withContext(NonCancellable) {
+                runCatching { client.stop() }
+                runCatching { transport.disconnect() }
+            }
+        }
+    }
+
+    suspend fun updateSyncInterval(deviceMac: String, minutes: Int) = withContext(dispatchers.io) {
+        val mac = BleConstants.normalizeMac(deviceMac)
+        val existing = database.profileDao().getDevice(mac) ?: return@withContext
+        val clamped = if (minutes in HelioConfigHelpers.ALLOWED_SYNC_INTERVALS_MIN) minutes else 30
+        database.profileDao().upsertDevice(existing.copy(syncIntervalMinutes = clamped))
+        syncCoordinator.triggerForegroundSync()
+    }
+
     suspend fun pairWatch(scanned: ScannedWatch): DeviceEntity = withContext(dispatchers.io) {
         val mac = BleConstants.normalizeMac(scanned.deviceMac)
         val now = clock.nowEpochSeconds()
@@ -70,6 +148,11 @@ class WatchBleManager(private val deps: WatchBleManagerDependencies) {
         val activeUserId = resolveOwnerUserId()
 
         val existing = profileDao.getDevice(mac)
+        val defaultSchema = if (scanned.driverId == ZeppConstants.DRIVER_ID_ZEPP_HELIO_STRAP) {
+            HelioConfigHelpers.DEFAULT_HELIO_CONFIG_SCHEMA_JSON
+        } else {
+            null
+        }
         val device = DeviceEntity(
             deviceMac = mac,
             name = scanned.name ?: existing?.name ?: DEFAULT_WATCH_NAME,
@@ -84,8 +167,8 @@ class WatchBleManager(private val deps: WatchBleManagerDependencies) {
             lastSeenUtc = now,
             lastServerWatchSyncUtc = existing?.lastServerWatchSyncUtc,
             driverId = scanned.driverId,
-            configSchemaJson = existing?.configSchemaJson,
-            syncIntervalMinutes = existing?.syncIntervalMinutes
+            configSchemaJson = existing?.configSchemaJson ?: defaultSchema,
+            syncIntervalMinutes = existing?.syncIntervalMinutes ?: 30
         )
         profileDao.upsertDevice(device)
         profileDao.upsertDeviceAssignment(
@@ -129,6 +212,9 @@ class WatchBleManager(private val deps: WatchBleManagerDependencies) {
         handoff: BleHandoffState,
         triggerServerSync: Boolean
     ): BleSyncResult {
+        if (device.driverId == ZeppConstants.DRIVER_ID_ZEPP_HELIO_STRAP) {
+            return runHelioBleSyncLocked(userId, device, handoff, triggerServerSync)
+        }
         val transport = transportFactory.create()
         val domainErrors = linkedMapOf<String, String>()
         var updatedRows = 0
@@ -200,6 +286,80 @@ class WatchBleManager(private val deps: WatchBleManagerDependencies) {
             }
         } finally {
             withContext(NonCancellable) {
+                runCatching { transport.disconnect() }
+            }
+        }
+    }
+
+    private suspend fun runHelioBleSyncLocked(
+        userId: Long,
+        device: DeviceEntity,
+        handoff: BleHandoffState,
+        triggerServerSync: Boolean
+    ): BleSyncResult {
+        val authKey = deps.secureTokenStore?.getDeviceAuthKey(device.deviceMac)
+            ?: return BleSyncResult.Failed(
+                message = "Auth key required for Helio Strap. Set it in Settings → Watch."
+            ).also { _bleSyncStatus.value = BleSyncStatus.Error(it.message) }
+
+        val transport = transportFactory.create()
+        val client = ZeppHelioClient(transport)
+        val domainErrors = linkedMapOf<String, String>()
+        var updatedRows = 0
+
+        return try {
+            runCatching {
+                _bleSyncStatus.value = BleSyncStatus.Connecting(device.deviceMac)
+                transport.connect(device.deviceMac, device.name)
+                client.start()
+                _bleSyncStatus.value = BleSyncStatus.Syncing("auth")
+                client.authenticate(authKey)
+                runCatching { client.discoverEncryptedModules() }
+
+                val nowUtc = clock.nowEpochSeconds()
+                val zoneId = zoneIdProvider()
+                val nowZoned = Instant.ofEpochSecond(nowUtc).atZone(zoneId)
+                val syncer = ZeppHelioSyncer(database, userId, device.deviceMac, zoneId, nowUtc)
+
+                updatedRows += runDomain("battery", domainErrors) {
+                    syncer.readAndSaveBattery(transport) { pct, charging ->
+                        deps.batteryAlertNotifier.onBatteryReading(pct, charging)
+                    }
+                }
+                runCatching { client.writeCurrentTime(nowZoned) }
+                updatedRows += runDomain("activity_hr", domainErrors) { syncer.syncActivityAndHr(client) }
+                updatedRows += runDomain("sleep", domainErrors) { syncer.syncSleep(client) }
+                updatedRows += runDomain("spo2", domainErrors) { syncer.syncSpo2(client) }
+                updatedRows += runDomain("stress", domainErrors) { syncer.syncStress(client) }
+                updatedRows += runDomain("hrv_readiness", domainErrors) { syncer.syncHrvAndReadiness(client) }
+                updatedRows += runDomain("temp_resp", domainErrors) { syncer.syncSkinTempAndResp(client) }
+                updatedRows += runDomain("configs", domainErrors) { syncer.reconcileConfigs(client) }
+                updatedRows += runDomain("alarms", domainErrors) { syncer.reconcileAlarms(client) }
+
+                database.profileDao().upsertDevice(
+                    device.copy(
+                        configSchemaJson = device.configSchemaJson
+                            ?: HelioConfigHelpers.DEFAULT_HELIO_CONFIG_SCHEMA_JSON,
+                        lastSeenUtc = nowUtc
+                    )
+                )
+                preferencesRepository.setLastWatchSyncUtc(nowUtc)
+                _bleSyncStatus.value = BleSyncStatus.Synced(syncedAtUtc = nowUtc, updatedRows = updatedRows)
+
+                if (triggerServerSync && (handoff is BleHandoffState.AtHome || handoff is BleHandoffState.AwayOnline)) {
+                    syncCoordinator.triggerForegroundSync()
+                }
+                BleSyncResult.Completed(syncedAtUtc = nowUtc, updatedRows = updatedRows, domainErrors = domainErrors)
+            }.getOrElse { err ->
+                if (err is CancellationException) throw err
+                val isPerm = err is BlePermissionException
+                val msg = err.message ?: if (isPerm) "Bluetooth permission required." else "Helio Strap sync failed."
+                _bleSyncStatus.value = BleSyncStatus.Error(msg, isPermissionError = isPerm)
+                BleSyncResult.Failed(msg, isPermissionError = isPerm)
+            }
+        } finally {
+            withContext(NonCancellable) {
+                runCatching { client.stop() }
                 runCatching { transport.disconnect() }
             }
         }
@@ -278,6 +438,9 @@ class WatchBleManager(private val deps: WatchBleManagerDependencies) {
     suspend fun findWatch(): Result<Unit> = withContext(dispatchers.io) {
         val (_, device) = resolveActiveWatch()
             ?: return@withContext Result.failure(IllegalStateException("No paired watch found"))
+        if (device.driverId == ZeppConstants.DRIVER_ID_ZEPP_HELIO_STRAP) {
+            return@withContext findHelioWatch(device)
+        }
         bleMutex.withLock {
             val transport = transportFactory.create()
             try {
@@ -300,6 +463,30 @@ class WatchBleManager(private val deps: WatchBleManagerDependencies) {
                 }
             } finally {
                 withContext(NonCancellable) {
+                    runCatching { transport.disconnect() }
+                }
+            }
+        }
+    }
+
+    private suspend fun findHelioWatch(device: DeviceEntity): Result<Unit> {
+        val authKey = deps.secureTokenStore?.getDeviceAuthKey(device.deviceMac)
+            ?: return Result.failure(IllegalStateException("Auth key required for Helio Strap."))
+        return bleMutex.withLock {
+            val transport = transportFactory.create()
+            val client = ZeppHelioClient(transport)
+            try {
+                runCatching {
+                    transport.connect(device.deviceMac, device.name)
+                    client.start()
+                    client.authenticate(authKey)
+                    client.triggerVibrate()
+                }.onFailure { err ->
+                    if (err is CancellationException) throw err
+                }
+            } finally {
+                withContext(NonCancellable) {
+                    runCatching { client.stop() }
                     runCatching { transport.disconnect() }
                 }
             }
@@ -344,6 +531,9 @@ class WatchBleManager(private val deps: WatchBleManagerDependencies) {
         update: SensorConfigUpdate,
         nowUtc: Long
     ): Boolean {
+        if (device.driverId == ZeppConstants.DRIVER_ID_ZEPP_HELIO_STRAP && update is SensorConfigUpdate.HelioDynamic) {
+            return writeHelioConfigOverBleLocked(device, configKey, update, nowUtc)
+        }
         val transport = transportFactory.create()
         return try {
             transport.connect(device.deviceMac, device.name)
@@ -372,12 +562,56 @@ class WatchBleManager(private val deps: WatchBleManagerDependencies) {
         }
     }
 
+    private suspend fun writeHelioConfigOverBleLocked(
+        device: DeviceEntity,
+        configKey: String,
+        update: SensorConfigUpdate.HelioDynamic,
+        nowUtc: Long
+    ): Boolean {
+        val authKey = deps.secureTokenStore?.getDeviceAuthKey(device.deviceMac)
+        val fid = update.fieldId
+        val ftype = update.ftype
+        val value = update.value
+        val missingInputs = authKey == null || fid == null || ftype == null || value == null
+        if (missingInputs) return false
+        val transport = transportFactory.create()
+        val client = ZeppHelioClient(transport)
+        return try {
+            transport.connect(device.deviceMac, device.name)
+            client.start()
+            client.authenticate(authKey)
+            client.writeHealthSettings(listOf(ZeppSettingWriteItem(fid, ftype, value)))
+            database.deviceConfigDao().upsertActualConfig(
+                DeviceConfigEntity(
+                    deviceMac = device.deviceMac,
+                    configKey = configKey,
+                    configJson = update.configJson,
+                    rawHex = "",
+                    updatedUtc = nowUtc,
+                    syncState = SyncState.PENDING_PUSH
+                )
+            )
+            database.deviceConfigDao().markDesiredConfigApplied(device.deviceMac, configKey, nowUtc)
+            true
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Exception) {
+            false
+        } finally {
+            withContext(NonCancellable) {
+                runCatching { client.stop() }
+                runCatching { transport.disconnect() }
+            }
+        }
+    }
+
     private suspend fun sendAndConfirmSensorConfig(
         client: WatchProtocolClient,
         update: SensorConfigUpdate
     ): Pair<String, String> {
         val readPayload = SensorConfigCodecs.buildReadPayload()
         return when (update) {
+            is SensorConfigUpdate.HelioDynamic -> update.configJson to ""
             is SensorConfigUpdate.HrContinuous -> {
                 val cfg = HrSensorConfig(
                     enabled = update.enabled,
@@ -415,6 +649,19 @@ class WatchBleManager(private val deps: WatchBleManagerDependencies) {
     fun startLiveMeasurement(metricType: LiveMetricType): Flow<LiveMeasurementState> = channelFlow {
         val (userId, device) = resolveActiveWatch() ?: run {
             send(LiveMeasurementState.Error(metricType, "No paired watch found."))
+            return@channelFlow
+        }
+        if (device.driverId == ZeppConstants.DRIVER_ID_ZEPP_HELIO_STRAP) {
+            if (metricType != LiveMetricType.HR) {
+                send(
+                    LiveMeasurementState.Error(
+                        metricType,
+                        "Live measurement for this metric is not supported on Helio Strap."
+                    )
+                )
+                return@channelFlow
+            }
+            streamHelioLiveHr(userId, device, metricType) { send(it) }
             return@channelFlow
         }
 
@@ -557,7 +804,56 @@ class WatchBleManager(private val deps: WatchBleManagerDependencies) {
         )
     }
 
+    private suspend fun streamHelioLiveHr(
+        userId: Long,
+        device: DeviceEntity,
+        metricType: LiveMetricType,
+        emitState: suspend (LiveMeasurementState) -> Unit
+    ) {
+        bleMutex.withLock {
+            val transport = transportFactory.create()
+            val startMs = clock.nowEpochMillis()
+            var latestValidValue: Int? = null
+            try {
+                runCatching {
+                    emitState(LiveMeasurementState.Connecting(metricType))
+                    transport.connect(device.deviceMac, device.name)
+                    transport.enableNotifications(
+                        ZeppConstants.STD_HRS_SERVICE_UUID,
+                        ZeppConstants.CHAR_STD_HR_LIVE,
+                        true
+                    )
+                    emitState(LiveMeasurementState.Measuring(metricType, elapsedSec = 0))
+                    transport.notifications
+                        .filter { it.characteristicUuid == ZeppConstants.CHAR_STD_HR_LIVE }
+                        .collect { note ->
+                            val sample = GdspCodecs.decodeBleHeartRate0x2A37(note.payload) ?: return@collect
+                            latestValidValue = sample.bpm
+                            val elapsed = ((clock.nowEpochMillis() - startMs) / 1_000L).toInt().coerceAtLeast(0)
+                            emitState(LiveMeasurementState.Reading(metricType, sample.bpm, elapsed))
+                        }
+                }.onFailure { err ->
+                    if (err is CancellationException) throw err
+                    emitState(toLiveErrorState(metricType, err))
+                }
+            } finally {
+                withContext(NonCancellable) {
+                    runCatching {
+                        transport.enableNotifications(
+                            ZeppConstants.STD_HRS_SERVICE_UUID,
+                            ZeppConstants.CHAR_STD_HR_LIVE,
+                            false
+                        )
+                    }
+                    persistLiveReadingIfPresent(userId, device.deviceMac, metricType, latestValidValue)
+                    runCatching { transport.disconnect() }
+                }
+            }
+        }
+    }
+
     private fun encodeDesiredConfig(update: SensorConfigUpdate): Pair<String, String> = when (update) {
+        is SensorConfigUpdate.HelioDynamic -> update.configKey to update.configJson
         is SensorConfigUpdate.HrContinuous -> SensorConfigCodecs.CONFIG_KEY_HR to SensorConfigCodecs.hrConfigToJson(
             HrSensorConfig(
                 enabled = update.enabled,

@@ -250,7 +250,9 @@ class AndroidGattTransport(
         delay(postConnectDelayMs)
         discoverServicesLocked(session)
         negotiateMtuLocked(session)
-        enableNotificationsLocked(session, BleConstants.UART_SERVICE_UUID, BleConstants.UART_NOTIFY_UUID, true)
+        if (session.hasService(BleConstants.UART_SERVICE_UUID)) {
+            enableNotificationsLocked(session, BleConstants.UART_SERVICE_UUID, BleConstants.UART_NOTIFY_UUID, true)
+        }
         if (session.hasService(BleConstants.BIGDATA_SERVICE_UUID)) {
             runCatching {
                 enableNotificationsLocked(

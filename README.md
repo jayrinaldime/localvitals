@@ -24,6 +24,8 @@ Most consumer Bluetooth health devices — smartwatches, smart scales, body tape
 
 ## Supported Devices & How They Connect
 
+> For a detailed side-by-side feature matrix of supported smartwatches and bands, see [`docs/supported_watches.md`](./docs/supported_watches.md).
+
 LocalVitals connects each device over local BLE using the path that fits how you actually use it—either through the **Home Sync Server** (which feeds the Web Dashboard and syncs to your phone) or directly from the **Android Mobile App** (which pushes to the Home Server and Web Dashboard):
 
 | Device | Metrics & Capabilities | Connection to Web Dashboard (`web_dashboard/`) | Connection to Mobile App (`android_app/`) |

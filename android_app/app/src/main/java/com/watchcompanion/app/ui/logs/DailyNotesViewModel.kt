@@ -14,6 +14,7 @@ import com.watchcompanion.app.data.local.entity.SyncState
 import com.watchcompanion.app.data.prefs.PreferencesRepository
 import com.watchcompanion.app.domain.DailyNoteCodec
 import com.watchcompanion.app.domain.NapWindow
+import com.watchcompanion.app.domain.SleepSessionMerger
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -183,7 +184,10 @@ class DailyNotesViewModel(private val deps: DailyNotesDependencies) : ViewModel(
         sessions: List<SleepSessionWithSegments>,
         rollup: DailyRollupEntity?
     ): WatchSleepRef {
-        val main = sessions.map { it.session }.filter { !it.isNap }.sortedBy { it.startTsUtc }
+        val main = SleepSessionMerger.merge(sessions)
+            .map { it.session }
+            .filter { !it.isNap }
+            .sortedBy { it.startTsUtc }
         if (main.isNotEmpty()) {
             return WatchSleepRef(
                 start = formatLocalHhmm(main.first().startTsUtc, main.first().tzOffsetMin),

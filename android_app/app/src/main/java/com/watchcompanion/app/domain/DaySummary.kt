@@ -173,7 +173,10 @@ object DaySummaryBuilder {
 
     /** `daily_notes` sleep timestamps override the watch total (D-014) while keeping watch stages. */
     private fun resolveSleep(inputs: DayInputs): SleepSummary? {
-        val sessions = inputs.sleep.map { it.session }.filter { !it.isNap }.sortedBy { it.startTsUtc }
+        val sessions = SleepSessionMerger.merge(inputs.sleep)
+            .map { it.session }
+            .filter { !it.isNap }
+            .sortedBy { it.startTsUtc }
         val rollup = inputs.rollup
         val note = inputs.note
 

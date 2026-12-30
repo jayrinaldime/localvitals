@@ -1,7 +1,9 @@
 package com.watchcompanion.app.ui.watch
 
 import android.content.Context
+import android.os.Looper
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.watchcompanion.app.ble.BleHandoffController
@@ -39,6 +41,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -64,6 +67,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -76,6 +80,8 @@ class WatchViewModelTest {
     private lateinit var context: Context
     private lateinit var database: WatchDatabase
     private lateinit var lanServer: MockWebServer
+    private val activeScopes = mutableListOf<CoroutineScope>()
+    private val activeViewModelStores = mutableListOf<ViewModelStore>()
 
     @Before
     fun setUp() {
@@ -88,8 +94,13 @@ class WatchViewModelTest {
 
     @After
     fun tearDown() {
-        Dispatchers.resetMain()
+        activeViewModelStores.forEach { it.clear() }
+        activeViewModelStores.clear()
+        activeScopes.forEach { it.cancel() }
+        activeScopes.clear()
+        shadowOf(Looper.getMainLooper()).idle()
         database.close()
+        Dispatchers.resetMain()
         lanServer.shutdown()
     }
 
@@ -124,9 +135,10 @@ class WatchViewModelTest {
         dispatcher: kotlinx.coroutines.test.TestDispatcher,
         localServerUrl: String
     ): PreferencesRepository {
+        val prefsScope = CoroutineScope(SupervisorJob() + dispatcher).also(activeScopes::add)
         val prefs = PreferencesRepository(
             PreferenceDataStoreFactory.create(
-                scope = CoroutineScope(SupervisorJob() + dispatcher),
+                scope = prefsScope,
                 produceFile = { File(tempFolder.root, "watch_vm_${System.nanoTime()}.preferences_pb") }
             )
         )
@@ -167,7 +179,7 @@ class WatchViewModelTest {
         val handoff = BleHandoffController(prefs, resolver, wifi)
         val avatarStorage = AvatarStorage(context, dispatchers)
         val retentionPruner = RetentionPruner(context, database.retentionDao(), clock, dispatchers)
-        val appScope = CoroutineScope(SupervisorJob() + dispatcher)
+        val appScope = CoroutineScope(SupervisorJob() + dispatcher).also(activeScopes::add)
         val syncCoordinator = SyncCoordinator(
             SyncCoordinatorDependencies(
                 database = database,
@@ -211,6 +223,10 @@ class WatchViewModelTest {
                 clock = clock
             )
         )
+        ViewModelStore().also {
+            it.put("watch", vm)
+            activeViewModelStores.add(it)
+        }
         return VmHarness(vm, simulator, handoff, wifi, bleManager)
     }
 

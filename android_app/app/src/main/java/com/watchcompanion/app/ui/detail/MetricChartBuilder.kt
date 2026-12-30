@@ -17,6 +17,7 @@ import com.watchcompanion.app.data.local.entity.Spo2HourlyEntity
 import com.watchcompanion.app.data.local.entity.Stress30mEntity
 import com.watchcompanion.app.domain.BodyMetricsCalculator
 import com.watchcompanion.app.domain.DailyNoteCodec
+import com.watchcompanion.app.domain.SleepSessionMerger
 import com.watchcompanion.app.domain.StressZone
 import com.watchcompanion.app.domain.UnitFormatter
 import com.watchcompanion.app.domain.UnitSystem
@@ -789,8 +790,9 @@ object MetricChartBuilder {
     private fun sleep(range: DetailRange, dates: List<String>, i: DetailInputs): MetricDetailContent {
         if (range == DetailRange.D1) return sleepDay(dates.first(), i)
         val perDay = dates.map { d ->
-            val sessions = i.sleep.map { it.session }
-                .filter { it.localDate == d && !it.isNap }
+            val sessions = SleepSessionMerger.merge(i.sleep.filter { it.session.localDate == d })
+                .map { it.session }
+                .filter { !it.isNap }
                 .sortedBy { it.startTsUtc }
             val rollup = i.rollups.firstOrNull { it.localDate == d }
             val noteMin = resolveEffectiveNoteSleepMin(sessions, rollup, i.notes.firstOrNull { it.localDate == d })
@@ -850,7 +852,8 @@ object MetricChartBuilder {
     )
 
     private fun sleepDay(date: String, i: DetailInputs): MetricDetailContent {
-        val sessions = i.sleep.filter { it.session.localDate == date }.sortedBy { it.session.startTsUtc }
+        val sessions = SleepSessionMerger.merge(i.sleep.filter { it.session.localDate == date })
+            .sortedBy { it.session.startTsUtc }
         val rollup = i.rollups.firstOrNull { it.localDate == date }
         val main = sessions.filter { !it.session.isNap }
         val noteMin = resolveEffectiveNoteSleepMin(

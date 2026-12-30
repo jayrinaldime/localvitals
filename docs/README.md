@@ -38,8 +38,10 @@ Read these next to understand the official QWatch Pro APK behavior, real vs. fab
 Wire-level references for each supported BLE peripheral. Read in order of priority or jump directly to the device you are working on.
 
 11. [`bluetooth_spec.md`](./bluetooth_spec.md) — Full `HK13_XXXX` / QWatch Pro BLE protocol spec: GATT services, framing, checksums, 16-byte & BigData (`0xBC`) commands, and phone-side metrics.
-12. [`omron_krd703t_spec.md`](./omron_krd703t_spec.md) — Clean-room protocol spec for the Omron `KRD-703T` / `HBF-702T` smart body composition scale (WLP framing, EEPROM map, 48-byte record bitfields).
-13. [`renpho_ry002_spec.md`](./renpho_ry002_spec.md) — Clean-room protocol spec for the Renpho `R-Y002` smart tape measure (framing, body part wire mapping, notifications, offline/online semantics).
+12. [`amazfit_helio_strap_spec.md`](./amazfit_helio_strap_spec.md) — Clean-room protocol spec for the Amazfit Helio Strap (`stuttgartw`): Channel V2 framing, B-163 ECDH / `o4g`, GDSP Mod `75` streams, and binary decoders.
+13. [`omron_krd703t_spec.md`](./omron_krd703t_spec.md) — Clean-room protocol spec for the Omron `KRD-703T` / `HBF-702T` smart body composition scale (WLP framing, EEPROM map, 48-byte record bitfields).
+14. [`renpho_ry002_spec.md`](./renpho_ry002_spec.md) — Clean-room protocol spec for the Renpho `R-Y002` smart tape measure (framing, body part wire mapping, notifications, offline/online semantics).
+15. [`supported_watches.md`](./supported_watches.md) — Side-by-side capability comparison matrix across all supported watches and wearable bands.
 
 ### Stage 4: Platform Feature Designs
 Read the multi-user foundation first (`db_design` → `ux_design` → `implementation_plan`), then domain-specific feature specs.

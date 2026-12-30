@@ -197,6 +197,59 @@ class DaySummaryBuilderTest {
     }
 
     @Test
+    fun overlappingSleepSessions_areDeduplicatedUsingMaxDuration() {
+        val startA = 1_796_436_180L // 02:03 UTC
+        val sessionA = SleepSessionWithSegments(
+            SleepSessionEntity(
+                sessionKey = "k-a", userId = 1L, sourceDeviceMac = "AA:BB:CC:DD:EE:01", localDate = date,
+                isNap = false, startTsUtc = startA, endTsUtc = startA + 610 * 60L, tzOffsetMin = 0,
+                totalMin = 610, deepMin = 70, lightMin = 380, remMin = 136, awakeMin = 24
+            ),
+            emptyList()
+        )
+        val sessionB = SleepSessionWithSegments(
+            SleepSessionEntity(
+                sessionKey = "k-b", userId = 1L, sourceDeviceMac = "AA:BB:CC:DD:EE:02", localDate = date,
+                isNap = false, startTsUtc = startA + 120L, endTsUtc = startA + 615 * 60L, tzOffsetMin = 0,
+                totalMin = 611, deepMin = 71, lightMin = 380, remMin = 138, awakeMin = 22
+            ),
+            emptyList()
+        )
+        val s = DaySummaryBuilder.build(DayInputs(date, sleep = listOf(sessionA, sessionB))).sleep!!
+        assertEquals(611, s.totalMin)
+        assertEquals(71, s.deepMin)
+        assertEquals(138, s.remMin)
+        assertEquals(380, s.lightMin)
+        assertEquals(22, s.awakeMin)
+    }
+
+    @Test
+    fun nonOverlappingSleepSessions_areSummed() {
+        val startA = 1_796_425_200L // 23:00 UTC
+        val sessionA = SleepSessionWithSegments(
+            SleepSessionEntity(
+                sessionKey = "k-1", userId = 1L, sourceDeviceMac = MAC, localDate = date,
+                isNap = false, startTsUtc = startA, endTsUtc = startA + 200 * 60L, tzOffsetMin = 0,
+                totalMin = 200, deepMin = 50, lightMin = 110, remMin = 30, awakeMin = 10
+            ),
+            emptyList()
+        )
+        val startB = startA + 260 * 60L // 60m awake gap
+        val sessionB = SleepSessionWithSegments(
+            SleepSessionEntity(
+                sessionKey = "k-2", userId = 1L, sourceDeviceMac = MAC, localDate = date,
+                isNap = false, startTsUtc = startB, endTsUtc = startB + 180 * 60L, tzOffsetMin = 0,
+                totalMin = 180, deepMin = 30, lightMin = 90, remMin = 50, awakeMin = 10
+            ),
+            emptyList()
+        )
+        val s = DaySummaryBuilder.build(DayInputs(date, sleep = listOf(sessionA, sessionB))).sleep!!
+        assertEquals(380, s.totalMin)
+        assertEquals(80, s.deepMin)
+        assertEquals(80, s.remMin)
+    }
+
+    @Test
     fun stressZonesMatchCoreThresholds() {
         assertEquals(StressZone.RELAXED, StressZone.forValue(29))
         assertEquals(StressZone.NORMAL, StressZone.forValue(30))

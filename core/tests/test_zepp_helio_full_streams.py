@@ -124,6 +124,12 @@ def test_all_milestone2_decoders_match_golden_fixtures() -> None:
     assert not decode_af_result_0x11(b"\x01\x00\x00\x00\x02")[0].is_afib_positive  # NORMAL
     assert not decode_af_result_0x11(b"\x01\x00\x00\x00\x03")[0].is_afib_positive  # BAD_SIGNAL
 
+    # 0x27 OSA event: 0x80 (signed -128) is INVALID_BYTE sentinel and must be ignored
+    osa_invalid = b"\x02" + b"\x01\x00\x00\x00\x80" + b"\x00" * 480
+    assert decode_osa_event_0x27(osa_invalid) == []
+    osa_valid = b"\x02" + b"\x01\x00\x00\x00\x04" + b"\x00" * 480
+    assert decode_osa_event_0x27(osa_valid)[0].spo2_decrease == 4
+
     # 0x46 Recovery HR
     s46 = decode_recovery_hr_0x46(bytes.fromhex(gdsp_fx["0x46"]["raw_hex"]))
     assert len(s46) == 1 and s46[0].samples == [135, 118, 102]

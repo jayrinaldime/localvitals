@@ -557,14 +557,18 @@ def decode_osa_spo2_0x26(raw: bytes) -> list[ZeppOsaSpO2Record]:
 
 
 def decode_osa_event_0x27(raw: bytes) -> list[ZeppOsaEventRecord]:
-    """Decode GDSP 0x27 osa_event_information (v2: 1 B ver + N * 485 B records)."""
+    """Decode GDSP 0x27 osa_event_information (v2: 1 B ver + N * 485 B records).
+
+    Per Zepp `x480.java`, `decrease` is a signed byte (`DataConstant.INVALID_BYTE = 0x80/-128`).
+    Skip invalid/non-positive values so `0x80` is not misreported as a -128% SpO2 drop.
+    """
     if len(raw) < 486:
         return []
     body = raw[1:]
     out: list[ZeppOsaEventRecord] = []
     for i in range(len(body) // 485):
-        ts, decrease = struct.unpack_from("<IB", body, i * 485)
-        if ts > 0:
+        ts, decrease = struct.unpack_from("<Ib", body, i * 485)
+        if ts > 0 and decrease > 0:
             out.append(ZeppOsaEventRecord(ts_utc=ts, spo2_decrease=decrease))
     return out
 

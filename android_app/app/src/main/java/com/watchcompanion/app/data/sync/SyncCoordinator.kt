@@ -18,6 +18,7 @@ import com.watchcompanion.app.data.local.entity.SyncCursorEntity
 import com.watchcompanion.app.data.local.entity.SyncState
 import com.watchcompanion.app.data.local.entity.UserProfileEntity
 import com.watchcompanion.app.data.prefs.PreferencesRepository
+import com.watchcompanion.app.data.prefs.SecureTokenStore
 import com.watchcompanion.app.data.remote.ReachabilityResult
 import com.watchcompanion.app.data.remote.ServerEndpointResolver
 import com.watchcompanion.app.data.remote.WatchApiClientFactory
@@ -95,7 +96,8 @@ data class SyncCoordinatorDependencies(
     val dispatchers: CoroutineDispatchers = DefaultCoroutineDispatchers(),
     val deviceLabelProvider: () -> String = { "Android" },
     val appVersionProvider: () -> String = { BuildConfig.VERSION_NAME },
-    val batteryAlertNotifier: BatteryAlertNotifier = NoOpBatteryAlertNotifier
+    val batteryAlertNotifier: BatteryAlertNotifier = NoOpBatteryAlertNotifier,
+    val secureTokenStore: SecureTokenStore? = null
 )
 
 /**
@@ -185,6 +187,7 @@ class SyncCoordinator(private val deps: SyncCoordinatorDependencies) {
 
         _syncProgress.value = SyncProgress.Pushing
         pushPendingProfileAndAssignments(service, activeUserId)
+        HelioAuthKeySyncHelper.reconcile(service, database, deps.secureTokenStore, activeUserId)
         pushPendingMutationsAndTelemetry(service, activeUserId, userSlug, clientId)
         DietSyncHandler.uploadPendingMealPhotoImages(
             service = service,

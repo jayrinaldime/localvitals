@@ -9,7 +9,7 @@ import time
 from collections.abc import Callable
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from sqlalchemy import select
 
 from core.ble.discovery import normalize_mac
@@ -40,6 +40,7 @@ from core.queries.schemas import (
     DeviceAlarmItem,
     DeviceAlarmUpsertRequest,
     DeviceAuthKeyDeleteResponse,
+    DeviceAuthKeyResponse,
     DeviceAuthKeyUpdateRequest,
     DeviceAuthKeyUpdateResponse,
     DeviceStatusResponse,
@@ -341,6 +342,29 @@ def list_devices(
         if resolved is None:
             return []
         return list_user_assigned_devices(session, resolved.user_id, secret_store=secret_store)
+
+
+@devices_router.get("/{device_mac}/auth-key", response_model=DeviceAuthKeyResponse)
+def get_device_auth_key(
+    request: Request,
+    response: Response,
+    device_mac: str,
+) -> DeviceAuthKeyResponse:
+    """Return a saved 16-byte authKey hex string from DeviceSecretStore (for client key sync).
+
+    Protected by the optional WATCH_API_TOKEN middleware when configured. Never served from SQLite.
+    """
+    response.headers["Cache-Control"] = "no-store"
+    mac = normalize_mac(device_mac)
+    with request.app.state.session_factory() as session:
+        if session.get(Device, mac) is None:
+            raise HTTPException(status_code=404, detail=f"Device '{mac}' not found")
+
+    secret_store: DeviceSecretStore = request.app.state.secret_store
+    key_bytes = secret_store.load_key(mac, prefix=ZEPP_SECRET_PREFIX)
+    if key_bytes is None:
+        return DeviceAuthKeyResponse(device_mac=mac, has_auth_key=False, auth_key=None)
+    return DeviceAuthKeyResponse(device_mac=mac, has_auth_key=True, auth_key=key_bytes.hex())
 
 
 @devices_router.put("/{device_mac}/auth-key", response_model=DeviceAuthKeyUpdateResponse)

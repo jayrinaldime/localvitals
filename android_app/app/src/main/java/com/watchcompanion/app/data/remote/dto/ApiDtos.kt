@@ -112,6 +112,33 @@ data class UserUpdateRequestDto(
 )
 
 @Serializable
+data class DeviceAuthKeyResponseDto(
+    @SerialName("device_mac")
+    val deviceMac: String,
+    @SerialName("has_auth_key")
+    val hasAuthKey: Boolean,
+    @SerialName("auth_key")
+    val authKey: String? = null
+)
+
+@Serializable
+data class DeviceAuthKeyUpdateRequestDto(
+    @SerialName("auth_key")
+    val authKey: String,
+    @SerialName("verify_ble")
+    val verifyBle: Boolean = false
+)
+
+@Serializable
+data class DeviceAuthKeyUpdateResponseDto(
+    @SerialName("device_mac")
+    val deviceMac: String,
+    @SerialName("has_auth_key")
+    val hasAuthKey: Boolean,
+    val verified: Boolean = false
+)
+
+@Serializable
 data class AssignDeviceRequestDto(
     @SerialName("device_mac")
     val deviceMac: String,

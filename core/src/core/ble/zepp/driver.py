@@ -17,7 +17,7 @@ from sqlalchemy import select
 
 from core.analytics.alerts import evaluate_low_battery
 from core.analytics.energy_score import compute_energy_score_for_date
-from core.ble.discovery import PresenceResult, discover_watch
+from core.ble.discovery import PresenceResult, discover_watch, resolve_ble_adapter
 from core.ble.discovery import scan_presence as core_scan_presence
 from core.ble.secret_store import DeviceSecretStore
 from core.ble.zepp.channel_v2 import ChannelV2Client, ZeppGattTransportProtocol, ZeppProtocolError
@@ -606,9 +606,10 @@ class BleakZeppTransport:
         else:
             self._resolved_address = str(target)
 
+        resolved_adapter = await resolve_ble_adapter(self._adapter)
         kwargs: dict[str, Any] = {"timeout": 20.0}
-        if self._adapter:
-            kwargs["adapter"] = self._adapter
+        if resolved_adapter is not None:
+            kwargs["adapter"] = resolved_adapter
         self._client = BleakClient(target, **kwargs)
         await self._client.connect()
 

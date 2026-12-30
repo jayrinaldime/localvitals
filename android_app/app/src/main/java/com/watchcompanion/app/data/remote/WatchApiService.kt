@@ -4,6 +4,9 @@ import com.watchcompanion.app.BuildConfig
 import com.watchcompanion.app.data.prefs.SecureTokenStore
 import com.watchcompanion.app.data.remote.dto.AssignDeviceRequestDto
 import com.watchcompanion.app.data.remote.dto.AssignedDeviceSummaryDto
+import com.watchcompanion.app.data.remote.dto.DeviceAuthKeyResponseDto
+import com.watchcompanion.app.data.remote.dto.DeviceAuthKeyUpdateRequestDto
+import com.watchcompanion.app.data.remote.dto.DeviceAuthKeyUpdateResponseDto
 import com.watchcompanion.app.data.remote.dto.EstimatePhotoRequestDto
 import com.watchcompanion.app.data.remote.dto.EstimateTextRequestDto
 import com.watchcompanion.app.data.remote.dto.EstimatedNutritionResponseDto
@@ -59,6 +62,15 @@ interface WatchApiService {
         @Path("userId") userId: Long,
         @Body request: AssignDeviceRequestDto
     ): AssignedDeviceSummaryDto
+
+    @GET("api/v1/devices/{deviceMac}/auth-key")
+    suspend fun getDeviceAuthKey(@Path("deviceMac") deviceMac: String): DeviceAuthKeyResponseDto
+
+    @PUT("api/v1/devices/{deviceMac}/auth-key")
+    suspend fun updateDeviceAuthKey(
+        @Path("deviceMac") deviceMac: String,
+        @Body request: DeviceAuthKeyUpdateRequestDto
+    ): DeviceAuthKeyUpdateResponseDto
 
     @GET("api/v1/users/{userId}/avatar")
     suspend fun getUserAvatar(@Path("userId") userId: Long): RetrofitResponse<ResponseBody>

@@ -131,6 +131,25 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
       { xAxis: SLOTS_5M[band.endSlot] },
     ]);
 
+    const osaBySlot = new Map<number, typeof data.alerts>();
+    const osaMarkPoints: Array<Record<string, unknown>> = [];
+    for (const a of data.alerts) {
+      if (a.alert_type !== "osa") continue;
+      const dt = new Date(a.triggered_ts_utc * 1000);
+      const slotIdx = Math.min(
+        287,
+        Math.max(0, Math.floor((dt.getHours() * 60 + dt.getMinutes()) / 5)),
+      );
+      const existing = osaBySlot.get(slotIdx) ?? [];
+      existing.push(a);
+      osaBySlot.set(slotIdx, existing);
+      osaMarkPoints.push({
+        coord: [SLOTS_5M[slotIdx], 4.35],
+        value: a.message,
+        itemStyle: { color: "#38bdf8", borderColor: "#0f172a", borderWidth: 1 },
+      });
+    }
+
     return {
       animation: false,
       grid: { left: 48, right: 18, top: 12, bottom: 24 },
@@ -188,6 +207,15 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
             if (pin) lines.push(formatMealPinTooltipHtml(pin));
           }
 
+          const slotOsa = osaBySlot.get(idx);
+          if (slotOsa && slotOsa.length > 0) {
+            for (const a of slotOsa) {
+              lines.push(
+                `<div style="margin-top:4px;padding-top:4px;border-top:1px solid rgba(56,189,248,0.25);color:#7dd3fc">▼ ${formatAlertTimeLabel(a.triggered_ts_utc)} · ${a.message}</div>`,
+              );
+            }
+          }
+
           return lines.join("");
         },
       },
@@ -223,6 +251,17 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
           lineStyle: { width: 0, opacity: 0 },
           itemStyle: { opacity: 0 },
           emphasis: { disabled: true },
+          markPoint:
+            osaMarkPoints.length > 0
+              ? {
+                  symbol: "triangle",
+                  symbolRotate: 180,
+                  symbolSize: 9,
+                  silent: true,
+                  label: { show: false },
+                  data: osaMarkPoints,
+                }
+              : undefined,
           markArea: markAreaData.length > 0 ? { silent: true, data: markAreaData } : undefined,
         },
         // 2. Subtle horizontal swimlane tracks (matching Sleep Architecture style)
@@ -303,6 +342,7 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
       ],
     };
   }, [
+    data.alerts,
     data.energy,
     data.heart_rate,
     data.hrv,
@@ -322,6 +362,7 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
     const alertsBySlot = new Map<number, typeof data.alerts>();
     const alertMarkPoints: Array<Record<string, unknown>> = [];
     for (const a of data.alerts) {
+      if (a.alert_type === "wear_fit") continue;
       const dt = new Date(a.triggered_ts_utc * 1000);
       const slotIdx = Math.min(
         287,
@@ -832,6 +873,7 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
     const alertsByIdx = new Map<number, typeof data.alerts>();
     const alertMarkPoints: Array<Record<string, unknown>> = [];
     for (const a of data.alerts) {
+      if (a.alert_type === "wear_fit") continue;
       const lbl = formatAlertTimeLabel(a.triggered_ts_utc);
       const idx = labelToIdx.get(lbl);
       if (idx === undefined) continue;

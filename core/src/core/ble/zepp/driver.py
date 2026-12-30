@@ -1822,8 +1822,15 @@ class ZeppHelioStrapDriver:
             if segs and next_c > start_u:
                 cursors[k] = next_c
             af_by_day: dict[str, int] = defaultdict(int)
+            af_total_by_day: dict[str, int] = defaultdict(int)
+            af_bad_signal_by_day: dict[str, int] = defaultdict(int)
+            af_day_midnight: dict[str, int] = {}
             for af_rec in af_recs:
-                ld = _local_date_and_minute(af_rec.ts_utc, tz_offset_min)[0]
+                ld, _min_of_day, midnight_ts = _local_date_and_minute(af_rec.ts_utc, tz_offset_min)
+                af_total_by_day[ld] += 1
+                af_day_midnight[ld] = midnight_ts
+                if af_rec.result_code == 3:
+                    af_bad_signal_by_day[ld] += 1
                 if af_rec.is_afib_positive:
                     af_by_day[ld] += 1
                     alert = DeviceAlertDTO(
@@ -1837,6 +1844,23 @@ class ZeppHelioStrapDriver:
                     )
                     repo.upsert_alert(alert)
                     alerts.append(alert)
+            # Emit one daily wear-fit notice when >=30% of 0x11 checks show BAD_SIGNAL (code 3)
+            for ld, total_cnt in af_total_by_day.items():
+                bad_cnt = af_bad_signal_by_day.get(ld, 0)
+                if total_cnt >= 30 and bad_cnt / total_cnt >= 0.30:
+                    bad_pct = round(100.0 * bad_cnt / total_cnt, 1)
+                    wear_alert = DeviceAlertDTO(
+                        device_mac=device_mac,
+                        alert_type="wear_fit",
+                        triggered_ts_utc=af_day_midnight[ld],
+                        value=bad_pct,
+                        message=(
+                            f"Weak strap fit / PPG signal ({bad_pct:.0f}% poor signal "
+                            f"readings — check strap tightness)"
+                        ),
+                    )
+                    repo.upsert_alert(wear_alert)
+                    alerts.append(wear_alert)
             for ld, cnt in af_by_day.items():
                 readiness_dtos.append(
                     DailyReadinessMetricDTO(

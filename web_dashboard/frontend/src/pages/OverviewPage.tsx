@@ -249,16 +249,25 @@ export function OverviewPage() {
                     <AlertTriangle className="w-3.5 h-3.5" /> Alerts
                   </div>
                   {data.alerts.map((a) => {
+                    const isWearFit = a.alert_type === "wear_fit";
                     const dt = new Date(a.triggered_ts_utc * 1000);
                     const timeStr = `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`;
                     return (
                       <div
                         key={`${a.alert_type}-${a.triggered_ts_utc}`}
-                        className="text-xs text-slate-300 bg-amber-500/10 border border-amber-500/20 rounded-lg px-2.5 py-1.5"
+                        className={
+                          isWearFit
+                            ? "text-xs text-slate-300 bg-sky-500/10 border border-sky-500/20 rounded-lg px-2.5 py-1.5"
+                            : "text-xs text-slate-300 bg-amber-500/10 border border-amber-500/20 rounded-lg px-2.5 py-1.5"
+                        }
                       >
-                        <span className="font-semibold text-amber-300 tabular-nums mr-1.5">
-                          {timeStr}
-                        </span>
+                        {isWearFit ? (
+                          <span className="font-semibold text-sky-300 mr-1.5">Strap fit</span>
+                        ) : (
+                          <span className="font-semibold text-amber-300 tabular-nums mr-1.5">
+                            {timeStr}
+                          </span>
+                        )}
                         {a.message}
                       </div>
                     );

@@ -192,6 +192,12 @@ class AssignDeviceRequest(BaseModel):
     reset_before_assign: bool = False
 
 
+class DeviceAuthKeyResponse(BaseModel):
+    device_mac: str
+    has_auth_key: bool
+    auth_key: str | None = None
+
+
 class DeviceAuthKeyUpdateRequest(BaseModel):
     auth_key: str = Field(min_length=1, max_length=128)
     verify_ble: bool = False

@@ -224,7 +224,8 @@ class DefaultAppContainer(
                 clock = clock,
                 dispatchers = dispatchers,
                 deviceLabelProvider = { "${Build.MANUFACTURER} ${Build.MODEL}".trim() },
-                batteryAlertNotifier = batteryAlertNotifier
+                batteryAlertNotifier = batteryAlertNotifier,
+                secureTokenStore = secureTokenStore
             )
         )
     }

@@ -446,3 +446,36 @@ def test_sleep_0x48_prev_day_offset_inclusive_bounds_and_total_min() -> None:
         ('awake', 1),
         ('deep', 4),
     ]
+
+
+def test_bleak_zepp_transport_resolves_adapter_mac(monkeypatch) -> None:
+    from unittest.mock import AsyncMock
+
+    from core.ble.zepp import driver as zepp_driver
+
+    seen_kwargs: dict[str, object] = {}
+
+    class FakeBleakClient:
+        def __init__(self, target, **kwargs) -> None:
+            seen_kwargs["target"] = target
+            seen_kwargs.update(kwargs)
+
+        async def connect(self) -> None:
+            return None
+
+        async def disconnect(self) -> None:
+            return None
+
+    resolver = AsyncMock(return_value="hci1")
+    monkeypatch.setattr(zepp_driver, "resolve_ble_adapter", resolver)
+    monkeypatch.setattr(zepp_driver, "BleakClient", FakeBleakClient)
+
+    transport = zepp_driver.BleakZeppTransport(
+        device_mac=HELIO_MAC,
+        os_address=HELIO_MAC,
+        adapter="AA:BB:CC:DD:EE:00",
+    )
+    asyncio.run(transport.connect())
+    resolver.assert_awaited_once_with("AA:BB:CC:DD:EE:00")
+    assert seen_kwargs["adapter"] == "hci1"
+    asyncio.run(transport.disconnect())

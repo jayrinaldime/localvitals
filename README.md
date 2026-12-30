@@ -1,6 +1,12 @@
-# LocalVitals — Local-First Multi-Device Personal Health Platform
+<p align="center">
+  <img src="./web_dashboard/frontend/public/favicon.svg" alt="LocalVitals Logo" width="96" height="96" />
+</p>
 
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
+<h1 align="center">LocalVitals — Local-First Multi-Device Personal Health Platform</h1>
+
+<p align="center">
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache 2.0" /></a>
+</p>
 
 **LocalVitals** is a **100% offline, zero-telemetry, self-hosted personal health platform** designed to free everyday Bluetooth health devices from proprietary cloud silos and give you permanent ownership of your own health data.
 

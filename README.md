@@ -1,8 +1,6 @@
 <p align="center">
-  <img src="./web_dashboard/frontend/public/favicon.svg" alt="LocalVitals Logo" width="96" height="96" />
+  <img src="./docs/assets/localvitals-banner.svg" alt="LocalVitals — Local-first personal health platform" width="100%" />
 </p>
-
-<h1 align="center">LocalVitals — Local-First Multi-Device Personal Health Platform</h1>
 
 <p align="center">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache 2.0" /></a>

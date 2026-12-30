@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 220" width="960" height="220">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#080B11" />
+      <stop offset="55%" stop-color="#0F182A" />
+      <stop offset="100%" stop-color="#14233C" />
+    </linearGradient>
+    <radialGradient id="glow" cx="14%" cy="50%" r="42%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.20" />
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowRight" cx="88%" cy="48%" r="36%">
+      <stop offset="0%" stop-color="#2DD4BF" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#2DD4BF" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="ovBg" cx="50%" cy="44%" r="65%">
+      <stop offset="0%" stop-color="#14233C" />
+      <stop offset="100%" stop-color="#080B11" />
+    </radialGradient>
+    <linearGradient id="ovRing" x1="15%" y1="15%" x2="85%" y2="85%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#2DD4BF" />
+    </linearGradient>
+    <linearGradient id="ovPulse" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="50%" stop-color="#E0F2FE" />
+      <stop offset="100%" stop-color="#2DD4BF" />
+    </linearGradient>
+    <linearGradient id="wordGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="100%" stop-color="#BAE6FD" />
+    </linearGradient>
+  </defs>
+
+  <!-- Card background -->
+  <rect width="960" height="220" rx="22" fill="url(#bg)" />
+  <rect width="960" height="220" rx="22" fill="url(#glow)" />
+  <rect width="960" height="220" rx="22" fill="url(#glowRight)" />
+  <rect x="0.75" y="0.75" width="958.5" height="218.5" rx="21.25" fill="none" stroke="#38BDF8" stroke-opacity="0.18" stroke-width="1.5" />
+
+  <!-- Subtle background ECG line on right -->
+  <path
+    d="M540,114 L635,114 L658,92 L674,114 L696,114 L714,68 L734,158 L754,84 L770,114 L845,114 L862,98 L878,114 L936,114"
+    fill="none"
+    stroke="url(#ovPulse)"
+    stroke-opacity="0.18"
+    stroke-width="3"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- App Icon Mark (108x108 scaled to 108x108 centered at x=56, y=56) -->
+  <g transform="translate(56, 56)">
+    <rect width="108" height="108" rx="24" fill="url(#ovBg)" stroke="#38BDF8" stroke-opacity="0.22" stroke-width="1.5" />
+    <circle cx="54" cy="54" r="34" fill="none" stroke="#38BDF8" stroke-opacity="0.18" stroke-width="8" />
+    <circle cx="54" cy="54" r="34" fill="#0E1626" stroke="url(#ovRing)" stroke-width="5.5" />
+    <path
+      d="M27,55 L39,55 L44.5,47 L51,36 L57,72 L63,48 L67.5,55 L81,55"
+      fill="none"
+      stroke="url(#ovPulse)"
+      stroke-width="6"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </g>
+
+  <!-- Wordmark & tagline -->
+  <text x="196" y="108" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="58" font-weight="700" letter-spacing="-1.5" fill="url(#wordGrad)">LocalVitals</text>
+  <text x="198" y="142" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#94A3B8">Local-first, zero-telemetry personal health hub for your BLE devices</text>
+
+  <!-- Feature pills -->
+  <g font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="600">
+    <rect x="198" y="160" width="96" height="26" rx="13" fill="#38BDF8" fill-opacity="0.12" stroke="#38BDF8" stroke-opacity="0.32" />
+    <text x="246" y="177" text-anchor="middle" fill="#7DD3FC">100% Offline</text>
+
+    <rect x="304" y="160" width="124" height="26" rx="13" fill="#2DD4BF" fill-opacity="0.12" stroke="#2DD4BF" stroke-opacity="0.32" />
+    <text x="366" y="177" text-anchor="middle" fill="#5EEAD4">Direct Local BLE</text>
+
+    <rect x="438" y="160" width="106" height="26" rx="13" fill="#818CF8" fill-opacity="0.12" stroke="#818CF8" stroke-opacity="0.32" />
+    <text x="491" y="177" text-anchor="middle" fill="#A5B4FC">Multi-Device</text>
+
+    <rect x="554" y="160" width="102" height="26" rx="13" fill="#34D399" fill-opacity="0.12" stroke="#34D399" stroke-opacity="0.32" />
+    <text x="605" y="177" text-anchor="middle" fill="#6EE7B7">Apache 2.0</text>
+  </g>
+</svg>

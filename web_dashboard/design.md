@@ -1,7 +1,7 @@
-# Visual & UX Design Specification: Watch Health Visualization (`watch-viz`)
+# Visual & UX Design Specification: LocalVitals Web Dashboard (`web_dashboard`)
 
-> **Status:** Implemented v1.0  
-> **Date:** 2026-11-29  
+> **Status:** Implemented (Multi-Device & Adaptive 1m/5m Intraday)  
+> **Date:** 2026-12-30  
 > **Companion Docs:** [`prd.md`](./prd.md) · [`architectural_design.md`](./architectural_design.md) · [`technology_stack.md`](./technology_stack.md)
 
 ---
@@ -43,6 +43,7 @@ Using one fixed color per physiological domain builds instant visual muscle memo
 | **HRV (RMSSD)** | `#34D399` (Emerald) | `rgba(52, 211, 153, 0.14)` | Recovery curve & personal baseline ribbon |
 | **Steps / Activity** | `#FBBF24` (Warm Amber) | `rgba(251, 191, 36, 0.18)` | Steps, calories, distance bars |
 | **SpO2** | `#818CF8` (Indigo) | `rgba(129, 140, 248, 0.22)` | Hourly min–max range bars; dips `<95%` highlighted in `#F43F5E` |
+| **Alerts & Strap Fit** | `#FBBF24` (Amber) / `#38BDF8` (Sky) | `rgba(251, 191, 36, 0.10)` / `rgba(56, 189, 248, 0.10)` | Verified `afib` (`code 1`) & `osa` diamond pins on HR (1m/5m); `osa` downward triangles on Sleep swimlanes; daily `wear_fit` (`code 3` ≥30%) pill in Alerts list |
 | **Sleep — Deep** | `#3B82F6` (Royal Blue) | — | Deep restorative sleep |
 | **Sleep — REM** | `#A855F7` (Violet) | — | REM sleep |
 | **Sleep — Light** | `#60A5FA` (Soft Blue) | — | Light sleep |

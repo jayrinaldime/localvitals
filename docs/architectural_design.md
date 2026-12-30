@@ -1,62 +1,70 @@
-# Unified Architectural Design: HK13 / QWatch Pro Local-First Platform
+# Unified Architectural Design: LocalVitals Local-First Multi-Device Health Platform
 
-> **Status:** Implemented v2.0 (Workspace Monorepo & Shared `core` Library)  
-> **Date:** 2026-11-29  
-> **Decisions:** [`decisions.md`](./decisions.md) (`D-001` – `D-019`)  
-> **Protocol Spec:** [`docs/bluetooth_spec.md`](./docs/bluetooth_spec.md)  
-> **Hardware Profile:** `HK13_XXXX` (`AA:BB:CC:DD:EE:FF`, FW `HK13_1.00.10_260902`, HW `HK13_V1.0`)
+> **Status:** Implemented v2.x (Workspace Monorepo & Multi-Wearable Driver Registry)  
+> **Date:** 2026-12-30  
+> **Decisions:** [`decisions.md`](./decisions.md) (`D-001` – `D-041`)  
+> **Protocol Specs:** [`bluetooth_spec.md`](./bluetooth_spec.md) (`HK13_XXXX`) · [`amazfit_helio_strap_spec.md`](./amazfit_helio_strap_spec.md) (`zepp_helio_strap`) · [`omron_krd703t_spec.md`](./omron_krd703t_spec.md) (`KRD-703T`)
 
 ---
 
 ## 1. System Overview & Dependency Architecture
 
-The platform replaces the official QWatch Pro mobile app with a **100% local-first, zero-telemetry `uv` workspace** built around one shared Python library (`core`) consumed by three applications (**CLI + Scripts**, **Web Dashboard**, and **Home Sync Server**) plus the global `watch-health` Antigravity skill.
+**LocalVitals** replaces vendor cloud apps with a **100% local-first, zero-telemetry `uv` workspace** built around one shared Python library (`core`) consumed by three server/CLI applications (**CLI + Scripts**, **Web Dashboard**, and **Home Sync Server**), an offline-first **Android Companion App** (`android_app/`), and the backend-only **`health-coach`** Antigravity skill.
 
-Every application imports `core` directly as an installed Python package—with zero duplicated BLE/protocol/DB/analytics code and zero `sys.path` or `PYTHONPATH` hacks.
+Every Python application imports `core` directly as an installed package—with zero duplicated BLE/protocol/DB/analytics code and zero `sys.path` or `PYTHONPATH` hacks.
 
 ```mermaid
 flowchart TD
-    WATCH(("HK13_XXXX Watch<br/>BLE GATT + Adv"))
-    SQLITE[("SQLite WAL DB<br/>data/watch_health.db")]
+    HK13(("HK13_XXXX Watch<br/>QCWireless BLE"))
+    HELIO(("Amazfit Helio Strap<br/>Channel V2 / GDSP"))
+    SCALE(("Omron KRD-703T<br/>WLP BLE Scale"))
+    TAPE(("Renpho R-Y002<br/>Zero-Pairing Tape"))
+    SQLITE[("SQLite WAL DB<br/>(or PostgreSQL/MySQL)")]
+    SECRETS[("DeviceSecretStore<br/>chmod 600 Keyfiles")]
     HA(("Home Assistant<br/>MQTT Broker"))
     BROWSER(("Browser SPA<br/>React + ECharts"))
+    ANDROID(("Android App<br/>Kotlin + Room v8"))
 
     subgraph CORE["Shared Library: core/ (import core)"]
-        PROTO["protocol/<br/>16B, 0xBC BigData, 0x72 Notify, BCD"]
-        BLE["ble/<br/>Discovery, Passive Scan, Framer, WatchBLEClient"]
-        DB["db/<br/>SQLAlchemy 2.x ORM, RW/RO/Notes Engines, Repository, Verifier"]
-        SYNC["sync/<br/>SyncEngine, Auto-Lookback, Timestamps"]
-        QUERIES["queries/<br/>Read-Only Intraday, Rollups, Device Queries & Schemas"]
-        ANALYTICS["analytics/<br/>Energy Score, Alerts, Trends, Correlations, State Evaluator"]
+        PROTO["protocol/<br/>16B, 0xBC BigData, Zepp V2/GDSP"]
+        BLE["ble/<br/>WearableDriverRegistry, Scale/Tape Drivers, SecretStore"]
+        DB["db/<br/>SQLAlchemy 2.x ORM (v2/v3+), RW/RO/Write Engines"]
+        SYNC["sync/<br/>SyncEngine, Mobile Push/Pull, Timestamps"]
+        QUERIES["queries/<br/>Adaptive 1m/5m Intraday, Rollups, Schemas"]
+        ANALYTICS["analytics/<br/>Energy Score, Skin Temp Baseline, Coach, Alerts"]
     end
 
     subgraph APPS["Root-Level Applications"]
         CLI["cli/ (watchctl)<br/>& thin scripts/"]
         WEB["web_dashboard/<br/>FastAPI + React/Vite SPA"]
         SERVER["sync_server/<br/>BlueZ Daemon + HA MQTT Bridge"]
-        SKILL["watch-health Skill<br/>health_report.py"]
+        SKILL["health-coach Skill<br/>API Client (stdlib)"]
     end
 
+    HK13 --> BLE
+    HELIO --> BLE
+    SCALE --> BLE
+    BLE --> SECRETS
+    TAPE --> ANDROID
+    ANDROID <-->|"LAN/VPN Sync + authKey"| WEB
     CLI --> CORE
     WEB --> CORE
     WEB -. "subprocess sync" .-> CLI
     SERVER --> CORE
-    SKILL --> CORE
-
-    BLE <--> WATCH
-    DB <--> SQLITE
-    WEB <--> BROWSER
-    SERVER <--> HA
+    SKILL -->|"REST API"| WEB
+    CORE --> SQLITE
+    SERVER --> HA
+    WEB --> BROWSER
 ```
 
 ### Dependency Rules
-1. **`core` has zero dependency on any application** (`cli`, `web_dashboard`, `sync_server`). It depends only on `bleak`, `sqlalchemy`, `pydantic`, and `pandas`.
+1. **`core` has zero dependency on any application** (`cli`, `web_dashboard`, `sync_server`). It depends only on `bleak`, `sqlalchemy`, `pydantic`, `pandas`, and `pycryptodome`.
 2. **Applications depend downward on `core` only:**
    - `cli` → `core`
    - `scripts/` → `core` (via thin `scripts/_ble_common.py` facade)
    - `web_dashboard` → `core`, `fastapi`, `uvicorn` (+ `cli` for optional on-demand sync button)
    - `sync_server` → `core`, `paho-mqtt`
-   - `watch-health` skill → `core`
+   - `health-coach` skill → `web_dashboard` REST API (Python stdlib only)
 3. **Isolated Docker dependencies:** Each container runs `uv sync --frozen --no-dev --package <pkg>`, so `sync_server` never installs FastAPI/Uvicorn and `web_dashboard` never installs `paho-mqtt`.
 
 ---

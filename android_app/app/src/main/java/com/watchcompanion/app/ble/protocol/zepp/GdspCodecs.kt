@@ -119,7 +119,12 @@ data class ZeppActivityExtMinute(
 )
 
 data class ZeppAfResultRecord(val tsUtc: Long, val resultCode: Int) {
-    val isAfibPositive: Boolean get() = resultCode != 0
+    /**
+     * Verified enum from decompiled Zepp `AFibData` / `NewAFibData`:
+     * 0 = INSUFFICIENT_DATA, 1 = ATRIAL_FIBRILLATION, 2 = NORMAL,
+     * 3 = BAD_SIGNAL, 8 = UNABLE_JUDGE, 100 = JHM_HIGH_HR, 101 = JHM_LOW_HR.
+     */
+    val isAfibPositive: Boolean get() = resultCode == 1
 }
 
 data class ZeppRecoveryHrRecord(val tsUtc: Long, val samples: List<Int>)

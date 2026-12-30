@@ -145,7 +145,7 @@ Strip the 1-byte sequence number (`pkt[0]`) from every `00000005` notification b
 - **`0x3D` (`daily_maximum_exercise_heart_rate`, `6 B/rec`, `<IbB>`):** `ts(u32)`, `tz_q(i8)`, `max_hr_bpm(u8)`.
 - **`0x0D` (`pai`, `102 B` for v5):** `ver(u8)`, `ts(u32)`, `tz_q(i32)`, `scores[7](7×f32)`, `low/med/hi_pai(3×f32)`, `low/med/hi_min(3×u16)`, `daily_pai(f32)`, `total_pai(f32)`, `rest_hr(u16)`, `max_hr(u16)`, `idx(u8)`, `type(u8)`, `next_scores[7](7×f32)`, `gender(u8)`, `age(u8)`, `low/med/hi_lim(3×u8)`.
 - **`0x58` (`today_activity_extended`, `12 B/min`, `<10BH>`):** `ver`, `dist_type`, `floors`, `run_dur`, `fat_burn_dur`, `stand_dur`, `walk_dur`, `sit_dur`, `steps`, `calu`, `distance_cm(u16)`.
-- **`0x11` (`af_result`, `5 B/rec`, `<IB>`):** `ts(u32)`, `result_code(u8)`.
+- **`0x11` (`af_result`, `5 B/rec`, `<IB>`):** `ts(u32)`, `result_code(u8)` — `AFibData`/`NewAFibData`: `0`=`INSUFFICIENT_DATA`, `1`=`ATRIAL_FIBRILLATION` (only positive alert), `2`=`NORMAL`, `3`=`BAD_SIGNAL`, `8`=`UNABLE_JUDGE`, `100`=`JHM_HIGH_HR`, `101`=`JHM_LOW_HR`.
 - **`0x42` (`sleep_plan`, `64 B` aligned):** `ts(u32)`, `flags(i32)`, `count(u8)`, `7 × 7 B` schedule slots, `flag(u8)`, pad to 64 B.
 - **`0x05` (`gps_summary`):** `2 B` prefix (`0x00 0x80`) + Protobuf v2.1 (`f1=ver`, `f2.1=start_ts`, `f7.1=duration_s`, `f11.1/2=avg/max_speed`, `f16.1=kcal`, `f19.1/2/3=avg/max/min_hr`, `f21.4/5/6=aerobic_TE/anaerobic_TE/load`).
 - **`0x06` (`gps_detail`):** TLV stream `[tag(u8), len(u8), val(len B)]`: `0x01` (`12 B`: `"psmh"` + `epoch_ms(u64)`), `0x08` (`3 B`: `offset_ms(u16)` + `hr_bpm(u8)`), `0x05` (`8 B`: `offset_ms(u32)` + `4 B` step/cadence), `0x04` (`4 B`: `offset_ms(u32)` marker).

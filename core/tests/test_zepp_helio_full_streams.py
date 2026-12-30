@@ -120,6 +120,9 @@ def test_all_milestone2_decoders_match_golden_fixtures() -> None:
     # 0x11 AFib
     s11 = decode_af_result_0x11(bytes.fromhex(gdsp_fx["0x11"]["raw_hex"]))
     assert len(s11) == 1 and s11[0].result_code == 0 and not s11[0].is_afib_positive
+    assert decode_af_result_0x11(b"\x01\x00\x00\x00\x01")[0].is_afib_positive
+    assert not decode_af_result_0x11(b"\x01\x00\x00\x00\x02")[0].is_afib_positive  # NORMAL
+    assert not decode_af_result_0x11(b"\x01\x00\x00\x00\x03")[0].is_afib_positive  # BAD_SIGNAL
 
     # 0x46 Recovery HR
     s46 = decode_recovery_hr_0x46(bytes.fromhex(gdsp_fx["0x46"]["raw_hex"]))

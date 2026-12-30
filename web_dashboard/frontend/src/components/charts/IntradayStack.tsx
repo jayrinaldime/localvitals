@@ -28,6 +28,13 @@ function buildTimeSlots(stepMin: number): string[] {
 
 const SLOTS_5M = buildTimeSlots(5);
 
+function formatAlertTimeLabel(tsUtc: number): string {
+  const dt = new Date(tsUtc * 1000);
+  const hh = String(dt.getHours()).padStart(2, "0");
+  const mm = String(dt.getMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
 function formatBucketRange(bucketIndex: number, stepMin: number): string {
   const startMin = bucketIndex * stepMin;
   const endMin = Math.min(1440, startMin + stepMin);
@@ -312,6 +319,27 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
     const arr: Array<number | null> = Array(288).fill(null);
     for (const p of data.heart_rate) arr[p.slot_index] = p.bpm;
 
+    const alertsBySlot = new Map<number, typeof data.alerts>();
+    const alertMarkPoints: Array<Record<string, unknown>> = [];
+    for (const a of data.alerts) {
+      const dt = new Date(a.triggered_ts_utc * 1000);
+      const slotIdx = Math.min(
+        287,
+        Math.max(0, Math.floor((dt.getHours() * 60 + dt.getMinutes()) / 5)),
+      );
+      const existing = alertsBySlot.get(slotIdx) ?? [];
+      existing.push(a);
+      alertsBySlot.set(slotIdx, existing);
+      const yVal = arr[slotIdx];
+      if (yVal !== null && yVal !== undefined) {
+        alertMarkPoints.push({
+          coord: [SLOTS_5M[slotIdx], yVal],
+          value: a.message,
+          itemStyle: { color: "#fbbf24", borderColor: "#111827", borderWidth: 1 },
+        });
+      }
+    }
+
     const markLineItems: Array<Record<string, unknown>> = [];
     if (data.resting_hr_bpm) {
       markLineItems.push({
@@ -377,6 +405,14 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
               `<div style="margin-top:4px;padding-top:4px;border-top:1px solid rgba(148,163,184,0.2)"><b style="color:#fb923c">${w.title}</b> · ${formatDurationSec(w.durationSec)}<br/>Avg/Max HR: ${w.avgHrBpm ?? "—"}/${w.maxHrBpm ?? "—"} bpm · ${calStr}</div>`,
             );
           }
+          const slotAlerts = alertsBySlot.get(idx);
+          if (slotAlerts && slotAlerts.length > 0) {
+            for (const a of slotAlerts) {
+              lines.push(
+                `<div style="margin-top:4px;padding-top:4px;border-top:1px solid rgba(251,191,36,0.25);color:#fcd34d">▲ ${formatAlertTimeLabel(a.triggered_ts_utc)} · ${a.message}</div>`,
+              );
+            }
+          }
           return lines.join("");
         },
       },
@@ -402,6 +438,16 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
           smooth: 0.2,
           lineStyle: { color: "#fb7185", width: 2 },
           areaStyle: { color: "rgba(251, 113, 133, 0.14)" },
+          markPoint:
+            alertMarkPoints.length > 0
+              ? {
+                  symbol: "diamond",
+                  symbolSize: 8,
+                  silent: true,
+                  label: { show: false },
+                  data: alertMarkPoints,
+                }
+              : undefined,
           markLine:
             markLineItems.length > 0
               ? {
@@ -444,6 +490,7 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
       ],
     };
   }, [
+    data.alerts,
     data.heart_rate,
     data.resting_hr_bpm,
     mealPinBySlot,
@@ -779,6 +826,27 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
   const hr1mOption = useMemo<EChartsCoreOption | null>(() => {
     if (hr1mPoints.length === 0) return null;
     const labels = hr1mPoints.map((p) => p.time_label);
+    const labelToIdx = new Map<string, number>();
+    labels.forEach((lbl, i) => labelToIdx.set(lbl, i));
+
+    const alertsByIdx = new Map<number, typeof data.alerts>();
+    const alertMarkPoints: Array<Record<string, unknown>> = [];
+    for (const a of data.alerts) {
+      const lbl = formatAlertTimeLabel(a.triggered_ts_utc);
+      const idx = labelToIdx.get(lbl);
+      if (idx === undefined) continue;
+      const list = alertsByIdx.get(idx) ?? [];
+      list.push(a);
+      alertsByIdx.set(idx, list);
+      const pt = hr1mPoints[idx];
+      if (!pt) continue;
+      alertMarkPoints.push({
+        coord: [lbl, pt.avg_bpm],
+        value: a.message,
+        itemStyle: { color: "#fbbf24", borderColor: "#111827", borderWidth: 1 },
+      });
+    }
+
     return {
       animation: false,
       grid: BASE_GRID,
@@ -787,6 +855,26 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
         backgroundColor: "#182032",
         borderColor: "rgba(255,255,255,0.12)",
         textStyle: { color: "#f1f5f9", fontSize: 12 },
+        formatter: (params: unknown) => {
+          const list = Array.isArray(params) ? params : [];
+          const first = list[0] as { dataIndex?: number; axisValueLabel?: string } | undefined;
+          const idx = first?.dataIndex;
+          if (idx === undefined || !hr1mPoints[idx]) return "";
+          const pt = hr1mPoints[idx];
+          const lines = [
+            `<div style="font-weight:600;margin-bottom:2px">${pt.time_label}</div>`,
+            `<div>Avg HR: <b>${pt.avg_bpm} bpm</b> (${pt.min_bpm}–${pt.max_bpm})</div>`,
+          ];
+          const ptAlerts = alertsByIdx.get(idx);
+          if (ptAlerts && ptAlerts.length > 0) {
+            for (const a of ptAlerts) {
+              lines.push(
+                `<div style="margin-top:4px;padding-top:4px;border-top:1px solid rgba(251,191,36,0.25);color:#fcd34d">▲ ${formatAlertTimeLabel(a.triggered_ts_utc)} · ${a.message}</div>`,
+              );
+            }
+          }
+          return lines.join("");
+        },
       },
       xAxis: {
         type: "category",
@@ -825,10 +913,20 @@ export function IntradayStack({ data }: { data: TodayDashboardResponse }) {
           data: hr1mPoints.map((p) => p.avg_bpm),
           showSymbol: false,
           lineStyle: { color: "#fb7185", width: 1.5 },
+          markPoint:
+            alertMarkPoints.length > 0
+              ? {
+                  symbol: "diamond",
+                  symbolSize: 8,
+                  silent: true,
+                  label: { show: false },
+                  data: alertMarkPoints,
+                }
+              : undefined,
         },
       ],
     };
-  }, [hr1mPoints]);
+  }, [data.alerts, hr1mPoints]);
 
   const skinTempOption = useMemo<EChartsCoreOption | null>(() => {
     if (skinTempPoints.length === 0) return null;

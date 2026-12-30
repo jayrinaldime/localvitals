@@ -404,12 +404,19 @@ class ZeppActivityExtMinute(_ZeppModel):
 
 
 class ZeppAfResultRecord(_ZeppModel):
+    """GDSP 0x11 AFib result record.
+
+    Verified enum from decompiled Zepp `AFibData` / `NewAFibData`:
+      0 = INSUFFICIENT_DATA, 1 = ATRIAL_FIBRILLATION, 2 = NORMAL,
+      3 = BAD_SIGNAL, 8 = UNABLE_JUDGE, 100 = JHM_HIGH_HR, 101 = JHM_LOW_HR.
+    """
+
     ts_utc: int = Field(ge=0)
     result_code: int = Field(ge=0, le=255)
 
     @property
     def is_afib_positive(self) -> bool:
-        return self.result_code != 0
+        return self.result_code == 1
 
 
 class ZeppRecoveryHrRecord(_ZeppModel):

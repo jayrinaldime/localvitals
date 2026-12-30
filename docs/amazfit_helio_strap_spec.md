@@ -139,7 +139,7 @@ Strip the 1-byte sequence number (`pkt[0]`) from every `00000005` notification b
 - **`0x2E` (`all_day_wrist_temperature`, `8 B/min`):** `flags(u16)`, `temp_c_x100(u16)` → `°C = temp_c_x100 / 100.0`, `extra(4 B)`.
 - **`0x38` (`sleep_respiratory_rate_data`, `8 B/rec`, `<IbBBB>`):** `ts(u32)`, `tz_q(i8)`, `breath_rate(u8)`, `snr(u8)`, `channel(u8)`. (`0x39` event: `569 B/rec`).
 - **`0x26` (`osa_process_spo2`, v2: `1 B` ver + `30 B/rec`):** `ts(u32)`, `spo2(u8)`, `time_flag(u8)`, `spo2_high[6]`, `spo2_low[6]`, `sig_qual[8]`, `extend[4]`.
-- **`0x27` (`osa_event_information`, v2: `1 B` ver + `485 B/rec`):** `ts(u32)`, `spo2_decrease(u8)`, `spo2_curve[240]`, `hr_curve[240]`.
+- **`0x27` (`osa_event_information`, v2: `1 B` ver + `485 B/rec`):** `ts(u32)`, `spo2_decrease(i8)` (signed byte; `0x80`/`-128` = `DataConstant.INVALID_BYTE`, ignore `<= 0` per `x480.java`), `spo2_curve[240]`, `hr_curve[240]`.
 - **`0x4A` (`osaresult`, `2,896 B/rec`):** `belong_time(u32)`, `odi_valid_time(u32)`, `odi_refined(u32)`, `odi_score(u8)`, `odi_disp_code(u8)`, `version(u8)`, `od_num_refined(u8)`, `240 × <Iii>` (`od_time`, `od_value`, `od_duration`).
 - **`0x3A` (`resting_heart_rate`, `6 B/rec`, `<IbB>`):** `ts(u32)`, `tz_q(i8)`, `rhr_bpm(u8)`.
 - **`0x3D` (`daily_maximum_exercise_heart_rate`, `6 B/rec`, `<IbB>`):** `ts(u32)`, `tz_q(i8)`, `max_hr_bpm(u8)`.

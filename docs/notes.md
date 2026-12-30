@@ -112,3 +112,12 @@
    - Main sleep recovery (`C0116l.h/i/j/l/m`) scores duration (optimal 7–9 h), deep sleep (`deepMin / 120`), awake ratio, long awakenings, plus a `0.75–1.0×` physiological quality multiplier from sleep HR (optimal 45–80 bpm), Stress (`<30`), Temp (`36.2–36.8°C`), and SpO2 (`>=95%`), with diminishing returns above battery 45 and duration-based wake floor/cap.
 7. **HRV:** Computed on watch (ms); synced in 30-min intervals via `0x39` (config `0x38`), live via `0x69(type=10)`.
 8. **Stress (`Pressure`):** Computed on watch (`0–100`); synced in 30-min intervals via `0x37` (config `0x36`), live via `0x69(type=8)`.
+
+---
+
+## Amazfit Helio Strap (`zepp_helio_strap`) Verified Fixes (2026-12-30)
+- **BlueZ Adapter Resolution (`core/src/core/ble/zepp/driver.py`):** `BleakZeppTransport.connect()` now calls `await resolve_ble_adapter(self._adapter)` before creating `BleakClient`, matching `transport.py` and `discovery.py`. Resolves `BleakError: adapter '<MAC>' not found` on Linux when `BLE_ADAPTER` is configured as a MAC address.
+- **Syncable `authKey` (`D-040`):** `DeviceSecretStore` (`chmod 600`, outside SQLite/backups/exports) remains the single source of truth; added `GET /api/v1/devices/{mac}/auth-key` (`Cache-Control: no-store`, protected by optional `WATCH_API_TOKEN` middleware) and Android `HelioAuthKeySyncHelper` to upload/pull keys during sync.
+- **AFib `0x11` (`af_result`) Enum (verified in Zepp `AFibData.java` / `NewAFibData.java`):** `0=INSUFFICIENT_DATA`, **`1=ATRIAL_FIBRILLATION` (only positive AFib alert)**, `2=NORMAL`, `3=BAD_SIGNAL`, `8=UNABLE_JUDGE`, `100=JHM_HIGH_HR`, `101=JHM_LOW_HR`. Updated `is_afib_positive` / `isAfibPositive` to `result_code == 1`; `code 3` (`BAD_SIGNAL`) now emits at most one daily `alert_type="wear_fit"` notice when ≥30 readings exist and ≥30% are poor signal.
+- **OSA `0x27` (`osa_event_information`) Sentinel (verified in Zepp `x480.java`):** `spo2_decrease` is a signed Java `byte`; `0x80` (`-128`) is `DataConstant.INVALID_BYTE`. Updated `decode_osa_event_0x27` to unpack `<Ib>` and keep only `decrease > 0`.
+- **Dashboard Alert Visualization (`web_dashboard/frontend/`):** Real `afib`/`osa` alerts plot on HR charts (1-min & 5-min) with hover tooltips, `osa` alerts also plot on the Sleep swimlane chart, and Alerts list entries show local `HH:MM` timestamps (`wear_fit` renders as a `Strap fit` pill).
